@@ -70,8 +70,8 @@ export default function SignInScreen() {
     setIsLoading(true);
     try {
       await mockAuth.signIn(email, password);
-      // Navigate to welcome screen
-      router.replace('/auth/WelcomeScreen');
+      // Navigate to dashboard
+      router.replace('/dashboard');
     } catch (error) {
       console.error('Sign in error:', error);
     } finally {

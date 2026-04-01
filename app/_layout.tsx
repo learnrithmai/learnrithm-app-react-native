@@ -10,6 +10,8 @@ import {
   PlayfairDisplay_700Bold,
 } from '@expo-google-fonts/playfair-display';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OnboardingProvider } from '@/context/OnboardingContext';
+import { AuthProvider } from '@/context/AuthContext';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -36,9 +38,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        {/* Auth routes are automatically registered from app/auth/ directory */}
-      </Stack>
+      <AuthProvider>
+        <OnboardingProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            {/* All routes have access to both AuthContext and OnboardingContext */}
+          </Stack>
+        </OnboardingProvider>
+      </AuthProvider>
       <StatusBar style="auto" />
     </SafeAreaProvider>
   );

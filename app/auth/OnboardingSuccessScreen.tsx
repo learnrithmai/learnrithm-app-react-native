@@ -107,9 +107,9 @@ export default function OnboardingSuccessScreen() {
 
   const handleStartLearning = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    // Log user in and navigate to welcome screen
+    // Log user in and navigate to dashboard
     login();
-    router.replace('/auth/WelcomeScreen');
+    router.replace('/dashboard');
   };
 
   return (

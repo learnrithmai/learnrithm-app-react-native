@@ -1,0 +1,684 @@
+/**
+ * Profile Screen
+ *
+ * Displays user profile information and account settings.
+ *
+ * Editorial Learning Aesthetic:
+ * - Clean, focused layout
+ * - Sophisticated typography
+ * - Clear information hierarchy
+ * - Image upload for profile picture (PNG/JPG only)
+ */
+
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  Alert,
+  Image,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Spacing, Colors } from '@/styles/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOnboarding } from '@/context/OnboardingContext';
+import { useAuth } from '@/context/AuthContext';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+
+export default function Profile() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { state } = useOnboarding();
+  const { logout } = useAuth();
+  const [profileImage, setProfileImage] = useState<string | null>(null);
+
+  const handleEditProfile = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    console.log('Navigate to edit profile');
+  };
+
+  const handleSettings = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    console.log('Navigate to settings');
+  };
+
+  const handlePickImage = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: false,
+      });
+
+      if (result.canceled) {
+        return;
+      }
+
+      if (result.assets && result.assets.length > 0) {
+        const file = result.assets[0];
+
+        // Check if file is PNG or JPG/JPEG
+        const fileExtension = file.uri.split('.').pop()?.toLowerCase();
+        if (fileExtension !== 'png' && fileExtension !== 'jpg' && fileExtension !== 'jpeg') {
+          Alert.alert(
+            'Invalid File Type',
+            'Please select a PNG or JPG image file.',
+            [{ text: 'OK', onPress: () => {} }]
+          );
+          return;
+        }
+
+        setProfileImage(file.uri);
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      Alert.alert(
+        'Error',
+        'Failed to select image. Please try again.',
+        [{ text: 'OK', onPress: () => {} }]
+      );
+    }
+  };
+
+  const handleRemoveImage = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(
+      'Remove Profile Picture',
+      'Are you sure you want to remove your profile picture?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => {},
+        },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => setProfileImage(null),
+        },
+      ],
+      { cancelable: true }
+    );
+  };
+
+  const handleSignOut = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => {},
+        },
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: () => {
+            logout();
+            router.replace('/auth/WelcomeScreen');
+          },
+        },
+      ],
+      { cancelable: true }
+    );
+  };
+
+  const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  };
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* Back Button */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleBack}
+          activeOpacity={0.6}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
+          <Ionicons
+            name="chevron-back"
+            size={24}
+            color={Colors.text.primary}
+          />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Picture */}
+        <View style={styles.profilePictureSection}>
+          <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
+            {profileImage ? (
+              <Image source={{ uri: profileImage }} style={styles.profilePicture} />
+            ) : (
+              <View style={styles.profilePicture}>
+                <Ionicons name="person" size={48} color={Colors.text.tertiary} />
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <View style={styles.pictureActions}>
+            <TouchableOpacity
+              style={styles.pictureAction}
+              onPress={handlePickImage}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="camera" size={20} color={Colors.primary} />
+              <Text style={styles.pictureActionText}>Upload</Text>
+            </TouchableOpacity>
+            {profileImage && (
+              <TouchableOpacity
+                style={styles.pictureAction}
+                onPress={handleRemoveImage}
+                activeOpacity={0.6}
+              >
+                <Ionicons name="close" size={20} color="#EF4444" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <Text style={styles.pictureNote}>
+            PNG or JPG images only
+          </Text>
+        </View>
+
+        {/* User Name */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Name</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="person-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.name || 'Not set'}</Text>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEditProfile}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="pencil" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Email */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Email</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="mail-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.email || 'Not set'}</Text>
+          </View>
+        </View>
+
+        {/* Age */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Age</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="calendar-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.age || 'Not set'}</Text>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEditProfile}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="pencil" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Country */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Country</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="globe-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.country?.name || 'Not set'}</Text>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEditProfile}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="pencil" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Role */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Role</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="school-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.whoAreYou || 'Not set'}</Text>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEditProfile}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="pencil" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Institution */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Institution</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="business-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <Text style={styles.infoText}>{state.institutionName || 'Not set'}</Text>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEditProfile}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="pencil" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Account Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Account</Text>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={handleSettings}
+            activeOpacity={0.8}
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="settings-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Settings</Text>
+              <Text style={styles.actionSubtitle}>Manage your account preferences</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionCard, styles.signOutCard]}
+            onPress={handleSignOut}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.actionIcon, styles.signOutIcon]}>
+              <Ionicons name="log-out-outline" size={22} color="#EF4444" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={[styles.actionTitle, styles.signOutText]}>Sign Out</Text>
+              <Text style={styles.actionSubtitle}>Sign out of your account</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Privacy and Data Access Section for Apple Compliance */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Data & Privacy</Text>
+
+          <TouchableOpacity
+            style={styles.privacyCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Alert.alert(
+                'Export Your Data',
+                'You can request a copy of all your data including courses, quizzes, and account information.',
+                [
+                  {
+                    text: 'Cancel',
+                    style: 'cancel',
+                    onPress: () => {},
+                  },
+                  {
+                    text: 'Request Export',
+                    onPress: () => {
+                      console.log('Request data export for:', state.email);
+                      Alert.alert('Export Requested', 'You will receive an email with your data within 24 hours.');
+                    },
+                  },
+                ],
+                { cancelable: true }
+              );
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="download-outline" size={20} color={Colors.primary} />
+            <View style={styles.privacyCardContent}>
+              <Text style={styles.privacyTitle}>Export Your Data</Text>
+              <Text style={styles.privacyDescription}>Get a copy of all your data</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.privacyCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Alert.alert(
+                'Privacy Policy',
+                'Learn how we protect and use your data.',
+                [
+                  {
+                    text: 'View Privacy Policy',
+                    onPress: () => {
+                      console.log('Open Privacy Policy');
+                    },
+                  },
+                ],
+                { cancelable: true }
+              );
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="lock-closed-outline" size={20} color={Colors.primary} />
+            <View style={styles.privacyCardContent}>
+              <Text style={styles.privacyTitle}>Privacy Policy</Text>
+              <Text style={styles.privacyDescription}>See how we protect your data</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.privacyCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Alert.alert(
+                'Terms of Service',
+                'Read our terms and conditions.',
+                [
+                  {
+                    text: 'View Terms',
+                    onPress: () => {
+                      console.log('Open Terms of Service');
+                    },
+                  },
+                ],
+                { cancelable: true }
+              );
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+            <View style={styles.privacyCardContent}>
+              <Text style={styles.privacyTitle}>Terms of Service</Text>
+              <Text style={styles.privacyDescription}>Read our terms and conditions</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* App Info */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>About</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="information-circle-outline" size={20} color={Colors.text.tertiary} />
+            </View>
+            <View style={styles.appInfo}>
+              <Text style={styles.infoText}>Learnrithm AI</Text>
+              <Text style={styles.versionText}>Version 1.0.0</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Extra padding for tab bar */}
+        <View style={styles.tabSpacer} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+
+  topBar: {
+    paddingHorizontal: Spacing.sm,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    height: 50,
+  },
+
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+
+  profilePictureSection: {
+    alignItems: 'center',
+    marginBottom: Spacing.xl,
+  },
+
+  profilePicture: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
+
+  editPictureButton: {
+    position: 'absolute',
+    bottom: Spacing.md,
+    right: Spacing.md,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.background.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+
+  pictureActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+
+  pictureAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 12,
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  pictureActionText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.primary,
+    marginLeft: Spacing.sm,
+    fontWeight: '600',
+  },
+
+  pictureNote: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+    textAlign: 'center',
+  },
+
+  section: {
+    marginBottom: Spacing.lg,
+  },
+
+  sectionTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 18,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+    marginTop: Spacing.md,
+  },
+
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  infoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+
+  infoText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+  },
+
+  editButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  actionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  actionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+
+  actionContent: {
+    flex: 1,
+  },
+
+  actionTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+
+  actionSubtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+  },
+
+  signOutCard: {
+    borderColor: '#FECACA',
+  },
+
+  signOutIcon: {
+    backgroundColor: '#FEE2E2',
+  },
+
+  signOutText: {
+    color: '#EF4444',
+  },
+
+  privacyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  privacyCardContent: {
+    flex: 1,
+    marginLeft: Spacing.md,
+  },
+
+  privacyTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 15,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+
+  privacyDescription: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+  },
+
+  appInfo: {
+    flex: 1,
+  },
+
+  versionText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
+  },
+
+  tabSpacer: {
+    height: 80,
+  },
+});
