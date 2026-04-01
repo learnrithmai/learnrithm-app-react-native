@@ -1,0 +1,350 @@
+/**
+ * Learnrithm AI Theme System
+ *
+ * Editorial Learning Aesthetic:
+ * - Sophisticated magazine-like typography
+ * - Warm educational color palette with sharp accents
+ * - Unexpected layouts with generous spacing
+ * - Micro-animations for delightful interactions
+ */
+
+import { StyleSheet, Dimensions, Platform } from 'react-native';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Color Palette
+export const Colors = {
+  // Primary - Deep Learning Blue
+  primary: '#0E5F9F',
+  primaryLight: '#E8F2FF',
+  primaryDark: '#0A3A5F',
+
+  // Secondary - Success Green
+  secondary: '#22C55E',
+  secondaryLight: '#4ADE7B',
+  secondaryDark: '#19833A',
+
+  // Warning - Warm Orange
+  warning: '#FF8C42',
+  warningLight: '#FFAD70',
+  warningDark: '#CC5F00',
+
+  // Backgrounds
+  background: {
+    primary: '#FDF8F0', // Warm Cream
+    secondary: '#FFFFFF', // Pure White
+    dark: '#1A1A1A', // Rich Dark
+  },
+
+  // Text
+  text: {
+    primary: '#1A1A1A', // Rich Dark
+    secondary: '#6B7280', // Soft Gray
+    tertiary: '#A8B5C4', // Muted Gray
+    inverse: '#FFFFFF', // On dark backgrounds
+  },
+
+  // UI Elements
+  ui: {
+    border: '#E5E7EB',
+    divider: '#F0F2F5',
+    shadow: 'rgba(26, 95, 159, 0.08)',
+    cardShadow: 'rgba(26, 95, 159, 0.12)',
+  },
+
+  // Social Auth
+  social: {
+    apple: '#000000',
+    google: '#FFFFFF',
+    googleBorder: '#DADCE0',
+  },
+};
+
+// Typography
+export const Typography = {
+  // Display - Elegant serif for headlines
+  display: {
+    fontFamily: Platform.select({
+      ios: 'PlayfairDisplay_700Bold',
+      android: 'PlayfairDisplay_700Bold',
+    }),
+    fontSize: {
+      hero: 36,
+      title: 28,
+      subtitle: 18,
+    },
+  },
+
+  // Body - Clean sans for readability
+  body: {
+    fontFamily: Platform.select({
+      ios: 'DMSans_400Regular',
+      android: 'DMSans_400Regular',
+    }),
+    fontSize: {
+      small: 14,
+      regular: 16,
+      large: 18,
+    },
+  },
+};
+
+// Spacing Scale
+export const Spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+  xxxl: 64,
+};
+
+// Border Radius
+export const BorderRadius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  pill: 1000, // Full round
+};
+
+// Shadows
+export const Shadows = {
+  small: {
+    shadowColor: Colors.ui.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  medium: {
+    shadowColor: Colors.ui.cardShadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  large: {
+    shadowColor: Colors.ui.cardShadow,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+};
+
+// Stylesheet
+export const styles = StyleSheet.create({
+  // Container Styles
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+
+  screenDark: {
+    flex: 1,
+    backgroundColor: Colors.background.dark,
+  },
+
+  container: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Platform.select({
+      ios: Spacing.xxl,
+      android: Spacing.xl,
+    }),
+    paddingBottom: Platform.select({
+      ios: Spacing.xl,
+      android: Spacing.lg,
+    }),
+  },
+
+  // Typography Styles
+  heroText: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.hero,
+    color: Colors.text.primary,
+    textAlign: 'center',
+    lineHeight: 36 * 1.2,
+    letterSpacing: -0.5,
+  },
+
+  titleText: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    color: Colors.text.primary,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 28 * 1.2,
+    letterSpacing: -0.3,
+  },
+
+  subtitleText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 16 * 1.5,
+  },
+
+  bodyText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    lineHeight: 16 * 1.5,
+  },
+
+  bodyTextSecondary: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
+    lineHeight: 16 * 1.5,
+  },
+
+  // Button Styles
+  buttonPrimary: {
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    ...Shadows.medium,
+  },
+
+  buttonPrimaryText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    color: Colors.background.secondary,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+
+  buttonSecondary: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    ...Shadows.small,
+  },
+
+  buttonSecondaryText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    color: Colors.primary,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+
+  buttonGoogle: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    flexDirection: 'row',
+    borderWidth: 1.5,
+    borderColor: Colors.social.googleBorder,
+    ...Shadows.small,
+  },
+
+  buttonApple: {
+    backgroundColor: Colors.social.apple,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    flexDirection: 'row',
+    ...Shadows.small,
+  },
+
+  // Input Styles
+  inputContainer: {
+    marginBottom: Spacing.lg,
+  },
+
+  inputLabel: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.text.secondary,
+    marginBottom: Spacing.sm,
+    marginLeft: Spacing.xs,
+  },
+
+  inputWrapper: {
+    position: 'relative',
+  },
+
+  input: {
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    minHeight: 56,
+  },
+
+  inputError: {
+    borderColor: Colors.warning,
+  },
+
+  inputErrorText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.warning,
+    marginTop: Spacing.xs,
+    marginLeft: Spacing.xs,
+  },
+
+  // Card Styles
+  card: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    ...Shadows.large,
+  },
+
+  cardSelected: {
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+
+  // Progress Bar
+  progressBar: {
+    height: 8,
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.pill,
+    overflow: 'hidden',
+  },
+
+  progressFill: {
+    height: '100%',
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.pill,
+  },
+
+  // Separator
+  divider: {
+    height: 1,
+    backgroundColor: Colors.ui.divider,
+    marginVertical: Spacing.lg,
+  },
+});
+
+export default styles;
