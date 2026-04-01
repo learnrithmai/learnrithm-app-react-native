@@ -16,9 +16,11 @@ import {
   Animated,
   TouchableOpacity,
   TextInput,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
@@ -27,6 +29,7 @@ import { mockAuth } from '@/services/mockAuth';
 
 export default function SignInScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const [email, setEmail] = useState('');
@@ -92,9 +95,9 @@ export default function SignInScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.container, { paddingBottom: 48 }]}>
-        {/* Back Button - Minimal */}
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* Back Button - Fixed at top */}
+      <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={handleBack}
@@ -104,19 +107,25 @@ export default function SignInScreen() {
         >
           <Ionicons
             name="chevron-back"
-            size={28}
+            size={24}
             color={Colors.text.primary}
           />
         </TouchableOpacity>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Header */}
-        <Animated.View style={{ opacity: fadeAnim }}>
+        <Animated.View style={styles.headerContainer}>
           <Text style={styles.title}>{copy.signIn.title}</Text>
           <Text style={styles.subtitle}>{copy.signIn.subtitle}</Text>
         </Animated.View>
 
         {/* Form */}
-        <Animated.View style={{ opacity: fadeAnim }}>
+        <Animated.View style={styles.form}>
           {/* Email Input */}
           <View style={styles.inputContainer}>
             <Text style={styles.inputLabel}>{copy.signIn.email}</Text>
@@ -181,21 +190,6 @@ export default function SignInScreen() {
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Sign In Button */}
-        <Animated.View style={{ opacity: fadeAnim }}>
-          <TouchableOpacity
-            style={[styles.buttonPrimary, isLoading && styles.buttonDisabled]}
-            onPress={handleSignIn}
-            activeOpacity={0.8}
-            disabled={isLoading}
-            accessibilityLabel={copy.signIn.signIn}
-          >
-            <Text style={styles.buttonPrimaryText}>
-              {isLoading ? '...' : copy.signIn.signIn}
-            </Text>
-          </TouchableOpacity>
-        </Animated.View>
-
         {/* Divider */}
         <View style={styles.divider}>
           <View style={styles.dividerLine} />
@@ -204,7 +198,7 @@ export default function SignInScreen() {
         </View>
 
         {/* Social Auth */}
-        <Animated.View style={{ opacity: fadeAnim }}>
+        <Animated.View style={styles.socialAuth}>
           {/* Apple */}
           <TouchableOpacity
             style={styles.buttonApple}
@@ -239,20 +233,35 @@ export default function SignInScreen() {
         </Animated.View>
 
         {/* Create Account Link */}
-        <Animated.View style={{ opacity: fadeAnim }}>
+        <Animated.View style={styles.createAccountContainer}>
           <TouchableOpacity
-            style={styles.createAccountContainer}
+            style={styles.createAccountLink}
             onPress={handleCreateAccount}
             activeOpacity={0.6}
           >
             <Text style={styles.createAccountText}>
               {copy.signIn.noAccount}
-              <Text style={styles.createAccountLink}>
+              <Text style={styles.createAccount}>
                 {copy.signIn.createAccount}
               </Text>
             </Text>
           </TouchableOpacity>
         </Animated.View>
+      </ScrollView>
+
+      {/* Sign In Button - Fixed at bottom */}
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+        <TouchableOpacity
+          style={[styles.buttonPrimary, isLoading && styles.buttonDisabled]}
+          onPress={handleSignIn}
+          activeOpacity={0.8}
+          disabled={isLoading}
+          accessibilityLabel={copy.signIn.signIn}
+        >
+          <Text style={styles.buttonPrimaryText}>
+            {isLoading ? '...' : copy.signIn.signIn}
+          </Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -264,43 +273,61 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.primary,
   },
 
-  container: {
-    flex: 1,
-    paddingHorizontal: Spacing.lg,
+  topBar: {
+    paddingHorizontal: Spacing.sm,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    height: 50,
   },
 
   backButton: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -4,
-    marginLeft: -4,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
+  },
+
+  headerContainer: {
+    marginBottom: Spacing.xl,
   },
 
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 28,
+    fontSize: 22,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
   },
 
   subtitle: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
+    fontSize: 14,
     color: Colors.text.secondary,
+    lineHeight: 20,
+  },
+
+  form: {
     marginBottom: Spacing.lg,
   },
 
   inputContainer: {
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
 
   inputLabel: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     color: Colors.text.secondary,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
     marginLeft: Spacing.xs,
   },
 
@@ -312,13 +339,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     borderWidth: 2,
     borderColor: Colors.ui.border,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
-    minHeight: 56,
+    minHeight: 48,
   },
 
   inputError: {
@@ -327,7 +354,7 @@ const styles = StyleSheet.create({
 
   inputErrorText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 12,
     color: Colors.warning,
     marginTop: Spacing.xs,
     marginLeft: Spacing.xs,
@@ -337,56 +364,28 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0,
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   forgotPassword: {
     alignItems: 'flex-end',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
 
   forgotPasswordText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     color: Colors.primary,
     fontWeight: '600',
-  },
-
-  buttonPrimary: {
-    backgroundColor: Colors.primary,
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
-    marginBottom: Spacing.lg,
-  },
-
-  buttonPrimaryText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 18,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-
-  buttonDisabled: {
-    opacity: 0.5,
   },
 
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: Spacing.lg,
+    marginBottom: Spacing.lg,
   },
 
   dividerLine: {
@@ -397,9 +396,13 @@ const styles = StyleSheet.create({
 
   dividerText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     color: Colors.text.tertiary,
     marginHorizontal: Spacing.md,
+  },
+
+  socialAuth: {
+    marginBottom: Spacing.lg,
   },
 
   buttonApple: {
@@ -409,7 +412,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: 'row',
     marginBottom: Spacing.md,
     shadowColor: 'rgba(0, 0, 0, 0.12)',
@@ -433,7 +436,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: 'row',
     borderWidth: 1.5,
     borderColor: Colors.social.googleBorder,
@@ -461,14 +464,53 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
 
+  createAccountLink: {
+    marginBottom: Spacing.md,
+  },
+
   createAccountText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
+    fontSize: 14,
     color: Colors.text.secondary,
   },
 
-  createAccountLink: {
+  createAccount: {
     color: Colors.primary,
     fontWeight: '600',
+  },
+
+  bottomBar: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.background.primary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.divider,
+  },
+
+  buttonPrimary: {
+    backgroundColor: Colors.primary,
+    borderRadius: 1000,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+
+  buttonPrimaryText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.background.secondary,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+
+  buttonDisabled: {
+    opacity: 0.5,
   },
 });
