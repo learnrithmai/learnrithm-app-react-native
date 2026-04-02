@@ -12,6 +12,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { CourseCreationProvider } from '@/context/CourseCreationContext';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -40,9 +41,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <OnboardingProvider>
-          <Stack screenOptions={{ headerShown: false }}>
-            {/* All routes have access to both AuthContext and OnboardingContext */}
-          </Stack>
+          <CourseCreationProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* All routes have access to AuthContext, OnboardingContext, and CourseCreationContext */}
+            </Stack>
+          </CourseCreationProvider>
         </OnboardingProvider>
       </AuthProvider>
       <StatusBar style="auto" />
