@@ -23,6 +23,7 @@ import {
   Modal,
   TouchableWithoutFeedback,
   Keyboard,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +32,7 @@ import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
 import { useGamification } from '@/context/GamificationContext';
+import * as DocumentPicker from 'expo-document-picker';
 
 export default function QuizCreation() {
   const router = useRouter();
@@ -45,6 +47,7 @@ export default function QuizCreation() {
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [showYearSelection, setShowYearSelection] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerResult | null>(null);
 
   const handleIncrement = () => {
     const currentCount = parseInt(questionCount) || 10;
@@ -133,13 +136,68 @@ export default function QuizCreation() {
     setSelectedExam(null);
     setShowYearSelection(false);
   };
+
+  const handleCloseExamSheet = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowExamPrepSheet(false);
+    setSelectedExam(null);
+    setSelectedYear(null);
+    setShowYearSelection(false);
   };
 
   const handleClosePDFSheet = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowPDFUploadSheet(false);
+    setSelectedFile(null);
+  };
+
+  const handlePickFile = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled) {
+        return;
+      }
+
+      if (result.assets && result.assets.length > 0) {
+        const file = result.assets[0];
+        setSelectedFile(file);
+
+        // Set topic based on file name
+        const fileName = file.name || 'PDF Document';
+        const topicName = fileName.replace(/\.pdf$/i, '');
+        setTopic(topicName);
+
+        Alert.alert(
+          'File Selected',
+          `${fileName} has been selected. Ready to create quiz!`,
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                setShowPDFUploadSheet(false);
+              },
+            },
+          ]
+        );
+      }
+    } catch (error) {
+      console.error('Error picking file:', error);
+      Alert.alert(
+        'Error',
+        'Failed to select file. Please try again.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const handleRemoveFile = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedFile(null);
   };
 
   const trendingTopics = [
@@ -337,7 +395,19 @@ export default function QuizCreation() {
               <View style={[styles.bottomSheet, { paddingBottom: insets.bottom }]}>
                 <View style={styles.bottomSheetHandle} />
                 <View style={styles.bottomSheetHeader}>
-                  <Text style={styles.bottomSheetTitle}>Select Exam</Text>
+                  <TouchableOpacity
+                    style={styles.backSheetButton}
+                    onPress={showYearSelection ? handleBackToExams : handleCloseExamSheet}
+                  >
+                    <Ionicons
+                      name={showYearSelection ? "chevron-back" : "close"}
+                      size={24}
+                      color={Colors.text.primary}
+                    />
+                  </TouchableOpacity>
+                  <Text style={styles.bottomSheetTitle}>
+                    {showYearSelection ? 'Select Year' : 'Select Exam'}
+                  </Text>
                   <TouchableOpacity
                     style={styles.closeSheetButton}
                     onPress={handleCloseExamSheet}
@@ -346,29 +416,58 @@ export default function QuizCreation() {
                   </TouchableOpacity>
                 </View>
                 <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
-                  {exams.map((exam) => (
-                    <TouchableOpacity
-                      key={exam.id}
-                      style={[
-                        styles.examOption,
-                        selectedExam === exam.id && styles.examOptionSelected,
-                      ]}
-                      onPress={() => handleSelectExam(exam.id)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.examIcon}>
-                        <Ionicons name="document" size={24} color={Colors.primary} />
-                      </View>
-                      <View style={styles.examInfo}>
-                        <Text style={styles.examName}>{exam.name}</Text>
-                        <Text style={styles.examDescription}>{exam.description}</Text>
-                      </View>
-                      {selectedExam === exam.id && (
-                        <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
-                      )}
-                    </TouchableOpacity>
-                  ))}
-                  <View style={{ height: 20 }} />
+                  {!showYearSelection ? (
+                    <>
+                      {exams.map((exam) => (
+                        <TouchableOpacity
+                          key={exam.id}
+                          style={[
+                            styles.examOption,
+                            selectedExam === exam.id && styles.examOptionSelected,
+                          ]}
+                          onPress={() => handleSelectExam(exam.id)}
+                          activeOpacity={0.7}
+                        >
+                          <View style={styles.examIcon}>
+                            <Ionicons name="document" size={24} color={Colors.primary} />
+                          </View>
+                          <View style={styles.examInfo}>
+                            <Text style={styles.examName}>{exam.name}</Text>
+                            <Text style={styles.examDescription}>{exam.description}</Text>
+                          </View>
+                          {selectedExam === exam.id && (
+                            <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+                          )}
+                        </TouchableOpacity>
+                      ))}
+                      <View style={{ height: 20 }} />
+                    </>
+                  ) : (
+                    <>
+                      {years.map((year) => (
+                        <TouchableOpacity
+                          key={year.value}
+                          style={[
+                            styles.yearOption,
+                            selectedYear === year.value && styles.yearOptionSelected,
+                          ]}
+                          onPress={() => handleSelectYear(year.value)}
+                          activeOpacity={0.7}
+                        >
+                          <View style={styles.yearIcon}>
+                            <Ionicons name="calendar" size={24} color={Colors.primary} />
+                          </View>
+                          <View style={styles.yearInfo}>
+                            <Text style={styles.yearText}>{year.label}</Text>
+                          </View>
+                          {selectedYear === year.value && (
+                            <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+                          )}
+                        </TouchableOpacity>
+                      ))}
+                      <View style={{ height: 20 }} />
+                    </>
+                  )}
                 </ScrollView>
               </View>
             </TouchableWithoutFeedback>
@@ -399,20 +498,43 @@ export default function QuizCreation() {
                 </View>
                 <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
                   <View style={styles.uploadSection}>
-                    <View style={styles.uploadArea}>
-                      <Ionicons name="cloud-upload" size={64} color={Colors.primary} />
-                      <Text style={styles.uploadTitle}>Tap to Upload PDF</Text>
-                      <Text style={styles.uploadDescription}>
-                        Select a PDF file from your device to generate a quiz
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.uploadButton}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons name="folder-open" size={20} color="#FFFFFF" />
-                        <Text style={styles.uploadButtonText}>Choose File</Text>
-                      </TouchableOpacity>
-                    </View>
+                    {selectedFile ? (
+                      <View style={styles.selectedFileArea}>
+                        <View style={styles.fileIconContainer}>
+                          <Ionicons name="document-text" size={48} color={Colors.primary} />
+                        </View>
+                        <View style={styles.fileInfo}>
+                          <Text style={styles.fileName}>{selectedFile.name}</Text>
+                          <Text style={styles.fileSize}>
+                            {selectedFile.size ? `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size'}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          style={styles.removeFileButton}
+                          onPress={handleRemoveFile}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="trash" size={20} color="#DC2626" />
+                          <Text style={styles.removeFileText}>Remove</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <View style={styles.uploadArea}>
+                        <Ionicons name="cloud-upload" size={64} color={Colors.primary} />
+                        <Text style={styles.uploadTitle}>Tap to Upload PDF</Text>
+                        <Text style={styles.uploadDescription}>
+                          Select a PDF file from your device to generate a quiz
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.uploadButton}
+                          onPress={handlePickFile}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="folder-open" size={20} color="#FFFFFF" />
+                          <Text style={styles.uploadButtonText}>Choose File</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                   <View style={styles.uploadInstructions}>
                     <Text style={styles.instructionsTitle}>Supported Formats</Text>
@@ -762,6 +884,46 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.text.secondary,
   },
+  backSheetButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.background.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  yearOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+  },
+  yearOptionSelected: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '05',
+  },
+  yearIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  yearInfo: {
+    flex: 1,
+  },
+  yearText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    fontWeight: '700',
+  },
   uploadSection: {
     marginBottom: Spacing.xl,
   },
@@ -801,6 +963,54 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  selectedFileArea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+  fileIconContainer: {
+    width: 72,
+    height: 72,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  fileInfo: {
+    flex: 1,
+  },
+  fileName: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  fileSize: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  removeFileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEE2E2',
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  removeFileText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: '#DC2626',
     fontWeight: '600',
   },
   uploadInstructions: {
