@@ -61,7 +61,7 @@ export default function Dashboard() {
     { icon: 'book-outline' as any, label: 'Courses', route: '/courses', id: 'courses' },
     { icon: 'sparkles-outline' as any, label: 'AI Helper', route: '/ai-helper', id: 'ai-helper' },
     { icon: 'home-outline' as any, label: 'Dashboard', route: '/dashboard', id: 'dashboard', active: true },
-    { icon: 'people-outline' as any, label: 'Group Quiz', route: '/group-quiz', id: 'group-quiz' },
+    { icon: 'people-outline' as any, label: 'Quiz', route: '/quiz', id: 'quiz' },
     { icon: 'clipboard-outline' as any, label: 'Assignments', route: '/assignments', id: 'assignments' },
   ];
 

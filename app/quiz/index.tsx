@@ -1,0 +1,833 @@
+/**
+ * Quiz Creation Page
+ *
+ * Clean form-like interface for creating quizzes with:
+ * - Hero section with welcoming title/subtitle
+ * - Topic input field
+ * - Question count selector (1-100)
+ * - Create quiz button
+ * - Quick options (Exam Prep, PDF Upload)
+ * - Trending topics section
+ */
+
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  TouchableWithoutFeedback,
+  Keyboard,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
+import * as Haptics from 'expo-haptics';
+import GamificationDisplay from '@/components/GamificationDisplay';
+import { useGamification } from '@/context/GamificationContext';
+
+export default function QuizCreation() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { addXP } = useGamification();
+
+  const [topic, setTopic] = useState('');
+  const [questionCount, setQuestionCount] = useState('10');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showExamPrepSheet, setShowExamPrepSheet] = useState(false);
+  const [showPDFUploadSheet, setShowPDFUploadSheet] = useState(false);
+  const [selectedExam, setSelectedExam] = useState<string | null>(null);
+  const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  const [showYearSelection, setShowYearSelection] = useState(false);
+
+  const handleIncrement = () => {
+    const currentCount = parseInt(questionCount) || 10;
+    if (currentCount < 100) {
+      const newCount = Math.min(currentCount + 10, 100);
+      setQuestionCount(newCount.toString());
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  const handleDecrement = () => {
+    const currentCount = parseInt(questionCount) || 10;
+    if (currentCount > 1) {
+      const newCount = Math.max(currentCount - 10, 1);
+      setQuestionCount(newCount.toString());
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  const handleCreateQuiz = async () => {
+    if (!topic.trim()) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsLoading(true);
+
+    // Add XP for creating a quiz
+    addXP(50);
+
+    // Generate a quiz ID and navigate
+    const quizId = Date.now().toString();
+    setTimeout(() => {
+      router.push(`/quiz/${quizId}?questionCount=${questionCount}`);
+    }, 500);
+  };
+
+  const handleExamPrep = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowExamPrepSheet(true);
+  };
+
+  const handlePDFUpload = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowPDFUploadSheet(true);
+  };
+
+  const exams = [
+    { id: 'sat', name: 'SAT', description: 'Standardized college admission test' },
+    { id: 'act', name: 'ACT', description: 'College readiness assessment' },
+    { id: 'gre', name: 'GRE', description: 'Graduate Record Examinations' },
+    { id: 'gmat', name: 'GMAT', description: 'Graduate Management Admission Test' },
+    { id: 'lsat', name: 'LSAT', description: 'Law School Admission Test' },
+    { id: 'mcat', name: 'MCAT', description: 'Medical College Admission Test' },
+    { id: 'toefl', name: 'TOEFL', description: 'Test of English as a Foreign Language' },
+    { id: 'ielts', name: 'IELTS', description: 'International English Language Testing System' },
+  ];
+
+  const years = Array.from({ length: 6 }, (_, i) => 2020 + i).map(year => ({
+    value: year.toString(),
+    label: year.toString(),
+  }));
+
+  const handleSelectExam = (examId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedExam(examId);
+    setShowYearSelection(true);
+  };
+
+  const handleSelectYear = (year: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedYear(year);
+    const exam = exams.find(e => e.id === selectedExam);
+    if (exam) {
+      setTopic(`${exam.name} ${year} Prep`);
+    }
+    setShowExamPrepSheet(false);
+    setSelectedExam(null);
+    setSelectedYear(null);
+    setShowYearSelection(false);
+  };
+
+  const handleBackToExams = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedExam(null);
+    setShowYearSelection(false);
+  };
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowExamPrepSheet(false);
+  };
+
+  const handleClosePDFSheet = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowPDFUploadSheet(false);
+  };
+
+  const trendingTopics = [
+    { topic: 'Algebra', count: '1.2K' },
+    { topic: 'World History', count: '980' },
+    { topic: 'Chemistry', count: '856' },
+    { topic: 'Physics', count: '743' },
+    { topic: 'Literature', count: '612' },
+    { topic: 'Calculus', count: '589' },
+  ];
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.screen, { paddingTop: insets.top }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Gamification Display */}
+        <GamificationDisplay />
+
+        {/* Hero Section */}
+        <View style={styles.hero}>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={() => router.back()}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="close" size={24} color={Colors.text.primary} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.heroTitle}>Create Your Quiz</Text>
+          <Text style={styles.heroSubtitle}>
+            Generate personalized quizzes to test your knowledge and track your progress
+          </Text>
+        </View>
+
+        {/* Topic Input */}
+        <View style={styles.inputSection}>
+          <Text style={styles.inputLabel}>Topic</Text>
+          <View style={styles.inputWrapper}>
+            <Ionicons name="search" size={20} color={Colors.text.tertiary} style={styles.inputIcon} />
+            <TextInput
+              style={styles.input}
+              placeholder="Enter a topic..."
+              placeholderTextColor={Colors.text.tertiary}
+              value={topic}
+              onChangeText={setTopic}
+              autoCapitalize="words"
+              autoFocus
+            />
+            {topic.length > 0 && (
+              <TouchableOpacity
+                style={styles.clearButton}
+                onPress={() => setTopic('')}
+                activeOpacity={0.6}
+              >
+                <Ionicons name="close-circle" size={20} color={Colors.text.tertiary} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* Question Count */}
+        <View style={styles.questionCountSection}>
+          <Text style={styles.questionCountLabel}>Number of Questions</Text>
+          <View style={styles.counterWrapper}>
+            <TouchableOpacity
+              style={[styles.counterButton, styles.counterButtonLeft]}
+              onPress={handleDecrement}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="remove" size={20} color={Colors.primary} />
+            </TouchableOpacity>
+            <TextInput
+              style={styles.counterInput}
+              value={questionCount}
+              onChangeText={(text) => {
+                const num = parseInt(text) || 1;
+                if (num >= 1 && num <= 100) {
+                  setQuestionCount(text);
+                }
+              }}
+              onBlur={() => {
+                const num = parseInt(questionCount) || 10;
+                const clampedNum = Math.min(Math.max(num, 1), 100);
+                setQuestionCount(clampedNum.toString());
+              }}
+              keyboardType="number-pad"
+              maxLength={3}
+              textAlign="center"
+              selectTextOnFocus
+            />
+            <TouchableOpacity
+              style={[styles.counterButton, styles.counterButtonRight]}
+              onPress={handleIncrement}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="add" size={20} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.counterHint}>Range: 1-100 questions</Text>
+        </View>
+
+        {/* Create Button */}
+        <TouchableOpacity
+          style={[styles.createButton, (!topic.trim() || isLoading) && styles.createButtonDisabled]}
+          onPress={handleCreateQuiz}
+          disabled={!topic.trim() || isLoading}
+          activeOpacity={0.8}
+        >
+          {isLoading ? (
+            <Text style={styles.createButtonText}>Generating...</Text>
+          ) : (
+            <>
+              <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+              <Text style={styles.createButtonText}>Create Quiz</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Quick Options */}
+        <View style={styles.quickOptions}>
+          <Text style={styles.sectionTitle}>Quick Options</Text>
+          <View style={styles.optionsGrid}>
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={handleExamPrep}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: Colors.primary + '15' }]}>
+                <Ionicons name="document-text" size={28} color={Colors.primary} />
+              </View>
+              <Text style={styles.optionTitle}>Exam Prep</Text>
+              <Text style={styles.optionDescription}>Generate quizzes from exam topics</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={handlePDFUpload}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: '#10B981' + '15' }]}>
+                <Ionicons name="document-attach" size={28} color="#10B981" />
+              </View>
+              <Text style={styles.optionTitle}>PDF Upload</Text>
+              <Text style={styles.optionDescription}>Create quiz from PDF notes</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Trending Topics */}
+        <View style={styles.trendingSection}>
+          <Text style={styles.sectionTitle}>Trending Topics</Text>
+          <View style={styles.trendingList}>
+            {trendingTopics.map((item, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.trendingItem}
+                onPress={() => setTopic(item.topic)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="trending-up" size={16} color={Colors.primary} />
+                <Text style={styles.trendingTopic}>{item.topic}</Text>
+                <View style={styles.trendingCount}>
+                  <Text style={styles.trendingCountText}>{item.count}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Bottom Spacer */}
+        <View style={{ height: 100 }} />
+      </ScrollView>
+
+      {/* Exam Prep Bottom Sheet */}
+      <Modal
+        visible={showExamPrepSheet}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={handleCloseExamSheet}
+      >
+        <TouchableWithoutFeedback onPress={handleCloseExamSheet}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback onPress={() => {}}>
+              <View style={[styles.bottomSheet, { paddingBottom: insets.bottom }]}>
+                <View style={styles.bottomSheetHandle} />
+                <View style={styles.bottomSheetHeader}>
+                  <Text style={styles.bottomSheetTitle}>Select Exam</Text>
+                  <TouchableOpacity
+                    style={styles.closeSheetButton}
+                    onPress={handleCloseExamSheet}
+                  >
+                    <Ionicons name="close" size={24} color={Colors.text.primary} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
+                  {exams.map((exam) => (
+                    <TouchableOpacity
+                      key={exam.id}
+                      style={[
+                        styles.examOption,
+                        selectedExam === exam.id && styles.examOptionSelected,
+                      ]}
+                      onPress={() => handleSelectExam(exam.id)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.examIcon}>
+                        <Ionicons name="document" size={24} color={Colors.primary} />
+                      </View>
+                      <View style={styles.examInfo}>
+                        <Text style={styles.examName}>{exam.name}</Text>
+                        <Text style={styles.examDescription}>{exam.description}</Text>
+                      </View>
+                      {selectedExam === exam.id && (
+                        <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                  <View style={{ height: 20 }} />
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+
+      {/* PDF Upload Bottom Sheet */}
+      <Modal
+        visible={showPDFUploadSheet}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={handleClosePDFSheet}
+      >
+        <TouchableWithoutFeedback onPress={handleClosePDFSheet}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback onPress={() => {}}>
+              <View style={[styles.bottomSheet, { paddingBottom: insets.bottom }]}>
+                <View style={styles.bottomSheetHandle} />
+                <View style={styles.bottomSheetHeader}>
+                  <Text style={styles.bottomSheetTitle}>Upload PDF</Text>
+                  <TouchableOpacity
+                    style={styles.closeSheetButton}
+                    onPress={handleClosePDFSheet}
+                  >
+                    <Ionicons name="close" size={24} color={Colors.text.primary} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
+                  <View style={styles.uploadSection}>
+                    <View style={styles.uploadArea}>
+                      <Ionicons name="cloud-upload" size={64} color={Colors.primary} />
+                      <Text style={styles.uploadTitle}>Tap to Upload PDF</Text>
+                      <Text style={styles.uploadDescription}>
+                        Select a PDF file from your device to generate a quiz
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.uploadButton}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="folder-open" size={20} color="#FFFFFF" />
+                        <Text style={styles.uploadButtonText}>Choose File</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <View style={styles.uploadInstructions}>
+                    <Text style={styles.instructionsTitle}>Supported Formats</Text>
+                    <View style={styles.instructionsList}>
+                      <View style={styles.instructionItem}>
+                        <Ionicons name="checkmark" size={16} color="#10B981" />
+                        <Text style={styles.instructionText}>PDF files (.pdf)</Text>
+                      </View>
+                      <View style={styles.instructionItem}>
+                        <Ionicons name="checkmark" size={16} color="#10B981" />
+                        <Text style={styles.instructionText}>Maximum file size: 10MB</Text>
+                      </View>
+                      <View style={styles.instructionItem}>
+                        <Ionicons name="checkmark" size={16} color="#10B981" />
+                        <Text style={styles.instructionText}>Text extraction enabled</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <View style={{ height: 20 }} />
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: Spacing.lg,
+  },
+  hero: {
+    marginBottom: Spacing.xl,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: Spacing.md,
+  },
+  headerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.background.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    color: Colors.text.primary,
+    lineHeight: 40,
+    marginBottom: Spacing.sm,
+  },
+  heroSubtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.secondary,
+    lineHeight: 24,
+  },
+  inputSection: {
+    marginBottom: Spacing.xl,
+  },
+  inputLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+    marginBottom: Spacing.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    height: 56,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+  },
+  inputIcon: {
+    marginRight: Spacing.sm,
+  },
+  input: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+  },
+  clearButton: {
+    padding: Spacing.xs,
+  },
+  questionCountSection: {
+    marginBottom: Spacing.xl,
+  },
+  questionCountLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+    marginBottom: Spacing.md,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  counterWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+  },
+  counterButton: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.background.primary,
+  },
+  counterButtonLeft: {
+    borderRightWidth: 1,
+    borderRightColor: Colors.ui.border,
+  },
+  counterButtonRight: {
+    borderLeftWidth: 1,
+    borderLeftColor: Colors.ui.border,
+  },
+  counterDisplay: {
+    flex: 1,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.background.secondary,
+  },
+  counterInput: {
+    flex: 1,
+    height: 56,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+    textAlign: 'center',
+    backgroundColor: Colors.background.secondary,
+  },
+  counterValue: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+  },
+  counterHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.tertiary,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
+  },
+  createButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
+    ...Shadows.medium,
+  },
+  createButtonDisabled: {
+    opacity: 0.5,
+  },
+  createButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: Colors.ui.divider,
+    marginVertical: Spacing.xl,
+  },
+  quickOptions: {
+    marginBottom: Spacing.xl,
+  },
+  sectionTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+  },
+  optionsGrid: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  optionCard: {
+    flex: 1,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+  optionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
+  optionTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  optionDescription: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.secondary,
+    lineHeight: 16,
+  },
+  trendingSection: {
+    marginBottom: Spacing.xl,
+  },
+  trendingList: {
+    gap: Spacing.sm,
+  },
+  trendingItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+  trendingTopic: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+  },
+  trendingCount: {
+    backgroundColor: Colors.primary + '10',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.pill,
+  },
+  trendingCountText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  bottomSheet: {
+    backgroundColor: Colors.background.secondary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: Spacing.md,
+  },
+  bottomSheetHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: Colors.ui.border,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: Spacing.md,
+  },
+  bottomSheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  bottomSheetTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 24,
+    color: Colors.text.primary,
+  },
+  closeSheetButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.background.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomSheetContent: {
+    paddingHorizontal: Spacing.lg,
+  },
+  examOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+  },
+  examOptionSelected: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '05',
+  },
+  examIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  examInfo: {
+    flex: 1,
+  },
+  examName: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  examDescription: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  uploadSection: {
+    marginBottom: Spacing.xl,
+  },
+  uploadArea: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    borderStyle: 'dashed',
+  },
+  uploadTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  uploadDescription: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
+  },
+  uploadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.pill,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  uploadButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  uploadInstructions: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+  },
+  instructionsTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+    marginBottom: Spacing.md,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  instructionsList: {
+    gap: Spacing.sm,
+  },
+  instructionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  instructionText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+  },
+});

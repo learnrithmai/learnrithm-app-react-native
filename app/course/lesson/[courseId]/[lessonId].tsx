@@ -25,16 +25,17 @@ export default function CourseLessonScreen() {
   const insets = useSafeAreaInsets();
   const { courseId, lessonId } = useLocalSearchParams();
 
+  const course = useMemo(() => getCourseData(courseId as string), [courseId]);
+  const lesson = useMemo(() => getLesson(courseId as string, lessonId as string), [courseId, lessonId]);
+
   const player = useVideoPlayer(lesson?.videoUrl || '', (player) => {
     player.loop = false;
     player.play();
   });
+
   const [showModuleSheet, setShowModuleSheet] = useState(false);
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
-
-  const course = useMemo(() => getCourseData(courseId as string), [courseId]);
-  const lesson = useMemo(() => getLesson(courseId as string, lessonId as string), [courseId, lessonId]);
 
   // Monitor video playback and save progress
   useEffect(() => {

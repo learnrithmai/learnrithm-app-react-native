@@ -7,7 +7,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { Spacing, Colors } from '@/styles/theme';
@@ -25,13 +24,6 @@ export default function CourseCreateScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.container}>
-        {/* Animated Icon */}
-        <View style={styles.iconContainer}>
-          <View style={styles.iconBackground}>
-            <Ionicons name="sparkles" size={80} color={Colors.primary} />
-          </View>
-        </View>
-
         {/* Title and Subtitle */}
         <View style={styles.header}>
           <Text style={styles.title}>{courseCopy.createEntry.title}</Text>
@@ -89,27 +81,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
 
-  iconContainer: {
-    alignItems: 'center',
-    marginTop: Spacing.xxl,
-    marginBottom: Spacing.xl,
-  },
-
-  iconBackground: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 1,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-
   header: {
+    marginTop: Spacing.xxl,
     marginBottom: Spacing.xl,
   },
 

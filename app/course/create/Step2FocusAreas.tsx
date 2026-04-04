@@ -4,16 +4,18 @@
  * User types specific areas which show up as selectable pills.
  */
 
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
+import React, { useMemo, useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { getSubjectColor } from '@/constants/courseCreationOptions';
-import { Spacing, Colors } from '@/styles/theme';
+import { Spacing, Colors, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useGamification } from '@/context/GamificationContext';
 import * as Haptics from 'expo-haptics';
+import GamificationDisplay from '@/components/GamificationDisplay';
 
 const MAX_LENGTH = 50;
 const MAX_AREAS = 5;
@@ -22,11 +24,14 @@ export default function Step2FocusAreas() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, goToStep } = useCourseCreation();
+  const { addXP, completeStep, unlockAchievement } = useGamification();
 
   const { courseSubject, focusAreas, currentStep, totalSteps } = state;
 
   const subjectColor = getSubjectColor(courseSubject);
   const [inputValue, setInputValue] = useState('');
+  const [showAchievementPopup, setShowAchievementPopup] = useState(false);
+  const [achievementToDisplay, setAchievementToDisplay] = useState(null);
 
   const canProceed = useMemo(() => {
     return focusAreas.length >= 1 && focusAreas.length <= MAX_AREAS;
@@ -36,8 +41,23 @@ export default function Step2FocusAreas() {
     const trimmed = inputValue.trim();
     if (trimmed && !focusAreas.includes(trimmed) && focusAreas.length < MAX_AREAS) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Add XP and check achievements
+      addXP(25);
       update('focusAreas', [...focusAreas, trimmed]);
       setInputValue('');
+
+      // Check for "Focus Master" achievement (all 5 areas)
+      if (focusAreas.length + 1 === MAX_AREAS) {
+        unlockAchievement('focus-master');
+        setAchievementToDisplay({
+          id: 'focus-master',
+          title: 'Focus Master!',
+          description: 'Added all 5 focus areas',
+          icon: '🎯',
+        });
+        setShowAchievementPopup(true);
+      }
     }
   };
 
@@ -52,6 +72,11 @@ export default function Step2FocusAreas() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+
+    // Add XP for completing step
+    completeStep(2);
+    addXP(100);
+
     goToStep(3);
     router.push('/course/create/Step3EducationLevel');
   };
@@ -69,6 +94,17 @@ export default function Step2FocusAreas() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* Gamification Display - Shows XP, level, streak, achievements */}
+      <GamificationDisplay />
+
+      {/* Layered Transparency Background */}
+      <View style={styles.backgroundLayers}>
+        <View style={[styles.layer, styles.layer1, { backgroundColor: subjectColor + '05' }]} />
+        <View style={[styles.layer, styles.layer2, { backgroundColor: subjectColor + '08' }]} />
+        <View style={[styles.layer, styles.layer3, { backgroundColor: subjectColor + '03' }]} />
+      </View>
+
+      {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
@@ -159,6 +195,23 @@ export default function Step2FocusAreas() {
             <Text style={styles.infoText}>
               Type areas you want to focus on and press Enter or tap + to add them.
             </Text>
+          </View>
+        )}
+
+        {/* Achievement Popup */}
+        {showAchievementPopup && achievementToDisplay && (
+          <View style={styles.achievementPopupOverlay}>
+            <View style={styles.achievementPopup}>
+              <Text style={styles.achievementPopupTitle}>Achievement Unlocked! 🎉</Text>
+              <Text style={styles.achievementPopupIcon}>{achievementToDisplay.icon}</Text>
+              <Text style={styles.achievementPopupText}>{achievementToDisplay.title}</Text>
+              <TouchableOpacity
+                style={styles.achievementPopupButton}
+                onPress={() => setShowAchievementPopup(false)}
+              >
+                <Text style={styles.achievementPopupButtonText}>Awesome!</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -264,4 +317,55 @@ const styles = StyleSheet.create({
   button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
   buttonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
   buttonDisabled: { opacity: 0.5 },
+  // Achievement popup styles
+  achievementPopupOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  achievementPopup: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 32,
+    alignItems: 'center',
+    ...Shadows.large,
+    width: '80%',
+  },
+  achievementPopupTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: '#FFD700',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  achievementPopupIcon: {
+    fontSize: 48,
+    marginBottom: 8,
+  },
+  achievementPopupText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
+    color: '#1A1A1A',
+    textAlign: 'center',
+    marginBottom: 20,
+    fontWeight: '600',
+  },
+  achievementPopupButton: {
+    backgroundColor: '#22C55E',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 100,
+  },
+  achievementPopupButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
 });
