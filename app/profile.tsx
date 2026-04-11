@@ -131,6 +131,11 @@ export default function Profile() {
     );
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
@@ -318,6 +323,21 @@ export default function Profile() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.actionCard, styles.upgradeCard]}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={[styles.actionIcon, styles.upgradeIcon]}>
+              <Ionicons name="diamond" size={22} color={Colors.secondary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={[styles.actionTitle, styles.upgradeTitle]}>Upgrade to Pro</Text>
+              <Text style={[styles.actionSubtitle, styles.upgradeSubtitle]}>Unlock premium features</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.actionCard, styles.signOutCard]}
             onPress={handleSignOut}
             activeOpacity={0.8}
@@ -483,7 +503,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
@@ -565,7 +585,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -601,7 +621,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -680,5 +700,25 @@ const styles = StyleSheet.create({
 
   tabSpacer: {
     height: 80,
+  },
+
+  upgradeCard: {
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+  },
+
+  upgradeIcon: {
+    backgroundColor: '#FED7AA',
+  },
+
+  upgradeTitle: {
+    color: '#FED7AA',
+    fontWeight: '700',
+  },
+
+  upgradeSubtitle: {
+    color: '#D4A8E2',
+    fontWeight: '600',
   },
 });

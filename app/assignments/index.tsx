@@ -1,0 +1,557 @@
+/**
+ * Assignments Page
+ *
+ * Child-friendly assignment management where users can:
+ * - View all assigned tasks (quizzes and theoretical questions)
+ * - See assignment status, due dates, and XP rewards
+ * - Navigate to complete assignments
+ *
+ * Design matches dashboard.tsx with:
+ * - Minimalist card-based layout
+ * - Clear visual hierarchy
+ * - Color-coded status badges
+ * - Gamification integration
+ */
+
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOnboarding } from '@/context/OnboardingContext';
+import GamificationDisplay from '@/components/GamificationDisplay';
+import * as Haptics from 'expo-haptics';
+
+// Mock Data - Quiz Assignments
+const quizAssignments = [
+  {
+    id: 'quiz-1',
+    type: 'quiz' as const,
+    title: 'Chapter 5: Algebra Quiz',
+    subject: 'Mathematics',
+    dueDate: '2026-04-15',
+    status: 'pending' as const,
+    xpReward: 50,
+    questionCount: 10,
+  },
+  {
+    id: 'quiz-2',
+    type: 'quiz' as const,
+    title: 'Photosynthesis Assessment',
+    subject: 'Biology',
+    dueDate: '2026-04-18',
+    status: 'completed' as const,
+    xpReward: 40,
+    questionCount: 8,
+    score: 85,
+  },
+  {
+    id: 'quiz-3',
+    type: 'quiz' as const,
+    title: 'World War II Test',
+    subject: 'History',
+    dueDate: '2026-04-20',
+    status: 'pending' as const,
+    xpReward: 60,
+    questionCount: 15,
+  },
+];
+
+// Mock Data - Theoretical Assignments
+const theoreticalAssignments = [
+  {
+    id: 'theory-1',
+    type: 'theoretical' as const,
+    title: 'Essay: The Solar System',
+    subject: 'Science',
+    dueDate: '2026-04-16',
+    status: 'pending' as const,
+    xpReward: 100,
+    wordLimit: '200-300 words',
+    instructions: 'Explain the formation of the solar system and describe each planet.',
+  },
+  {
+    id: 'theory-2',
+    type: 'theoretical' as const,
+    title: 'Problem Solving: Linear Equations',
+    subject: 'Mathematics',
+    dueDate: '2026-04-17',
+    status: 'completed' as const,
+    xpReward: 75,
+    wordLimit: 'No limit',
+    instructions: 'Solve the following linear equations showing all steps.',
+    submittedAt: '2026-04-12',
+  },
+  {
+    id: 'theory-3',
+    type: 'theoretical' as const,
+    title: 'Creative Writing: My Favorite Season',
+    subject: 'Language Arts',
+    dueDate: '2026-04-22',
+    status: 'pending' as const,
+    xpReward: 80,
+    wordLimit: '150-200 words',
+    instructions: 'Write a short paragraph about your favorite season and why you love it.',
+  },
+];
+
+// Combine all assignments
+const allAssignments = [...quizAssignments, ...theoreticalAssignments].sort((a, b) => {
+  // Sort pending assignments first, then by due date
+  if (a.status === 'pending' && b.status === 'completed') return -1;
+  if (a.status === 'completed' && b.status === 'pending') return 1;
+  return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+});
+
+type Assignment = typeof allAssignments[0];
+
+export default function Assignments() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { state } = useOnboarding();
+  const userName = state.name || 'there';
+
+  const [filter, setFilter] = React.useState<'all' | 'pending' | 'completed'>('all');
+
+  const handleNavigate = (route: string) => {
+    router.push(route as any);
+  };
+
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
+  const handleAssignmentPress = (assignment: Assignment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push(`/assignments/${assignment.id}`);
+  };
+
+  const handleFilterPress = (newFilter: typeof filter) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setFilter(newFilter);
+  };
+
+  const getFilteredAssignments = () => {
+    if (filter === 'all') return allAssignments;
+    return allAssignments.filter((a) => a.status === filter);
+  };
+
+  const tabItems = [
+    { icon: 'book-outline' as any, label: 'Courses', route: '/courses', id: 'courses' },
+    { icon: 'sparkles-outline' as any, label: 'AI Helper', route: '/ai-helper', id: 'ai-helper' },
+    { icon: 'home-outline' as any, label: 'Dashboard', route: '/dashboard', id: 'dashboard' },
+    { icon: 'people-outline' as any, label: 'Quiz', route: '/quiz', id: 'quiz' },
+    {
+      icon: 'clipboard-outline' as any,
+      label: 'Assignments',
+      route: '/assignments',
+      id: 'assignments',
+      active: true,
+    },
+  ];
+
+  const renderAssignmentCard = (assignment: Assignment, index: number) => {
+    const isQuiz = assignment.type === 'quiz';
+    const isCompleted = assignment.status === 'completed';
+
+    return (
+      <TouchableOpacity
+        key={`assignment-${index}`}
+        style={styles.assignmentCard}
+        activeOpacity={0.8}
+        onPress={() => handleAssignmentPress(assignment)}
+      >
+        {/* Type Icon */}
+        <View style={[
+          styles.assignmentIcon,
+          { backgroundColor: isQuiz ? Colors.primary + '15' : Colors.warning + '15' }
+        ]}>
+          <Ionicons
+            name={isQuiz ? 'list' : 'document-text'}
+            size={24}
+            color={isQuiz ? Colors.primary : Colors.warning}
+          />
+        </View>
+
+        {/* Content */}
+        <View style={styles.assignmentContent}>
+          <Text style={styles.assignmentTitle} numberOfLines={2}>
+            {assignment.title}
+          </Text>
+          <Text style={styles.assignmentSubject}>{assignment.subject}</Text>
+          <View style={styles.assignmentMeta}>
+            <Text style={styles.assignmentMetaText}>
+              {isQuiz ? `${assignment.questionCount} questions` : assignment.wordLimit}
+            </Text>
+            <Text style={styles.assignmentMetaText}>•</Text>
+            <Text style={styles.assignmentMetaText}>
+              Due {new Date(assignment.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            </Text>
+          </View>
+        </View>
+
+        {/* Status and XP */}
+        <View style={styles.assignmentRight}>
+          {/* Status Badge */}
+          <View style={[
+            styles.statusBadge,
+            { backgroundColor: isCompleted ? Colors.secondary + '15' : Colors.warning + '15' }
+          ]}>
+            <Text style={[
+              styles.statusText,
+              { color: isCompleted ? Colors.secondary : Colors.warning }
+            ]}>
+              {isCompleted ? 'Done' : 'Pending'}
+            </Text>
+          </View>
+
+          {/* XP Reward */}
+          <Text style={styles.xpReward}>+{assignment.xpReward} XP</Text>
+
+          {/* Score if completed */}
+          {isCompleted && 'score' in assignment && (
+            <Text style={styles.scoreText}>{assignment.score}%</Text>
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderTab = (tab: {
+    icon: any;
+    label: string;
+    route: string;
+    id: string;
+    active?: boolean;
+  }) => (
+    <TouchableOpacity
+      key={tab.id}
+      style={[styles.tab, tab.active && styles.tabActive]}
+      onPress={() => handleNavigate(tab.route)}
+      activeOpacity={0.8}
+    >
+      <Ionicons name={tab.icon} size={24} color={tab.active ? Colors.primary : Colors.text.secondary} />
+      <Text style={[styles.tabLabel, tab.active && styles.tabLabelActive]}>{tab.label}</Text>
+    </TouchableOpacity>
+  );
+
+  const filteredAssignments = getFilteredAssignments();
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Gamification Display */}
+        <GamificationDisplay />
+
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.welcomeContainer}>
+            <Text style={styles.welcomeText}>Your Assignments</Text>
+            <Text style={styles.userName}>Keep learning, {userName}!</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.upgradeButton}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={styles.upgradeButtonContent}>
+              <Ionicons name="diamond" size={16} color={Colors.secondary} />
+              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Filter Buttons */}
+        <View style={styles.filterContainer}>
+          {(['all', 'pending', 'completed'] as const).map((filterType) => (
+            <TouchableOpacity
+              key={filterType}
+              style={[
+                styles.filterButton,
+                filter === filterType && styles.filterButtonActive,
+              ]}
+              onPress={() => handleFilterPress(filterType)}
+              activeOpacity={0.8}
+            >
+              <Text style={[
+                styles.filterButtonText,
+                filter === filterType && styles.filterButtonTextActive,
+              ]}>
+                {filterType.charAt(0).toUpperCase() + filterType.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Assignments List */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {filter === 'all' ? 'All Assignments' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Assignments`}
+            {` (${filteredAssignments.length})`}
+          </Text>
+
+          {filteredAssignments.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="clipboard-outline" size={64} color={Colors.text.tertiary} />
+              <Text style={styles.emptyStateText}>No {filter} assignments</Text>
+              <Text style={styles.emptyStateSubtext}>
+                {filter === 'pending' ? 'Great job! You\'re all caught up.' : 'Complete some assignments to see them here.'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.assignmentsList}>
+              {filteredAssignments.map((assignment, index) => renderAssignmentCard(assignment, index))}
+            </View>
+          )}
+        </View>
+
+        {/* Spacer for bottom tabs */}
+        <View style={styles.tabSpacer} />
+      </ScrollView>
+
+      {/* Bottom Tab Navigation */}
+      <View style={[styles.tabBar, { paddingBottom: insets.bottom }]}>
+        <View style={styles.tabContainer}>
+          {tabItems.map(renderTab)}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+  header: {
+    paddingVertical: Spacing.lg,
+    marginBottom: Spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  welcomeContainer: {
+    flex: 1,
+  },
+  welcomeText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+  userName: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.secondary,
+  },
+  upgradeButton: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  filterContainer: {
+    flexDirection: 'row',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.xs,
+    marginBottom: Spacing.xl,
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    borderRadius: BorderRadius.md,
+  },
+  filterButtonActive: {
+    backgroundColor: Colors.primary,
+  },
+  filterButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  section: {
+    marginBottom: Spacing.xl,
+  },
+  sectionTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+  },
+  assignmentsList: {
+    gap: Spacing.md,
+  },
+  assignmentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    ...Shadows.small,
+  },
+  assignmentIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  assignmentContent: {
+    flex: 1,
+  },
+  assignmentTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  assignmentSubject: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginBottom: Spacing.xs,
+  },
+  assignmentMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  assignmentMetaText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.tertiary,
+  },
+  assignmentRight: {
+    alignItems: 'flex-end',
+    gap: Spacing.xs,
+  },
+  statusBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.md,
+  },
+  statusText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  xpReward: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.secondary,
+    fontWeight: '700',
+  },
+  scoreText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 16,
+    color: Colors.primary,
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
+  },
+  emptyStateText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  emptyStateSubtext: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    maxWidth: 250,
+  },
+  tabSpacer: {
+    height: 100,
+  },
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.background.secondary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    shadowColor: 'rgba(0, 0, 0, 0.1)',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  tab: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  tabActive: {},
+  tabLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
+  },
+  tabLabelActive: {
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+});

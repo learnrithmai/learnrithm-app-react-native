@@ -48,8 +48,8 @@ export default function QuizResultsScreen() {
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
 
   // Animation values
-  const percentageAnimation = useRef(new Animated.Value(0)).current;
-  const levelProgressAnimation = useRef(new Animated.Value(0)).current;
+  const percentageAnimation = useRef(new Animated.Value(0));
+  const levelProgressAnimation = useRef(new Animated.Value(0));
 
   useEffect(() => {
     loadResults();
@@ -63,14 +63,14 @@ export default function QuizResultsScreen() {
 
   const animateResults = () => {
     // Animate percentage
-    Animated.timing(percentageAnimation, {
+    Animated.timing(percentageAnimation.current, {
       toValue: 1,
       duration: 1500,
       useNativeDriver: true,
     }).start();
 
     // Animate level progress
-    Animated.timing(levelProgressAnimation, {
+    Animated.timing(levelProgressAnimation.current, {
       toValue: 1,
       duration: 1000,
       useNativeDriver: false,
@@ -120,6 +120,11 @@ export default function QuizResultsScreen() {
     router.push('/quiz');
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   if (!results) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -155,6 +160,16 @@ export default function QuizResultsScreen() {
         >
           <Ionicons name="close" size={24} color={Colors.text.secondary} />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.upgradeButton}
+          onPress={handleUpgradeToPro}
+          activeOpacity={0.9}
+        >
+          <View style={styles.upgradeButtonContent}>
+            <Ionicons name="diamond" size={14} color={Colors.secondary} />
+            <Text style={styles.upgradeButtonText}>Go Pro</Text>
+          </View>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -169,7 +184,7 @@ export default function QuizResultsScreen() {
             <Text style={[
               styles.circularProgressText,
               {
-                color: percentageAnimation.interpolate({
+                color: percentageAnimation.current.interpolate({
                   inputRange: [0, 1],
                   outputRange: [Colors.background.secondary, Colors.primary],
                 }),
@@ -225,7 +240,7 @@ export default function QuizResultsScreen() {
               style={[
                 styles.progressBarFill,
                 {
-                  width: levelProgressAnimation.interpolate({
+                  width: levelProgressAnimation.current.interpolate({
                     inputRange: [0, 1],
                     outputRange: ['0%', `${levelProgress}%`],
                   }),
@@ -353,14 +368,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     padding: Spacing.md,
     backgroundColor: Colors.background.secondary,
     borderBottomWidth: 1,
@@ -373,6 +389,33 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  upgradeButton: {
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   scrollView: {
     flex: 1,
@@ -387,7 +430,11 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     alignItems: 'center',
     marginBottom: Spacing.xl,
-    ...Shadows.large,
+    shadowColor: 'rgba(26, 95, 159, 0.15)',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 8,
   },
   circularProgress: {
     width: 120,
@@ -400,7 +447,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   circularProgressText: {
-    ...Typography.display,
+    fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 36,
     fontWeight: '700',
   },
@@ -408,14 +455,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   performanceMessage: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
   },
   pointsEarned: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
     fontWeight: '700',
     color: Colors.secondary,
   },
@@ -432,18 +479,22 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     alignItems: 'center',
     marginBottom: Spacing.md,
-    ...Shadows.medium,
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   statValue: {
-    ...Typography.display,
+    fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 28,
     color: Colors.text.primary,
     fontWeight: '700',
     marginBottom: Spacing.xs,
   },
   statLabel: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
     color: Colors.text.secondary,
   },
   levelProgressCard: {
@@ -451,7 +502,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
-    ...Shadows.medium,
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   levelInfo: {
     flexDirection: 'row',
@@ -460,14 +515,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   levelText: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
     color: Colors.text.primary,
     fontWeight: '700',
   },
   levelPointsText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
     color: Colors.text.secondary,
   },
   progressBarContainer: {
@@ -498,8 +553,8 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.primary,
   },
   tabText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
     color: Colors.text.secondary,
   },
   tabTextActive: {
@@ -511,7 +566,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
-    ...Shadows.small,
+    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   overviewContent: {
     gap: Spacing.lg,
@@ -527,17 +586,17 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
   },
   sectionTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.subtitle,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 18,
     color: Colors.text.primary,
     fontWeight: '700',
     marginBottom: Spacing.sm,
   },
   sectionText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
     color: Colors.text.primary,
-    lineHeight: Typography.body.fontSize.regular * 1.5,
+    lineHeight: 24,
   },
   reviewContent: {
     gap: Spacing.lg,
@@ -558,8 +617,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   filterButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
     color: Colors.text.primary,
     fontWeight: '600',
   },
@@ -568,8 +627,8 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   reviewPlaceholderText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
     color: Colors.text.tertiary,
     marginTop: Spacing.md,
   },
@@ -594,7 +653,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: Spacing.xs,
-    ...Shadows.medium,
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   actionButtonSecondary: {
     backgroundColor: Colors.primary,
@@ -607,8 +670,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   actionButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
     color: '#FFFFFF',
     fontWeight: '700',
   },

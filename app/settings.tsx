@@ -165,6 +165,11 @@ export default function Settings() {
     );
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   const renderSettingItem = (icon: any, title: string, subtitle: string | undefined, onPress: () => void, destructive: boolean = false) => (
     <TouchableOpacity
       style={[styles.settingItem, destructive && styles.settingItemDestructive]}
@@ -221,6 +226,44 @@ export default function Settings() {
             state.email || 'Not set',
             () => {}
           )}
+        </View>
+
+        {/* Upgrade to Pro Banner */}
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={styles.upgradeBanner}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={styles.upgradeBannerContent}>
+              <View style={styles.upgradeIconContainer}>
+                <Ionicons name="diamond" size={28} color={Colors.secondary} />
+              </View>
+              <View style={styles.upgradeTextContainer}>
+                <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
+                <Text style={styles.upgradeSubtitle}>
+                  Unlock unlimited AI, advanced features, and more!
+                </Text>
+              </View>
+              <View style={styles.upgradeArrow}>
+                <Ionicons name="arrow-forward" size={24} color={Colors.secondary} />
+              </View>
+            </View>
+            <View style={styles.upgradeFeatures}>
+              <View style={styles.upgradeFeature}>
+                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeFeatureText}>Unlimited AI conversations</Text>
+              </View>
+              <View style={styles.upgradeFeature}>
+                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeFeatureText}>Advanced quiz analytics</Text>
+              </View>
+              <View style={styles.upgradeFeature}>
+                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeFeatureText}>Unlimited course creation</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Learning Preferences Section */}
@@ -418,7 +461,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -464,7 +507,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.lg,
@@ -519,5 +562,71 @@ const styles = StyleSheet.create({
 
   tabSpacer: {
     height: 80,
+  },
+
+  upgradeBanner: {
+    backgroundColor: '#FEF3E7',
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#FED7AA',
+  },
+
+  upgradeBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+
+  upgradeIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FED7AA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+
+  upgradeTextContainer: {
+    flex: 1,
+  },
+
+  upgradeTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 18,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+
+  upgradeSubtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    lineHeight: 18,
+  },
+
+  upgradeArrow: {
+    marginLeft: Spacing.sm,
+  },
+
+  upgradeFeatures: {
+    backgroundColor: Colors.background.secondary,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
+  },
+
+  upgradeFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+
+  upgradeFeatureText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+    lineHeight: 16,
   },
 });

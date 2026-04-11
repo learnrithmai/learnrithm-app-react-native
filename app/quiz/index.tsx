@@ -200,6 +200,11 @@ export default function QuizCreation() {
     setSelectedFile(null);
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   const trendingTopics = [
     { topic: 'Algebra', count: '1.2K' },
     { topic: 'World History', count: '980' },
@@ -232,6 +237,16 @@ export default function QuizCreation() {
               activeOpacity={0.6}
             >
               <Ionicons name="close" size={24} color={Colors.text.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={14} color={Colors.secondary} />
+                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+              </View>
             </TouchableOpacity>
           </View>
           <Text style={styles.heroTitle}>Create Your Quiz</Text>
@@ -322,6 +337,27 @@ export default function QuizCreation() {
               <Text style={styles.createButtonText}>Create Quiz</Text>
             </>
           )}
+        </TouchableOpacity>
+
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Group Quiz Card */}
+        <TouchableOpacity
+          style={styles.groupQuizCard}
+          onPress={() => router.push('/quiz/group')}
+          activeOpacity={0.7}
+        >
+          <View style={styles.groupQuizIconContainer}>
+            <Ionicons name="people" size={32} color={Colors.primary} />
+          </View>
+          <View style={styles.groupQuizContent}>
+            <Text style={styles.groupQuizTitle}>Group Quiz</Text>
+            <Text style={styles.groupQuizDescription}>
+              Compete with friends in real-time quizzes
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={20} color={Colors.primary} />
         </TouchableOpacity>
 
         {/* Divider */}
@@ -580,7 +616,8 @@ const styles = StyleSheet.create({
   },
   headerActions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
     marginBottom: Spacing.md,
   },
   headerButton: {
@@ -590,6 +627,33 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  upgradeButton: {
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   heroTitle: {
     fontFamily: 'PlayfairDisplay_700Bold',
@@ -726,6 +790,41 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.ui.divider,
     marginVertical: Spacing.xl,
+  },
+  groupQuizCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    ...Shadows.large,
+    marginBottom: Spacing.xl,
+  },
+  groupQuizIconContainer: {
+    width: 72,
+    height: 72,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.primary + '10',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.lg,
+  },
+  groupQuizContent: {
+    flex: 1,
+  },
+  groupQuizTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 22,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+  groupQuizDescription: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    lineHeight: 20,
   },
   quickOptions: {
     marginBottom: Spacing.xl,

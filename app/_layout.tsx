@@ -44,8 +44,21 @@ export default function RootLayout() {
         <OnboardingProvider>
           <CourseCreationProvider>
             <GamificationProvider>
-              <Stack screenOptions={{ headerShown: false }}>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  presentation: 'card',
+                  animation: 'slide_from_right',
+                  contentStyle: { backgroundColor: '#FFFFFF' },
+                }}
+              >
                 {/* All routes have access to AuthContext, OnboardingContext, CourseCreationContext, and GamificationContext */}
+                <Stack.Screen
+                  name="pricing"
+                  options={{
+                    title: 'Pricing',
+                  }}
+                />
               </Stack>
             </GamificationProvider>
           </CourseCreationProvider>

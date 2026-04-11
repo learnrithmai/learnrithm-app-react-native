@@ -7,6 +7,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { Spacing, Colors } from '@/styles/theme';
@@ -21,13 +22,30 @@ export default function CourseCreateScreen() {
     router.push('/course/create/Step1CourseSubject');
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.container}>
         {/* Title and Subtitle */}
         <View style={styles.header}>
-          <Text style={styles.title}>{courseCopy.createEntry.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.createEntry.subtitle}</Text>
+          <View style={styles.headerContent}>
+            <Text style={styles.title}>{courseCopy.createEntry.title}</Text>
+            <Text style={styles.subtitle}>{courseCopy.createEntry.subtitle}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.upgradeButton}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={styles.upgradeButtonContent}>
+              <Ionicons name="diamond" size={16} color={Colors.secondary} />
+              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Steps Preview */}
@@ -84,6 +102,43 @@ const styles = StyleSheet.create({
   header: {
     marginTop: Spacing.xxl,
     marginBottom: Spacing.xl,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+
+  headerContent: {
+    flex: 1,
+  },
+
+  upgradeButton: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 
   title: {

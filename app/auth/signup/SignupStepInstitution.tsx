@@ -77,11 +77,11 @@ export default function SignupStepInstitution() {
           style={styles.backButton}
           onPress={handleBack}
           activeOpacity={0.6}
-          accessibilityLabel="Go back"
+          accessibilityLabel="Close"
           accessibilityRole="button"
         >
           <Ionicons
-            name="chevron-back"
+            name="close"
             size={24}
             color={Colors.text.primary}
           />

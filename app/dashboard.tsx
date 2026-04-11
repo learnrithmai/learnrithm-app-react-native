@@ -57,6 +57,10 @@ export default function Dashboard() {
     router.push(route as any);
   };
 
+  const handleUpgradeToPro = () => {
+    router.push('/pricing');
+  };
+
   const tabItems = [
     { icon: 'book-outline' as any, label: 'Courses', route: '/courses', id: 'courses' },
     { icon: 'sparkles-outline' as any, label: 'AI Helper', route: '/ai-helper', id: 'ai-helper' },
@@ -167,6 +171,16 @@ export default function Dashboard() {
             >
               <View style={styles.profilePicture}>
                 <Ionicons name="person" size={20} color={Colors.primary} />
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeButtonText}>Go Pro</Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity
@@ -294,11 +308,42 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
 
+  upgradeButton: {
+    width: 'auto',
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
   profilePicture: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.primary + '15',
+    backgroundColor: '#EDF6FC',
     alignItems: 'center',
     justifyContent: 'center',
   },

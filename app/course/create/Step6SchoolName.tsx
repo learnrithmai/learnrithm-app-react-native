@@ -107,7 +107,7 @@ export default function Step6SchoolName() {
         <View style={styles.infoCard}>
           <Ionicons name="information-circle-outline" size={20} color={Colors.text.tertiary} />
           <Text style={styles.infoText}>
-            This is optional. Skip if you don't want to share your school.
+            This is optional. Skip if you don&apos;t want to share your school.
           </Text>
         </View>
       </ScrollView>

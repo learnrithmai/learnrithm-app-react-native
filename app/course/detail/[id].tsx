@@ -74,6 +74,11 @@ export default function CourseDetailScreen() {
     }
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   const renderStars = (rating: number) => {
     const stars = [];
     for (let i = 1; i <= 5; i++) {
@@ -251,9 +256,21 @@ export default function CourseDetailScreen() {
         <View style={styles.titleSection}>
           <View style={styles.titleRow}>
             <Text style={styles.courseTitle}>{course.title}</Text>
-            <TouchableOpacity style={styles.bookmarkButton} activeOpacity={0.7}>
-              <Ionicons name="bookmark-outline" size={24} color={Colors.primary} />
-            </TouchableOpacity>
+            <View style={styles.titleActions}>
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={handleUpgradeToPro}
+                activeOpacity={0.9}
+              >
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={14} color={Colors.secondary} />
+                  <Text style={styles.upgradeButtonText}>Go Pro</Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.bookmarkButton} activeOpacity={0.7}>
+                <Ionicons name="bookmark-outline" size={24} color={Colors.primary} />
+              </TouchableOpacity>
+            </View>
           </View>
 
 
@@ -395,6 +412,38 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     marginRight: Spacing.sm,
     lineHeight: Typography.display.fontSize.hero * 1.1,
+  },
+  titleActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  upgradeButton: {
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 10,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   bookmarkButton: {
     padding: Spacing.xs,

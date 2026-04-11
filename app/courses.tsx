@@ -23,13 +23,30 @@ export default function CoursesScreen() {
     router.push('/course-create');
   };
 
+  const handleUpgradeToPro = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    router.push('/pricing');
+  };
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>{courseCopy.landing.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.landing.subtitle}</Text>
+          <View style={styles.headerContent}>
+            <Text style={styles.title}>{courseCopy.landing.title}</Text>
+            <Text style={styles.subtitle}>{courseCopy.landing.subtitle}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.upgradeButton}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={styles.upgradeButtonContent}>
+              <Ionicons name="diamond" size={16} color={Colors.secondary} />
+              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Hero Section */}
@@ -74,6 +91,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+
+  headerContent: {
+    flex: 1,
+  },
+
+  upgradeButton: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 
   title: {
