@@ -24,6 +24,7 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +34,7 @@ import * as Haptics from 'expo-haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
 import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
+import { quizApi } from '@/lib/api/client';
 
 export default function QuizCreation() {
   const router = useRouter();
@@ -48,6 +50,7 @@ export default function QuizCreation() {
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [showYearSelection, setShowYearSelection] = useState(false);
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerResult | null>(null);
+  const [isUploadingPDF, setIsUploadingPDF] = useState(false);
 
   const handleIncrement = () => {
     const currentCount = parseInt(questionCount) || 10;
@@ -76,14 +79,41 @@ export default function QuizCreation() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
 
-    // Add XP for creating a quiz
-    addXP(50);
+    try {
+      // Call real backend API to create quiz session
+      const response = await quizApi.createSession({
+        title: topic,
+        topic: topic,
+        subtopics: [],
+        difficulty: 'medium',
+        numberOfQuestions: parseInt(questionCount) || 10,
+        questions: [], // Backend will generate questions
+        timeLimit: null,
+        allowMultipleAttempts: false,
+        showAnswersAfter: true
+      });
 
-    // Generate a quiz ID and navigate
-    const quizId = Date.now().toString();
-    setTimeout(() => {
-      router.push(`/quiz/${quizId}?questionCount=${questionCount}`);
-    }, 500);
+      const { sessionCode, sessionId } = response;
+
+      // Add XP for creating a quiz
+      addXP(50);
+
+      // Navigate to real quiz session
+      setTimeout(() => {
+        router.push(`/quiz/${sessionCode}?questionCount=${questionCount}`);
+      }, 500);
+
+    } catch (error) {
+      console.error('Failed to create quiz:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Quiz Creation Failed',
+        'Could not create quiz. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleExamPrep = () => {
@@ -172,18 +202,53 @@ export default function QuizCreation() {
         const topicName = fileName.replace(/\.pdf$/i, '');
         setTopic(topicName);
 
-        Alert.alert(
-          'File Selected',
-          `${fileName} has been selected. Ready to create quiz!`,
-          [
-            {
-              text: 'OK',
-              onPress: () => {
-                setShowPDFUploadSheet(false);
+        // Automatically upload and create quiz
+        setIsUploadingPDF(true);
+        try {
+          // Upload document and extract text
+          const uploadResponse = await quizApi.uploadDocument(file);
+
+          // Create quiz from extracted content
+          const quizResponse = await quizApi.createSession({
+            title: `Quiz from ${fileName}`,
+            topic: topicName,
+            subtopics: [],
+            difficulty: 'medium',
+            numberOfQuestions: parseInt(questionCount) || 10,
+            questions: uploadResponse.questions || [],
+            timeLimit: null,
+            allowMultipleAttempts: false,
+            showAnswersAfter: true
+          });
+
+          // Add XP for creating PDF quiz
+          addXP(75);
+
+          Alert.alert(
+            'Quiz Created Successfully!',
+            `Created quiz with ${quizResponse.sessionCode} from ${fileName}`,
+            [
+              {
+                text: 'Start Quiz',
+                onPress: () => {
+                  router.push(`/quiz/${quizResponse.sessionCode}?questionCount=${questionCount}`);
+                  setShowPDFUploadSheet(false);
+                },
               },
-            },
-          ]
-        );
+            ]
+          );
+
+        } catch (uploadError) {
+          console.error('Failed to process PDF:', uploadError);
+          Alert.alert(
+            'PDF Processing Failed',
+            'Could not extract text from PDF. Please try a different file.',
+            [{ text: 'OK' }]
+          );
+          setSelectedFile(null);
+        } finally {
+          setIsUploadingPDF(false);
+        }
       }
     } catch (error) {
       console.error('Error picking file:', error);
@@ -534,7 +599,15 @@ export default function QuizCreation() {
                 </View>
                 <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
                   <View style={styles.uploadSection}>
-                    {selectedFile ? (
+                    {isUploadingPDF ? (
+                      <View style={styles.uploadArea}>
+                        <ActivityIndicator size="large" color={Colors.primary} />
+                        <Text style={styles.uploadTitle}>Processing PDF...</Text>
+                        <Text style={styles.uploadDescription}>
+                          Extracting text and generating quiz questions
+                        </Text>
+                      </View>
+                    ) : selectedFile ? (
                       <View style={styles.selectedFileArea}>
                         <View style={styles.fileIconContainer}>
                           <Ionicons name="document-text" size={48} color={Colors.primary} />

@@ -9,7 +9,7 @@
  * - View past codes with leaderboards
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -24,6 +24,7 @@ import {
   ActivityIndicator,
   Clipboard,
   Share,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +34,8 @@ import * as Haptics from 'expo-haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
 import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
+import { quizApi } from '@/lib/api/client';
+import type { QuizSession, LeaderboardResponse } from '@/lib/api/client';
 
 const { width: SCREEN_WIDTH } = { width: 393, height: 852 };
 
@@ -56,31 +59,11 @@ export default function GroupQuiz() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const [selectedQuizForLeaderboard, setSelectedQuizForLeaderboard] = useState<any>(null);
+  const [isLoadingSessions, setIsLoadingSessions] = useState(false);
+  const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
 
   // Track created quizzes with their codes and participants
-  const [createdQuizzes, setCreatedQuizzes] = useState([
-    {
-      code: 'ABC123',
-      topic: 'Math Quiz',
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      participants: [
-        { name: 'Alex Johnson', score: 5, total: 5 },
-        { name: 'Sarah Chen', score: 4, total: 5 },
-        { name: 'Mike Williams', score: 3, total: 5 },
-        { name: 'Emily Davis', score: 3, total: 5 },
-        { name: 'James Brown', score: 2, total: 5 },
-      ]
-    },
-    {
-      code: 'DEF456',
-      topic: 'History Review',
-      createdAt: new Date(Date.now() - 172800000).toISOString(),
-      participants: [
-        { name: 'Lisa Garcia', score: 4, total: 5 },
-        { name: 'Tom Wilson', score: 3, total: 5 },
-      ]
-    },
-  ]);
+  const [createdQuizzes, setCreatedQuizzes] = useState<QuizSession[]>([]);
 
   const exams = [
     { id: 'sat', name: 'SAT', description: 'Standardized college admission test' },
@@ -97,6 +80,24 @@ export default function GroupQuiz() {
     value: year.toString(),
     label: year.toString(),
   }));
+
+  // Load created quizzes on mount
+  useEffect(() => {
+    loadCreatedQuizzes();
+  }, []);
+
+  const loadCreatedQuizzes = async () => {
+    setIsLoadingSessions(true);
+    try {
+      const response = await quizApi.getSessions();
+      setCreatedQuizzes(response.sessions);
+    } catch (error) {
+      console.error('Failed to load quizzes:', error);
+      // Keep empty array as fallback
+    } finally {
+      setIsLoadingSessions(false);
+    }
+  };
 
   const generateQuizCode = () => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -121,6 +122,40 @@ export default function GroupQuiz() {
   const handleViewCodes = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowLeaderboard(true);
+    // Load fresh quiz data when opening
+    loadCreatedQuizzes();
+  };
+
+  const handleViewLeaderboard = async (quiz: QuizSession) => {
+    setSelectedQuizForLeaderboard(quiz);
+    setShowLeaderboard(true);
+    setIsLoadingLeaderboard(true);
+
+    try {
+      const response = await quizApi.getLeaderboard(quiz.sessionCode);
+      const { title, isActive, rows } = response;
+
+      // Update selected quiz with real leaderboard data
+      setSelectedQuizForLeaderboard({
+        ...quiz,
+        title: title || quiz.title,
+        isActive,
+        participants: rows.map((row) => ({
+          name: row.name || row.email,
+          score: row.score,
+          total: row.total,
+          accuracy: row.accuracy,
+          timeSpent: row.timeSpent,
+          rank: row.rank
+        }))
+      });
+
+    } catch (error) {
+      console.error('Failed to load leaderboard:', error);
+      // Keep existing participant data as fallback
+    } finally {
+      setIsLoadingLeaderboard(false);
+    }
   };
 
   const handleUpgradeToPro = () => {
@@ -133,7 +168,7 @@ export default function GroupQuiz() {
   };
 
   const handleJoinQuiz = async () => {
-    if (!joinCode.trim() || joinCode.length !== 6) {
+    if (!joinCode.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -141,10 +176,22 @@ export default function GroupQuiz() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsJoining(true);
 
-    setTimeout(() => {
-      router.push(`/quiz/${joinCode}?mode=group&live=true`);
+    try {
+      // Verify session exists and get metadata
+      const response = await quizApi.joinSession(joinCode.trim());
+      const { metadata } = response;
+
+      // Navigate to quiz taking screen
+      addXP(25); // XP for joining quiz
+      router.push(`/quiz/${joinCode.trim()}?questionCount=${metadata.numberOfQuestions}&mode=group&live=true`);
+
+    } catch (error) {
+      console.error('Failed to join quiz:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Join Failed', 'Invalid quiz code or session has expired/expired.');
+    } finally {
       setIsJoining(false);
-    }, 500);
+    }
   };
 
   const handleSelectExam = (examId: string) => {
@@ -172,7 +219,7 @@ export default function GroupQuiz() {
   };
 
   const handleCreateLiveQuiz = async () => {
-    if (!createTopic.trim() && !selectedExam && !selectedFile) {
+    if (!createTopic.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -180,31 +227,48 @@ export default function GroupQuiz() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsCreating(true);
 
-    const code = generateQuizCode();
-    setGeneratedCode(code);
-
-    setCreatedQuizzes(prev => [
-      ...prev,
-      {
-        code,
+    try {
+      // Create real quiz session via API
+      const response = await quizApi.createSession({
+        title: createTopic,
         topic: createTopic,
-        createdAt: new Date().toISOString(),
-        participants: [],
-      },
-    ]);
+        subtopics: [],
+        difficulty: 'medium',
+        numberOfQuestions: parseInt(questionCount) || 10,
+        questions: [], // Backend will generate questions
+        timeLimit: null,
+        allowMultipleAttempts: false,
+        showAnswersAfter: true
+      });
 
-    addXP(100);
+      const { sessionCode, joinLink } = response;
 
-    setTimeout(() => {
+      setGeneratedCode(sessionCode);
+      addXP(100); // XP for creating live quiz
+
+      // Refresh quiz list
+      await loadCreatedQuizzes();
+
+    } catch (error) {
+      console.error('Failed to create live quiz:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Creation Failed', 'Could not create quiz session.');
+    } finally {
       setIsCreating(false);
-    }, 500);
+    }
   };
 
   const handleShareCode = async () => {
+    if (!generatedCode) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const message = `Join my live quiz! Code: ${generatedCode}`;
+      const joinLink = `https://app.learnrithm.com/quiz/join/${generatedCode}`;
+      const message = `Join my live quiz! Code: ${generatedCode}\n${joinLink}`;
       await Share.share({ message });
+
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
     } catch (error) {
       console.error('Error sharing:', error);
     }
@@ -253,7 +317,12 @@ export default function GroupQuiz() {
                 </TouchableOpacity>
               </View>
               <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
-                {createdQuizzes.length === 0 ? (
+                {isLoadingSessions ? (
+                  <View style={styles.loadingState}>
+                    <ActivityIndicator size="large" color={Colors.primary} />
+                    <Text style={styles.loadingText}>Loading your quizzes...</Text>
+                  </View>
+                ) : createdQuizzes.length === 0 ? (
                   <View style={styles.emptyState}>
                     <Ionicons name="document-text" size={48} color={Colors.text.tertiary} />
                     <Text style={styles.emptyText}>No codes created yet</Text>
@@ -263,26 +332,36 @@ export default function GroupQuiz() {
                   <View style={styles.codesList}>
                     {createdQuizzes.map((quiz, index) => (
                       <TouchableOpacity
-                        key={quiz.code}
+                        key={quiz.sessionCode}
                         style={styles.codeCardItem}
-                        onPress={() => {
-                          setSelectedQuizForLeaderboard(quiz);
-                        }}
+                        onPress={() => handleViewLeaderboard(quiz)}
                         activeOpacity={0.7}
                       >
                         <View style={styles.codeItemHeader}>
                           <View style={styles.codeInfo}>
                             <Text style={styles.codeLabel}>Code:</Text>
-                            <Text style={styles.codeValue}>{quiz.code}</Text>
+                            <Text style={styles.codeValue}>{quiz.sessionCode}</Text>
                           </View>
                           <View style={styles.codeMeta}>
-                            <Text style={styles.codeTopic}>{quiz.topic}</Text>
+                            <Text style={styles.codeTopic}>{quiz.title}</Text>
                             <Text style={styles.codeDate}>
                               {new Date(quiz.createdAt).toLocaleDateString('en-US', {
                                 month: 'short',
                                 day: 'numeric',
                                 year: 'numeric'
                               })}
+                            </Text>
+                          </View>
+                          <View style={styles.codeStatus}>
+                            <View style={[
+                              styles.statusIndicator,
+                              { backgroundColor: quiz.isActive ? Colors.secondary : Colors.text.tertiary }
+                            ]} />
+                            <Text style={[
+                              styles.statusText,
+                              { color: quiz.isActive ? Colors.secondary : Colors.text.tertiary }
+                            ]}>
+                              {quiz.isActive ? 'Active' : 'Closed'}
                             </Text>
                           </View>
                         </View>
@@ -1469,6 +1548,32 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
+  },
+  loadingState: {
+    padding: Spacing.xl,
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+  },
+  codeStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.xs,
+    gap: Spacing.xs,
+  },
+  statusIndicator: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    fontWeight: '600',
   },
   codesList: {
     gap: Spacing.sm,

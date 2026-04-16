@@ -29,6 +29,7 @@ import {
   Animated,
   Modal,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,6 +45,8 @@ import {
 } from '@/styles/theme';
 import { mockQuestions, QuizQuestion, calculatePoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
+import { quizApi } from '@/lib/api/client';
+import type { QuizQuestion as ApiQuizQuestion, CompletedQuestion } from '@/lib/api/client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -69,6 +72,8 @@ export default function QuizTakingScreen() {
   const [results, setResults] = useState<any>(null);
   const [showExplanationVideo, setShowExplanationVideo] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [userAnswers, setUserAnswers] = useState<Record<number, number>>({}); // Track all user answers
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Animation values
   const shakeAnimation = useRef(new Animated.Value(0)).current;
@@ -88,10 +93,51 @@ export default function QuizTakingScreen() {
 
   const loadQuestions = async () => {
     setIsLoading(true);
-    // Simulate loading
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setQuestions(mockQuestions);
-    setIsLoading(false);
+    try {
+      // Call backend API to start quiz session and get questions
+      const response = await quizApi.startSession(quizId as string);
+
+      const { questions: apiQuestions, timeLimit, showAnswersAfter, metadata } = response;
+
+      // Transform backend questions to match frontend format
+      const formattedQuestions: QuizQuestion[] = apiQuestions.map((q: ApiQuizQuestion, index: number) => ({
+        id: q.id || `q-${index}`,
+        quizId: quizId as string,
+        type: q.type || 'multiple-choice',
+        question: q.question,
+        options: q.options || [],
+        correctAnswer: typeof q.correctAnswer === 'number'
+          ? q.correctAnswer
+          : q.options.indexOf(q.correctAnswer as string), // Convert string to index
+        explanation: q.explanation || '',
+        explanationVideo: q.explanationVideo,
+        difficulty: q.difficulty || 'medium',
+        topic: q.topic || metadata?.topic,
+        points: q.points || 10
+      }));
+
+      setQuestions(formattedQuestions);
+      setStartTime(Date.now());
+      setQuestionStartTime(Date.now());
+
+    } catch (error) {
+      console.error('Failed to load questions:', error);
+
+      // Fall back to mock data if API fails
+      console.warn('Falling back to mock questions');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      setQuestions(mockQuestions);
+      setStartTime(Date.now());
+      setQuestionStartTime(Date.now());
+
+      Alert.alert(
+        'Using Offline Mode',
+        'Could not connect to quiz server. Using practice questions instead.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Animate progress bar
@@ -201,9 +247,15 @@ export default function QuizTakingScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSelectedAnswer(answerIndex);
 
+    // Store user's answer
+    setUserAnswers(prev => ({
+      ...prev,
+      [currentQuestionIndex]: answerIndex
+    }));
+
     const timeTaken = (Date.now() - questionStartTime) / 1000;
     const correct = answerIndex === currentQuestion.correctAnswer;
-    const basePoints = currentQuestion.points;
+    const basePoints = currentQuestion.points || 10;
     const pointsEarned = calculatePoints(streak, basePoints, timeTaken);
 
     setIsCorrect(correct);
@@ -271,30 +323,97 @@ export default function QuizTakingScreen() {
   };
 
   // Complete quiz and show results
-  const completeQuiz = () => {
-    const totalTime = (Date.now() - startTime) / 1000;
-    const correctCount = score / 10; // Assuming 10 points per correct answer
-    const percentage = Math.round((correctCount / questions.length) * 100);
+  const completeQuiz = async () => {
+    const totalTime = Math.round((Date.now() - startTime) / 1000);
+    setIsSubmitting(true);
 
-    const quizResults = {
-      score,
-      percentage,
-      correctAnswers: correctCount,
-      incorrectAnswers: questions.length - correctCount - skipped.length,
-      skippedAnswers: skipped.length,
-      timeTaken: totalTime,
-      maxStreak,
-      totalPoints: score,
-      completedAt: new Date().toISOString(),
-    };
+    try {
+      // Prepare completed questions for submission
+      const completedQuestions: CompletedQuestion[] = questions.map((q, index) => {
+        const userAnswerIndex = userAnswers[index];
+        const userAnswer = userAnswerIndex !== undefined
+          ? q.options[userAnswerIndex]
+          : null;
 
-    setResults(quizResults);
-    setCompleted(true);
+        return {
+          id: q.id,
+          question: q.question,
+          options: q.options,
+          correctAnswer: q.options[q.correctAnswer],
+          userAnswer: userAnswer,
+          selectedAnswer: userAnswerIndex !== undefined ? userAnswerIndex.toString() : null,
+          explanation: q.explanation,
+        };
+      });
 
-    // Navigate to results screen
-    setTimeout(() => {
-      router.push(`/quiz/${quizId}/results`);
-    }, 500);
+      // Submit to backend API
+      const response = await quizApi.submitSession(quizId as string, {
+        completedQuestions,
+        timeSpent: totalTime
+      });
+
+      const { score: apiScore, total, accuracy, timeSpent } = response.result;
+
+      const quizResults = {
+        score: apiScore,
+        percentage: accuracy,
+        correctAnswers: apiScore,
+        incorrectAnswers: total - apiScore,
+        skippedAnswers: skipped.length,
+        timeTaken: timeSpent || totalTime,
+        maxStreak,
+        totalPoints: apiScore,
+        completedAt: new Date().toISOString(),
+      };
+
+      setResults(quizResults);
+      setCompleted(true);
+
+      // Navigate to results screen
+      setTimeout(() => {
+        router.push(`/quiz/${quizId}/results`);
+      }, 500);
+
+    } catch (error) {
+      console.error('Failed to submit quiz:', error);
+
+      // Calculate local results as fallback
+      const correctCount = Object.values(userAnswers).filter(
+        (answerIndex, index) => answerIndex === questions[index].correctAnswer
+      ).length;
+
+      const localResults = {
+        score: correctCount * 10,
+        percentage: Math.round((correctCount / questions.length) * 100),
+        correctAnswers: correctCount,
+        incorrectAnswers: questions.length - correctCount - skipped.length,
+        skippedAnswers: skipped.length,
+        timeTaken: totalTime,
+        maxStreak,
+        totalPoints: correctCount * 10,
+        completedAt: new Date().toISOString(),
+      };
+
+      setResults(localResults);
+      setCompleted(true);
+
+      Alert.alert(
+        'Submission Failed',
+        'Could not submit results to server. Showing local results instead.',
+        [
+          {
+            text: 'View Results',
+            onPress: () => {
+              setTimeout(() => {
+                router.push(`/quiz/${quizId}/results`);
+              }, 500);
+            },
+          },
+        ]
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Get progress message
@@ -336,6 +455,17 @@ export default function QuizTakingScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>{quizCopy.loading.loadingQuestions}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (isSubmitting) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.loadingText}>Submitting your results...</Text>
         </View>
       </View>
     );

@@ -1,0 +1,337 @@
+/**
+ * API Client for Quiz Integration
+ *
+ * Centralized axios instance with:
+ * - Base URL configuration
+ * - Request/response interceptors
+ * - Error handling
+ * - Quiz-specific API methods
+ */
+
+import axios, { AxiosInstance, AxiosError } from 'axios';
+
+// API Configuration
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
+const API_TIMEOUT = 30000; // 30 seconds
+
+// Types for Quiz API
+export interface QuizSession {
+  id: string;
+  title: string;
+  topic: string;
+  sessionCode: string;
+  isActive: boolean;
+  createdAt: string;
+  expiresAt: string | null;
+  participantCount: number;
+}
+
+export interface QuizQuestion {
+  id: string | number;
+  question: string;
+  options: string[];
+  correctAnswer: string | number;
+  explanation?: string;
+  explanationVideo?: string;
+  difficulty?: string;
+  topic?: string;
+  points?: number;
+  type?: string;
+}
+
+export interface QuizMetadata {
+  title: string;
+  topic: string;
+  subtopics: string[];
+  difficulty: string;
+  numberOfQuestions: number;
+  timeLimit: number | null;
+  allowMultipleAttempts: boolean;
+  showAnswersAfter: boolean;
+  isActive: boolean;
+  creatorEmail: string;
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+export interface CompletedQuestion {
+  id: string | number;
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  userAnswer?: string;
+  selectedAnswer?: string;
+  explanation?: string;
+}
+
+export interface QuizSubmitResult {
+  id: string;
+  score: number;
+  total: number;
+  accuracy: number;
+  timeSpent: number | null;
+}
+
+export interface LeaderboardEntry {
+  name: string | null;
+  email: string;
+  score: number;
+  total: number;
+  accuracy: number;
+  timeSpent: number | null;
+  completedAt: string;
+  rank: number;
+}
+
+export interface LeaderboardResponse {
+  title: string;
+  isActive: boolean;
+  rows: LeaderboardEntry[];
+}
+
+export interface CreateSessionRequest {
+  title: string;
+  topic: string;
+  subtopics?: string[];
+  difficulty: string;
+  numberOfQuestions: number;
+  questions: any[];
+  timeLimit?: number;
+  allowMultipleAttempts?: boolean;
+  showAnswersAfter?: boolean;
+  expiresAt?: string;
+}
+
+export interface SubmitQuizRequest {
+  completedQuestions: CompletedQuestion[];
+  timeSpent?: number;
+}
+
+export interface InviteStudentsRequest {
+  sessionCode: string;
+  emails: string[];
+}
+
+// Create axios instance
+const createApiClient = (): AxiosInstance => {
+  const client = axios.create({
+    baseURL: API_BASE_URL,
+    timeout: API_TIMEOUT,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  // Request interceptor
+  client.interceptors.request.use(
+    (config) => {
+      // You can add auth token here if needed in the future
+      // const token = await getToken();
+      // if (token) {
+      //   config.headers.Authorization = `Bearer ${token}`;
+      // }
+      return config;
+    },
+    (error) => {
+      return Promise.reject(error);
+    }
+  );
+
+  // Response interceptor
+  client.interceptors.response.use(
+    (response) => response,
+    (error: AxiosError) => {
+      if (error.response) {
+        // Server responded with error status
+        const status = error.response.status;
+        const data = error.response.data as any;
+
+        switch (status) {
+          case 401:
+            console.error('Unauthorized:', data?.error || 'Authentication required');
+            break;
+          case 403:
+            console.error('Forbidden:', data?.error || 'Access denied');
+            break;
+          case 404:
+            console.error('Not Found:', data?.error || 'Resource not found');
+            break;
+          case 409:
+            console.error('Conflict:', data?.error || 'Resource conflict');
+            break;
+          case 410:
+            console.error('Gone:', data?.error || 'Resource no longer available');
+            break;
+          default:
+            console.error('API Error:', data?.error || error.message);
+        }
+      } else if (error.request) {
+        // Request made but no response
+        console.error('Network Error:', 'No response from server');
+      } else {
+        // Error in request setup
+        console.error('Request Error:', error.message);
+      }
+
+      return Promise.reject(error);
+    }
+  );
+
+  return client;
+};
+
+// Create API client instance
+const apiClient = createApiClient();
+
+// Quiz API Methods
+export const quizApi = {
+  /**
+   * Get all quiz sessions for the current user
+   */
+  getSessions: async (): Promise<{ success: boolean; sessions: QuizSession[] }> => {
+    const response = await apiClient.get('/quiz/sessions');
+    return response.data;
+  },
+
+  /**
+   * Create a new quiz session
+   */
+  createSession: async (data: CreateSessionRequest): Promise<{
+    success: boolean;
+    sessionCode: string;
+    joinLink: string;
+    sessionId: string;
+  }> => {
+    // Filter out null/undefined values to avoid backend validation errors
+    const cleanData = Object.fromEntries(
+      Object.entries(data).filter(([_, value]) => value !== null && value !== undefined)
+    );
+
+    const response = await apiClient.post('/quiz/sessions', cleanData);
+    return response.data;
+  },
+
+  /**
+   * Get session metadata for joining (public endpoint)
+   */
+  joinSession: async (sessionCode: string): Promise<{
+    success: boolean;
+    metadata: QuizMetadata;
+  }> => {
+    const response = await apiClient.get(`/quiz/join/${sessionCode}`);
+    return response.data;
+  },
+
+  /**
+   * Start a quiz session and get questions
+   */
+  startSession: async (sessionCode: string): Promise<{
+    success: boolean;
+    questions: QuizQuestion[];
+    timeLimit: number | null;
+    showAnswersAfter: boolean;
+    metadata: {
+      title: string;
+      topic: string;
+      difficulty: string;
+      numberOfQuestions: number;
+    };
+  }> => {
+    const response = await apiClient.post(`/quiz/session/${sessionCode}/start`);
+    return response.data;
+  },
+
+  /**
+   * Submit quiz answers
+   */
+  submitSession: async (sessionCode: string, data: SubmitQuizRequest): Promise<{
+    success: boolean;
+    result: QuizSubmitResult;
+  }> => {
+    const response = await apiClient.post(`/quiz/session/${sessionCode}/submit`, data);
+    return response.data;
+  },
+
+  /**
+   * Get leaderboard for a session (creator only)
+   */
+  getLeaderboard: async (sessionCode: string): Promise<LeaderboardResponse> => {
+    const response = await apiClient.get(`/quiz/session/${sessionCode}/leaderboard`);
+    return response.data;
+  },
+
+  /**
+   * Close a quiz session (creator only)
+   */
+  closeSession: async (sessionCode: string): Promise<{ success: boolean; message?: string }> => {
+    const response = await apiClient.post(`/quiz/session/${sessionCode}/close`);
+    return response.data;
+  },
+
+  /**
+   * Invite students to a quiz session via email
+   */
+  inviteStudents: async (data: InviteStudentsRequest): Promise<{
+    success: boolean;
+    sent: number;
+    failed: string[];
+  }> => {
+    const response = await apiClient.post('/quiz/invite-students', data);
+    return response.data;
+  },
+
+  /**
+   * Upload document and extract text for quiz generation
+   */
+  uploadDocument: async (file: any): Promise<any> => {
+    const formData = new FormData();
+    formData.append('document', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || 'application/pdf',
+    } as any);
+
+    const response = await apiClient.post('/quiz/upload-document', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  /**
+   * Get quiz results for current user
+   */
+  getResults: async (): Promise<any> => {
+    const response = await apiClient.get('/quiz/results');
+    return response.data;
+  },
+
+  /**
+   * Generate personalized course from quiz results
+   */
+  generatePersonalizedCourse: async (data: {
+    quizResultId?: string;
+    topic: string;
+    failedQuestions: any[];
+    educationLevel?: string;
+  }): Promise<any> => {
+    const response = await apiClient.post('/quiz/generate-personalized-course', data);
+    return response.data;
+  },
+
+  /**
+   * Generate progressive course mid-quiz
+   */
+  generateProgressiveCourse: async (data: {
+    topic: string;
+    failedQuestions: any[];
+    educationLevel?: string;
+  }): Promise<any> => {
+    const response = await apiClient.post('/quiz/generate-progressive-course', data);
+    return response.data;
+  },
+};
+
+// Export default client for direct usage if needed
+export default apiClient;
