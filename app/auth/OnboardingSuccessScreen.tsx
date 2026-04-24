@@ -10,13 +10,14 @@
  * - Warm, welcoming atmosphere
  */
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   View,
   Text,
   Animated,
   TouchableOpacity,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +26,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
+import { Alert } from 'react-native';
 
 interface Particle {
   x: number;
@@ -39,7 +41,8 @@ export default function OnboardingSuccessScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
-  const { login } = useAuth();
+  const { register } = useAuth();
+  const [isRegistering, setIsRegistering] = useState(false);
 
   const particlesRef = useRef<Particle[]>([]);
   const contentOpacity = useRef(new Animated.Value(0)).current;
@@ -105,11 +108,43 @@ export default function OnboardingSuccessScreen() {
     Animated.parallel([...animations, contentAnimation]).start();
   }, []);
 
-  const handleStartLearning = () => {
+  const handleStartLearning = async () => {
+    if (isRegistering) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    // Log user in and navigate to dashboard
-    login();
-    router.replace('/dashboard');
+
+    try {
+      setIsRegistering(true);
+
+      // Call the real registration API
+      await register({
+        name: state.name,
+        email: state.email,
+        password: state.password,
+        country: state.country?.code || undefined,
+        method: state.authMethod === 'email' ? 'normal' : (state.authMethod || 'normal'),
+        howDidYouFindUs: state.howDidYouHear || undefined,
+        whoAreYou: state.whoAreYou || undefined,
+        age: state.age ? parseInt(state.age) : undefined,
+        privacyPolicy: true, // Assuming this was agreed to during signup
+        referralCode: state.referralCode || undefined,
+      });
+
+      // Registration and navigation are handled by the auth context
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      setIsRegistering(false);
+
+      // Show error and allow retry
+      Alert.alert(
+        'Registration Failed',
+        error.message || 'An error occurred during registration. Please try again.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Retry', onPress: () => handleStartLearning() }
+        ]
+      );
+    }
   };
 
   return (
@@ -200,12 +235,17 @@ export default function OnboardingSuccessScreen() {
         ]}
       >
         <TouchableOpacity
-          style={styles.buttonPrimary}
+          style={[styles.buttonPrimary, isRegistering && styles.buttonDisabled]}
           onPress={handleStartLearning}
           activeOpacity={0.8}
+          disabled={isRegistering}
           accessibilityLabel={copy.success.startLearning}
         >
-          <Text style={styles.buttonPrimaryText}>{copy.success.startLearning}</Text>
+          {isRegistering ? (
+            <ActivityIndicator color={Colors.background.secondary} />
+          ) : (
+            <Text style={styles.buttonPrimaryText}>{copy.success.startLearning}</Text>
+          )}
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -349,5 +389,9 @@ const styles = StyleSheet.create({
     color: Colors.background.secondary,
     fontWeight: '700',
     letterSpacing: 0.5,
+  },
+
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });

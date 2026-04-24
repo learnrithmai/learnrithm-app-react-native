@@ -25,6 +25,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
+import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 
 // Mock data for demonstration
 const mockStats = {
@@ -48,6 +49,9 @@ const mockRecentQuizzes = [
 const screenWidth = Dimensions.get('window').width;
 
 export default function Dashboard() {
+  // Protect this route - will redirect to login if not authenticated
+  useProtectedRoute();
+
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
