@@ -18,6 +18,7 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,17 +26,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
-import { mockAuth } from '@/services/mockAuth';
+import { useAuth } from '@/context/AuthContext';
 
 export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const { login, isLoading, authError, clearError } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -67,21 +69,23 @@ export default function SignInScreen() {
 
     if (!validate()) return;
 
-    setIsLoading(true);
     try {
-      await mockAuth.signIn(email, password);
-      // Navigate to dashboard
-      router.replace('/dashboard');
-    } catch (error) {
+      clearError(); // Clear any previous auth errors
+      await login({
+        email,
+        password,
+        method: 'normal',
+      });
+      // Navigation is handled by the auth context on successful login
+    } catch (error: any) {
+      // Error is handled by auth context, but we can show additional feedback if needed
       console.error('Sign in error:', error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const handleForgotPassword = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    console.log('Forgot password');
+    router.push('/auth/ForgotPasswordScreen');
   };
 
   const handleCreateAccount = () => {
@@ -159,17 +163,17 @@ export default function SignInScreen() {
                 placeholder="Enter your password"
                 placeholderTextColor={Colors.text.tertiary}
                 selectionColor={Colors.primary}
-                secureTextEntry={true}
+                secureTextEntry={!showPassword}
                 returnKeyType="done"
                 onSubmitEditing={handleSignIn}
               />
               <TouchableOpacity
                 style={styles.passwordToggle}
-                onPress={() => {}}
+                onPress={() => setShowPassword(!showPassword)}
                 activeOpacity={0.6}
               >
                 <Ionicons
-                  name="eye"
+                  name={showPassword ? "eye-off" : "eye"}
                   size={20}
                   color={Colors.text.tertiary}
                 />
@@ -188,6 +192,20 @@ export default function SignInScreen() {
           >
             <Text style={styles.forgotPasswordText}>{copy.signIn.forgotPassword}</Text>
           </TouchableOpacity>
+
+          {/* Auth Error Display */}
+          {authError && (
+            <View style={styles.authErrorContainer}>
+              <Ionicons name="alert-circle" size={20} color={Colors.warning} />
+              <Text style={styles.authErrorText}>{authError}</Text>
+              <TouchableOpacity
+                onPress={clearError}
+                style={styles.authErrorClose}
+              >
+                <Ionicons name="close" size={20} color={Colors.warning} />
+              </TouchableOpacity>
+            </View>
+          )}
         </Animated.View>
 
         {/* Divider */}
@@ -380,6 +398,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.primary,
     fontWeight: '600',
+  },
+
+  authErrorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: `${Colors.warning}15`,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+    borderRadius: 8,
+    padding: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+
+  authErrorText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.warning,
+    marginLeft: Spacing.xs,
+  },
+
+  authErrorClose: {
+    marginLeft: Spacing.xs,
   },
 
   divider: {

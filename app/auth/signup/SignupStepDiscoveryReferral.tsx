@@ -26,29 +26,59 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { discoveryOptions } from '@/constants/onboardingOptions';
+import { useAuth } from '@/context/AuthContext';
 
 export default function SignupStepDiscoveryReferral() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
+  const { register } = useAuth();
   const { currentStep, totalSteps } = state;
 
   const [discovery, setDiscovery] = useState(state.howDidYouHear || '');
   const [referralCode, setReferralCode] = useState(state.referralCode || '');
   const [errors, setErrors] = useState<{ discovery?: string }>({});
+  const [isLoading, setIsLoading] = useState(false);
 
   const isValid = discovery.length > 0;
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!isValid) return;
 
     update('howDidYouHear', discovery);
     update('referralCode', referralCode);
 
-    // Complete signup - mock successful signup
-    console.log('Signup completed');
-    router.push('/auth/OnboardingSuccessScreen');
+    // Complete signup - call backend API
+    try {
+      setIsLoading(true);
+
+      // Collect all user data from onboarding state
+      const registerData = {
+        name: state.name,
+        email: state.email,
+        password: state.password,
+        country: state.country,
+        referralCode: referralCode || undefined,
+        method: state.authMethod,
+        howDidYouFindUs: discovery,
+        whoAreYou: state.whoAreYou,
+        age: state.age,
+        privacyPolicy: true,
+      };
+
+      await register(registerData);
+
+      // Navigation will be handled by AuthContext on successful registration
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      setErrors({
+        discovery: error.message || 'Registration failed. Please try again.',
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleBack = () => {
@@ -154,22 +184,29 @@ export default function SignupStepDiscoveryReferral() {
               selectionColor={Colors.primary}
             />
           </View>
-          {errors.discovery && (
-            <Text style={styles.inputErrorText}>{errors.discovery}</Text>
-          )}
         </View>
+
+        {/* Error Display */}
+        {errors.discovery && (
+          <View style={styles.errorContainer}>
+            <Ionicons name="alert-circle" size={20} color={Colors.warning} />
+            <Text style={styles.errorText}>{errors.discovery}</Text>
+          </View>
+        )}
       </ScrollView>
 
       {/* Continue Button - Fixed at bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         <TouchableOpacity
-          style={[styles.buttonPrimary, !isValid && styles.buttonDisabled]}
+          style={[styles.buttonPrimary, (!isValid || isLoading) && styles.buttonDisabled]}
           onPress={handleContinue}
           activeOpacity={0.8}
-          disabled={!isValid}
+          disabled={!isValid || isLoading}
           accessibilityLabel={copy.signup.step7.complete}
         >
-          <Text style={styles.buttonPrimaryText}>{copy.signup.step7.complete}</Text>
+          <Text style={styles.buttonPrimaryText}>
+            {isLoading ? 'Creating Account...' : copy.signup.step7.complete}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -354,6 +391,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.warning,
     marginTop: Spacing.xs,
+    marginLeft: Spacing.xs,
+  },
+
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: `${Colors.warning}15`,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+    borderRadius: 8,
+    padding: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+
+  errorText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.warning,
     marginLeft: Spacing.xs,
   },
 

@@ -5,14 +5,19 @@
  * - Base URL configuration
  * - Request/response interceptors
  * - Error handling
+ * - Automatic authentication token management
  * - Quiz-specific API methods
  */
 
-import axios, { AxiosInstance, AxiosError } from 'axios';
+import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // API Configuration
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
 const API_TIMEOUT = 30000; // 30 seconds
+
+// Storage key for access token
+const ACCESS_TOKEN_KEY = 'auth_access_token';
 
 // Types for Quiz API
 export interface QuizSession {
@@ -122,14 +127,25 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // Request interceptor
+  // Request interceptor - add auth token
   client.interceptors.request.use(
-    (config) => {
-      // You can add auth token here if needed in the future
-      // const token = await getToken();
-      // if (token) {
-      //   config.headers.Authorization = `Bearer ${token}`;
-      // }
+    async (config: InternalAxiosRequestConfig) => {
+      try {
+        // Skip token for auth endpoints
+        if (config.url?.includes('/auth/')) {
+          return config;
+        }
+
+        // Get stored access token
+        const token = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+      } catch (error) {
+        console.error('Error adding auth token to request:', error);
+      }
+
       return config;
     },
     (error) => {
@@ -137,10 +153,10 @@ const createApiClient = (): AxiosInstance => {
     }
   );
 
-  // Response interceptor
+  // Response interceptor - handle auth errors
   client.interceptors.response.use(
     (response) => response,
-    (error: AxiosError) => {
+    async (error: AxiosError) => {
       if (error.response) {
         // Server responded with error status
         const status = error.response.status;
@@ -149,6 +165,21 @@ const createApiClient = (): AxiosInstance => {
         switch (status) {
           case 401:
             console.error('Unauthorized:', data?.error || 'Authentication required');
+            // Clear auth data and force logout
+            try {
+              await AsyncStorage.multiRemove([
+                'auth_access_token',
+                'auth_refresh_token',
+                'auth_user_data',
+                'auth_token_expires',
+              ]);
+              // Call global auth error handler if available
+              if (typeof global !== 'undefined' && (global as any).handleAuthError) {
+                (global as any).handleAuthError();
+              }
+            } catch (clearError) {
+              console.error('Error clearing auth data on 401:', clearError);
+            }
             break;
           case 403:
             console.error('Forbidden:', data?.error || 'Access denied');
