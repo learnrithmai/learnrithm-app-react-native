@@ -1,0 +1,99 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  DMSans_400Regular,
+} from '@expo-google-fonts/dm-sans';
+import {
+  PlayfairDisplay_700Bold,
+} from '@expo-google-fonts/playfair-display';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+import { OnboardingProvider } from '@/context/OnboardingContext';
+import { AuthProvider } from '@/context/AuthContext';
+import { CourseCreationProvider } from '@/context/CourseCreationContext';
+import { GamificationProvider } from '@/context/GamificationContext';
+
+// Prevent the splash screen from auto-hiding before asset loading is complete
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    DMSans_400Regular,
+    PlayfairDisplay_700Bold,
+  });
+
+  const [isReady, setIsReady] = useState(false);
+
+  // Configure Google Sign-In at app startup (only in development builds)
+  useEffect(() => {
+    if (Constants.appOwnership !== 'expo') {
+      // Dynamic import to avoid errors in Expo Go
+      import('@react-native-google-signin/google-signin').then(({ GoogleSignin }) => {
+        const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com';
+        const googleIOSClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || googleWebClientId;
+
+        GoogleSignin.configure({
+          webClientId: googleWebClientId,
+          iosClientId: googleIOSClientId,
+          offlineAccess: true,
+        });
+      }).catch(err => {
+        console.error('Failed to configure Google Sign-In:', err);
+      });
+
+      // Configure Apple Sign-In
+      import('@invertase/react-native-apple-authentication').then(({ appleAuth }) => {
+        if (appleAuth.isSupported) {
+          console.log('Apple Sign-In is supported');
+        }
+      }).catch(err => {
+        console.error('Failed to check Apple Sign-In support:', err);
+      });
+    }
+  }, []);
+
+  // Hide the splash screen once fonts are loaded
+  useEffect(() => {
+    if (fontsLoaded) {
+      SplashScreen.hideAsync();
+      setIsReady(true);
+    }
+  }, [fontsLoaded]);
+
+  if (!isReady) {
+    return null;
+  }
+
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <OnboardingProvider>
+          <CourseCreationProvider>
+            <GamificationProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  presentation: 'card',
+                  animation: 'slide_from_right',
+                  contentStyle: { backgroundColor: '#FFFFFF' },
+                }}
+              >
+                {/* All routes have access to AuthContext, OnboardingContext, CourseCreationContext, and GamificationContext */}
+                <Stack.Screen
+                  name="pricing"
+                  options={{
+                    title: 'Pricing',
+                  }}
+                />
+              </Stack>
+            </GamificationProvider>
+          </CourseCreationProvider>
+        </OnboardingProvider>
+      </AuthProvider>
+      <StatusBar style="auto" />
+    </SafeAreaProvider>
+  );
+}
