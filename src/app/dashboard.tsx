@@ -1,0 +1,508 @@
+/**
+ * Dashboard Screen
+ *
+ * Main hub for user to access all features and view their progress.
+ *
+ * Editorial Learning Aesthetic:
+ * - Warm, personalized welcome
+ * - Bottom tab navigation for easy access
+ * - Elegant stats presentation
+ * - Horizontal scrolling for recent activity
+ */
+
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  FlatList,
+  Dimensions,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import Logo from '@/components/Logo';
+import { Spacing, Colors } from '@/styles/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOnboarding } from '@/context/OnboardingContext';
+import { useProtectedRoute } from '@/hooks/useProtectedRoute';
+
+// Mock data for demonstration
+const mockStats = {
+  coursesGenerated: 12,
+  quizzesGenerated: 24,
+  averageScore: 85,
+};
+
+const mockRecentCourses = [
+  { id: 1, title: 'Algebra Fundamentals', lessons: 8, createdAt: '2 days ago' },
+  { id: 2, title: 'World History 101', lessons: 12, createdAt: '5 days ago' },
+  { id: 3, title: 'Introduction to Physics', lessons: 6, createdAt: '1 week ago' },
+];
+
+const mockRecentQuizzes = [
+  { id: 1, title: 'Math Quiz - Chapter 1', score: 92, questions: 20, createdAt: '1 day ago' },
+  { id: 2, title: 'History Test', score: 78, questions: 15, createdAt: '3 days ago' },
+  { id: 3, title: 'Physics Review', score: 88, questions: 10, createdAt: '1 week ago' },
+];
+
+const screenWidth = Dimensions.get('window').width;
+
+export default function Dashboard() {
+  // Protect this route - will redirect to login if not authenticated
+  useProtectedRoute();
+
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { state } = useOnboarding();
+  const userName = state.name || 'there';
+
+  const handleNavigate = (route: string) => {
+    router.push(route as any);
+  };
+
+  const handleUpgradeToPro = () => {
+    router.push('/pricing');
+  };
+
+  const tabItems = [
+    { icon: 'book-outline' as any, label: 'Courses', route: '/courses', id: 'courses' },
+    { icon: 'sparkles-outline' as any, label: 'AI Helper', route: '/ai-helper', id: 'ai-helper' },
+    { icon: 'home-outline' as any, label: 'Dashboard', route: '/dashboard', id: 'dashboard', active: true },
+    { icon: 'people-outline' as any, label: 'Quiz', route: '/quiz', id: 'quiz' },
+    { icon: 'clipboard-outline' as any, label: 'Assignments', route: '/assignments', id: 'assignments' },
+  ];
+
+  const statItems = [
+    { label: 'Courses', value: mockStats.coursesGenerated, icon: 'book' as any, color: Colors.primary },
+    { label: 'Quizzes', value: mockStats.quizzesGenerated, icon: 'create' as any, color: '#10B981' },
+    { label: 'Avg Score', value: mockStats.averageScore + '%', icon: 'trending-up' as any, color: '#F59E0B' },
+  ];
+
+  const renderStatCard = (item: {
+    label: string;
+    value: string | number;
+    icon: any;
+    color: string;
+  }, index: number) => (
+    <View key={`stat-${index}`} style={[styles.statCard, { backgroundColor: item.color + '15' }]}>
+      <View style={[styles.statIcon, { backgroundColor: item.color }]}>
+        <Ionicons name={item.icon} size={20} color={Colors.background.secondary} />
+      </View>
+      <Text style={styles.statValue}>{item.value}</Text>
+      <Text style={styles.statLabel}>{item.label}</Text>
+    </View>
+  );
+
+  const renderRecentCourse = ({ item, index }: { item: typeof mockRecentCourses[0]; index: number }) => (
+    <TouchableOpacity
+      key={`course-${index}`}
+      style={styles.recentCard}
+      activeOpacity={0.8}
+      onPress={() => {}}
+    >
+      <View style={styles.recentIcon}>
+        <Ionicons name="book" size={24} color={Colors.primary} />
+      </View>
+      <View style={styles.recentContent}>
+        <Text style={styles.recentTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={styles.recentSubtitle}>{item.lessons} lessons</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+    </TouchableOpacity>
+  );
+
+  const renderRecentQuiz = ({ item, index }: { item: typeof mockRecentQuizzes[0]; index: number }) => (
+    <TouchableOpacity
+      key={`quiz-${index}`}
+      style={styles.recentCard}
+      activeOpacity={0.8}
+      onPress={() => {}}
+    >
+      <View style={styles.recentIcon}>
+        <Ionicons name="create" size={24} color="#10B981" />
+      </View>
+      <View style={styles.recentContent}>
+        <Text style={styles.recentTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={styles.recentSubtitle}>{item.questions} questions · {item.score}%</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+    </TouchableOpacity>
+  );
+
+  const renderTab = (tab: {
+    icon: any;
+    label: string;
+    route: string;
+    id: string;
+    active?: boolean;
+  }) => (
+    <TouchableOpacity
+      key={tab.id}
+      style={[styles.tab, tab.active && styles.tabActive]}
+      onPress={() => handleNavigate(tab.route)}
+      activeOpacity={0.8}
+    >
+      <Ionicons name={tab.icon} size={24} color={tab.active ? Colors.primary : Colors.text.secondary} />
+      <Text style={[styles.tabLabel, tab.active && styles.tabLabelActive]}>{tab.label}</Text>
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Welcome Header with Profile and Settings */}
+        <View style={styles.header}>
+          <View style={styles.welcomeContainer}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xs }}>
+              <Logo size={24} showWordmark={false} />
+              <Text style={[styles.welcomeText, { marginLeft: 8, marginBottom: 0 }]}>Welcome back,</Text>
+            </View>
+            <Text style={styles.userName}>{userName}!</Text>
+          </View>
+
+          {/* Profile and Settings */}
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerActionButton}
+              onPress={() => handleNavigate('/profile')}
+              activeOpacity={0.6}
+            >
+              <View style={styles.profilePicture}>
+                <Ionicons name="person" size={20} color={Colors.primary} />
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerActionButton}
+              onPress={() => handleNavigate('/settings')}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="settings-outline" size={22} color={Colors.text.secondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Stats Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Your Progress</Text>
+          <View style={styles.statsGrid}>
+            {statItems.map((item, index) => renderStatCard(item, index))}
+          </View>
+        </View>
+
+        {/* Recent Courses */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Courses</Text>
+          </View>
+          <FlatList
+            data={mockRecentCourses}
+            renderItem={renderRecentCourse}
+            keyExtractor={(item) => item.id.toString()}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.recentList}
+            ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+          />
+        </View>
+
+        {/* Recent Quizzes */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Quizzes</Text>
+          </View>
+          <FlatList
+            data={mockRecentQuizzes}
+            renderItem={renderRecentQuiz}
+            keyExtractor={(item) => item.id.toString()}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.recentList}
+            ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+          />
+        </View>
+
+        {/* Spacer for bottom tabs */}
+        <View style={styles.tabSpacer} />
+      </ScrollView>
+
+      {/* Bottom Tab Navigation */}
+      <View style={[styles.tabBar, { paddingBottom: insets.bottom }]}>
+        <View style={styles.tabContainer}>
+          {tabItems.map(renderTab)}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.xl,
+    marginBottom: Spacing.md,
+  },
+
+  welcomeContainer: {
+    flex: 1,
+  },
+
+  welcomeText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
+    color: Colors.text.secondary,
+    marginBottom: Spacing.xs,
+  },
+
+  userName: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    color: Colors.text.primary,
+    lineHeight: 40,
+  },
+
+  headerActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
+
+  headerActionButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.background.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+
+  upgradeButton: {
+    width: 'auto',
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3E7',
+    borderColor: '#FED7AA',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(245, 158, 11, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+  upgradeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  upgradeButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
+  profilePicture: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EDF6FC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  section: {
+    marginBottom: Spacing.xl,
+  },
+
+  sectionHeader: {
+    marginBottom: Spacing.md,
+  },
+
+  sectionTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+
+  statsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+
+  statCard: {
+    flex: 1,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 16,
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+
+  statIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+
+  statValue: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+
+  statLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+  },
+
+  recentList: {
+    paddingRight: Spacing.md,
+  },
+
+  recentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    width: screenWidth - Spacing.xl * 2 - Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  recentIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.background.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+
+  recentContent: {
+    flex: 1,
+  },
+
+  recentTitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+
+  recentSubtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.secondary,
+  },
+
+  tabSpacer: {
+    height: 100,
+  },
+
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.background.secondary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    shadowColor: 'rgba(0, 0, 0, 0.1)',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+
+  tabContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+
+  tab: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+
+  tabActive: {
+    // Add active state styling if needed
+  },
+
+  tabLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
+  },
+
+  tabLabelActive: {
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+});

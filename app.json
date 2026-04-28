@@ -2,18 +2,34 @@
   "plugins": [
     "expo-router",
     "expo-image-picker",
-    [
-      "expo-splash-screen",
-      {
-        "image": "./assets/images/splash-icon.png",
-        "imageWidth": 200,
-        "resizeMode": "contain",
-        "backgroundColor": "#ffffff",
-        "dark": {
-          "backgroundColor": "#000000"
-        }
-      }
-    ],
     "expo-video"
-  ]
+  ],
+  "scheme": "learnrithm",
+  "ios": {
+    "bundleIdentifier": "com.learnrithm.learnrithmai",
+    "config": {
+      "usesNonExemptEncryption": false
+    },
+    "infoPlist": {
+      "CFBundleURLTypes": [
+        {
+          "CFBundleURLSchemes": [
+            "learnrithm",
+            "com.googleusercontent.apps.290479659526-rf98v7p2fj24bglvso6br340gbvi7her"
+          ]
+        }
+      ]
+    },
+    "entitlements": {
+      "com.apple.developer.applesignin": [
+        "Default"
+      ]
+    }
+  },
+  "android": {
+    "permissions": [
+      "android.permission.RECORD_AUDIO"
+    ],
+    "package": "com.learnrithm.learnrithmai"
+  }
 }
