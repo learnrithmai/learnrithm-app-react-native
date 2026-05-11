@@ -27,6 +27,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
+import { useAuth } from '@/context/AuthContext';
 
 // Mock data for demonstration
 const mockStats = {
@@ -56,7 +57,8 @@ export default function Dashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
-  const userName = state.name || 'there';
+  const { isPro, user } = useAuth();
+  const userName = user?.name || state.name || 'there';
 
   const handleNavigate = (route: string) => {
     router.push(route as any);
@@ -163,11 +165,13 @@ export default function Dashboard() {
         {/* Welcome Header with Profile and Settings */}
         <View style={styles.header}>
           <View style={styles.welcomeContainer}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Logo size={24} showWordmark={false} />
-              <Text style={[styles.welcomeText, { marginLeft: 8, marginBottom: 0 }]}>Welcome back,</Text>
+              <Text style={[styles.welcomeText, { marginLeft: 8 }]}>Welcome back,</Text>
             </View>
-            <Text style={styles.userName}>{userName}!</Text>
+            <View style={styles.userNameContainer}>
+              <Text style={styles.userName}>{userName}</Text>
+            </View>
           </View>
 
           {/* Profile and Settings */}
@@ -181,16 +185,21 @@ export default function Dashboard() {
                 <Ionicons name="person" size={20} color={Colors.primary} />
               </View>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.upgradeButton}
-              onPress={handleUpgradeToPro}
-              activeOpacity={0.9}
-            >
-              <View style={styles.upgradeButtonContent}>
-                <Ionicons name="diamond" size={16} color={Colors.secondary} />
-                <Text style={styles.upgradeButtonText}>Go Pro</Text>
-              </View>
-            </TouchableOpacity>
+
+            {/* Upgrade Button */}
+            {!isPro && (
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={handleUpgradeToPro}
+                activeOpacity={0.9}
+              >
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={16} color={Colors.secondary} />
+                  <Text style={styles.upgradeButtonText}>Go Pro</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
               style={styles.headerActionButton}
               onPress={() => handleNavigate('/settings')}
@@ -200,6 +209,7 @@ export default function Dashboard() {
             </TouchableOpacity>
           </View>
         </View>
+
 
         {/* Stats Section */}
         <View style={styles.section}>
@@ -294,6 +304,16 @@ const styles = StyleSheet.create({
     fontSize: 32,
     color: Colors.text.primary,
     lineHeight: 40,
+  },
+
+  userNameContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+
+  userNameBadge: {
+    marginTop: 4,
   },
 
   headerActions: {

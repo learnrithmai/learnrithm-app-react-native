@@ -15,6 +15,7 @@ import { OnboardingProvider } from '@/context/OnboardingContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
+import { initializeRevenueCat } from '@/services/revenuecat';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -52,6 +53,9 @@ export default function RootLayout() {
       }).catch(err => {
         console.error('Failed to check Apple Sign-In support:', err);
       });
+
+      // Initialize RevenueCat for subscription management
+      initializeRevenueCat();
     }
   }, []);
 

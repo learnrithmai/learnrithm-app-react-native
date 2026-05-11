@@ -12,6 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
+import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
 
 interface AuthContextType {
   // State
@@ -19,6 +20,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   authError: string | null;
+  isPro: boolean;
 
   // Actions
   login: (credentials: LoginRequest) => Promise<void>;
@@ -26,6 +28,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   clearError: () => void;
   refreshUser: () => Promise<void>;
+  refreshSubscriptionStatus: () => Promise<void>;
+  fetchUserFromBackend: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -47,6 +51,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isPro, setIsPro] = useState(false);
 
   // Initialize auth state on app start
   useEffect(() => {
@@ -61,6 +66,22 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       if (userData && !needsReauth) {
         setUser(userData);
         setIsAuthenticated(true);
+
+        // Identify to RevenueCat using your DB user ID and user details
+        try {
+          await identifyRevenueCatUser(userData.id, {
+            email: userData.email,
+            name: userData.name,
+          });
+        } catch (err) {
+          // Non-fatal — don't block auto-login if RevenueCat identification fails
+          console.warn('[Auth] RevenueCat identification failed during auto-login:', err);
+        }
+
+        // Refresh subscription status after successful auto-login
+        console.log('[Auth] 🔄 Refreshing subscription status on app startup...');
+        await refreshSubscriptionStatus();
+        console.log('[Auth] ✅ Subscription status refreshed. Final Pro status:', isPro);
       } else if (needsReauth) {
         // User needs to re-authenticate
         setUser(null);
@@ -115,6 +136,20 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setUser(response.user);
       setIsAuthenticated(true);
 
+      // Identify to RevenueCat using your DB user ID and user details
+      try {
+        await identifyRevenueCatUser(response.user.id, {
+          email: response.user.email,
+          name: response.user.name,
+        });
+      } catch (err) {
+        // Non-fatal — don't block login if RevenueCat identification fails
+        console.warn('[Auth] RevenueCat identification failed:', err);
+      }
+
+      // Refresh subscription status after login
+      await refreshSubscriptionStatus();
+
       // Navigate to dashboard on successful login
       router.replace('/dashboard');
     } catch (error: any) {
@@ -125,7 +160,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [refreshSubscriptionStatus]);
 
   const register = useCallback(async (userData: RegisterRequest) => {
     try {
@@ -138,6 +173,20 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setUser(response.user);
       setIsAuthenticated(true);
 
+      // Identify to RevenueCat using your DB user ID and user details
+      try {
+        await identifyRevenueCatUser(response.user.id, {
+          email: response.user.email,
+          name: response.user.name,
+        });
+      } catch (err) {
+        // Non-fatal — don't block registration if RevenueCat identification fails
+        console.warn('[Auth] RevenueCat identification failed:', err);
+      }
+
+      // Refresh subscription status after registration
+      await refreshSubscriptionStatus();
+
       // Navigate to dashboard on successful registration
       router.replace('/dashboard');
     } catch (error: any) {
@@ -148,17 +197,25 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [refreshSubscriptionStatus]);
 
   const logout = useCallback(async () => {
     try {
       setIsLoading(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
+      // Log out from RevenueCat
+      try {
+        await logOutRevenueCat();
+      } catch (err) {
+        console.warn('[Auth] RevenueCat logout failed:', err);
+      }
+
       await authService.logout();
 
       setUser(null);
       setIsAuthenticated(false);
+      setIsPro(false);
       setAuthError(null);
 
       // Navigate to login screen
@@ -168,6 +225,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Even if logout fails, clear local state
       setUser(null);
       setIsAuthenticated(false);
+      setIsPro(false);
       router.replace('/auth/SignInScreen');
     } finally {
       setIsLoading(false);
@@ -190,18 +248,130 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     }
   }, []);
 
+  const fetchUserFromBackend = useCallback(async () => {
+    try {
+      const accessToken = await authService.getAccessToken();
+      if (!accessToken) {
+        console.warn('[Auth] No access token available for backend user fetch');
+        return;
+      }
+
+      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/user/me`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (response.ok) {
+        const backendData = await response.json();
+        console.log('[Auth] ✅ Fetched fresh user data from backend:', backendData);
+
+        // Update user data in context and storage
+        const updatedUser: any = {
+          ...user,
+          ...backendData, // Merge with fresh data from backend
+        };
+
+        setUser(updatedUser);
+        await authService.storeUserData(updatedUser);
+      } else {
+        console.warn('[Auth] Backend user fetch failed:', response.status);
+      }
+    } catch (error) {
+      console.error('[Auth] Error fetching user from backend:', error);
+    }
+  }, [user]);
+
+  const refreshSubscriptionStatus = useCallback(async () => {
+    try {
+      console.log('[Auth] 🔄 Starting subscription status refresh...');
+
+      // Source of truth 1: RevenueCat SDK (instant, local)
+      const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
+      console.log('[Auth] 📱 RevenueCat SDK status:', rcIsPro);
+
+      // Source of truth 2: Your backend DB (checks ALL payment providers)
+      // This call verifies subscription status across RevenueCat, Polar, and Paystack
+
+      // Get the access token properly with await
+      const accessToken = await authService.getAccessToken();
+
+      if (!accessToken) {
+        console.warn('[Auth] No access token available, using RevenueCat status only');
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat only):', rcIsPro);
+        return;
+      }
+
+      // API_URL already includes /api/v2, so just add /subscriptions/verify
+      console.log('[Auth] 🌐 Calling backend subscription verification...');
+      const backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (backendResponse.ok) {
+        const backendData = await backendResponse.json();
+        const backendIsPro = backendData?.isPro ?? false;
+        const subscriptionSource = backendData?.subscriptionSource || 'unknown';
+
+        console.log('[Auth] ✅ Backend subscription status:', {
+          isPro: backendIsPro,
+          source: subscriptionSource,
+          plan: backendData?.subscriptionPlan,
+          allSources: backendData?.allSources,
+        });
+
+        // Use the backend's unified status (checks all payment providers)
+        // Backend already considers RevenueCat + Polar + Paystack
+        setIsPro(backendIsPro);
+        console.log('[Auth] ✅ Final Pro status (Backend):', backendIsPro);
+      } else if (backendResponse.status === 400) {
+        console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
+        // Fallback to RevenueCat status for 400 errors (often validation issues)
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from 400):', rcIsPro);
+      } else {
+        console.warn('[Auth] Backend subscription check failed (' + backendResponse.status + '), using RevenueCat status');
+        // Fallback to RevenueCat status if backend call fails
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
+      }
+    } catch (err) {
+      console.warn('[Auth] Failed to refresh subscription status:', err);
+      // Fallback to RevenueCat status on error
+      try {
+        const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
+      } catch (rcErr) {
+        console.error('[Auth] RevenueCat status check also failed:', rcErr);
+        setIsPro(false);
+        console.log('[Auth] ❌ Final Pro status (all checks failed): false');
+      }
+    }
+  }, []);
+
   const value: AuthContextType = {
     // State
     user,
     isAuthenticated,
     isLoading,
     authError,
+    isPro,
     // Actions
     login,
     register,
     logout,
     clearError,
     refreshUser,
+    refreshSubscriptionStatus,
+    fetchUserFromBackend,
   };
 
   return (

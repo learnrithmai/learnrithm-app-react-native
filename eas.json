@@ -5,22 +5,15 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal",
-      "ios": {
-        "simulator": true
-      }
+      "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal",
-      "ios": {
-        "bundleIdentifier": "com.learnrithm.learnrithmai"
-      }
+      "distribution": "internal"
     },
     "production": {
       "distribution": "store",
       "ios": {
-        "autoIncrement": true,
-        "bundleIdentifier": "com.learnrithm.learnrithmai"
+        "autoIncrement": true
       },
       "android": {
         "buildType": "apk"

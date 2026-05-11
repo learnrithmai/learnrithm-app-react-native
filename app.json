@@ -31,5 +31,11 @@
       "android.permission.RECORD_AUDIO"
     ],
     "package": "com.learnrithm.learnrithmai"
+  },
+  "extra": {
+    "router": {},
+    "eas": {
+      "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
+    }
   }
 }

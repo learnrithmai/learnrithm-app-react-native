@@ -163,6 +163,11 @@ const createApiClient = (): AxiosInstance => {
         const data = error.response.data as any;
 
         switch (status) {
+          case 400:
+            // Bad Request - often due to validation errors, log but don't be too noisy
+            console.warn('Bad Request:', data?.error || error.message);
+            // Don't reject the promise for 400 errors - let the caller handle it
+            return Promise.reject(error);
           case 401:
             console.error('Unauthorized:', data?.error || 'Authentication required');
             // Clear auth data and force logout
@@ -182,19 +187,19 @@ const createApiClient = (): AxiosInstance => {
             }
             break;
           case 403:
-            console.error('Forbidden:', data?.error || 'Access denied');
+            console.warn('Forbidden:', data?.error || 'Access denied');
             break;
           case 404:
-            console.error('Not Found:', data?.error || 'Resource not found');
+            console.warn('Not Found:', data?.error || 'Resource not found');
             break;
           case 409:
-            console.error('Conflict:', data?.error || 'Resource conflict');
+            console.warn('Conflict:', data?.error || 'Resource conflict');
             break;
           case 410:
-            console.error('Gone:', data?.error || 'Resource no longer available');
+            console.warn('Gone:', data?.error || 'Resource no longer available');
             break;
           default:
-            console.error('API Error:', data?.error || error.message);
+            console.warn('API Error:', data?.error || error.message);
         }
       } else if (error.request) {
         // Request made but no response

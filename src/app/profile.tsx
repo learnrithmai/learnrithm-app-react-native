@@ -24,7 +24,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -32,14 +31,31 @@ import * as ImagePicker from 'expo-image-picker';
 export default function Profile() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state } = useOnboarding();
-  const { logout } = useAuth();
-  const [profileImage, setProfileImage] = useState<string | null>(null);
+  const { logout, isPro, user, fetchUserFromBackend } = useAuth();
+  const [profileImage, setProfileImage] = useState<string | null>(user?.image || null);
 
-  const handleEditProfile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    console.log('Navigate to edit profile');
-  };
+  // Update profile image state when user data changes
+  React.useEffect(() => {
+    if (user?.image) {
+      setProfileImage(user.image);
+    }
+  }, [user]);
+
+  // Fetch fresh user data from backend when profile page mounts
+  React.useEffect(() => {
+    const loadFreshUserData = async () => {
+      console.log('[Profile] Fetching fresh user data from backend...');
+      try {
+        await fetchUserFromBackend();
+        console.log('[Profile] ✅ Fresh user data loaded successfully');
+      } catch (error) {
+        console.error('[Profile] ❌ Failed to fetch fresh user data:', error);
+      }
+    };
+
+    loadFreshUserData();
+  }, [fetchUserFromBackend]);
+
 
   const handleSettings = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -209,25 +225,7 @@ export default function Profile() {
             <View style={styles.infoIcon}>
               <Ionicons name="person-outline" size={20} color={Colors.text.tertiary} />
             </View>
-            <Text style={styles.infoText}>{state.name || 'Not set'}</Text>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleEditProfile}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="pencil" size={16} color={Colors.primary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Email */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Email</Text>
-          <View style={styles.infoCard}>
-            <View style={styles.infoIcon}>
-              <Ionicons name="mail-outline" size={20} color={Colors.text.tertiary} />
-            </View>
-            <Text style={styles.infoText}>{state.email || 'Not set'}</Text>
+            <Text style={styles.infoText}>{user?.name || 'Not set'}</Text>
           </View>
         </View>
 
@@ -238,14 +236,9 @@ export default function Profile() {
             <View style={styles.infoIcon}>
               <Ionicons name="calendar-outline" size={20} color={Colors.text.tertiary} />
             </View>
-            <Text style={styles.infoText}>{state.age || 'Not set'}</Text>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleEditProfile}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="pencil" size={16} color={Colors.primary} />
-            </TouchableOpacity>
+            <Text style={styles.infoText}>
+              {user?.age ? `${user.age} years old` : 'Not set'}
+            </Text>
           </View>
         </View>
 
@@ -256,50 +249,47 @@ export default function Profile() {
             <View style={styles.infoIcon}>
               <Ionicons name="globe-outline" size={20} color={Colors.text.tertiary} />
             </View>
-            <Text style={styles.infoText}>{state.country?.name || 'Not set'}</Text>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleEditProfile}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="pencil" size={16} color={Colors.primary} />
-            </TouchableOpacity>
+            <Text style={styles.infoText}>{user?.country || 'Not set'}</Text>
           </View>
         </View>
 
-        {/* Role */}
+        {/* Account Information */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Role</Text>
+          <Text style={styles.sectionTitle}>Account Information</Text>
+
+          {/* Verification Status */}
           <View style={styles.infoCard}>
             <View style={styles.infoIcon}>
-              <Ionicons name="school-outline" size={20} color={Colors.text.tertiary} />
+              <Ionicons name={user?.isVerified ? "checkmark-circle" : "alert-circle"} size={20} color={user?.isVerified ? "#10B981" : "#F59E0B"} />
             </View>
-            <Text style={styles.infoText}>{state.whoAreYou || 'Not set'}</Text>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleEditProfile}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="pencil" size={16} color={Colors.primary} />
-            </TouchableOpacity>
+            <View style={styles.infoContent}>
+              <Text style={styles.infoLabel}>Verification Status</Text>
+              <Text style={[styles.infoText, { color: user?.isVerified ? "#10B981" : "#F59E0B" }]}>
+                {user?.isVerified ? 'Verified' : 'Not Verified'}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Institution */}
+        {/* Subscription Status */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Institution</Text>
+          <Text style={styles.sectionTitle}>Subscription</Text>
           <View style={styles.infoCard}>
             <View style={styles.infoIcon}>
-              <Ionicons name="business-outline" size={20} color={Colors.text.tertiary} />
+              <Ionicons name="card-outline" size={20} color={Colors.text.tertiary} />
             </View>
-            <Text style={styles.infoText}>{state.institutionName || 'Not set'}</Text>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleEditProfile}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="pencil" size={16} color={Colors.primary} />
-            </TouchableOpacity>
+            <View style={styles.infoContent}>
+              <Text style={styles.infoLabel}>Current Plan</Text>
+              <Text style={[styles.infoText, { color: isPro ? Colors.secondary : Colors.text.secondary }]}>
+                {isPro ? 'Pro Plan' : 'Free Plan'}
+              </Text>
+            </View>
+            {isPro && (
+              <View style={styles.proIndicator}>
+                <Ionicons name="diamond" size={12} color="#FFFFFF" />
+                <Text style={styles.proIndicatorText}>Active</Text>
+              </View>
+            )}
           </View>
         </View>
 
@@ -322,20 +312,35 @@ export default function Profile() {
             <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.actionCard, styles.upgradeCard]}
-            onPress={handleUpgradeToPro}
-            activeOpacity={0.9}
-          >
-            <View style={[styles.actionIcon, styles.upgradeIcon]}>
-              <Ionicons name="diamond" size={22} color={Colors.secondary} />
+          {isPro ? (
+            <View style={[styles.actionCard, styles.proMemberCard]}>
+              <View style={[styles.actionIcon, styles.proMemberIcon]}>
+                <Ionicons name="diamond" size={22} color="#FFFFFF" />
+              </View>
+              <View style={styles.actionContent}>
+                <Text style={[styles.actionTitle, styles.proMemberTitle]}>Pro Member</Text>
+                <Text style={[styles.actionSubtitle, styles.proMemberSubtitle]}>Premium features unlocked</Text>
+              </View>
+              <View style={styles.proMemberBadge}>
+                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+              </View>
             </View>
-            <View style={styles.actionContent}>
-              <Text style={[styles.actionTitle, styles.upgradeTitle]}>Upgrade to Pro</Text>
-              <Text style={[styles.actionSubtitle, styles.upgradeSubtitle]}>Unlock premium features</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={Colors.secondary} />
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.actionCard, styles.upgradeCard]}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={[styles.actionIcon, styles.upgradeIcon]}>
+                <Ionicons name="diamond" size={22} color={Colors.secondary} />
+              </View>
+              <View style={styles.actionContent}>
+                <Text style={[styles.actionTitle, styles.upgradeTitle]}>Upgrade to Pro</Text>
+                <Text style={[styles.actionSubtitle, styles.upgradeSubtitle]}>Unlock premium features</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={Colors.secondary} />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={[styles.actionCard, styles.signOutCard]}
@@ -372,7 +377,7 @@ export default function Profile() {
                   {
                     text: 'Request Export',
                     onPress: () => {
-                      console.log('Request data export for:', state.email);
+                      console.log('Request data export for:', user?.email || 'unknown');
                       Alert.alert('Export Requested', 'You will receive an email with your data within 24 hours.');
                     },
                   },
@@ -598,12 +603,33 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
   },
 
-  editButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  infoContent: {
+    flex: 1,
+  },
+
+  infoLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.tertiary,
+    marginBottom: 2,
+  },
+
+  proIndicator: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: Colors.secondary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+    marginLeft: Spacing.sm,
+  },
+
+  proIndicatorText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 
   actionCard: {
@@ -720,5 +746,34 @@ const styles = StyleSheet.create({
   upgradeSubtitle: {
     color: '#D4A8E2',
     fontWeight: '600',
+  },
+
+  proMemberCard: {
+    backgroundColor: Colors.secondary,
+    borderColor: Colors.secondary,
+    borderWidth: 2,
+  },
+
+  proMemberIcon: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+
+  proMemberTitle: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  proMemberSubtitle: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontWeight: '600',
+  },
+
+  proMemberBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
