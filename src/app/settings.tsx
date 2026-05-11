@@ -276,18 +276,6 @@ export default function Settings() {
             'Enabled',
             () => Alert.alert('Notifications', 'Push notifications for new courses and quizzes are enabled.')
           )}
-          {renderSettingItem(
-            'moon-outline',
-            'Dark Mode',
-            'Follow System',
-            () => Alert.alert('Dark Mode', 'App will follow your system appearance settings.')
-          )}
-          {renderSettingItem(
-            'volume-high-outline',
-            'Sound Effects',
-            'On',
-            () => Alert.alert('Sound Effects', 'Sound effects for actions and achievements are enabled.')
-          )}
         </View>
 
         {/* Data & Privacy Section */}
@@ -338,12 +326,6 @@ export default function Settings() {
             'Rate This App',
             'Leave a review',
             handleRateApp
-          )}
-          {renderSettingItem(
-            'information-circle-outline',
-            'FAQ',
-            'Frequently asked questions',
-            () => Alert.alert('FAQ', 'Frequently asked questions will be available soon.')
           )}
         </View>
 
