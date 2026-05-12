@@ -228,14 +228,30 @@ export default function GroupQuiz() {
     setIsCreating(true);
 
     try {
-      // Create real quiz session via API
+      // Generate quiz questions using AI first
+      const quizResponse = await quizApi.generateQuiz({
+        topic: createTopic,
+        numberOfQuestions: parseInt(questionCount) || 10,
+        difficulty: 'medium',
+        educationLevel: 'intermediate',
+        language: 'english',
+        subtopics: []
+      });
+
+      const generatedQuestions = quizResponse.questions || [];
+
+      if (generatedQuestions.length === 0) {
+        throw new Error('Failed to generate quiz questions');
+      }
+
+      // Create real quiz session via API with generated questions
       const response = await quizApi.createSession({
         title: createTopic,
         topic: createTopic,
         subtopics: [],
         difficulty: 'medium',
         numberOfQuestions: parseInt(questionCount) || 10,
-        questions: [], // Backend will generate questions
+        questions: generatedQuestions, // Use AI-generated questions
         timeLimit: null,
         allowMultipleAttempts: false,
         showAnswersAfter: true
@@ -251,8 +267,14 @@ export default function GroupQuiz() {
 
     } catch (error) {
       console.error('Failed to create live quiz:', error);
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Creation Failed', 'Could not create quiz session.');
+
+      const errorMessage = error instanceof Error && error.message.includes('generate')
+        ? 'Failed to generate quiz questions. Please try again.'
+        : 'Could not create quiz session. Please try again.';
+
+      Alert.alert('Creation Failed', errorMessage);
     } finally {
       setIsCreating(false);
     }

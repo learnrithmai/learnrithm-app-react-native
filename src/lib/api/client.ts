@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // API Configuration
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
-const API_TIMEOUT = 30000; // 30 seconds
+const API_TIMEOUT = 90000; // 90 seconds - increased for AI operations that can take 30-60s
 
 // Storage key for access token
 const ACCESS_TOKEN_KEY = 'auth_access_token';
@@ -169,6 +169,16 @@ const createApiClient = (): AxiosInstance => {
             // Don't reject the promise for 400 errors - let the caller handle it
             return Promise.reject(error);
           case 401:
+            // Check if this is an AI service error (don't logout for AI API issues)
+            const url = error.config?.url || '';
+            const isAIError = url.includes('/ai/') || url.includes('/openai/');
+
+            if (isAIError) {
+              // Don't logout for AI service errors - let the caller handle it
+              console.error('AI Service Error:', data?.error || 'AI service authentication failed');
+              return Promise.reject(error);
+            }
+
             console.error('Unauthorized:', data?.error || 'Authentication required');
             // Clear auth data and force logout
             try {
@@ -344,6 +354,36 @@ export const quizApi = {
   },
 
   /**
+   * Save quiz result (solo quiz)
+   */
+  saveResult: async (data: {
+    topic: string;
+    score: number;
+    totalQuestions: number;
+    timeSpent?: number;
+    questions: any[];
+    analysis?: any;
+  }): Promise<any> => {
+    const response = await apiClient.post('/quiz/save-result', data);
+    return response.data;
+  },
+
+  /**
+   * Generate quiz questions using AI
+   */
+  generateQuiz: async (data: {
+    topic: string;
+    numberOfQuestions: number;
+    difficulty?: string;
+    educationLevel?: string;
+    language?: string;
+    subtopics?: string[];
+  }): Promise<any> => {
+    const response = await apiClient.post('/ai/generate-quiz', data);
+    return response.data;
+  },
+
+  /**
    * Generate personalized course from quiz results
    */
   generatePersonalizedCourse: async (data: {
@@ -366,6 +406,24 @@ export const quizApi = {
   }): Promise<any> => {
     const response = await apiClient.post('/quiz/generate-progressive-course', data);
     return response.data;
+  },
+
+  /**
+   * Analyze quiz results with AI
+   */
+  analyzeQuizResults: async (data: {
+    topic: string;
+    score: number;
+    totalQuestions: number;
+    answeredQuestions: Array<{
+      question: string;
+      userAnswer: string;
+      correctAnswer: string;
+      isCorrect: boolean;
+    }>;
+  }): Promise<any> => {
+    const response = await apiClient.post('/ai/analyze-quiz-results', data);
+    return response;
   },
 };
 

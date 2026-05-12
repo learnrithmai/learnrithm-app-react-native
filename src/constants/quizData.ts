@@ -64,12 +64,13 @@ export interface QuizResult {
 export interface QuizAnswerResult {
   questionId: string;
   question: string;
-  selectedAnswer?: number;
-  correctAnswer: number;
+  selectedAnswer?: string | number;
+  correctAnswer?: string;
   isCorrect: boolean;
-  explanation: string;
+  options?: string[];
+  explanation?: string;
   explanationVideo?: string;
-  timeTaken: number; // in seconds
+  timeTaken?: number; // in seconds
 }
 
 export interface QuizStats {
