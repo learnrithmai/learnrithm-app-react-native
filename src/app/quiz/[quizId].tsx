@@ -34,6 +34,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import {
@@ -43,7 +44,7 @@ import {
   BorderRadius,
   Shadows,
 } from '@/styles/theme';
-import { mockQuestions, QuizQuestion, calculatePoints } from '@/constants/quizData';
+import { QuizQuestion, calculatePoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
 import type { QuizQuestion as ApiQuizQuestion, CompletedQuestion } from '@/lib/api/client';
@@ -53,8 +54,9 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function QuizTakingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { quizId, questionCount: questionCountParam } = useLocalSearchParams();
+  const { quizId, questionCount: questionCountParam, mode } = useLocalSearchParams();
   const questionCount = parseInt(questionCountParam) || 10;
+  const isSoloQuiz = mode === 'solo';
 
   // Quiz state
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -72,6 +74,8 @@ export default function QuizTakingScreen() {
   const [results, setResults] = useState<any>(null);
   const [showExplanationVideo, setShowExplanationVideo] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingMessage, setLoadingMessage] = useState(quizCopy.loading.loadingQuestions);
+  const [loadingProgress, setLoadingProgress] = useState(0);
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({}); // Track all user answers
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -89,54 +93,185 @@ export default function QuizTakingScreen() {
   // Load questions
   useEffect(() => {
     loadQuestions();
+
+    // Update loading messages over time to make the wait feel shorter
+    const loadingMessages = [
+      quizCopy.loading.loadingQuestions,
+      "Generating quiz questions...",
+      "Creating questions...",
+      "Almost ready...",
+      "Finalizing your quiz..."
+    ];
+
+    let messageIndex = 0;
+    const intervalId = setInterval(() => {
+      messageIndex = (messageIndex + 1) % loadingMessages.length;
+      setLoadingMessage(loadingMessages[messageIndex]);
+      setLoadingProgress((messageIndex + 1) / loadingMessages.length * 100);
+    }, 2000); // Update every 2 seconds
+
+    return () => clearInterval(intervalId);
   }, [quizId]);
 
   const loadQuestions = async () => {
     setIsLoading(true);
     try {
-      // Call backend API to start quiz session and get questions
-      const response = await quizApi.startSession(quizId as string);
+      if (isSoloQuiz) {
+        // Load solo quiz questions from AsyncStorage
+        const quizData = await AsyncStorage.getItem(`solo-quiz-${quizId}`);
 
-      const { questions: apiQuestions, timeLimit, showAnswersAfter, metadata } = response;
+        if (quizData) {
+          const parsedQuiz = JSON.parse(quizData);
+          const formattedQuestions: QuizQuestion[] = parsedQuiz.questions.map((q: any, index: number) => {
+            // Handle different correctAnswer formats from OpenAI
+            let correctAnswerIndex: number;
+            if (typeof q.correctAnswer === 'number') {
+              correctAnswerIndex = q.correctAnswer;
+            } else if (typeof q.correctAnswer === 'string') {
+              // Check if it's a letter like "A", "B", "C", "D"
+              const letterMatch = q.correctAnswer.match(/^[A-D]$/i);
+              if (letterMatch) {
+                // Convert letter to index (A=0, B=1, C=2, D=3)
+                correctAnswerIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+              } else {
+                // Try to find the answer text in options
+                const indexInOptions = (q.options || []).indexOf(q.correctAnswer);
+                if (indexInOptions !== -1) {
+                  correctAnswerIndex = indexInOptions;
+                } else {
+                  // Fallback to 0 if we can't determine
+                  correctAnswerIndex = 0;
+                }
+              }
+            } else {
+              correctAnswerIndex = 0;
+            }
 
-      // Transform backend questions to match frontend format
-      const formattedQuestions: QuizQuestion[] = apiQuestions.map((q: ApiQuizQuestion, index: number) => ({
-        id: q.id || `q-${index}`,
-        quizId: quizId as string,
-        type: q.type || 'multiple-choice',
-        question: q.question,
-        options: q.options || [],
-        correctAnswer: typeof q.correctAnswer === 'number'
-          ? q.correctAnswer
-          : q.options.indexOf(q.correctAnswer as string), // Convert string to index
-        explanation: q.explanation || '',
-        explanationVideo: q.explanationVideo,
-        difficulty: q.difficulty || 'medium',
-        topic: q.topic || metadata?.topic,
-        points: q.points || 10
-      }));
+            return {
+              id: q.id || `q-${index}`,
+              quizId: quizId as string,
+              type: q.type || 'multiple-choice',
+              question: q.question,
+              options: q.options || [],
+              correctAnswer: correctAnswerIndex,
+              explanation: q.explanation || '',
+              explanationVideo: q.explanationVideo,
+              difficulty: q.difficulty || 'medium',
+              topic: q.topic,
+              points: q.points || 10
+            };
+          });
 
-      setQuestions(formattedQuestions);
-      setStartTime(Date.now());
-      setQuestionStartTime(Date.now());
+          // Validate that we have questions
+          if (!formattedQuestions || formattedQuestions.length === 0) {
+            throw new Error('No valid questions could be loaded from quiz data');
+          }
+
+          setQuestions(formattedQuestions);
+          setStartTime(Date.now());
+          setQuestionStartTime(Date.now());
+        } else {
+          // Quiz data not found, offer to create new quiz
+          Alert.alert(
+            'Quiz Not Found',
+            'The quiz data is no longer available. Would you like to create a new quiz?',
+            [
+              {
+                text: 'Go Back',
+                onPress: () => router.push('/quiz'),
+                style: 'default'
+              },
+              {
+                text: 'Create New',
+                onPress: () => router.push('/quiz'),
+                style: 'default'
+              }
+            ]
+          );
+          return; // Exit early to prevent error alert
+        }
+      } else {
+        // Load group quiz from backend API
+        const response = await quizApi.startSession(quizId as string);
+
+        console.log('Group quiz response:', response);
+
+        if (!response || !response.questions || response.questions.length === 0) {
+          throw new Error('No questions found in quiz response');
+        }
+
+        const { questions: apiQuestions, timeLimit, showAnswersAfter, metadata } = response;
+
+        // Transform backend questions to match frontend format
+        const formattedQuestions: QuizQuestion[] = apiQuestions.map((q: ApiQuizQuestion, index: number) => {
+          // Handle different correctAnswer formats from OpenAI
+          let correctAnswerIndex: number;
+          if (typeof q.correctAnswer === 'number') {
+            correctAnswerIndex = q.correctAnswer;
+          } else if (typeof q.correctAnswer === 'string') {
+            // Check if it's a letter like "A", "B", "C", "D"
+            const letterMatch = q.correctAnswer.match(/^[A-D]$/i);
+            if (letterMatch) {
+              // Convert letter to index (A=0, B=1, C=2, D=3)
+              correctAnswerIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+            } else {
+              // Try to find the answer text in options
+              const indexInOptions = (q.options || []).indexOf(q.correctAnswer);
+              if (indexInOptions !== -1) {
+                correctAnswerIndex = indexInOptions;
+              } else {
+                // Fallback to 0 if we can't determine
+                correctAnswerIndex = 0;
+              }
+            }
+          } else {
+            correctAnswerIndex = 0;
+          }
+
+          return {
+            id: q.id || `q-${index}`,
+            quizId: quizId as string,
+            type: q.type || 'multiple-choice',
+            question: q.question,
+            options: q.options || [],
+            correctAnswer: correctAnswerIndex,
+            explanation: q.explanation || '',
+            explanationVideo: q.explanationVideo,
+            difficulty: q.difficulty || 'medium',
+            topic: q.topic || metadata?.topic,
+            points: q.points || 10
+          };
+        });
+
+        // Validate that we have questions
+        if (!formattedQuestions || formattedQuestions.length === 0) {
+          throw new Error('No valid questions could be loaded from group quiz');
+        }
+
+        setQuestions(formattedQuestions);
+        setStartTime(Date.now());
+        setQuestionStartTime(Date.now());
+      }
+
+      // Clear loading state after successfully loading questions
+      setIsLoading(false);
 
     } catch (error) {
       console.error('Failed to load questions:', error);
-
-      // Fall back to mock data if API fails
-      console.warn('Falling back to mock questions');
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setQuestions(mockQuestions);
-      setStartTime(Date.now());
-      setQuestionStartTime(Date.now());
-
-      Alert.alert(
-        'Using Offline Mode',
-        'Could not connect to quiz server. Using practice questions instead.',
-        [{ text: 'OK' }]
-      );
-    } finally {
       setIsLoading(false);
+
+      // Show error and don't provide fallback data
+      Alert.alert(
+        'Quiz Loading Failed',
+        'Could not load quiz questions. Please check your internet connection and try again.',
+        [
+          {
+            text: 'Go Back',
+            onPress: () => router.push('/quiz'),
+            style: 'default'
+          }
+        ]
+      );
     }
   };
 
@@ -346,32 +481,57 @@ export default function QuizTakingScreen() {
         };
       });
 
-      // Submit to backend API
-      const response = await quizApi.submitSession(quizId as string, {
-        completedQuestions,
-        timeSpent: totalTime
-      });
+      let quizResults: any;
 
-      const { score: apiScore, total, accuracy, timeSpent } = response.result;
+      if (isSoloQuiz) {
+        // For solo quizzes, use save-result API
+        const response = await quizApi.saveResult({
+          topic: questions[0]?.topic || 'Quiz',
+          score: Object.values(userAnswers).filter((answerIndex, index) => answerIndex === questions[index].correctAnswer).length,
+          totalQuestions: questions.length,
+          timeSpent: totalTime,
+          questions: completedQuestions
+        });
 
-      const quizResults = {
-        score: apiScore,
-        percentage: accuracy,
-        correctAnswers: apiScore,
-        incorrectAnswers: total - apiScore,
-        skippedAnswers: skipped.length,
-        timeTaken: timeSpent || totalTime,
-        maxStreak,
-        totalPoints: apiScore,
-        completedAt: new Date().toISOString(),
-      };
+        quizResults = {
+          score: response.quizResult.score,
+          percentage: response.quizResult.accuracy,
+          correctAnswers: response.quizResult.score,
+          incorrectAnswers: response.quizResult.totalQuestions - response.quizResult.score,
+          skippedAnswers: skipped.length,
+          timeTaken: response.quizResult.timeSpent || totalTime,
+          maxStreak,
+          totalPoints: response.quizResult.score,
+          completedAt: new Date().toISOString(),
+        };
+      } else {
+        // For group quizzes, use submitSession API
+        const response = await quizApi.submitSession(quizId as string, {
+          completedQuestions,
+          timeSpent: totalTime
+        });
+
+        const { score: apiScore, total, accuracy, timeSpent } = response.result;
+
+        quizResults = {
+          score: apiScore,
+          percentage: accuracy,
+          correctAnswers: apiScore,
+          incorrectAnswers: total - apiScore,
+          skippedAnswers: skipped.length,
+          timeTaken: timeSpent || totalTime,
+          maxStreak,
+          totalPoints: apiScore,
+          completedAt: new Date().toISOString(),
+        };
+      }
 
       setResults(quizResults);
       setCompleted(true);
 
       // Navigate to results screen
       setTimeout(() => {
-        router.push(`/quiz/${quizId}/results`);
+        router.push(`/quiz/${quizId}/results?mode=${mode || 'solo'}`);
       }, 500);
 
     } catch (error) {
@@ -454,7 +614,20 @@ export default function QuizTakingScreen() {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>{quizCopy.loading.loadingQuestions}</Text>
+          <Text style={styles.loadingText}>{loadingMessage}</Text>
+          <View style={styles.loadingProgressContainer}>
+            <View style={styles.loadingProgressBar}>
+              <View style={[styles.loadingProgressFill, { width: `${loadingProgress}%` }]} />
+            </View>
+            <Text style={styles.loadingProgressText}>{Math.round(loadingProgress)}%</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => router.push('/quiz')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.cancelButtonText}>Cancel</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -476,7 +649,21 @@ export default function QuizTakingScreen() {
   }
 
   if (!currentQuestion) {
-    return null;
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.loadingContainer}>
+          <Ionicons name="alert-circle" size={48} color={Colors.warning} />
+          <Text style={styles.loadingText}>No questions available</Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => router.push('/quiz/group')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.retryButtonText}>Back to Quiz Menu</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
   }
 
   return (
@@ -760,6 +947,58 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.large,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  loadingProgressContainer: {
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: Spacing.xl,
+  },
+  loadingProgressBar: {
+    width: '80%',
+    height: 8,
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.pill,
+    overflow: 'hidden',
+    marginBottom: Spacing.sm,
+  },
+  loadingProgressFill: {
+    height: '100%',
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.pill,
+  },
+  loadingProgressText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  cancelButton: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+  cancelButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  retryButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.pill,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.lg,
+    ...Shadows.medium,
+  },
+  retryButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    fontWeight: '700',
+    color: Colors.background.secondary,
   },
   header: {
     flexDirection: 'row',
