@@ -231,6 +231,15 @@ export default function CourseDetailScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={Colors.primary} />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.closeButton}
+          onPress={() => router.replace('/courses')}
+          activeOpacity={0.6}
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+        >
+          <Ionicons name="close" size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>Course</Text>
         <TouchableOpacity style={styles.shareButton} onPress={handleShare} activeOpacity={0.7}>
           <Ionicons name="share-outline" size={24} color={Colors.primary} />

@@ -31,9 +31,10 @@ import {
 } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
+import chatService, { ChatMessage } from '@/lib/api/chatService';
+import { Alert } from 'react-native';
 
 // Types
-type ChatMode = 'study' | 'homework';
 type MessageSender = 'user' | 'ai';
 
 interface Message {
@@ -48,70 +49,75 @@ interface Message {
   };
 }
 
-// Mock Data for Specific Chat Session
-const mockChatMessages: Message[] = [
-  {
-    id: 'msg-1',
-    sender: 'user',
-    content: 'Can you help me understand photosynthesis?',
-    timestamp: '2026-04-09T16:45:00Z',
-  },
-  {
-    id: 'msg-2',
-    sender: 'ai',
-    content: 'I\'d love to help you understand photosynthesis! It\'s one of the most important processes on Earth.\n\nPhotosynthesis is how plants make their own food using sunlight. Here\'s a simple breakdown:\n\n**What plants need:**\n- Sunlight (energy)\n- Water and carbon dioxide (ingredients)\n- Chlorophyll (the green pigment that captures sunlight)\n\n**The basic equation:**\nSunlight + Water + CO₂ → Glucose + Oxygen\n\n**Why it matters:**\nPlants use this glucose for energy, and they release oxygen which we breathe! It\'s nature\'s perfect cycle.\n\nWould you like me to explain any specific part in more detail?',
-    timestamp: '2026-04-09T16:45:30Z',
-  },
-  {
-    id: 'msg-3',
-    sender: 'user',
-    content: 'Can you explain light reactions?',
-    timestamp: '2026-04-09T16:48:00Z',
-  },
-  {
-    id: 'msg-4',
-    sender: 'ai',
-    content: 'Great question! Light reactions are the first stage of photosynthesis. Let me break this down:\n\n**Where it happens:**\nIn the thylakoid membranes of chloroplasts\n\n**What happens:**\n1. Sunlight hits chlorophyll molecules\n2. Energy excites electrons\n3. Water molecules split (photolysis)\n4. Oxygen is released as a byproduct\n5. ATP and NADPH are produced (energy carriers)\n\n**Key products:**\n- Oxygen (released into air)\n- ATP and NADPH (used in dark reactions)\n\nThink of it like a solar panel converting sunlight into battery energy!\n\nDoes this help clarify the light reactions for you?',
-    timestamp: '2026-04-09T16:48:45Z',
-  },
-  {
-    id: 'msg-5',
-    sender: 'user',
-    content: 'That makes so much sense! Thank you!',
-    timestamp: '2026-04-09T16:52:00Z',
-  },
-];
+// Mock Data for Specific Chat Session (will be replaced with API data)
+const mockChatMessages: Message[] = [];
 
 export default function ChatSession() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { chatId: _chatId } = useLocalSearchParams();
+  const { chatId } = useLocalSearchParams();
 
   // State
-  const [messages, setMessages] = useState<Message[]>(mockChatMessages);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<any>(null);
   const [showFileUpload, setShowFileUpload] = useState(false);
-  const [_mode, _setMode] = useState<ChatMode>('study');
+  const [isLoading, setIsLoading] = useState(true);
 
   // Refs
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
+    // Load conversation messages
+    loadConversation();
+  }, [chatId]);
+
+  useEffect(() => {
     // Scroll to bottom when messages load
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 300);
-  }, []);
+  }, [messages]);
+
+  const loadConversation = async () => {
+    if (!chatId || typeof chatId !== 'string') return;
+    
+    try {
+      setIsLoading(true);
+      const conversation = await chatService.getConversation(chatId);
+      
+      // Convert backend messages to frontend format
+      const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
+        id: msg.id,
+        sender: msg.role === 'user' ? 'user' : 'ai',
+        content: msg.content,
+        timestamp: msg.timestamp,
+      }));
+      
+      setMessages(frontendMessages);
+    } catch (error) {
+      console.error('Failed to load conversation:', error);
+      Alert.alert('Error', 'Failed to load conversation');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSend = async () => {
+    console.log('=== CHAT SESSION HANDLE SEND CALLED ===');
+    console.log('Chat ID:', chatId);
+    console.log('Input text:', inputText);
+    console.log('Current messages count:', messages.length);
+
     if (!inputText.trim() && !uploadedFile) {
+      console.log('=== NO INPUT - RETURNING ===');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
+    console.log('=== PROCEEDING WITH SEND ===');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     const newMessage: Message = {
@@ -128,29 +134,63 @@ export default function ChatSession() {
 
     setIsTyping(true);
 
-    setTimeout(() => {
-      setIsTyping(false);
-      const aiResponse: Message = {
-        id: `msg-${Date.now()}`,
-        sender: 'ai',
-        content: getAIResponse(inputText, mode, uploadedFile),
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, aiResponse]);
-    }, 2000);
+    // Prepare chat messages for API
+    const chatMessages: ChatMessage[] = [
+      ...messages.map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'assistant',
+        content: m.content,
+      })),
+      {
+        role: 'user',
+        content: inputText.trim(),
+      },
+    ];
+
+    // Stream AI response from API
+    let fullAIResponse = '';
+    await chatService.streamChat(
+      {
+        messages: chatMessages,
+        mode: 'study',
+        conversationId: typeof chatId === 'string' ? chatId : undefined,
+      },
+      (chunk) => {
+        // Handle streaming chunks
+        fullAIResponse += chunk;
+        setMessages((prev) => {
+          const lastMsg = prev[prev.length - 1];
+          if (lastMsg && lastMsg.sender === 'ai') {
+            // Update existing AI message
+            return [
+              ...prev.slice(0, -1),
+              { ...lastMsg, content: fullAIResponse },
+            ];
+          } else {
+            // Create new AI message
+            return [
+              ...prev,
+              {
+                id: `msg-${Date.now()}`,
+                sender: 'ai',
+                content: fullAIResponse,
+                timestamp: new Date().toISOString(),
+              },
+            ];
+          }
+        });
+      },
+      (fullContent, conversationId) => {
+        // Handle completion
+        setIsTyping(false);
+      },
+      (error) => {
+        // Handle error
+        setIsTyping(false);
+        Alert.alert('Error', error);
+      }
+    );
   };
 
-  const getAIResponse = (userMessage: string, currentMode: ChatMode, file?: any): string => {
-    if (currentMode === 'study') {
-      return file
-        ? `I've analyzed your file "${file.name}". Let me help you understand this material better. This looks like it covers some interesting concepts! What specific parts would you like me to explain in detail?`
-        : `Excellent question! Let me break this down into simple, easy-to-understand parts. This concept builds on what you&apos;ve already learned, so you&apos;re making great progress! Would you like me to give you some practice examples or explain any particular aspect?`;
-    } else {
-      return file
-        ? `I can help you solve the problems in "${file.name}". Let me work through them systematically, showing you each step clearly. This way you'll understand not just the answers, but the method too. Which problem would you like to start with?`
-        : `I'll help you solve this step by step. Let me show you exactly how to approach this type of problem. Once you understand the method, you'll be able to solve similar ones on your own. Let's break it down:`;
-    }
-  };
 
   const handleFileUpload = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

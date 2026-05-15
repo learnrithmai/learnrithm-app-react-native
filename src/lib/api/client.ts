@@ -425,6 +425,224 @@ export const quizApi = {
     const response = await apiClient.post('/ai/analyze-quiz-results', data);
     return response;
   },
+
+  /**
+   * Get user progress statistics
+   */
+  getProgress: async (): Promise<{
+    success: boolean;
+    progress: {
+      coursesGenerated: number;
+      quizzesGenerated: number;
+      averageScore: number;
+    };
+  }> => {
+    const response = await apiClient.get('/progress/progress');
+    return response.data;
+  },
+
+  /**
+   * Create a new course (manual creation)
+   */
+  createCourse: async (data: {
+    title: string;
+    content: string;
+    mainTopic: string;
+    subtopic: string;
+    difficulty?: string;
+    contentType?: string;
+    videoId?: string | null;
+    description?: string;
+    metadata?: any;
+  }): Promise<{
+    success: boolean;
+    course?: {
+      id: string;
+      title: string;
+      description?: string;
+      mainTopic: string;
+      subtopic: string;
+      content?: string;
+      contentType?: string;
+      difficulty?: string;
+      progress: number;
+      completed: boolean;
+      isPublic: boolean;
+      publicId?: string;
+      createdAt: Date;
+      updatedAt: Date;
+      videoId?: string | null;
+    };
+    message?: string;
+  }> => {
+    const response = await apiClient.post('/course', data);
+    return response.data;
+  },
+
+  /**
+   * Get a single course by ID
+   */
+  getCourse: async (courseId: string): Promise<{
+    success: boolean;
+    course?: {
+      id: string;
+      title: string;
+      description?: string;
+      mainTopic: string;
+      subtopic: string;
+      content?: string;
+      contentType?: string;
+      difficulty?: string;
+      progress: number;
+      completed: boolean;
+      isPublic: boolean;
+      publicId?: string;
+      createdAt: Date;
+      updatedAt: Date;
+      videoId?: string | null;
+      metadata?: any;
+    };
+    message?: string;
+  }> => {
+    const response = await apiClient.get(`/course/${courseId}`);
+    return response.data;
+  },
+};
+
+// Assignment Types
+export interface Assignment {
+  id: string;
+  userId: string;
+  userEmail: string;
+  courseId: string;
+  courseName: string;
+  courseSubject: string;
+  courseDifficulty?: string;
+  subtopicName?: string;
+  title: string;
+  description: string;
+  instructions: string;
+  submissionType: 'text' | 'file' | 'mixed';
+  maxWords?: number;
+  fileTypes?: string;
+  generatedUsing: string;
+  aiPrompt?: string;
+  createdAt: string;
+  dueDate: string;
+  emailSentAt?: string;
+  reminder3DaysAt?: string;
+  reminder1DayAt?: string;
+  reminderDueAt?: string;
+  status: 'pending' | 'sent' | 'submitted' | 'graded' | 'expired';
+  submission?: AssignmentSubmission;
+  grade?: AssignmentGrade;
+}
+
+export interface AssignmentSubmission {
+  id: string;
+  assignmentId: string;
+  userId: string;
+  userEmail: string;
+  submissionType: 'text' | 'file' | 'mixed';
+  textContent?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  submittedAt: string;
+  gradedAt?: string;
+  status: 'submitted' | 'grading' | 'graded' | 'late';
+  grade?: AssignmentGrade;
+}
+
+export interface AssignmentGrade {
+  id: string;
+  assignmentId: string;
+  submissionId: string;
+  score: number;
+  maxScore: number;
+  accuracy: number;
+  strengths: string[];
+  improvements: string[];
+  detailedFeedback: string;
+  aiSuggestions: string[];
+  whereWentWrong: string[];
+  correctAnswer?: string;
+  gradedUsing: string;
+  gradingDuration?: number;
+  aiTokensUsed?: number;
+  recommendedResources?: any[];
+  gradedAt: string;
+}
+
+export interface SubmitAssignmentRequest {
+  assignmentId: string;
+  submissionType: 'text' | 'file';
+  textContent?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+}
+
+export interface AssignmentListResponse {
+  success: boolean;
+  assignments: Assignment[];
+}
+
+export interface AssignmentDetailResponse {
+  success: boolean;
+  assignment: Assignment;
+}
+
+export interface AssignmentResultsResponse {
+  success: boolean;
+  assignment: Assignment;
+  submission: AssignmentSubmission;
+  grade: AssignmentGrade;
+}
+
+// Assignment API Methods
+export const assignmentApi = {
+  /**
+   * Get all assignments for the current user
+   */
+  getAssignments: async (): Promise<AssignmentListResponse> => {
+    const response = await apiClient.get('/assignments');
+    return response.data;
+  },
+
+  /**
+   * Get a single assignment by ID
+   */
+  getAssignment: async (id: string): Promise<AssignmentDetailResponse> => {
+    const response = await apiClient.get(`/assignments/${id}`);
+    return response.data;
+  },
+
+  /**
+   * Submit an assignment
+   */
+  submitAssignment: async (id: string, data: SubmitAssignmentRequest): Promise<{
+    success: boolean;
+    message: string;
+    submissionId: string;
+  }> => {
+    // Ensure assignmentId is included in the body for backend validation
+    const submissionData = {
+      ...data,
+      assignmentId: id,
+    };
+
+    const response = await apiClient.post(`/assignments/${id}/submit`, submissionData);
+    return response.data;
+  },
+
+  /**
+   * Get assignment results/grades
+   */
+  getResults: async (id: string): Promise<AssignmentResultsResponse> => {
+    const response = await apiClient.get(`/assignments/${id}/results`);
+    return response.data;
+  },
 };
 
 // Export default client for direct usage if needed
