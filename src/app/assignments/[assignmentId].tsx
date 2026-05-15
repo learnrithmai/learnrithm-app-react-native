@@ -32,8 +32,47 @@ import {
   Typography,
 } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
+import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
-// Assignment Types
+// Transform backend assignment to frontend display format
+const transformAssignment = (apiAssignment: ApiAssignment) => {
+  // Check if assignment has a submission (this means it's completed)
+  const hasSubmission = !!apiAssignment.submission;
+  const isCompleted = hasSubmission || apiAssignment.status === 'graded' || apiAssignment.status === 'expired';
+  const score = apiAssignment.submission?.grade?.score;
+  const grade = apiAssignment.submission?.grade;
+
+  // Calculate XP reward based on assignment complexity
+  const xpReward = Math.round(
+    (apiAssignment.instructions?.length || 100) / 10 +
+    (apiAssignment.maxWords ? apiAssignment.maxWords / 10 : 0)
+  ) || 50;
+
+  // Determine assignment type based on submission type and content
+  const isTheoretical = apiAssignment.submissionType === 'text' ||
+                       apiAssignment.instructions?.toLowerCase().includes('write') ||
+                       apiAssignment.instructions?.toLowerCase().includes('essay') ||
+                       apiAssignment.instructions?.toLowerCase().includes('explain');
+
+  return {
+    id: apiAssignment.id,
+    type: isTheoretical ? 'theoretical' as const : 'quiz' as const,
+    title: apiAssignment.title,
+    subject: apiAssignment.courseSubject || apiAssignment.courseName,
+    dueDate: apiAssignment.dueDate,
+    status: isCompleted ? 'completed' as const : 'pending' as const,
+    xpReward,
+    wordLimit: isTheoretical ? (apiAssignment.maxWords ? `${Math.round(apiAssignment.maxWords * 0.8)}-${apiAssignment.maxWords} words` : 'No limit') : undefined,
+    questionCount: !isTheoretical ? 10 : undefined, // Default for quiz type
+    timeLimit: !isTheoretical ? 30 : undefined,
+    instructions: apiAssignment.instructions,
+    score,
+    submittedAt: apiAssignment.submission?.submittedAt,
+    previousAnswer: apiAssignment.submission?.textContent,
+    grade, // Include full grade object with all AI feedback
+  };
+};
+
 interface QuizAssignment {
   id: string;
   type: 'quiz';
@@ -60,85 +99,10 @@ interface TheoreticalAssignment {
   instructions: string;
   submittedAt?: string;
   previousAnswer?: string;
+  grade?: any; // Include AI grade and feedback
 }
 
 type Assignment = QuizAssignment | TheoreticalAssignment;
-
-// Mock Assignment Data
-const mockAssignments: Record<string, Assignment> = {
-  'quiz-1': {
-    id: 'quiz-1',
-    type: 'quiz',
-    title: 'Chapter 5: Algebra Quiz',
-    subject: 'Mathematics',
-    dueDate: '2026-04-15',
-    status: 'pending',
-    xpReward: 50,
-    questionCount: 10,
-    timeLimit: 30,
-    instructions: 'Test your knowledge of algebraic expressions and equations.',
-  },
-  'quiz-2': {
-    id: 'quiz-2',
-    type: 'quiz',
-    title: 'Photosynthesis Assessment',
-    subject: 'Biology',
-    dueDate: '2026-04-18',
-    status: 'completed',
-    xpReward: 40,
-    questionCount: 8,
-    score: 85,
-    timeLimit: 20,
-    instructions: 'Demonstrate your understanding of photosynthesis process.',
-  },
-  'quiz-3': {
-    id: 'quiz-3',
-    type: 'quiz',
-    title: 'World War II Test',
-    subject: 'History',
-    dueDate: '2026-04-20',
-    status: 'pending',
-    xpReward: 60,
-    questionCount: 15,
-    timeLimit: 45,
-    instructions: 'Comprehensive test on World War II events and impacts.',
-  },
-  'theory-1': {
-    id: 'theory-1',
-    type: 'theoretical',
-    title: 'Essay: The Solar System',
-    subject: 'Science',
-    dueDate: '2026-04-16',
-    status: 'pending',
-    xpReward: 100,
-    wordLimit: '200-300 words',
-    instructions: 'Explain the formation of the solar system and describe each planet in detail. Include information about their sizes, distances from the sun, and unique characteristics.',
-  },
-  'theory-2': {
-    id: 'theory-2',
-    type: 'theoretical',
-    title: 'Problem Solving: Linear Equations',
-    subject: 'Mathematics',
-    dueDate: '2026-04-17',
-    status: 'completed',
-    xpReward: 75,
-    wordLimit: 'No limit',
-    instructions: 'Solve the following linear equations showing all your steps:\n\n1. 2x + 5 = 15\n2. 3(x - 2) = 12\n3. 5x - 7 = 3x + 9',
-    submittedAt: '2026-04-12',
-    previousAnswer: 'Solution:\n1. 2x + 5 = 15\n   2x = 15 - 5\n   2x = 10\n   x = 5\n\n2. 3(x - 2) = 12\n   3x - 6 = 12\n   3x = 18\n   x = 6\n\n3. 5x - 7 = 3x + 9\n   2x = 16\n   x = 8',
-  },
-  'theory-3': {
-    id: 'theory-3',
-    type: 'theoretical',
-    title: 'Creative Writing: My Favorite Season',
-    subject: 'Language Arts',
-    dueDate: '2026-04-22',
-    status: 'pending',
-    xpReward: 80,
-    wordLimit: '150-200 words',
-    instructions: 'Write a creative paragraph about your favorite season. Describe what makes it special to you and what activities you enjoy during this time of year.',
-  },
-};
 
 export default function AssignmentDetail() {
   const router = useRouter();
@@ -147,6 +111,7 @@ export default function AssignmentDetail() {
 
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -167,20 +132,30 @@ export default function AssignmentDetail() {
     }
   }, [showSuccess]);
 
-  const loadAssignment = () => {
-    setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      const foundAssignment = mockAssignments[assignmentId as string] || null;
-      setAssignment(foundAssignment);
+  const loadAssignment = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
 
-      // Load previous answer if exists
-      if (foundAssignment && foundAssignment.type === 'theoretical' && foundAssignment.previousAnswer) {
-        setAnswer(foundAssignment.previousAnswer);
+      const response = await assignmentApi.getAssignment(assignmentId as string);
+
+      if (response.success && response.assignment) {
+        const transformedAssignment = transformAssignment(response.assignment);
+        setAssignment(transformedAssignment);
+
+        // Load previous answer if exists
+        if (transformedAssignment.type === 'theoretical' && transformedAssignment.previousAnswer) {
+          setAnswer(transformedAssignment.previousAnswer);
+        }
+      } else {
+        setError('Assignment not found');
       }
-
+    } catch (err) {
+      console.error('Error loading assignment:', err);
+      setError('Failed to load assignment. Please try again.');
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   const handleBack = () => {
@@ -203,40 +178,87 @@ export default function AssignmentDetail() {
       return;
     }
 
-    // Check word limit if specified
-    if (assignment && assignment.type === 'theoretical' && assignment.wordLimit !== 'No limit') {
-      const wordCount = answer.trim().split(/\s+/).length;
-      const match = assignment.wordLimit.match(/(\d+)-(\d+)/);
-      if (match) {
-        const minWords = parseInt(match[1]);
-        const maxWords = parseInt(match[2]);
-        if (wordCount < minWords || wordCount > maxWords) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          Alert.alert(
-            'Word Limit',
-            `Your answer should be between ${minWords} and ${maxWords} words. Current: ${wordCount} words.`
-          );
-          return;
-        }
-      }
-    }
-
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsSubmitting(true);
 
-    // Simulate submission
-    setTimeout(() => {
+    try {
+      const response = await assignmentApi.submitAssignment(assignmentId as string, {
+        assignmentId: assignmentId as string,
+        submissionType: 'text',
+        textContent: answer.trim(),
+      });
+
+      if (response.success) {
+        setShowSuccess(true);
+        setTimeout(() => {
+          setShowSuccess(false);
+          router.back();
+        }, 2000);
+      } else {
+        Alert.alert('Submission Failed', response.message || 'Please try again.');
+      }
+    } catch (err: any) {
+      console.error('Error submitting assignment:', err);
+
+      // Better error handling
+      let errorMessage = 'Failed to submit your answer. Please try again.';
+      let showDetails = false;
+
+      if (err.response) {
+        const status = err.response.status;
+        const data = err.response.data;
+
+        if (status === 400) {
+          if (data?.message?.includes('already submitted')) {
+            errorMessage = 'You have already submitted this assignment.';
+            showDetails = true;
+
+            // Provide submission details if available
+            const details = [];
+            if (data.submissionStatus) {
+              details.push(`Status: ${data.submissionStatus}`);
+            }
+            if (data.submittedAt) {
+              details.push(`Submitted: ${new Date(data.submittedAt).toLocaleString()}`);
+            }
+            if (data.gradeScore !== undefined) {
+              details.push(`Grade: ${data.gradeScore}%`);
+            }
+
+            if (details.length > 0) {
+              errorMessage += '\n\n' + details.join('\n');
+            }
+          } else {
+            errorMessage = data?.message || 'Invalid submission data. Please check your answer and try again.';
+          }
+        } else if (status === 403) {
+          errorMessage = 'You are not authorized to submit this assignment.';
+        } else if (status === 404) {
+          errorMessage = 'Assignment not found.';
+        } else if (status === 409) {
+          errorMessage = 'You have already submitted this assignment.';
+        }
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+
+      Alert.alert(
+        'Submission Failed',
+        errorMessage,
+        showDetails ? [
+          {
+            text: 'View All Assignments',
+            onPress: () => router.push('/assignments'),
+          },
+          {
+            text: 'Contact Support',
+            onPress: () => console.log('Contact support'),
+          },
+        ] : undefined
+      );
+    } finally {
       setIsSubmitting(false);
-      setShowSuccess(true);
-
-      // Add XP reward (in real app, this would come from backend)
-      // You could integrate with GamificationContext here
-
-      setTimeout(() => {
-        setShowSuccess(false);
-        router.back();
-      }, 2000);
-    }, 1500);
+    }
   };
 
   const getWordCount = () => {
@@ -254,12 +276,12 @@ export default function AssignmentDetail() {
     );
   }
 
-  if (!assignment) {
+  if (error || !assignment) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle" size={64} color={Colors.warning} />
-          <Text style={styles.errorText}>Assignment not found</Text>
+          <Text style={styles.errorText}>{error || 'Assignment not found'}</Text>
           <TouchableOpacity
             style={styles.backButton}
             onPress={handleBack}
@@ -440,6 +462,80 @@ export default function AssignmentDetail() {
                 day: 'numeric',
               })}
             </Text>
+          </View>
+        )}
+
+        {/* Grade and AI Feedback Display */}
+        {!isQuiz && isCompleted && assignment.grade && (
+          <View style={styles.gradeCard}>
+            <View style={styles.gradeHeader}>
+              <Ionicons name="trophy" size={24} color={Colors.secondary} />
+              <Text style={styles.gradeTitle}>Grade & Feedback</Text>
+            </View>
+
+            <View style={styles.gradeScoreContainer}>
+              <Text style={styles.gradeLabel}>Your Score</Text>
+              <Text style={[
+                styles.gradeScore,
+                assignment.grade.score >= 70 ? styles.gradeScoreHigh : assignment.grade.score >= 50 ? styles.gradeScoreMedium : styles.gradeScoreLow
+              ]}>
+                {assignment.grade.score}/100
+              </Text>
+            </View>
+
+            <View style={styles.gradeSection}>
+              <Text style={styles.gradeSectionTitle}>💪 Strengths</Text>
+              {assignment.grade.strengths && assignment.grade.strengths.length > 0 ? (
+                assignment.grade.strengths.map((strength, index) => (
+                  <Text key={index} style={styles.gradeItem}>• {strength}</Text>
+                ))
+              ) : (
+                <Text style={styles.gradeItem}>• No significant strengths identified</Text>
+              )}
+            </View>
+
+            <View style={styles.gradeSection}>
+              <Text style={styles.gradeSectionTitle}>📈 Areas for Improvement</Text>
+              {assignment.grade.improvements && assignment.grade.improvements.length > 0 ? (
+                assignment.grade.improvements.map((improvement, index) => (
+                  <Text key={index} style={styles.gradeItem}>• {improvement}</Text>
+                ))
+              ) : (
+                <Text style={styles.gradeItem}>• Keep practicing!</Text>
+              )}
+            </View>
+
+            {assignment.grade.whereWentWrong && assignment.grade.whereWentWrong.length > 0 && (
+              <View style={styles.gradeSection}>
+                <Text style={styles.gradeSectionTitle}>❌ Where You Went Wrong</Text>
+                {assignment.grade.whereWentWrong.map((mistake, index) => (
+                  <Text key={index} style={styles.gradeItemError}>• {mistake}</Text>
+                ))}
+              </View>
+            )}
+
+            {assignment.grade.correctAnswer && (
+              <View style={styles.gradeSection}>
+                <Text style={styles.gradeSectionTitle}>✅ Correct Answer</Text>
+                <Text style={styles.correctAnswerText}>{assignment.grade.correctAnswer}</Text>
+              </View>
+            )}
+
+            {assignment.grade.aiSuggestions && assignment.grade.aiSuggestions.length > 0 && (
+              <View style={styles.gradeSection}>
+                <Text style={styles.gradeSectionTitle}>🎯 AI Suggestions</Text>
+                {assignment.grade.aiSuggestions.map((suggestion, index) => (
+                  <Text key={index} style={styles.gradeItem}>• {suggestion}</Text>
+                ))}
+              </View>
+            )}
+
+            {assignment.grade.detailedFeedback && (
+              <View style={styles.gradeSection}>
+                <Text style={styles.gradeSectionTitle}>📝 Detailed Feedback</Text>
+                <Text style={styles.detailedFeedbackText}>{assignment.grade.detailedFeedback}</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -829,5 +925,94 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.large,
     color: Colors.secondary,
     fontWeight: '700',
+  },
+  // Grade Display Styles
+  gradeCard: {
+    backgroundColor: Colors.secondary + '10',
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+    borderWidth: 2,
+    borderColor: Colors.secondary,
+    ...Shadows.medium,
+  },
+  gradeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  gradeTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.subtitle,
+    color: Colors.secondary,
+    marginLeft: Spacing.sm,
+    fontWeight: '700',
+  },
+  gradeScoreContainer: {
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.background.secondary + '50',
+    borderRadius: BorderRadius.lg,
+  },
+  gradeLabel: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
+    marginBottom: Spacing.xs,
+  },
+  gradeScore: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '700',
+  },
+  gradeScoreHigh: {
+    color: Colors.secondary,
+  },
+  gradeScoreMedium: {
+    color: '#F59E0B', // Orange
+  },
+  gradeScoreLow: {
+    color: '#EF4444', // Red
+  },
+  gradeSection: {
+    marginBottom: Spacing.md,
+  },
+  gradeSectionTitle: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  gradeItem: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    lineHeight: 22,
+    marginBottom: Spacing.xs,
+  },
+  gradeItemError: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: '#EF4444',
+    lineHeight: 22,
+    marginBottom: Spacing.xs,
+  },
+  correctAnswerText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    lineHeight: 24,
+    backgroundColor: Colors.primary + '10',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.sm,
+  },
+  detailedFeedbackText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    lineHeight: 24,
   },
 });

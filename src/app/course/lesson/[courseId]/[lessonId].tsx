@@ -15,6 +15,7 @@ import { getCourseData, getLesson } from '@/constants/courseData';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import { quizApi } from '@/lib/api/client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -23,14 +24,83 @@ const VIDEO_HEIGHT = 240;
 export default function CourseLessonScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { courseId, lessonId } = useLocalSearchParams();
+  const { courseId, lessonId, lessonData: lessonDataParam } = useLocalSearchParams();
 
-  const course = useMemo(() => getCourseData(courseId as string), [courseId]);
-  const lesson = useMemo(() => getLesson(courseId as string, lessonId as string), [courseId, lessonId]);
+  const [lesson, setLesson] = useState<any | null>(null);
+  const [course, setCourse] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Parse lesson data from query parameters or fetch from course
+  useEffect(() => {
+    const loadLessonData = async () => {
+      try {
+        setLoading(true);
+
+        // Try to get lesson data from URL parameters
+        if (lessonDataParam) {
+          try {
+            const decodedLessonData = JSON.parse(decodeURIComponent(lessonDataParam as string));
+            setLesson(decodedLessonData);
+
+            // Fetch course data to get context
+            const courseResponse = await quizApi.getCourse(courseId as string);
+
+            if (courseResponse.success && courseResponse.course) {
+              setCourse(courseResponse.course);
+            }
+          } catch {
+            console.error('Failed to parse lesson data from URL');
+          }
+        } else {
+          // Fallback: try to fetch course data and find lesson
+          const courseResponse = await quizApi.getCourse(courseId as string);
+
+          if (courseResponse.success && courseResponse.course) {
+            const fetchedCourse = courseResponse.course;
+            setCourse(fetchedCourse);
+
+            // Try to find lesson in course content
+            let foundLesson = null;
+            if (fetchedCourse.content) {
+              try {
+                let contentData = fetchedCourse.content;
+                if (typeof contentData === 'string') {
+                  contentData = JSON.parse(contentData);
+                }
+
+                if (contentData && typeof contentData === 'object') {
+                  // Search for lesson in various content structures
+                  if (contentData.sections && Array.isArray(contentData.sections)) {
+                    foundLesson = contentData.sections.find((section: any) => section.title && (section.title.includes(lessonId) || section.title === lessonId));
+                  } else if (contentData.topics && Array.isArray(contentData.topics)) {
+                    foundLesson = contentData.topics.find((topic: any) => topic.title && (topic.title.includes(lessonId) || topic.title === lessonId));
+                  } else if (Array.isArray(contentData)) {
+                    foundLesson = contentData.find((item: any) => item.title && (item.title.includes(lessonId) || item.title === lessonId));
+                  }
+                }
+              } catch {
+                console.error('Failed to parse course content');
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error loading lesson:', error);
+        Alert.alert('Error', 'Failed to load lesson data');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadLessonData();
+  }, [courseId, lessonId, lessonDataParam]);
 
   const player = useVideoPlayer(lesson?.videoUrl || '', (player) => {
     player.loop = false;
-    player.play();
+    // Auto-play only when lesson data is loaded
+    if (lesson) {
+      player.play();
+    }
   });
 
   const [showModuleSheet, setShowModuleSheet] = useState(false);
