@@ -211,6 +211,44 @@ export const chatService = {
   },
 
   /**
+   * Upload file and extract text (for documents) or get image info (for images)
+   */
+  async uploadAndExtractFile(fileUri: string, fileName: string, mimeType: string): Promise<{
+    success: boolean;
+    fileName: string;
+    fileType: string;
+    isImage: boolean;
+    extractedText: string | null;
+    textLength: number;
+    originalSize: number;
+  }> {
+    try {
+      const token = await this.getStoredToken();
+      
+      // Create FormData for React Native
+      const formData = new FormData();
+      formData.append('file', {
+        uri: fileUri,
+        name: fileName,
+        type: mimeType,
+      } as any);
+
+      const apiResponse = await apiClient.post('/upload/extract', formData, {
+        headers: {
+          'Authorization': token ? `Bearer ${token}` : '',
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 60000,
+      });
+
+      return apiResponse.data;
+    } catch (error: any) {
+      console.error('Upload and extract error:', error);
+      throw error;
+    }
+  },
+
+  /**
    * Helper to get stored token (fallback for when apiClient.getAccessToken is not available)
    */
   async getStoredToken(): Promise<string | null> {

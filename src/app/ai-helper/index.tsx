@@ -24,6 +24,7 @@ import {
   FlatList,
   Alert,
   Keyboard,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -147,12 +148,50 @@ export default function AIHelper() {
   };
 
   const handleSend = async () => {
+    if (isTyping) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     if (!inputText.trim() && !uploadedFile) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Set typing state immediately
+    setIsTyping(true);
+
+    let fileContent = '';
+    let fileName = '';
+    let isImage = false;
+    
+    // Upload and extract file if present
+    if (uploadedFile) {
+      try {
+        const extractResult = await chatService.uploadAndExtractFile(
+          uploadedFile.uri,
+          uploadedFile.name,
+          uploadedFile.mimeType || 'application/octet-stream'
+        );
+        
+        if (extractResult.success) {
+          isImage = extractResult.isImage || false;
+          if (!isImage && extractResult.extractedText) {
+            fileContent = extractResult.extractedText;
+            fileName = extractResult.fileName;
+          } else if (isImage) {
+            fileName = extractResult.fileName;
+          }
+        }
+      } catch (error) {
+        console.error('File upload error:', error);
+        Alert.alert('Error', 'Failed to process file. Please try again.');
+        setIsTyping(false);
+        return;
+      }
+    }
 
     // Add user message
     const newMessage: Message = {
@@ -167,9 +206,6 @@ export default function AIHelper() {
     setInputText('');
     setUploadedFile(null);
 
-    // Simulate AI typing
-    setIsTyping(true);
-
     // Prepare chat messages for API
     const chatMessages: ChatMessage[] = [
       ...messages.map((m) => ({
@@ -178,7 +214,11 @@ export default function AIHelper() {
       })),
       {
         role: 'user',
-        content: inputText.trim(),
+        content: isImage
+          ? `${inputText.trim()}\n\n[Image: ${fileName}]\n(I've uploaded an image for you to analyze)`
+          : fileContent 
+          ? `${inputText.trim()}\n\n[File: ${fileName}]\n${fileContent}`
+          : inputText.trim(),
       },
     ];
 
@@ -586,12 +626,17 @@ export default function AIHelper() {
           style={[
             styles.sendButton,
             (!inputText.trim() && !uploadedFile) && styles.sendButtonDisabled,
+            isTyping && styles.sendButtonDisabled,
           ]}
           onPress={handleSend}
-          disabled={!inputText.trim() && !uploadedFile}
+          disabled={(!inputText.trim() && !uploadedFile) || isTyping}
           activeOpacity={0.8}
         >
-          <Ionicons name="send" size={16} color="#FFFFFF" />
+          {isTyping ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Ionicons name="send" size={16} color="#FFFFFF" />
+          )}
         </TouchableOpacity>
       </View>
 
