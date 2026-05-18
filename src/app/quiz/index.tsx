@@ -31,16 +31,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
-import GamificationDisplay from '@/components/GamificationDisplay';
-import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
-import Logo from '@/components/Logo';
 
 export default function QuizCreation() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { addXP } = useGamification();
 
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState('10');
@@ -81,35 +78,93 @@ export default function QuizCreation() {
     setIsLoading(true);
 
     try {
-      // Call real backend API to create quiz session
-      const response = await quizApi.createSession({
-        title: topic,
+      // Call backend AI API to generate quiz questions
+      const numQuestions = parseInt(questionCount) || 10;
+      const response = await quizApi.generateQuiz({
         topic: topic,
-        subtopics: [],
+        numberOfQuestions: numQuestions,
         difficulty: 'medium',
-        numberOfQuestions: parseInt(questionCount) || 10,
-        questions: [], // Backend will generate questions
-        timeLimit: null,
-        allowMultipleAttempts: false,
-        showAnswersAfter: true
+        educationLevel: 'intermediate',
+        language: 'english',
+        subtopics: []
       });
 
-      const { sessionCode, sessionId } = response;
+      // Validate response data
+      if (!response || typeof response !== 'object') {
+        throw new Error('Invalid response from server');
+      }
 
-      // Add XP for creating a quiz
-      addXP(50);
+      // Check for error response
+      if (response.error) {
+        throw new Error(response.details || response.error);
+      }
 
-      // Navigate to real quiz session
+      // The backend returns parsed JSON directly (not in a .content property)
+      const quizData = response;
+      const generatedQuestions = quizData.questions || [];
+
+      // Validate that we got questions
+      if (!Array.isArray(generatedQuestions) || generatedQuestions.length === 0) {
+        throw new Error('No quiz questions were generated. Please try again.');
+      }
+
+      // Create a unique quiz ID for this solo quiz
+      const soloQuizId = `solo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+      // Store quiz parameters separately for regeneration
+      const quizParams = {
+        topic,
+        numberOfQuestions: numQuestions,
+        difficulty: 'medium',
+        educationLevel: 'intermediate',
+        language: 'english',
+        subtopics: []
+      };
+
+      // Store the solo quiz data in AsyncStorage for the quiz screen to use
+      await AsyncStorage.setItem(`solo-quiz-${soloQuizId}`, JSON.stringify({
+        id: soloQuizId,
+        title: topic,
+        topic: topic,
+        questions: generatedQuestions,
+        createdAt: new Date().toISOString(),
+        questionCount: numQuestions,
+        timeLimit: null,
+        params: quizParams, // Store parameters for regeneration
+      }));
+
+      // XP reward system removed
+
+      // Navigate to solo quiz screen
       setTimeout(() => {
-        router.push(`/quiz/${sessionCode}?questionCount=${questionCount}`);
+        router.push(`/quiz/${soloQuizId}?mode=solo&questionCount=${questionCount}`);
       }, 500);
 
     } catch (error) {
       console.error('Failed to create quiz:', error);
+
+      // Provide more specific error messages
+      let errorMessage = 'Could not create quiz. Please try again.';
+      let errorTitle = 'Quiz Creation Failed';
+
+      if (error.response?.status === 401) {
+        errorTitle = 'AI Service Error';
+        errorMessage = 'The quiz AI service is not configured correctly. Please check your API key settings.';
+      } else if (error.response?.status === 429) {
+        errorTitle = 'Rate Limited';
+        errorMessage = 'Too many quiz creation attempts. Please try again later.';
+      } else if (error.response?.status === 500) {
+        errorTitle = 'Server Error';
+        errorMessage = 'The quiz service is temporarily unavailable. Please try again later.';
+      } else if (error.message?.includes('network') || !error.response) {
+        errorTitle = 'Network Error';
+        errorMessage = 'Could not connect to the quiz service. Please check your internet connection.';
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert(
-        'Quiz Creation Failed',
-        'Could not create quiz. Please try again.',
+        errorTitle,
+        errorMessage,
         [{ text: 'OK' }]
       );
     } finally {
@@ -222,8 +277,7 @@ export default function QuizCreation() {
             showAnswersAfter: true
           });
 
-          // Add XP for creating PDF quiz
-          addXP(75);
+          // XP reward system removed
 
           Alert.alert(
             'Quiz Created Successfully!',
@@ -291,12 +345,6 @@ export default function QuizCreation() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Gamification Display */}
-        <GamificationDisplay />
-
-        {/* Logo */}
-        <Logo size={40} variant="centered" showWordmark={false} />
-
         {/* Hero Section */}
         <View style={styles.hero}>
           <View style={styles.headerActions}>

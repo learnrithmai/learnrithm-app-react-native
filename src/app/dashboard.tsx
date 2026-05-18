@@ -10,7 +10,7 @@
  * - Horizontal scrolling for recent activity
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -25,29 +25,18 @@ import { Ionicons } from '@expo/vector-icons';
 import Logo from '@/components/Logo';
 import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOnboarding } from '@/context/OnboardingContext';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
+import { useAuth } from '@/context/AuthContext';
+import { quizApi } from '@/lib/api/client';
 
-// Mock data for demonstration
-const mockStats = {
-  coursesGenerated: 12,
-  quizzesGenerated: 24,
-  averageScore: 85,
-};
+const screenWidth = Dimensions.get('window').width;
 
+// Mock data for courses (keep for now)
 const mockRecentCourses = [
   { id: 1, title: 'Algebra Fundamentals', lessons: 8, createdAt: '2 days ago' },
   { id: 2, title: 'World History 101', lessons: 12, createdAt: '5 days ago' },
   { id: 3, title: 'Introduction to Physics', lessons: 6, createdAt: '1 week ago' },
 ];
-
-const mockRecentQuizzes = [
-  { id: 1, title: 'Math Quiz - Chapter 1', score: 92, questions: 20, createdAt: '1 day ago' },
-  { id: 2, title: 'History Test', score: 78, questions: 15, createdAt: '3 days ago' },
-  { id: 3, title: 'Physics Review', score: 88, questions: 10, createdAt: '1 week ago' },
-];
-
-const screenWidth = Dimensions.get('window').width;
 
 export default function Dashboard() {
   // Protect this route - will redirect to login if not authenticated
@@ -55,8 +44,79 @@ export default function Dashboard() {
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state } = useOnboarding();
-  const userName = state.name || 'there';
+  const { user } = useAuth();
+  const userName = user?.name || 'there';
+
+  // Log user data for debugging
+  console.log('Dashboard: Auth user:', user);
+  console.log('Dashboard: userName:', userName);
+
+  // State for real quiz results
+  const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    coursesGenerated: 0,
+    quizzesGenerated: 0,
+    averageScore: 0,
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Fetch real quiz results from database
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        console.log('Dashboard: Fetching data...');
+
+        // Fetch progress data
+        const progressResponse = await quizApi.getProgress();
+
+        console.log('Dashboard: Progress Response:', JSON.stringify(progressResponse, null, 2));
+
+        if (progressResponse && progressResponse.success && progressResponse.progress) {
+          console.log('Dashboard: Found progress data:', progressResponse.progress);
+
+          setStats({
+            coursesGenerated: progressResponse.progress.coursesGenerated,
+            quizzesGenerated: progressResponse.progress.quizzesGenerated,
+            averageScore: progressResponse.progress.averageScore,
+          });
+        }
+
+        // Fetch quiz results
+        const quizResponse = await quizApi.getResults();
+
+        console.log('Dashboard: Quiz Response:', JSON.stringify(quizResponse, null, 2));
+
+        if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
+          console.log('Dashboard: Found', quizResponse.quizResults.length, 'quiz results');
+
+          // Transform backend data to match dashboard format
+          const transformedQuizzes = quizResponse.quizResults.map((result: any, index: number) => {
+            console.log('Dashboard: Transforming result:', result);
+            return {
+              id: result.id || index + 1,
+              title: result.topic || result.title || 'Quiz',
+              score: result.score || 0,
+              questions: result.totalQuestions || result.numberOfQuestions || 0,
+              createdAt: result.createdAt || 'Recently',
+            };
+          });
+
+          console.log('Dashboard: Transformed quizzes:', transformedQuizzes);
+          setRecentQuizzes(transformedQuizzes);
+        } else {
+          console.log('Dashboard: No quiz results found or invalid response structure');
+        }
+      } catch (error) {
+        console.error('Dashboard: Error fetching data:', error);
+        // Keep default values as fallback
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   const handleNavigate = (route: string) => {
     router.push(route as any);
@@ -75,9 +135,9 @@ export default function Dashboard() {
   ];
 
   const statItems = [
-    { label: 'Courses', value: mockStats.coursesGenerated, icon: 'book' as any, color: Colors.primary },
-    { label: 'Quizzes', value: mockStats.quizzesGenerated, icon: 'create' as any, color: '#10B981' },
-    { label: 'Avg Score', value: mockStats.averageScore + '%', icon: 'trending-up' as any, color: '#F59E0B' },
+    { label: 'Courses', value: stats.coursesGenerated || 0, icon: 'book' as any, color: Colors.primary },
+    { label: 'Quizzes', value: stats.quizzesGenerated || 0, icon: 'create' as any, color: '#10B981' },
+    { label: 'Avg Score', value: (stats.averageScore || 0) + '%', icon: 'trending-up' as any, color: '#F59E0B' },
   ];
 
   const renderStatCard = (item: {
@@ -115,12 +175,12 @@ export default function Dashboard() {
     </TouchableOpacity>
   );
 
-  const renderRecentQuiz = ({ item, index }: { item: typeof mockRecentQuizzes[0]; index: number }) => (
+  const renderRecentQuiz = ({ item, index }: { item: typeof recentQuizzes[0]; index: number }) => (
     <TouchableOpacity
       key={`quiz-${index}`}
       style={styles.recentCard}
       activeOpacity={0.8}
-      onPress={() => {}}
+      onPress={() => handleNavigate(`/quiz-result/${item.id}`)}
     >
       <View style={styles.recentIcon}>
         <Ionicons name="create" size={24} color="#10B981" />
@@ -225,19 +285,31 @@ export default function Dashboard() {
           />
         </View>
 
-        {/* Recent Quizzes */}
+        {/* Recent Quizzes - Now using real data */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Quizzes</Text>
           </View>
           <FlatList
-            data={mockRecentQuizzes}
+            data={recentQuizzes.length > 0 ? recentQuizzes : []}
             renderItem={renderRecentQuiz}
             keyExtractor={(item) => item.id.toString()}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentList}
             ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Ionicons name="create-outline" size={40} color={Colors.text.tertiary} />
+                <Text style={styles.emptyText}>No quizzes yet</Text>
+                <TouchableOpacity
+                  style={styles.emptyButton}
+                  onPress={() => handleNavigate('/quiz')}
+                >
+                  <Text style={styles.emptyButtonText}>Create Your First Quiz</Text>
+                </TouchableOpacity>
+              </View>
+            }
           />
         </View>
 
@@ -456,6 +528,39 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
+  },
+
+  emptyState: {
+    width: screenWidth - Spacing.xl * 2 - Spacing.md,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  emptyText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+
+  emptyButton: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+  },
+
+  emptyButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.background.secondary,
+    fontWeight: '600',
   },
 
   tabSpacer: {

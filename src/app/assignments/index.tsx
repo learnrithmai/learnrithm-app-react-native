@@ -13,13 +13,14 @@
  * - Gamification integration
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,89 +29,57 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import GamificationDisplay from '@/components/GamificationDisplay';
 import * as Haptics from 'expo-haptics';
+import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
-// Mock Data - Quiz Assignments
-const quizAssignments = [
-  {
-    id: 'quiz-1',
-    type: 'quiz' as const,
-    title: 'Chapter 5: Algebra Quiz',
-    subject: 'Mathematics',
-    dueDate: '2026-04-15',
-    status: 'pending' as const,
-    xpReward: 50,
-    questionCount: 10,
-  },
-  {
-    id: 'quiz-2',
-    type: 'quiz' as const,
-    title: 'Photosynthesis Assessment',
-    subject: 'Biology',
-    dueDate: '2026-04-18',
-    status: 'completed' as const,
-    xpReward: 40,
-    questionCount: 8,
-    score: 85,
-  },
-  {
-    id: 'quiz-3',
-    type: 'quiz' as const,
-    title: 'World War II Test',
-    subject: 'History',
-    dueDate: '2026-04-20',
-    status: 'pending' as const,
-    xpReward: 60,
-    questionCount: 15,
-  },
-];
+// Transform backend assignment to frontend display format
+const transformAssignment = (apiAssignment: ApiAssignment): typeof allAssignments[0] => {
+  // Check if assignment has a submission (this means it's completed)
+  const hasSubmission = !!apiAssignment.submission;
+  const isCompleted = hasSubmission || apiAssignment.status === 'graded' || apiAssignment.status === 'expired';
+  const score = apiAssignment.grade?.score;
 
-// Mock Data - Theoretical Assignments
-const theoreticalAssignments = [
-  {
-    id: 'theory-1',
-    type: 'theoretical' as const,
-    title: 'Essay: The Solar System',
-    subject: 'Science',
-    dueDate: '2026-04-16',
-    status: 'pending' as const,
-    xpReward: 100,
-    wordLimit: '200-300 words',
-    instructions: 'Explain the formation of the solar system and describe each planet.',
-  },
-  {
-    id: 'theory-2',
-    type: 'theoretical' as const,
-    title: 'Problem Solving: Linear Equations',
-    subject: 'Mathematics',
-    dueDate: '2026-04-17',
-    status: 'completed' as const,
-    xpReward: 75,
-    wordLimit: 'No limit',
-    instructions: 'Solve the following linear equations showing all steps.',
-    submittedAt: '2026-04-12',
-  },
-  {
-    id: 'theory-3',
-    type: 'theoretical' as const,
-    title: 'Creative Writing: My Favorite Season',
-    subject: 'Language Arts',
-    dueDate: '2026-04-22',
-    status: 'pending' as const,
-    xpReward: 80,
-    wordLimit: '150-200 words',
-    instructions: 'Write a short paragraph about your favorite season and why you love it.',
-  },
-];
+  // Calculate XP reward based on assignment complexity
+  const xpReward = Math.round(
+    (apiAssignment.instructions?.length || 100) / 10 +
+    (apiAssignment.maxWords ? apiAssignment.maxWords / 10 : 0)
+  ) || 50;
 
-// Combine all assignments
-const allAssignments = [...quizAssignments, ...theoreticalAssignments].sort((a, b) => {
-  // Sort pending assignments first, then by due date
-  if (a.status === 'pending' && b.status === 'completed') return -1;
-  if (a.status === 'completed' && b.status === 'pending') return 1;
-  return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
-});
+  // Determine assignment type based on submission type and content
+  const isTheoretical = apiAssignment.submissionType === 'text' ||
+                       apiAssignment.instructions?.toLowerCase().includes('write') ||
+                       apiAssignment.instructions?.toLowerCase().includes('essay') ||
+                       apiAssignment.instructions?.toLowerCase().includes('explain');
 
-type Assignment = typeof allAssignments[0];
+  return {
+    id: apiAssignment.id,
+    type: isTheoretical ? 'theoretical' as const : 'quiz' as const,
+    title: apiAssignment.title,
+    subject: apiAssignment.courseSubject || apiAssignment.courseName,
+    dueDate: apiAssignment.dueDate,
+    status: isCompleted ? 'completed' as const : 'pending' as const,
+    xpReward,
+    wordLimit: isTheoretical ? (apiAssignment.maxWords ? `${Math.round(apiAssignment.maxWords * 0.8)}-${apiAssignment.maxWords} words` : 'No limit') : undefined,
+    questionCount: !isTheoretical ? 10 : undefined, // Default for quiz type
+    instructions: apiAssignment.instructions,
+    score,
+    submittedAt: apiAssignment.submission?.submittedAt,
+  };
+};
+
+type Assignment = {
+  id: string;
+  type: 'quiz' | 'theoretical';
+  title: string;
+  subject: string;
+  dueDate: string;
+  status: 'pending' | 'completed';
+  xpReward: number;
+  wordLimit?: string;
+  questionCount?: number;
+  instructions?: string;
+  score?: number;
+  submittedAt?: string;
+};
 
 export default function Assignments() {
   const router = useRouter();
@@ -119,6 +88,43 @@ export default function Assignments() {
   const userName = state.name || 'there';
 
   const [filter, setFilter] = React.useState<'all' | 'pending' | 'completed'>('all');
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadAssignments();
+  }, []);
+
+  const loadAssignments = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const response = await assignmentApi.getAssignments();
+
+      if (response.success && response.assignments) {
+        const transformedAssignments = response.assignments
+          .map(transformAssignment)
+          .sort((a, b) => {
+            // Sort pending assignments first, then by due date
+            if (a.status === 'pending' && b.status === 'completed') return -1;
+            if (a.status === 'completed' && b.status === 'pending') return 1;
+            return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+          });
+
+        setAssignments(transformedAssignments);
+      } else {
+        setError('Failed to load assignments');
+      }
+    } catch (err) {
+      console.error('Error loading assignments:', err);
+      setError('Failed to load assignments. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const allAssignments = assignments;
 
   const handleNavigate = (route: string) => {
     router.push(route as any);
@@ -295,27 +301,43 @@ export default function Assignments() {
           ))}
         </View>
 
-        {/* Assignments List */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {filter === 'all' ? 'All Assignments' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Assignments`}
-            {` (${filteredAssignments.length})`}
-          </Text>
+        {/* Loading State */}
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+            <Text style={styles.loadingText}>Loading assignments...</Text>
+          </View>
+        ) : error ? (
+          <View style={styles.errorContainer}>
+            <Ionicons name="alert-circle" size={64} color={Colors.warning} />
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity style={styles.retryButton} onPress={loadAssignments}>
+              <Text style={styles.retryButtonText}>Try Again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          /* Assignments List */
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              {filter === 'all' ? 'All Assignments' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Assignments`}
+              {` (${filteredAssignments.length})`}
+            </Text>
 
-          {filteredAssignments.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="clipboard-outline" size={64} color={Colors.text.tertiary} />
-              <Text style={styles.emptyStateText}>No {filter} assignments</Text>
-              <Text style={styles.emptyStateSubtext}>
-                {filter === 'pending' ? 'Great job! You\'re all caught up.' : 'Complete some assignments to see them here.'}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.assignmentsList}>
-              {filteredAssignments.map((assignment, index) => renderAssignmentCard(assignment, index))}
-            </View>
-          )}
-        </View>
+            {filteredAssignments.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="clipboard-outline" size={64} color={Colors.text.tertiary} />
+                <Text style={styles.emptyStateText}>No {filter} assignments</Text>
+                <Text style={styles.emptyStateSubtext}>
+                  {filter === 'pending' ? 'Great job! You\'re all caught up.' : 'Complete some assignments to see them here.'}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.assignmentsList}>
+                {filteredAssignments.map((assignment, index) => renderAssignmentCard(assignment, index))}
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Spacer for bottom tabs */}
         <View style={styles.tabSpacer} />
@@ -390,6 +412,40 @@ const styles = StyleSheet.create({
     color: '#D97706',
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
+  },
+  loadingText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+  },
+  errorContainer: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
+  },
+  errorText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.lg,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.pill,
+  },
+  retryButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   filterContainer: {
     flexDirection: 'row',

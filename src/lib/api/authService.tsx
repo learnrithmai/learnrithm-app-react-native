@@ -369,6 +369,31 @@ export const authService = {
       return { user: null, needsReauth: true };
     }
   },
+
+  /**
+   * Get subscription status from backend
+   * This provides a fallback source of truth from the database
+   */
+  async getSubscriptionStatus(): Promise<{ isPro: boolean; subscriptionStatus?: string; subscriptionPlan?: string }> {
+    try {
+      const token = await this.getAccessToken();
+      if (!token) {
+        return { isPro: false };
+      }
+
+      const response = await apiClient.get('/user/me');
+      const data = response.data;
+
+      return {
+        isPro: data.isPro || false,
+        subscriptionStatus: data.subscriptionStatus,
+        subscriptionPlan: data.subscriptionPlan,
+      };
+    } catch (error) {
+      console.error('Error getting subscription status:', error);
+      return { isPro: false };
+    }
+  },
 };
 
 export default authService;

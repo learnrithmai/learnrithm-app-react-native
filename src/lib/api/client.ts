@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // API Configuration
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
-const API_TIMEOUT = 30000; // 30 seconds
+const API_TIMEOUT = 90000; // 90 seconds - increased for AI operations that can take 30-60s
 
 // Storage key for access token
 const ACCESS_TOKEN_KEY = 'auth_access_token';
@@ -163,7 +163,22 @@ const createApiClient = (): AxiosInstance => {
         const data = error.response.data as any;
 
         switch (status) {
+          case 400:
+            // Bad Request - often due to validation errors, log but don't be too noisy
+            console.warn('Bad Request:', data?.error || error.message);
+            // Don't reject the promise for 400 errors - let the caller handle it
+            return Promise.reject(error);
           case 401:
+            // Check if this is an AI service error (don't logout for AI API issues)
+            const url = error.config?.url || '';
+            const isAIError = url.includes('/ai/') || url.includes('/openai/');
+
+            if (isAIError) {
+              // Don't logout for AI service errors - let the caller handle it
+              console.error('AI Service Error:', data?.error || 'AI service authentication failed');
+              return Promise.reject(error);
+            }
+
             console.error('Unauthorized:', data?.error || 'Authentication required');
             // Clear auth data and force logout
             try {
@@ -182,19 +197,19 @@ const createApiClient = (): AxiosInstance => {
             }
             break;
           case 403:
-            console.error('Forbidden:', data?.error || 'Access denied');
+            console.warn('Forbidden:', data?.error || 'Access denied');
             break;
           case 404:
-            console.error('Not Found:', data?.error || 'Resource not found');
+            console.warn('Not Found:', data?.error || 'Resource not found');
             break;
           case 409:
-            console.error('Conflict:', data?.error || 'Resource conflict');
+            console.warn('Conflict:', data?.error || 'Resource conflict');
             break;
           case 410:
-            console.error('Gone:', data?.error || 'Resource no longer available');
+            console.warn('Gone:', data?.error || 'Resource no longer available');
             break;
           default:
-            console.error('API Error:', data?.error || error.message);
+            console.warn('API Error:', data?.error || error.message);
         }
       } else if (error.request) {
         // Request made but no response
@@ -339,6 +354,36 @@ export const quizApi = {
   },
 
   /**
+   * Save quiz result (solo quiz)
+   */
+  saveResult: async (data: {
+    topic: string;
+    score: number;
+    totalQuestions: number;
+    timeSpent?: number;
+    questions: any[];
+    analysis?: any;
+  }): Promise<any> => {
+    const response = await apiClient.post('/quiz/save-result', data);
+    return response.data;
+  },
+
+  /**
+   * Generate quiz questions using AI
+   */
+  generateQuiz: async (data: {
+    topic: string;
+    numberOfQuestions: number;
+    difficulty?: string;
+    educationLevel?: string;
+    language?: string;
+    subtopics?: string[];
+  }): Promise<any> => {
+    const response = await apiClient.post('/ai/generate-quiz', data);
+    return response.data;
+  },
+
+  /**
    * Generate personalized course from quiz results
    */
   generatePersonalizedCourse: async (data: {
@@ -360,6 +405,242 @@ export const quizApi = {
     educationLevel?: string;
   }): Promise<any> => {
     const response = await apiClient.post('/quiz/generate-progressive-course', data);
+    return response.data;
+  },
+
+  /**
+   * Analyze quiz results with AI
+   */
+  analyzeQuizResults: async (data: {
+    topic: string;
+    score: number;
+    totalQuestions: number;
+    answeredQuestions: Array<{
+      question: string;
+      userAnswer: string;
+      correctAnswer: string;
+      isCorrect: boolean;
+    }>;
+  }): Promise<any> => {
+    const response = await apiClient.post('/ai/analyze-quiz-results', data);
+    return response;
+  },
+
+  /**
+   * Get user progress statistics
+   */
+  getProgress: async (): Promise<{
+    success: boolean;
+    progress: {
+      coursesGenerated: number;
+      quizzesGenerated: number;
+      averageScore: number;
+    };
+  }> => {
+    const response = await apiClient.get('/progress/progress');
+    return response.data;
+  },
+
+  /**
+   * Create a new course (manual creation)
+   */
+  createCourse: async (data: {
+    title: string;
+    content: string;
+    mainTopic: string;
+    subtopic: string;
+    difficulty?: string;
+    contentType?: string;
+    videoId?: string | null;
+    description?: string;
+    metadata?: any;
+  }): Promise<{
+    success: boolean;
+    course?: {
+      id: string;
+      title: string;
+      description?: string;
+      mainTopic: string;
+      subtopic: string;
+      content?: string;
+      contentType?: string;
+      difficulty?: string;
+      progress: number;
+      completed: boolean;
+      isPublic: boolean;
+      publicId?: string;
+      createdAt: Date;
+      updatedAt: Date;
+      videoId?: string | null;
+    };
+    message?: string;
+  }> => {
+    const response = await apiClient.post('/course', data);
+    return response.data;
+  },
+
+  /**
+   * Get a single course by ID
+   */
+  getCourse: async (courseId: string): Promise<{
+    success: boolean;
+    course?: {
+      id: string;
+      title: string;
+      description?: string;
+      mainTopic: string;
+      subtopic: string;
+      content?: string;
+      contentType?: string;
+      difficulty?: string;
+      progress: number;
+      completed: boolean;
+      isPublic: boolean;
+      publicId?: string;
+      createdAt: Date;
+      updatedAt: Date;
+      videoId?: string | null;
+      metadata?: any;
+    };
+    message?: string;
+  }> => {
+    const response = await apiClient.get(`/course/${courseId}`);
+    return response.data;
+  },
+};
+
+// Assignment Types
+export interface Assignment {
+  id: string;
+  userId: string;
+  userEmail: string;
+  courseId: string;
+  courseName: string;
+  courseSubject: string;
+  courseDifficulty?: string;
+  subtopicName?: string;
+  title: string;
+  description: string;
+  instructions: string;
+  submissionType: 'text' | 'file' | 'mixed';
+  maxWords?: number;
+  fileTypes?: string;
+  generatedUsing: string;
+  aiPrompt?: string;
+  createdAt: string;
+  dueDate: string;
+  emailSentAt?: string;
+  reminder3DaysAt?: string;
+  reminder1DayAt?: string;
+  reminderDueAt?: string;
+  status: 'pending' | 'sent' | 'submitted' | 'graded' | 'expired';
+  submission?: AssignmentSubmission;
+  grade?: AssignmentGrade;
+}
+
+export interface AssignmentSubmission {
+  id: string;
+  assignmentId: string;
+  userId: string;
+  userEmail: string;
+  submissionType: 'text' | 'file' | 'mixed';
+  textContent?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  submittedAt: string;
+  gradedAt?: string;
+  status: 'submitted' | 'grading' | 'graded' | 'late';
+  grade?: AssignmentGrade;
+}
+
+export interface AssignmentGrade {
+  id: string;
+  assignmentId: string;
+  submissionId: string;
+  score: number;
+  maxScore: number;
+  accuracy: number;
+  strengths: string[];
+  improvements: string[];
+  detailedFeedback: string;
+  aiSuggestions: string[];
+  whereWentWrong: string[];
+  correctAnswer?: string;
+  gradedUsing: string;
+  gradingDuration?: number;
+  aiTokensUsed?: number;
+  recommendedResources?: any[];
+  gradedAt: string;
+}
+
+export interface SubmitAssignmentRequest {
+  assignmentId: string;
+  submissionType: 'text' | 'file';
+  textContent?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+}
+
+export interface AssignmentListResponse {
+  success: boolean;
+  assignments: Assignment[];
+}
+
+export interface AssignmentDetailResponse {
+  success: boolean;
+  assignment: Assignment;
+}
+
+export interface AssignmentResultsResponse {
+  success: boolean;
+  assignment: Assignment;
+  submission: AssignmentSubmission;
+  grade: AssignmentGrade;
+}
+
+// Assignment API Methods
+export const assignmentApi = {
+  /**
+   * Get all assignments for the current user
+   */
+  getAssignments: async (): Promise<AssignmentListResponse> => {
+    const response = await apiClient.get('/assignments');
+    return response.data;
+  },
+
+  /**
+   * Get a single assignment by ID
+   */
+  getAssignment: async (id: string): Promise<AssignmentDetailResponse> => {
+    const response = await apiClient.get(`/assignments/${id}`);
+    return response.data;
+  },
+
+  /**
+   * Submit an assignment
+   */
+  submitAssignment: async (id: string, data: SubmitAssignmentRequest): Promise<{
+    success: boolean;
+    message: string;
+    submissionId: string;
+  }> => {
+    // Ensure assignmentId is included in the body for backend validation
+    const submissionData = {
+      ...data,
+      assignmentId: id,
+    };
+
+    const response = await apiClient.post(`/assignments/${id}/submit`, submissionData);
+    return response.data;
+  },
+
+  /**
+   * Get assignment results/grades
+   */
+  getResults: async (id: string): Promise<AssignmentResultsResponse> => {
+    const response = await apiClient.get(`/assignments/${id}/results`);
     return response.data;
   },
 };

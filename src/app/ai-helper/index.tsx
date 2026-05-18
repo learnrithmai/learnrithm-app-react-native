@@ -24,6 +24,7 @@ import {
   FlatList,
   Alert,
   Keyboard,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,7 +37,7 @@ import {
 } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
-import Logo from '@/components/Logo';
+import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
 
 // Chat Session Types
 type ChatMode = 'study' | 'homework';
@@ -63,83 +64,18 @@ interface Message {
   };
 }
 
-// Mock Data - Chat Sessions
-const mockChatSessions: ChatSession[] = [
-  {
-    id: 'chat-1',
-    title: 'Algebra homework help',
-    mode: 'homework',
-    createdAt: '2026-04-10T14:30:00Z',
-    messageCount: 8,
-    lastMessage: 'Thanks for explaining the quadratic formula!',
-  },
-  {
-    id: 'chat-2',
-    title: 'Photosynthesis explanation',
-    mode: 'study',
-    createdAt: '2026-04-09T16:45:00Z',
-    messageCount: 12,
-    lastMessage: 'Can you explain light reactions?',
-  },
-  {
-    id: 'chat-3',
-    title: 'History essay outline',
-    mode: 'homework',
-    createdAt: '2026-04-08T10:15:00Z',
-    messageCount: 15,
-    lastMessage: 'Perfect structure for my essay!',
-  },
-  {
-    id: 'chat-4',
-    title: 'Physics concepts',
-    mode: 'study',
-    createdAt: '2026-04-07T09:20:00Z',
-    messageCount: 6,
-    lastMessage: 'Now I understand Newton\'s laws!',
-  },
-];
+// Mock Data - Chat Sessions (will be replaced with API data)
+const mockChatSessions: ChatSession[] = [];
 
-// Mock Data - Sample Messages for Active Chat
-const sampleMessages: Message[] = [
-  {
-    id: 'msg-1',
-    sender: 'user',
-    content: 'Can you help me solve this algebra problem?',
-    timestamp: '2026-04-10T14:30:00Z',
-  },
-  {
-    id: 'msg-2',
-    sender: 'ai',
-    content: 'Of course! I\'d be happy to help you with your algebra problem. Please share the specific equation or problem you\'re working on, and I\'ll walk you through it step by step.',
-    timestamp: '2026-04-10T14:30:15Z',
-  },
-  {
-    id: 'msg-3',
-    sender: 'user',
-    content: 'It\'s: 2x + 5 = 15',
-    timestamp: '2026-04-10T14:31:00Z',
-  },
-  {
-    id: 'msg-4',
-    sender: 'ai',
-    content: 'Great! Let me help you solve this step by step:\n\nStep 1: Start with the equation\n2x + 5 = 15\n\nStep 2: Subtract 5 from both sides\n2x = 10\n\nStep 3: Divide both sides by 2\nx = 5\n\nSo the answer is x = 5! This means that when you replace x with 5, the equation is true: 2(5) + 5 = 15.',
-    timestamp: '2026-04-10T14:31:30Z',
-  },
-  {
-    id: 'msg-5',
-    sender: 'user',
-    content: 'Thanks for explaining the quadratic formula!',
-    timestamp: '2026-04-10T14:35:00Z',
-  },
-];
+// Mock Data - Sample Messages for Active Chat (will be replaced with API data)
+const sampleMessages: Message[] = [];
 
 export default function AIHelper() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
   // Chat State
-  const [mode, setMode] = useState<ChatMode>('study');
-  const [messages, setMessages] = useState<Message[]>(sampleMessages);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<any>(null);
@@ -147,16 +83,17 @@ export default function AIHelper() {
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-  const [showModeBanner, setShowModeBanner] = useState(true);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
+  const [isLoadingConversations, setIsLoadingConversations] = useState(false);
 
   // Refs
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
 
   // Filter chat sessions based on search
-  const filteredSessions = mockChatSessions.filter((session) =>
-    session.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    session.lastMessage.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredSessions = conversations.filter((session) =>
+    session.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   useEffect(() => {
@@ -167,6 +104,9 @@ export default function AIHelper() {
   }, [messages]);
 
   useEffect(() => {
+    // Load conversations on mount
+    loadConversations();
+
     // Add keyboard listeners - use different events for iOS vs Android
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -195,19 +135,63 @@ export default function AIHelper() {
     };
   }, []);
 
-  const handleModeChange = (newMode: ChatMode) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setMode(newMode);
-    setShowModeBanner(true); // Show banner when mode changes
+  const loadConversations = async () => {
+    try {
+      setIsLoadingConversations(true);
+      const convs = await chatService.getConversations();
+      setConversations(convs);
+    } catch (error) {
+      console.error('Failed to load conversations:', error);
+    } finally {
+      setIsLoadingConversations(false);
+    }
   };
 
   const handleSend = async () => {
+    if (isTyping) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     if (!inputText.trim() && !uploadedFile) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Set typing state immediately
+    setIsTyping(true);
+
+    let fileContent = '';
+    let fileName = '';
+    let isImage = false;
+    
+    // Upload and extract file if present
+    if (uploadedFile) {
+      try {
+        const extractResult = await chatService.uploadAndExtractFile(
+          uploadedFile.uri,
+          uploadedFile.name,
+          uploadedFile.mimeType || 'application/octet-stream'
+        );
+        
+        if (extractResult.success) {
+          isImage = extractResult.isImage || false;
+          if (!isImage && extractResult.extractedText) {
+            fileContent = extractResult.extractedText;
+            fileName = extractResult.fileName;
+          } else if (isImage) {
+            fileName = extractResult.fileName;
+          }
+        }
+      } catch (error) {
+        console.error('File upload error:', error);
+        Alert.alert('Error', 'Failed to process file. Please try again.');
+        setIsTyping(false);
+        return;
+      }
+    }
 
     // Add user message
     const newMessage: Message = {
@@ -222,34 +206,70 @@ export default function AIHelper() {
     setInputText('');
     setUploadedFile(null);
 
-    // Simulate AI typing
-    setIsTyping(true);
+    // Prepare chat messages for API
+    const chatMessages: ChatMessage[] = [
+      ...messages.map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'assistant',
+        content: m.content,
+      })),
+      {
+        role: 'user',
+        content: isImage
+          ? `${inputText.trim()}\n\n[Image: ${fileName}]\n(I've uploaded an image for you to analyze)`
+          : fileContent 
+          ? `${inputText.trim()}\n\n[File: ${fileName}]\n${fileContent}`
+          : inputText.trim(),
+      },
+    ];
 
-    // Simulate AI response
-    setTimeout(() => {
-      setIsTyping(false);
-      const aiResponse: Message = {
-        id: `msg-${Date.now()}`,
-        sender: 'ai',
-        content: getAIResponse(inputText, mode, uploadedFile),
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, aiResponse]);
-    }, 2000);
+    // Stream AI response from API
+    let fullAIResponse = '';
+    await chatService.streamChat(
+      {
+        messages: chatMessages,
+        mode: 'study',
+        conversationId: currentConversationId || undefined,
+      },
+      (chunk) => {
+        // Handle streaming chunks
+        fullAIResponse += chunk;
+        setMessages((prev) => {
+          const lastMsg = prev[prev.length - 1];
+          if (lastMsg && lastMsg.sender === 'ai') {
+            // Update existing AI message
+            return [
+              ...prev.slice(0, -1),
+              { ...lastMsg, content: fullAIResponse },
+            ];
+          } else {
+            // Create new AI message
+            return [
+              ...prev,
+              {
+                id: `msg-${Date.now()}`,
+                sender: 'ai',
+                content: fullAIResponse,
+                timestamp: new Date().toISOString(),
+              },
+            ];
+          }
+        });
+      },
+      (fullContent, conversationId) => {
+        // Handle completion
+        setIsTyping(false);
+        setCurrentConversationId(conversationId);
+        // Reload conversations to update list
+        loadConversations();
+      },
+      (error) => {
+        // Handle error
+        setIsTyping(false);
+        Alert.alert('Error', error);
+      }
+    );
   };
 
-  const getAIResponse = (userMessage: string, currentMode: ChatMode, file?: any): string => {
-    if (currentMode === 'study') {
-      return file
-        ? `📁 **File Analysis Complete!**\n\nI've analyzed your file "${file.name}". Here's what I found:\n\n📌 **Key Points:**\n• Main topics and concepts\n• Important definitions\n• Study suggestions\n\n**What would you like me to explain further?**`
-        : `🌟 **Great Question!**\n\nLet me break this down into simple steps for you:\n\n1️⃣ **Understanding**\n   I'll explain the main idea first\n2️⃣ **Examples**\n   Then show you how it applies\n\n3️⃣ **Practice**\n   Give you some examples to try\n\n**Ready to start?** Choose a topic and I'll help you learn it step by step!`;
-    } else {
-      // Homework mode
-      return file
-        ? `📋 **Homework Help Ready!**\n\nI can help you solve each problem from "${file.name}"\n\n**How I'll help:**\n✓ **Step-by-Step Solutions**\n✓ **Clear Explanations**\n✓ **Checking Your Work**\n\n**Let's start with the first problem!**\n\n**Pro tip:** Take your time and work through each problem carefully. I'll make sure you understand each step before moving to the next one.`
-        : `✏️ **Let's Solve This Together!**\n\nI'll guide you through this problem:\n\n📝 **Understanding the Problem**\n   First, let me make sure we understand what's being asked\n\n🔢 **Step-by-Step Solution**\n   I'll show you exactly what to do for each step\n\n🎯 **Checking Your Answer**\n   We can review together and see if there are any mistakes\n\n**Need Help?**\n   Let me know if any step is confusing!`;
-    }
-  };
 
   const handleFileUpload = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -313,23 +333,41 @@ export default function AIHelper() {
     setShowFileUpload(false);
   };
 
-  const handleNewChat = () => {
+  const handleNewChat = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setMessages([]);
     setInputText('');
+    setCurrentConversationId(null);
     setShowHistory(false);
     setSearchQuery('');
     inputRef.current?.focus();
   };
 
-  const handleOpenSession = (sessionId: string) => {
+  const handleOpenSession = async (conversationId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowHistory(false);
-    // In real app, would load specific chat
-    router.push(`/ai-helper/${sessionId}`);
+    
+    try {
+      // Load conversation with messages
+      const conversation = await chatService.getConversation(conversationId);
+      setCurrentConversationId(conversationId);
+      
+      // Convert backend messages to frontend format
+      const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
+        id: msg.id,
+        sender: msg.role === 'user' ? 'user' : 'ai',
+        content: msg.content,
+        timestamp: msg.timestamp,
+      }));
+      
+      setMessages(frontendMessages);
+    } catch (error) {
+      console.error('Failed to load conversation:', error);
+      Alert.alert('Error', 'Failed to load conversation');
+    }
   };
 
-  const handleDeleteSession = (sessionId: string) => {
+  const handleDeleteSession = (conversationId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert(
       'Delete Chat',
@@ -342,9 +380,22 @@ export default function AIHelper() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            // In real app, would delete from backend
-            Alert.alert('Chat Deleted');
+          onPress: async () => {
+            try {
+              await chatService.deleteConversation(conversationId);
+              await loadConversations();
+              
+              // If we deleted the current conversation, clear it
+              if (currentConversationId === conversationId) {
+                setMessages([]);
+                setCurrentConversationId(null);
+              }
+              
+              Alert.alert('Success', 'Chat deleted');
+            } catch (error) {
+              console.error('Failed to delete conversation:', error);
+              Alert.alert('Error', 'Failed to delete chat');
+            }
           },
         },
       ]
@@ -423,7 +474,7 @@ export default function AIHelper() {
       .replace(/\*\*([^*]+)\*\*/g, '**$1**'); // Preserve bold for emphasis
   };
 
-  const renderChatSession = (session: ChatSession) => (
+  const renderChatSession = (session: Conversation) => (
     <TouchableOpacity
       key={session.id}
       style={styles.chatSessionCard}
@@ -433,10 +484,10 @@ export default function AIHelper() {
       <View style={styles.chatSessionContent}>
         <View style={[
           styles.modeIcon,
-          { backgroundColor: session.mode === 'study' ? Colors.primary : Colors.warning }
+          { backgroundColor: Colors.primary }
         ]}>
           <Ionicons
-            name={session.mode === 'study' ? 'book' : 'pencil'}
+            name="book"
             size={20}
             color="#FFFFFF"
           />
@@ -445,9 +496,6 @@ export default function AIHelper() {
         <View style={styles.chatSessionInfo}>
           <Text style={styles.chatSessionTitle} numberOfLines={1}>
             {session.title}
-          </Text>
-          <Text style={styles.chatSessionLastMessage} numberOfLines={1}>
-            {session.lastMessage}
           </Text>
           <Text style={styles.chatSessionMeta}>
             {session.messageCount} messages • {getTimeAgo(session.createdAt)}
@@ -505,47 +553,6 @@ export default function AIHelper() {
           </TouchableOpacity>
         </View>
 
-        <Logo size={28} variant="small" showWordmark={false} />
-
-        <View style={styles.modeToggle}>
-          <TouchableOpacity
-            style={[
-              styles.modeButton,
-              mode === 'study' && styles.modeButtonActive,
-            ]}
-            onPress={() => handleModeChange('study')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="book" size={14} color={mode === 'study' ? '#FFFFFF' : Colors.primary} />
-            <Text
-              style={[
-                styles.modeButtonText,
-                mode === 'study' && styles.modeButtonTextActive,
-              ]}
-            >
-              Study
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.modeButton,
-              mode === 'homework' && styles.modeButtonActive,
-            ]}
-            onPress={() => handleModeChange('homework')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="pencil" size={14} color={mode === 'homework' ? '#FFFFFF' : Colors.warning} />
-            <Text
-              style={[
-                styles.modeButtonText,
-                mode === 'homework' && styles.modeButtonTextActive,
-              ]}
-            >
-              Work
-            </Text>
-          </TouchableOpacity>
-        </View>
 
         <TouchableOpacity
           style={styles.upgradeButton}
@@ -556,41 +563,6 @@ export default function AIHelper() {
         </TouchableOpacity>
       </View>
 
-      {/* Mode Description */}
-      {showModeBanner && (
-        <View style={[
-          styles.modeDescription,
-          { backgroundColor: mode === 'study' ? Colors.primary + '10' : Colors.warning + '10' }
-        ]}>
-          <View style={[
-            styles.modeIndicator,
-            { backgroundColor: mode === 'study' ? Colors.primary : Colors.warning },
-          ]}>
-            <Ionicons
-              name={mode === 'study' ? 'book' : 'pencil'}
-              size={32}
-              color="#FFFFFF"
-            />
-          </View>
-          <View style={styles.modeDescriptionText}>
-            <Text style={styles.modeDescriptionTitle}>
-              {mode === 'study' ? '📚 Study Mode' : '✏️ Work Mode'}
-            </Text>
-            <Text style={styles.modeDescriptionSubtitle}>
-              {mode === 'study'
-                ? 'I\'ll help you learn and understand new concepts step by step. Perfect for studying and exploring new topics!'
-                : 'I\'ll help you solve homework problems with clear explanations. Great for assignments and test prep!'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.dismissBannerButton}
-            onPress={() => setShowModeBanner(false)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="close" size={24} color={Colors.text.tertiary} />
-          </TouchableOpacity>
-        </View>
-      )}
 
       {/* Chat Messages */}
       <FlatList
@@ -629,11 +601,7 @@ export default function AIHelper() {
           <TextInput
             ref={inputRef}
             style={styles.input}
-            placeholder={
-              mode === 'study'
-                ? 'Ask me to explain anything...'
-                : 'Paste your homework problem...'
-            }
+            placeholder="Ask me to explain anything..."
             placeholderTextColor={Colors.text.tertiary}
             value={inputText}
             onChangeText={setInputText}
@@ -658,12 +626,17 @@ export default function AIHelper() {
           style={[
             styles.sendButton,
             (!inputText.trim() && !uploadedFile) && styles.sendButtonDisabled,
+            isTyping && styles.sendButtonDisabled,
           ]}
           onPress={handleSend}
-          disabled={!inputText.trim() && !uploadedFile}
+          disabled={(!inputText.trim() && !uploadedFile) || isTyping}
           activeOpacity={0.8}
         >
-          <Ionicons name="send" size={16} color="#FFFFFF" />
+          {isTyping ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Ionicons name="send" size={16} color="#FFFFFF" />
+          )}
         </TouchableOpacity>
       </View>
 
@@ -725,7 +698,12 @@ export default function AIHelper() {
                   style={styles.chatList}
                   showsVerticalScrollIndicator={false}
                 >
-                  {filteredSessions.length === 0 ? (
+                  {isLoadingConversations ? (
+                    <View style={styles.emptyHistory}>
+                      <Ionicons name="hourglass-outline" size={64} color={Colors.text.tertiary} />
+                      <Text style={styles.emptyHistoryText}>Loading chats...</Text>
+                    </View>
+                  ) : filteredSessions.length === 0 ? (
                     <View style={styles.emptyHistory}>
                       <Ionicons name="chatbubbles-outline" size={64} color={Colors.text.tertiary} />
                       <Text style={styles.emptyHistoryText}>No chats found</Text>
@@ -870,14 +848,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modeToggle: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: Colors.background.primary,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.xs / 2,
-    gap: Spacing.xs / 2,
-  },
   upgradeButton: {
     width: 40,
     height: 40,
@@ -893,29 +863,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  modeButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.background.secondary,
-    gap: Spacing.xs / 2,
-  },
-  modeButtonActive: {
-    backgroundColor: Colors.primary,
-  },
-  modeButtonText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 12,
-    color: Colors.text.primary,
-    fontWeight: '600',
-  },
-  modeButtonTextActive: {
-    color: '#FFFFFF',
-  },
   newChatButton: {
     width: 36,
     height: 36,
@@ -923,42 +870,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.primary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  modeDescription: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: Spacing.lg,
-    marginHorizontal: Spacing.md,
-    marginTop: Spacing.md,
-    borderRadius: BorderRadius.xl,
-    ...Shadows.medium,
-  },
-  modeIndicator: {
-    width: 64,
-    height: 64,
-    borderRadius: BorderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: Spacing.md,
-  },
-  modeDescriptionText: {
-    flex: 1,
-  },
-  modeDescriptionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 20,
-    color: Colors.text.primary,
-    marginBottom: Spacing.xs,
-  },
-  modeDescriptionSubtitle: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
-    color: Colors.text.secondary,
-    lineHeight: 20,
-  },
-  dismissBannerButton: {
-    padding: Spacing.sm,
-    marginLeft: Spacing.sm,
   },
   messagesContainer: {
     padding: Spacing.md,
