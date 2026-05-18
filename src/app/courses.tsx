@@ -1,215 +1,160 @@
 /**
- * Courses Landing Screen
+ * Courses Screen - Direct Course Creation
  *
- * Main courses screen with hero section and empty state.
- * Entry point for course creation flow.
+ * Entry point for course creation flow. Shows Step 1 directly.
  */
 
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { Spacing, Colors } from '@/styles/theme';
+import { useCourseCreation } from '@/context/CourseCreationContext';
 import * as Haptics from 'expo-haptics';
-import Logo from '@/components/Logo';
+
+const MAX_LENGTH = 100;
 
 export default function CoursesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { state, update, goToStep } = useCourseCreation();
 
-  const handleCreateCourse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/course-create');
+  const { courseSubject, currentStep, totalSteps } = state;
+  const [localValue, setLocalValue] = useState(courseSubject || '');
+
+  const canProceed = useMemo(() => {
+    return courseSubject !== null && courseSubject.trim().length > 0;
+  }, [courseSubject]);
+
+  const handleChangeText = (text: string) => {
+    if (text.length <= MAX_LENGTH) {
+      setLocalValue(text);
+      update('courseSubject', text);
+    }
   };
 
-  const handleUpgradeToPro = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    router.push('/pricing');
+  const handleContinue = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (!canProceed) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+    goToStep(2);
+    router.push('/course/create/Step2FocusAreas');
+  };
+
+  const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
   };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleBack}
+          activeOpacity={0.6}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
+          <Ionicons name="chevron-back" size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.progressContainer}>
+        <Text style={styles.progressText}>
+          Step {currentStep} of {totalSteps}
+        </Text>
+        <View style={styles.progressBarContainer}>
+          <View style={styles.progressBar} />
+          <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%`, backgroundColor: Colors.primary }]} />
+        </View>
+      </View>
+
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Logo size={32} variant="small" showWordmark={false} />
-          </View>
-          <View style={styles.headerContent}>
-            <Text style={styles.title}>{courseCopy.landing.title}</Text>
-            <Text style={styles.subtitle}>{courseCopy.landing.subtitle}</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.upgradeButton}
-            onPress={handleUpgradeToPro}
-            activeOpacity={0.9}
-          >
-            <View style={styles.upgradeButtonContent}>
-              <Ionicons name="diamond" size={16} color={Colors.secondary} />
-              <Text style={styles.upgradeButtonText}>Go Pro</Text>
-            </View>
-          </TouchableOpacity>
+        <View style={styles.headerContainer}>
+          <Text style={styles.title}>{courseCopy.step1.title}</Text>
+          <Text style={styles.subtitle}>{courseCopy.step1.subtitle}</Text>
         </View>
 
-        {/* Hero Section */}
-        <View style={styles.heroSection}>
-          <View style={styles.heroIcon}>
-            <Ionicons name="rocket" size={64} color={Colors.primary} />
+        <View style={styles.inputContainer}>
+          <View style={styles.iconWrapper}>
+            <Ionicons name="book-outline" size={40} color={Colors.primary} />
           </View>
-          <TouchableOpacity
-            style={styles.createButton}
-            onPress={handleCreateCourse}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add" size={24} color="#FFFFFF" />
-            <Text style={styles.createButtonText}>{courseCopy.landing.startCreating}</Text>
-          </TouchableOpacity>
+          <TextInput
+            style={[styles.input, { borderColor: localValue.length > 0 ? Colors.primary : Colors.ui.border }]}
+            placeholder="e.g., Math, Programming, History"
+            placeholderTextColor={Colors.text.tertiary}
+            value={localValue}
+            onChangeText={handleChangeText}
+            autoCapitalize="words"
+            autoCorrect={false}
+            maxLength={MAX_LENGTH}
+          />
+          <Text style={[styles.charCount, { color: Colors.text.secondary }]}>
+            {localValue.length}/{MAX_LENGTH} characters
+          </Text>
         </View>
 
-        {/* Empty State */}
-        <View style={styles.emptyState}>
-          <Ionicons name="book-outline" size={80} color={Colors.text.tertiary} />
-          <Text style={styles.emptyStateText}>{courseCopy.landing.emptyState}</Text>
+        <View style={styles.suggestionsContainer}>
+          <Text style={styles.suggestionsTitle}>Popular subjects</Text>
+          <View style={styles.suggestionsGrid}>
+            {['Math', 'Science', 'Programming', 'History', 'English', 'Art'].map((suggestion) => (
+              <TouchableOpacity
+                key={suggestion}
+                style={styles.suggestionPill}
+                onPress={() => handleChangeText(suggestion)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.suggestionText}>{suggestion}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </ScrollView>
 
-      {/* Bottom Tab Navigation - Will be rendered by Dashboard */}
-      {/* This is a placeholder for the bottom tab */}
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <TouchableOpacity
+          style={[styles.button, !canProceed && styles.buttonDisabled]}
+          onPress={handleContinue}
+          activeOpacity={0.8}
+          disabled={!canProceed}
+          accessibilityLabel={courseCopy.step1.continue}
+        >
+          <Text style={styles.buttonText}>{courseCopy.step1.continue}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-
-  header: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-
-  headerLeft: {
-    marginRight: Spacing.md,
-  },
-
-  headerContent: {
-    flex: 1,
-  },
-
-  upgradeButton: {
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FEF3E7',
-    borderColor: '#FED7AA',
-    borderWidth: 2,
-    paddingHorizontal: Spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: 'rgba(245, 158, 11, 0.2)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  upgradeButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-
-  upgradeButtonText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 11,
-    color: '#D97706',
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-
-  title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 28,
-    color: Colors.text.primary,
-    lineHeight: 36,
-    marginBottom: Spacing.sm,
-  },
-
-  subtitle: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    color: Colors.text.secondary,
-    lineHeight: 22,
-  },
-
-  heroSection: {
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 20,
-    marginHorizontal: Spacing.md,
-    marginVertical: Spacing.lg,
-    padding: Spacing.xl,
-    alignItems: 'center',
-  },
-
-  heroIcon: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.lg,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    shadowColor: 'rgba(26, 95, 159, 0.20)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-
-  createButtonText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    color: '#FFFFFF',
-    fontWeight: '700',
-    marginLeft: Spacing.sm,
-  },
-
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.xxxl,
-  },
-
-  emptyStateText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    color: Colors.text.secondary,
-    marginTop: Spacing.md,
-    textAlign: 'center',
-  },
+  screen: { flex: 1, backgroundColor: Colors.background.primary },
+  topBar: { paddingHorizontal: Spacing.sm, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, height: 50 },
+  backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  progressContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.lg },
+  progressText: { fontFamily: 'DMSans_400Regular', fontSize: 13, color: Colors.text.secondary, marginBottom: Spacing.xs, marginLeft: Spacing.xs },
+  progressBarContainer: { height: 6, width: '100%', backgroundColor: Colors.ui.divider, borderRadius: 1000, overflow: 'hidden' },
+  progressBar: { height: '100%', backgroundColor: 'transparent', borderRadius: 1000 },
+  progressBarFill: { height: '100%', borderRadius: 1000 },
+  scrollView: { flex: 1 },
+  headerContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.xl },
+  title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 28, color: Colors.text.primary, lineHeight: 36, marginBottom: Spacing.sm },
+  subtitle: { fontFamily: 'DMSans_400Regular', fontSize: 16, color: Colors.text.secondary, lineHeight: 22 },
+  inputContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.xl },
+  iconWrapper: { width: 100, height: 100, borderRadius: 50, backgroundColor: Colors.background.secondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, alignSelf: 'center' },
+  input: { width: '100%', backgroundColor: Colors.background.secondary, borderWidth: 2, borderRadius: 12, paddingHorizontal: Spacing.md, paddingVertical: Spacing.lg, fontFamily: 'DMSans_400Regular', fontSize: 18, color: Colors.text.primary, textAlign: 'center' },
+  charCount: { fontFamily: 'DMSans_400Regular', fontSize: 14, marginTop: Spacing.sm, textAlign: 'center' },
+  suggestionsContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.xl },
+  suggestionsTitle: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.secondary, fontWeight: '600', marginBottom: Spacing.md },
+  suggestionsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  suggestionPill: { backgroundColor: Colors.background.secondary, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: 20, marginRight: Spacing.sm, marginBottom: Spacing.sm },
+  suggestionText: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.primary, fontWeight: '600' },
+  bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
+  button: { backgroundColor: Colors.primary, borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
+  buttonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
+  buttonDisabled: { opacity: 0.5 },
 });

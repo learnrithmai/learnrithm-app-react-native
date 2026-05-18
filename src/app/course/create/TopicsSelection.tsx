@@ -140,6 +140,13 @@ export default function TopicsSelection() {
         >
           <Ionicons name="chevron-back" size={24} color={Colors.text.primary} />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.closeButton}
+          onPress={handleBack}
+          activeOpacity={0.6}
+        >
+          <Ionicons name="close" size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
@@ -242,6 +249,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background.primary },
   topBar: { paddingHorizontal: Spacing.sm, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, height: 50 },
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  closeButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
   scrollView: { flex: 1 },
   headerContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.lg },
   title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 28, color: Colors.text.primary, lineHeight: 36, marginBottom: Spacing.sm },

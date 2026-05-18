@@ -58,6 +58,13 @@ export default function Step3EducationLevel() {
         >
           <Ionicons name="chevron-back" size={24} color={Colors.text.primary} />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.closeButton}
+          onPress={handleBack}
+          activeOpacity={0.6}
+        >
+          <Ionicons name="close" size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.progressContainer}>
@@ -125,6 +132,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background.primary },
   topBar: { paddingHorizontal: Spacing.sm, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, height: 50 },
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  closeButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
   progressContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.lg },
   progressText: { fontFamily: 'DMSans_400Regular', fontSize: 13, color: Colors.text.secondary, marginBottom: Spacing.xs, marginLeft: Spacing.xs },
   progressBarContainer: { height: 6, width: '100%', backgroundColor: Colors.ui.divider, borderRadius: 1000, overflow: 'hidden' },

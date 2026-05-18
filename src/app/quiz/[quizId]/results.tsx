@@ -20,10 +20,12 @@ import {
   Dimensions,
   Animated,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
@@ -35,17 +37,21 @@ import {
 } from '@/styles/theme';
 import { QuizResult, QuizQuestion, getLevelFromPoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
+import { quizApi } from '@/lib/api/client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function QuizResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { quizId } = useLocalSearchParams();
+  const { quizId, mode } = useLocalSearchParams();
+  const isSoloMode = mode === 'solo';
 
   const [results, setResults] = useState<QuizResult | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'review'>('overview');
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
+  const [analysis, setAnalysis] = useState<any>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   // Animation values
   const percentageAnimation = useRef(new Animated.Value(0));
@@ -63,38 +69,109 @@ export default function QuizResultsScreen() {
 
   const animateResults = () => {
     // Animate percentage
-    Animated.timing(percentageAnimation.current, {
-      toValue: 1,
-      duration: 1500,
-      useNativeDriver: true,
-    }).start();
+    try {
+      Animated.timing(percentageAnimation.current, {
+        toValue: 1,
+        duration: 1500,
+        useNativeDriver: true,
+      }).start();
+    } catch (error) {
+      console.warn('Failed to start percentage animation:', error);
+    }
 
     // Animate level progress
-    Animated.timing(levelProgressAnimation.current, {
-      toValue: 1,
-      duration: 1000,
-      useNativeDriver: false,
-    }).start();
+    try {
+      Animated.timing(levelProgressAnimation.current, {
+        toValue: 1,
+        duration: 1000,
+        useNativeDriver: false,
+      }).start();
+    } catch (error) {
+      console.warn('Failed to start level progress animation:', error);
+    }
   };
 
   const loadResults = async () => {
-    // In production, this would load from API/local storage
-    // For now, we'll create mock results
-    const mockResults: QuizResult = {
-      quizId,
-      score: 45,
-      percentage: 75,
-      correctAnswers: 3,
-      incorrectAnswers: 1,
-      skippedAnswers: 0,
-      timeTaken: 180,
-      maxStreak: 2,
-      totalPoints: 45,
-      completedAt: new Date().toISOString(),
-      answers: [],
-    };
+    try {
+      // Call the API to get quiz results
+      const response = await quizApi.getResults();
 
-    setResults(mockResults);
+      if (response.success && response.quizResults && response.quizResults.length > 0) {
+        // Get the most recent quiz result
+        // For solo quizzes, match by checking recent results
+        const mostRecentResult = response.quizResults[0];
+
+        const apiResults: QuizResult = {
+          quizId,
+          score: mostRecentResult.score,
+          percentage: mostRecentResult.accuracy,
+          correctAnswers: mostRecentResult.score,
+          incorrectAnswers: mostRecentResult.totalQuestions - mostRecentResult.score,
+          skippedAnswers: 0,
+          timeTaken: mostRecentResult.timeSpent || 0,
+          maxStreak: 0, // Would need to be tracked during quiz
+          totalPoints: mostRecentResult.score,
+          completedAt: mostRecentResult.createdAt,
+          answers: mostRecentResult.questions?.map((q: any, index: number) => ({
+            questionId: q.id || index,
+            question: q.question,
+            selectedAnswer: q.userAnswer || q.selectedAnswer,
+            correctAnswer: q.correctAnswer,
+            isCorrect: q.userAnswer === q.correctAnswer || q.selectedAnswer === q.correctAnswer,
+            options: q.options || [],
+            explanation: q.explanation || ''
+          })) || []
+        };
+
+        setResults(apiResults);
+
+        // Call AI analysis for insights
+        if (mostRecentResult.questions && mostRecentResult.questions.length > 0) {
+          setIsAnalyzing(true);
+          try {
+            const answeredQuestions = mostRecentResult.questions.map((q: any) => ({
+              question: q.question,
+              userAnswer: q.userAnswer || q.selectedAnswer || '',
+              correctAnswer: q.correctAnswer || '',
+              isCorrect: q.userAnswer === q.correctAnswer || q.selectedAnswer === q.correctAnswer
+            }));
+
+            console.log('Sending quiz results for AI analysis:', {
+              topic: mostRecentResult.questions[0]?.topic || 'Quiz',
+              score: mostRecentResult.score,
+              totalQuestions: mostRecentResult.totalQuestions,
+              answeredQuestionsCount: answeredQuestions.length
+            });
+
+            const analysisResponse = await quizApi.analyzeQuizResults({
+              topic: mostRecentResult.questions[0]?.topic || 'Quiz',
+              score: mostRecentResult.score,
+              totalQuestions: mostRecentResult.totalQuestions,
+              answeredQuestions
+            });
+
+            console.log('AI analysis response:', analysisResponse);
+            setAnalysis(analysisResponse);
+          } catch (analysisError) {
+            console.error('Failed to analyze results:', analysisError);
+            // Continue without analysis if it fails
+          } finally {
+            setIsAnalyzing(false);
+          }
+        }
+      } else {
+        // No results found, show empty state
+        setResults(null);
+      }
+    } catch (error) {
+      console.error('Failed to load results:', error);
+      Alert.alert(
+        'Error',
+        'Could not load quiz results. Please try again.',
+        [{ text: 'OK' }]
+      );
+      setResults(null);
+    }
   };
 
   const handleShare = async () => {
@@ -110,9 +187,49 @@ export default function QuizResultsScreen() {
     }
   };
 
-  const handleTryAgain = () => {
+  const handleTryAgain = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push(`/quiz/${quizId}`);
+
+    if (isSoloMode) {
+      // For solo quizzes, try to reload from AsyncStorage first
+      try {
+        const quizData = await AsyncStorage.getItem(`solo-quiz-${quizId}`);
+        if (quizData) {
+          const parsedQuiz = JSON.parse(quizData);
+
+          // Reset the quiz by removing completed status and navigating back
+          await AsyncStorage.setItem(`solo-quiz-${quizId}`, JSON.stringify({
+            ...parsedQuiz,
+            completedAt: null, // Remove completion timestamp
+          }));
+
+          // Navigate to the quiz
+          router.push(`/quiz/${quizId}?mode=solo`);
+        } else {
+          // Quiz data doesn't exist, offer to create new quiz with same topic
+          Alert.alert(
+            'Quiz Not Available',
+            'The original quiz data is no longer available. Would you like to create a new quiz?',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Create New', onPress: () => router.push('/quiz') }
+            ]
+          );
+        }
+      } catch (error) {
+        console.error('Failed to check quiz data:', error);
+        Alert.alert(
+          'Error',
+          'Could not reload the quiz. Please create a new one.',
+          [
+            { text: 'Create New', onPress: () => router.push('/quiz') }
+          ]
+        );
+      }
+    } else {
+      // For group quizzes, navigate back to the quiz
+      router.push(`/quiz/${quizId}`);
+    }
   };
 
   const handleCreateNew = () => {
@@ -279,19 +396,84 @@ export default function QuizResultsScreen() {
         <View style={styles.tabContent}>
           {activeTab === 'overview' ? (
             <View style={styles.overviewContent}>
-              <View style={styles.improvementSection}>
-                <Text style={styles.sectionTitle}>{quizCopy.results.improvements}</Text>
-                <Text style={styles.sectionText}>
-                  Review your incorrect answers and focus on areas where you struggled.
-                </Text>
-              </View>
+              {isAnalyzing ? (
+                <View style={styles.analyzingContainer}>
+                  <ActivityIndicator size="large" color={Colors.primary} />
+                  <Text style={styles.analyzingText}>Analyzing your results...</Text>
+                </View>
+              ) : analysis ? (
+                <>
+                  <View style={styles.improvementSection}>
+                    <Text style={styles.sectionTitle}>{quizCopy.results.improvements}</Text>
+                    {analysis.weaknesses && analysis.weaknesses.length > 0 ? (
+                      analysis.weaknesses.map((weakness: string, index: number) => (
+                        <Text key={index} style={styles.sectionText}>• {weakness}</Text>
+                      ))
+                    ) : (
+                      <Text style={styles.sectionText}>
+                        Keep practicing! Focus on challenging areas to improve your score.
+                      </Text>
+                    )}
+                  </View>
 
-              <View style={styles.strengthSection}>
-                <Text style={styles.sectionTitle}>{quizCopy.results.strengths}</Text>
-                <Text style={styles.sectionText}>
-                  You showed strong performance on topics where you had prior practice.
-                </Text>
-              </View>
+                  <View style={styles.strengthSection}>
+                    <Text style={styles.sectionTitle}>{quizCopy.results.strengths}</Text>
+                    {analysis.strengths && analysis.strengths.length > 0 ? (
+                      analysis.strengths.map((strength: string, index: number) => (
+                        <Text key={index} style={styles.sectionText}>• {strength}</Text>
+                      ))
+                    ) : (
+                      <Text style={styles.sectionText}>
+                        You showed great effort! Keep working on building your knowledge.
+                      </Text>
+                    )}
+                  </View>
+
+                  {analysis.summary && (
+                    <View style={styles.summarySection}>
+                      <Text style={styles.sectionTitle}>Performance Summary</Text>
+                      <Text style={styles.sectionText}>{analysis.summary}</Text>
+                    </View>
+                  )}
+
+                  {analysis.recommendations && analysis.recommendations.length > 0 && (
+                    <View style={styles.recommendationsSection}>
+                      <Text style={styles.sectionTitle}>Personalized Recommendations</Text>
+                      {analysis.recommendations.map((rec: string, index: number) => (
+                        <Text key={index} style={styles.sectionText}>• {rec}</Text>
+                      ))}
+                    </View>
+                  )}
+
+                  {analysis.suggestedTopics && analysis.suggestedTopics.length > 0 && (
+                    <View style={styles.topicsSection}>
+                      <Text style={styles.sectionTitle}>Suggested Study Topics</Text>
+                      <View style={styles.topicsContainer}>
+                        {analysis.suggestedTopics.map((topic: string, index: number) => (
+                          <View key={index} style={styles.topicChip}>
+                            <Text style={styles.topicChipText}>{topic}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+
+                  {analysis.overallFeedback && (
+                    <View style={styles.feedbackSection}>
+                      <Text style={styles.sectionTitle}>Overall Feedback</Text>
+                      <Text style={styles.feedbackText}>{analysis.overallFeedback}</Text>
+                    </View>
+                  )}
+                </>
+              ) : (
+                <View style={styles.noAnalysisContainer}>
+                  <Ionicons name="analytics-outline" size={48} color={Colors.text.tertiary} />
+                  <Text style={styles.noAnalysisText}>Personalized analysis unavailable</Text>
+                  <Text style={styles.noAnalysisSubtext}>
+                    Review your incorrect answers below and focus on areas where you struggled.
+                  </Text>
+                </View>
+              )}
             </View>
           ) : (
             <View style={styles.reviewContent}>
@@ -315,10 +497,58 @@ export default function QuizResultsScreen() {
                 )}
               </View>
 
-              <View style={styles.reviewPlaceholder}>
-                <Ionicons name="list" size={48} color={Colors.text.tertiary} />
-                <Text style={styles.reviewPlaceholderText}>Answer review coming soon</Text>
-              </View>
+              {results?.answers && results.answers.length > 0 ? (
+                <View style={styles.questionsReview}>
+                  {results.answers
+                    .filter(answer => filter === 'all' || !answer.isCorrect)
+                    .map((answer, index) => (
+                      <View key={index} style={styles.questionReviewItem}>
+                        <View style={[
+                          styles.questionReviewHeader,
+                          answer.isCorrect ? styles.questionReviewHeaderCorrect : styles.questionReviewHeaderIncorrect
+                        ]}>
+                          <Ionicons
+                            name={answer.isCorrect ? "checkmark-circle" : "close-circle"}
+                            size={20}
+                            color={answer.isCorrect ? Colors.secondary : Colors.warning}
+                          />
+                          <Text style={styles.questionNumber}>Question {index + 1}</Text>
+                        </View>
+                        <Text style={styles.reviewQuestionText}>{answer.question}</Text>
+                        <View style={styles.answerReview}>
+                          <View style={styles.answerRow}>
+                            <Text style={styles.answerLabel}>Your Answer:</Text>
+                            <Text style={[
+                              styles.answerValue,
+                              !answer.isCorrect && styles.answerValueIncorrect
+                            ]}>
+                              {answer.selectedAnswer || 'Not answered'}
+                            </Text>
+                          </View>
+                          {!answer.isCorrect && answer.correctAnswer && (
+                            <View style={styles.correctAnswerRow}>
+                              <Text style={styles.answerLabel}>Correct Answer:</Text>
+                              <Text style={styles.answerValueCorrect}>
+                                {answer.correctAnswer}
+                              </Text>
+                            </View>
+                          )}
+                          {answer.explanation && (
+                            <View style={styles.explanationContainer}>
+                              <Text style={styles.explanationLabel}>Explanation:</Text>
+                              <Text style={styles.explanationText}>{answer.explanation}</Text>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                </View>
+              ) : (
+                <View style={styles.reviewPlaceholder}>
+                  <Ionicons name="list" size={48} color={Colors.text.tertiary} />
+                  <Text style={styles.reviewPlaceholderText}>No questions to review</Text>
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -331,8 +561,10 @@ export default function QuizResultsScreen() {
           onPress={handleShare}
           activeOpacity={0.8}
         >
-          <Ionicons name="share" size={20} color={Colors.background.secondary} />
-          <Text style={styles.actionButtonText} numberOfLines={1} ellipsizeMode="tail">{quizCopy.results.share}</Text>
+          <View style={styles.buttonContent}>
+            <Ionicons name="share" size={18} color={Colors.background.secondary} />
+            <Text style={[styles.actionButtonText, styles.actionButtonTextPrimary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Share Results</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -340,8 +572,10 @@ export default function QuizResultsScreen() {
           onPress={handleTryAgain}
           activeOpacity={0.8}
         >
-          <Ionicons name="refresh" size={20} color={Colors.primary} />
-          <Text style={styles.actionButtonText} numberOfLines={1} ellipsizeMode="tail">{quizCopy.results.tryAgain}</Text>
+          <View style={styles.buttonContent}>
+            <Ionicons name="refresh" size={18} color={Colors.primary} />
+            <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Try Again</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -349,8 +583,10 @@ export default function QuizResultsScreen() {
           onPress={handleCreateNew}
           activeOpacity={0.8}
         >
-          <Ionicons name="add" size={20} color={Colors.primary} />
-          <Text style={styles.actionButtonText} numberOfLines={1} ellipsizeMode="tail">{quizCopy.results.createNew}</Text>
+          <View style={styles.buttonContent}>
+            <Ionicons name="add" size={18} color={Colors.primary} />
+            <Text style={[styles.actionButtonText, styles.actionButtonTextTertiary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>New Quiz</Text>
+          </View>
         </TouchableOpacity>
       </View>
     </View>
@@ -585,6 +821,24 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     padding: Spacing.md,
   },
+  summarySection: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  feedbackSection: {
+    backgroundColor: Colors.warning + '10',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  feedbackText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    lineHeight: 24,
+    fontStyle: 'italic',
+  },
   sectionTitle: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 18,
@@ -632,6 +886,150 @@ const styles = StyleSheet.create({
     color: Colors.text.tertiary,
     marginTop: Spacing.md,
   },
+  analyzingContainer: {
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  analyzingText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+  },
+  noAnalysisContainer: {
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  noAnalysisText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.tertiary,
+    marginTop: Spacing.md,
+  },
+  noAnalysisSubtext: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginTop: Spacing.sm,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  recommendationsSection: {
+    backgroundColor: Colors.primary + '10',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  topicsSection: {
+    backgroundColor: Colors.warning + '10',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  topicsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  topicChip: {
+    backgroundColor: Colors.background.primary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+  },
+  topicChipText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+  },
+  questionsReview: {
+    gap: Spacing.md,
+  },
+  questionReviewItem: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  questionReviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  questionReviewHeaderCorrect: {
+    backgroundColor: Colors.secondary + '10',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+  },
+  questionReviewHeaderIncorrect: {
+    backgroundColor: Colors.warning + '10',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+  },
+  questionNumber: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+  },
+  reviewQuestionText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+    lineHeight: 22,
+  },
+  answerReview: {
+    gap: Spacing.sm,
+  },
+  answerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  correctAnswerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  answerLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  answerValue: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+  },
+  answerValueIncorrect: {
+    color: Colors.warning,
+  },
+  answerValueCorrect: {
+    color: Colors.secondary,
+  },
+  explanationContainer: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  explanationLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+  explanationText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    lineHeight: 20,
+  },
   actionButtons: {
     position: 'absolute',
     bottom: 0,
@@ -649,30 +1047,47 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderRadius: BorderRadius.pill,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
     shadowColor: 'rgba(26, 95, 159, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 8,
     elevation: 4,
+    minHeight: 50,
+  },
+  buttonContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    width: '100%',
+    paddingHorizontal: Spacing.xs,
   },
   actionButtonSecondary: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#FEF3E7',
     borderWidth: 2,
     borderColor: Colors.primary,
   },
   actionButtonTertiary: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#E0F2FE',
     borderWidth: 2,
     borderColor: Colors.primary,
   },
   actionButtonText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
+    fontSize: 14,
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontWeight: '600',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  actionButtonTextPrimary: {
+    color: Colors.background.secondary,
+  },
+  actionButtonTextSecondary: {
+    color: '#D97706',
+  },
+  actionButtonTextTertiary: {
+    color: Colors.primary,
   },
 });
