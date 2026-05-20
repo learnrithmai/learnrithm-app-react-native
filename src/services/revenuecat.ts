@@ -24,7 +24,7 @@ const REVENUECAT_API_KEY_ANDROID = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_AP
 
 // The entitlement identifier you created in the RevenueCat dashboard
 // Dashboard → Entitlements → (your entitlement identifier)
-export const PRO_ENTITLEMENT_ID = 'pro'; // ← Replace with your actual entitlement ID from RevenueCat
+export const PRO_ENTITLEMENT_ID = process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID || 'pro'; // ← Replace with your actual entitlement ID from RevenueCat
 
 /**
  * Check RevenueCat configuration status.
