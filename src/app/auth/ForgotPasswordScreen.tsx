@@ -117,7 +117,7 @@ export default function ForgotPasswordScreen() {
               />
               <Text style={styles.title}>Forgot Password?</Text>
               <Text style={styles.subtitle}>
-                Enter your email address and we'll send you a link to reset your password.
+                Enter your email address and we&apos;ll send you a link to reset your password.
               </Text>
             </View>
 
@@ -155,7 +155,7 @@ export default function ForgotPasswordScreen() {
               <View style={styles.infoBox}>
                 <Ionicons name="information-circle" size={20} color={Colors.primary} />
                 <Text style={styles.infoText}>
-                  Make sure to check your spam folder if you don't see the email within a few minutes.
+                  Make sure to check your spam folder if you don&apos;t see the email within a few minutes.
                 </Text>
               </View>
             </View>
@@ -173,7 +173,7 @@ export default function ForgotPasswordScreen() {
               </View>
               <Text style={styles.successTitle}>Email Sent!</Text>
               <Text style={styles.successSubtitle}>
-                We've sent a password reset link to {email}. Check your inbox and follow the instructions.
+                We&apos;ve sent a password reset link to {email}. Check your inbox and follow the instructions.
               </Text>
 
               <TouchableOpacity
