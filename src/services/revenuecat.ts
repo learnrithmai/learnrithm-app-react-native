@@ -81,13 +81,13 @@ export function initializeRevenueCat(): void {
       return;
     }
 
-    // 🔍 Validate API key format - reject placeholder keys
+    // 🔍 Validate API key format - reject placeholder keys (but allow test keys for development)
     const invalidKeyPatterns = [
       'your_production_ios_key_here',
       'your_production_android_key_here',
       'your_apple_key_here',
       'your_google_key_here',
-      'test_',  // RevenueCat test keys start with 'test_'
+      // Note: test_ keys are allowed for development
     ];
 
     const isInvalidKey = invalidKeyPatterns.some(pattern => apiKey.includes(pattern));
