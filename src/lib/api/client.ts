@@ -127,6 +127,13 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
+  // Log API configuration for debugging
+  console.log('[API Client] Configuration:', {
+    baseURL: API_BASE_URL,
+    timeout: API_TIMEOUT,
+    isDevelopment: __DEV__,
+  });
+
   // Request interceptor - add auth token
   client.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
