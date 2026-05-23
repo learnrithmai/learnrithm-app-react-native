@@ -81,17 +81,18 @@ export function initializeRevenueCat(): void {
       return;
     }
 
-    // 🔍 Validate API key format - reject placeholder keys (but allow test keys for development)
+    // 🔍 Validate API key format - allow test keys and production keys
     const invalidKeyPatterns = [
       'your_production_ios_key_here',
       'your_production_android_key_here',
       'your_apple_key_here',
       'your_google_key_here',
-      // Note: test_ keys are allowed for development
     ];
 
-    const isInvalidKey = invalidKeyPatterns.some(pattern => apiKey.includes(pattern));
-    const isValidApiKeyFormat = apiKey.startsWith('appl_') || apiKey.startsWith('goog_');
+    // Valid formats: appl_* (iOS), goog_* (Android), test_* (test keys)
+    const isValidApiKeyFormat = apiKey.startsWith('appl_') ||
+                                 apiKey.startsWith('goog_') ||
+                                 apiKey.startsWith('test_');
 
     if (isInvalidKey || !isValidApiKeyFormat) {
       console.error('\n[RevenueCat] 😿‼️ The specified API Key is not recognized.');
