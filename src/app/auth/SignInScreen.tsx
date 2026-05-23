@@ -29,14 +29,52 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@/context/AuthContext';
+import { useOnboarding } from '@/context/OnboardingContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
+
+type AppleFullName = {
+  givenName?: string;
+  familyName?: string;
+  middleName?: string;
+  namePrefix?: string;
+  nameSuffix?: string;
+  nickname?: string;
+};
+
+const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
+  if (!fullName) return null;
+
+  if (typeof fullName === 'string') {
+    const trimmed = fullName.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+
+  const parts = [
+    fullName.namePrefix,
+    fullName.givenName,
+    fullName.middleName,
+    fullName.familyName,
+    fullName.nameSuffix,
+  ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
+
+  if (parts.length > 0) {
+    return parts.join(' ');
+  }
+
+  if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
+    return fullName.nickname.trim();
+  }
+
+  return null;
+};
 
 export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const { login, isLoading, authError, clearError } = useAuth();
+  const { update, setAuthMethod } = useOnboarding();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -300,10 +338,13 @@ export default function SignInScreen() {
       }
 
       // Call backend to exchange code for tokens
+      const normalizedName = normalizeAppleName(fullName);
+
       const response = await oauthService.handleAppleCallback(
         authorizationCode,
         user,
-        fullName
+        normalizedName || undefined,
+        'ios'
       );
 
       if (response.requiresAccountLinking) {
@@ -317,14 +358,19 @@ export default function SignInScreen() {
 
       // Handle private email case
       if (response.needsEmail) {
-        // Navigate to a screen where user can provide their email
-        // For now, show an alert
-        Alert.alert(
-          'Email Required',
-          'Apple Sign-In requires your email address. Please provide it to continue.',
-          [{ text: 'OK' }]
-        );
-        // TODO: Navigate to email input screen with response.appleId, response.name, response.accessToken, response.refreshToken
+        // Store OAuth data in onboarding context for later use
+        update('oauthProvider', 'apple');
+        update('oauthAppleId', response.appleId);
+        update('oauthName', response.name);
+        update('oauthAccessToken', response.accessToken);
+        update('oauthRefreshToken', response.refreshToken);
+        update('name', response.name || '');
+        update('email', '');
+
+        // Route to email capture flow for private email
+        setAuthMethod('apple');
+        update('currentStep', 1);
+        router.push('/auth/signup/SignupStepNameEmail');
         return;
       }
 

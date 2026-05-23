@@ -31,6 +31,42 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
 
+type AppleFullName = {
+  givenName?: string;
+  familyName?: string;
+  middleName?: string;
+  namePrefix?: string;
+  nameSuffix?: string;
+  nickname?: string;
+};
+
+const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
+  if (!fullName) return null;
+
+  if (typeof fullName === 'string') {
+    const trimmed = fullName.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+
+  const parts = [
+    fullName.namePrefix,
+    fullName.givenName,
+    fullName.middleName,
+    fullName.familyName,
+    fullName.nameSuffix,
+  ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
+
+  if (parts.length > 0) {
+    return parts.join(' ');
+  }
+
+  if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
+    return fullName.nickname.trim();
+  }
+
+  return null;
+};
+
 export default function AuthChoiceScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -110,10 +146,13 @@ export default function AuthChoiceScreen() {
       }
 
       // Call backend to exchange code for tokens
+      const normalizedName = normalizeAppleName(fullName);
+
       const response = await oauthService.handleAppleCallback(
         authorizationCode,
         user,
-        fullName
+        normalizedName || undefined,
+        'ios'
       );
 
       if (response.requiresAccountLinking) {
@@ -134,11 +173,13 @@ export default function AuthChoiceScreen() {
         update('oauthName', response.name);
         update('oauthAccessToken', response.accessToken);
         update('oauthRefreshToken', response.refreshToken);
+        update('name', response.name || '');
+        update('email', '');
 
         // Navigate to email input screen for private email
         setAuthMethod('apple');
-        update('currentStep', 3); // Start from age step
-        router.push('/auth/signup/SignupStepAge');
+        update('currentStep', 1);
+        router.push('/auth/signup/SignupStepNameEmail');
         setIsLoading(false);
         return;
       }

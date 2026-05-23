@@ -116,13 +116,15 @@ export const oauthService = {
   async handleAppleCallback(
     code: string,
     user?: any,
-    name?: any
+    name?: any,
+    clientType?: 'native' | 'ios' | 'web'
   ): Promise<OAuthResponse> {
     try {
       const response = await apiClient.post('/oauth/apple/callback', {
         code,
         user,
         name,
+        clientType,
       });
 
       const data = response.data;
