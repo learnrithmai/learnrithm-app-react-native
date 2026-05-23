@@ -89,6 +89,9 @@ export function initializeRevenueCat(): void {
       'your_google_key_here',
     ];
 
+    // Check for placeholder keys
+    const isInvalidKey = invalidKeyPatterns.some(pattern => apiKey.includes(pattern));
+
     // Valid formats: appl_* (iOS), goog_* (Android), test_* (test keys)
     const isValidApiKeyFormat = apiKey.startsWith('appl_') ||
                                  apiKey.startsWith('goog_') ||
