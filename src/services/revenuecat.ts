@@ -24,7 +24,7 @@ const REVENUECAT_API_KEY_ANDROID = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_AP
 
 // The entitlement identifier you created in the RevenueCat dashboard
 // Dashboard → Entitlements → (your entitlement identifier)
-export const PRO_ENTITLEMENT_ID = 'pro'; // ← Replace with your actual entitlement ID from RevenueCat
+export const PRO_ENTITLEMENT_ID = process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID || 'pro'; // ← Replace with your actual entitlement ID from RevenueCat
 
 /**
  * Check RevenueCat configuration status.
@@ -78,6 +78,43 @@ export function initializeRevenueCat(): void {
       console.log('\n╔═══════════════════════════════════════════════════════════════╗');
       console.log('║           ❌ REVENUECAT INITIALIZATION FAILED                   ║');
       console.log('╚═══════════════════════════════════════════════════════════════╝\n');
+      return;
+    }
+
+    // 🔍 Validate API key format - allow test keys and production keys
+    const invalidKeyPatterns = [
+      'your_production_ios_key_here',
+      'your_production_android_key_here',
+      'your_apple_key_here',
+      'your_google_key_here',
+    ];
+
+    // Check for placeholder keys
+    const isInvalidKey = invalidKeyPatterns.some(pattern => apiKey.includes(pattern));
+
+    // Valid formats: appl_* (iOS), goog_* (Android), test_* (test keys)
+    const isValidApiKeyFormat = apiKey.startsWith('appl_') ||
+                                 apiKey.startsWith('goog_') ||
+                                 apiKey.startsWith('test_');
+
+    if (isInvalidKey || !isValidApiKeyFormat) {
+      console.error('\n[RevenueCat] 😿‼️ The specified API Key is not recognized.');
+      console.error('[RevenueCat] 😿‼️ Ensure that you are using the public app-specific API key, which should look like \'appl_1a2b3c4d5e6f7h\'');
+      console.error('[RevenueCat] 😿‼️ See https://rev.cat/auth for more details.');
+
+      if (isInvalidKey) {
+        console.error('\n[RevenueCat] ❌ ERROR: Placeholder API key detected in configuration!');
+        console.error('[RevenueCat] ❌ Current value:', apiKey);
+        console.error('[RevenueCat] ❌ Please update your .env file with real RevenueCat API keys.');
+        console.error('[RevenueCat] ❌ Get your API keys from: https://app.revenuecat.com/dashboard/[your-project]/settings/api-keys');
+      }
+
+      console.log('\n╔═══════════════════════════════════════════════════════════════╗');
+      console.log('║           ❌ REVENUECAT INITIALIZATION FAILED                   ║');
+      console.log('╚═══════════════════════════════════════════════════════════════╝\n');
+
+      // Don't throw error - allow app to continue with fallback pricing
+      console.warn('[RevenueCat] ⚠️  The app will use fallback pricing');
       return;
     }
 

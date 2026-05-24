@@ -14,6 +14,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
+  ActivityIndicator,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -33,7 +34,7 @@ const screenWidth = Dimensions.get('window').width;
 
 export default function Dashboard() {
   // Protect this route - will redirect to login if not authenticated
-  useProtectedRoute();
+  const { isLoading: isAuthLoading, isAuthenticated } = useProtectedRoute();
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -56,6 +57,10 @@ export default function Dashboard() {
 
   // Fetch real quiz results and courses from database
   useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) {
+      return;
+    }
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -153,7 +158,19 @@ export default function Dashboard() {
     };
 
     fetchData();
-  }, []);
+  }, [isAuthLoading, isAuthenticated]);
+
+  if (isAuthLoading) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   const handleNavigate = (route: string) => {
     router.push(route as any);

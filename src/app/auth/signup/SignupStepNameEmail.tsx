@@ -70,6 +70,11 @@ export default function SignupStepNameEmail() {
     if (validate()) {
       update('name', name);
       update('email', email);
+      if (state.authMethod === 'apple') {
+        router.push('/auth/signup/SignupStepAge');
+        return;
+      }
+
       router.push('/auth/signup/SignupStepPassword');
     } else {
       setTouched(true);

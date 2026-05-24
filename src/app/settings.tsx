@@ -54,25 +54,46 @@ export default function Settings() {
 
   const handlePrivacyPolicy = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Update with actual privacy policy URL
-    console.log('Open Privacy Policy');
+    const privacyPolicyUrl = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
+    if (privacyPolicyUrl) {
+      Linking.openURL(privacyPolicyUrl).catch(err => {
+        Alert.alert('Error', 'Could not open privacy policy. Please visit learnrithm.com/privacy');
+      });
+    } else {
+      Alert.alert('Error', 'Privacy policy URL not configured');
+    }
   };
 
   const handleTermsOfService = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Update with actual terms of service URL
-    console.log('Open Terms of Service');
+    const termsOfServiceUrl = process.env.EXPO_PUBLIC_TERMS_OF_SERVICE_URL;
+    if (termsOfServiceUrl) {
+      Linking.openURL(termsOfServiceUrl).catch(err => {
+        Alert.alert('Error', 'Could not open terms of service. Please visit learnrithm.com/terms');
+      });
+    } else {
+      Alert.alert('Error', 'Terms of service URL not configured');
+    }
   };
 
   const handleContactSupport = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Linking.openURL('mailto:support@learnrithm.com');
+    const supportEmail = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || 'support@learnrithm.com';
+    Linking.openURL(`mailto:${supportEmail}`).catch(err => {
+      Alert.alert('Error', 'Could not open email client');
+    });
   };
 
   const handleRateApp = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Update with actual App Store URL
-    console.log('Rate in App Store');
+    const appStoreUrl = process.env.EXPO_PUBLIC_APP_STORE_URL;
+    if (appStoreUrl) {
+      Linking.openURL(appStoreUrl).catch(err => {
+        Alert.alert('Error', 'Could not open App Store. Please search for Learnrithm AI in the App Store');
+      });
+    } else {
+      Alert.alert('Error', 'App Store URL not configured');
+    }
   };
 
   const handleDeleteAccount = () => {

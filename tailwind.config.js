@@ -3,10 +3,13 @@ module.exports = {
   darkMode: 'class',
   // NOTE: Update this to include the paths to all files that contain Nativewind classes.
   content: [
-    "./App.tsx",
-    "./app/**/*.{js,jsx,ts,tsx}",
-    "./components/**/*.{js,jsx,ts,tsx}",
-    "./lib/**/*.{js,jsx,ts,tsx}",
+    "./src/App.tsx",
+    "./src/app/**/*.{js,jsx,ts,tsx}",
+    "./src/components/**/*.{js,jsx,ts,tsx}",
+    "./src/lib/**/*.{js,jsx,ts,tsx}",
+    "./src/context/**/*.{js,jsx,ts,tsx}",
+    "./src/services/**/*.{js,jsx,ts,tsx}",
+    "./src/styles/**/*.{js,jsx,ts,tsx}",
   ],
   presets: [require("nativewind/preset")],
   theme: {
@@ -90,20 +93,18 @@ module.exports = {
       },
 
       fontFamily: {
-        'nunito': ['Nunito_400Regular'],
-        'nunito-semibold': ['Nunito_600SemiBold'],
-        'nunito-bold': ['Nunito_700Bold'],
-        'nunito-extrabold': ['Nunito_800ExtraBold'],
+        'dm-sans': ['DMSans_400Regular'],
+        'playfair': ['PlayfairDisplay_700Bold'],
       },
 
       fontSize: {
-        'hero': ['34px', { lineHeight: '40px', fontFamily: 'Nunito_800ExtraBold' }],
-        'title': ['26px', { lineHeight: '32px', fontFamily: 'Nunito_700Bold' }],
-        'subtitle': ['20px', { lineHeight: '28px', fontFamily: 'Nunito_600SemiBold' }],
-        'body': ['16px', { lineHeight: '24px', fontFamily: 'Nunito_400Regular' }],
-        'body-small': ['14px', { lineHeight: '20px', fontFamily: 'Nunito_400Regular' }],
-        'label': ['14px', { lineHeight: '20px', fontFamily: 'Nunito_600SemiBold' }],
-        'button': ['16px', { lineHeight: '24px', fontFamily: 'Nunito_600SemiBold' }],
+        'hero': ['34px', { lineHeight: '40px', fontFamily: 'PlayfairDisplay_700Bold' }],
+        'title': ['26px', { lineHeight: '32px', fontFamily: 'DMSans_400Regular', fontWeight: '700' }],
+        'subtitle': ['20px', { lineHeight: '28px', fontFamily: 'DMSans_400Regular', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontFamily: 'DMSans_400Regular' }],
+        'body-small': ['14px', { lineHeight: '20px', fontFamily: 'DMSans_400Regular' }],
+        'label': ['14px', { lineHeight: '20px', fontFamily: 'DMSans_400Regular', fontWeight: '600' }],
+        'button': ['16px', { lineHeight: '24px', fontFamily: 'DMSans_400Regular', fontWeight: '600' }],
       },
 
       boxShadow: {
