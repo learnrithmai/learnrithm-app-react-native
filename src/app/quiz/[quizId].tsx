@@ -672,7 +672,14 @@ export default function QuizTakingScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.replace('/dashboard')}
+          onPress={() => {
+            try {
+              router.back();
+            } catch (error) {
+              console.error('Navigation error:', error);
+              router.replace('/dashboard');
+            }
+          }}
           activeOpacity={0.8}
         >
           <Ionicons name="close" size={24} color={Colors.text.secondary} />

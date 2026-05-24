@@ -350,7 +350,14 @@ export default function QuizCreation() {
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={styles.headerButton}
-              onPress={() => router.back()}
+              onPress={() => {
+                try {
+                  router.back();
+                } catch (error) {
+                  console.error('Navigation error:', error);
+                  router.replace('/dashboard');
+                }
+              }}
               activeOpacity={0.6}
             >
               <Ionicons name="close" size={24} color={Colors.text.primary} />

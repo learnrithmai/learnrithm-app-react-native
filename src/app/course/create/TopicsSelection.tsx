@@ -4,14 +4,15 @@
  * User selects topics and subtopics for their course.
  */
 
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import * as Haptics from 'expo-haptics';
+import { aiApi } from '@/lib/api/aiApi';
 
 interface Subtopic {
   id: string;
@@ -27,15 +28,78 @@ interface Topic {
 export default function TopicsSelection() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state } = useCourseCreation();
+  const { state, updateMultiple } = useCourseCreation();
 
-  const { courseSubject, focusAreas } = state;
+  const { courseSubject, focusAreas, educationLevel } = state;
 
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set());
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
+  const [aiTopics, setAiTopics] = useState<Topic[] | null>(null);
+  const [isLoadingTopics, setIsLoadingTopics] = useState(false);
+  const [topicsError, setTopicsError] = useState<string | null>(null);
 
-  // Generate topics based on subject and focus areas
+  // Fetch AI-generated topics
+  useEffect(() => {
+    const fetchAITopics = async () => {
+      if (focusAreas.length === 0) return;
+
+      setIsLoadingTopics(true);
+      setTopicsError(null);
+
+      try {
+        const topicsData = await aiApi.generateTopics({
+          courseName: courseSubject || 'General Course',
+          description: `Focus areas: ${focusAreas.join(', ')}`,
+          educationLevel: educationLevel || 'High School',
+          numberOfTopics: 5,
+          focusAreas: focusAreas
+        });
+
+        // Transform AI response to match our Topic interface
+        const transformedTopics: Topic[] = (topicsData.topics || []).map((aiTopic: any, index: number) => ({
+          id: `ai-topic-${index}`,
+          name: aiTopic.title || `Topic ${index + 1}`,
+          subtopics: (aiTopic.subtopics || []).map((subtopic: any, subIndex: number) => ({
+            id: `ai-topic-${index}-sub-${subIndex}`,
+            name: typeof subtopic === 'string' ? subtopic : (subtopic.title || `Subtopic ${subIndex + 1}`)
+          }))
+        }));
+
+        setAiTopics(transformedTopics);
+      } catch (error) {
+        console.error('Error fetching AI topics:', error);
+        setTopicsError('Failed to generate topics. Using fallback.');
+        // Fallback to basic topics
+        setAiTopics(generateFallbackTopics());
+      } finally {
+        setIsLoadingTopics(false);
+      }
+    };
+
+    fetchAITopics();
+  }, [focusAreas, courseSubject, educationLevel]);
+
+  // Generate fallback topics if AI fails
+  const generateFallbackTopics = (): Topic[] => {
+    return focusAreas.map((area, index) => ({
+      id: `fallback-topic-${index}`,
+      name: area,
+      subtopics: [
+        { id: `fallback-topic-${index}-sub-1`, name: 'Introduction' },
+        { id: `fallback-topic-${index}-sub-2`, name: 'Core Concepts' },
+        { id: `fallback-topic-${index}-sub-3`, name: 'Advanced Topics' },
+        { id: `fallback-topic-${index}-sub-4`, name: 'Practical Applications' }
+      ]
+    }));
+  };
+
+  // Use AI topics or fallback to hardcoded if not loaded yet
   const topics: Topic[] = useMemo(() => {
+    if (aiTopics && aiTopics.length > 0) {
+      return aiTopics;
+    }
+
+    // Fallback to basic generation if no AI topics
     const baseTopics: Topic[] = [];
 
     // Generate topics based on focus areas
@@ -72,7 +136,7 @@ export default function TopicsSelection() {
     }
 
     return baseTopics;
-  }, [focusAreas]);
+  }, [aiTopics, focusAreas]);
 
   const selectedSubtopicsCount = useMemo(() => {
     let count = 0;
@@ -122,6 +186,28 @@ export default function TopicsSelection() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+
+    // Save selected topics with their subtopics to context
+    const selectedTopicsData: Array<{ id: string; name: string; subtopics: string[] }> = [];
+
+    topics.forEach((topic) => {
+      const selectedSubtopicsInTopic = topic.subtopics
+        .filter((subtopic) => selectedTopics.has(subtopic.id))
+        .map((subtopic) => subtopic.name);
+
+      if (selectedSubtopicsInTopic.length > 0) {
+        selectedTopicsData.push({
+          id: topic.id,
+          name: topic.name,
+          subtopics: selectedSubtopicsInTopic
+        });
+      }
+    });
+
+    updateMultiple({
+      selectedSubtopics: selectedTopicsData
+    });
+
     router.push('/course/create/CourseCreatedSuccess');
   };
 
@@ -167,7 +253,18 @@ export default function TopicsSelection() {
 
         {/* Topics List */}
         <View style={styles.topicsContainer}>
-          {topics.map((topic) => {
+          {isLoadingTopics ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color="#4F46E5" />
+              <Text style={styles.loadingText}>Generating topics with AI...</Text>
+            </View>
+          ) : topicsError ? (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle" size={24} color={Colors.text.secondary} />
+              <Text style={styles.errorText}>{topicsError}</Text>
+            </View>
+          ) : (
+            topics.map((topic) => {
             const isExpanded = expandedTopics.has(topic.id);
             const selectedSubtopicsInTopic = topic.subtopics.filter((subtopic) =>
               selectedTopics.has(subtopic.id)
@@ -227,7 +324,8 @@ export default function TopicsSelection() {
                 )}
               </View>
             );
-          })}
+            })
+          )}
         </View>
       </ScrollView>
 
@@ -276,4 +374,8 @@ const styles = StyleSheet.create({
   button: { backgroundColor: Colors.primary, borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
   buttonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
   buttonDisabled: { opacity: 0.5 },
+  loadingContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.xl },
+  loadingText: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.secondary, marginLeft: Spacing.md },
+  errorContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.lg, backgroundColor: Colors.ui.error + '10', borderRadius: 12, marginBottom: Spacing.md },
+  errorText: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.secondary, marginLeft: Spacing.md, textAlign: 'center' },
 });

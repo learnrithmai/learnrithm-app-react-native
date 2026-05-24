@@ -133,7 +133,14 @@ export default function QuizResultDetailsScreen() {
       {/* Back Button */}
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => router.back()}
+        onPress={() => {
+          try {
+            router.back();
+          } catch (error) {
+            console.error('Navigation error:', error);
+            router.replace('/dashboard');
+          }
+        }}
         activeOpacity={0.8}
       >
         <Ionicons name="arrow-back" size={24} color={Colors.text.primary} />

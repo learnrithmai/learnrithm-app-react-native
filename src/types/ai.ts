@@ -1,15 +1,4 @@
-/**
- * AI Generation Types
- *
- * Types for AI-powered course generation and job management
- */
-
-// Job status types
-export type JobStatusType = 'pending' | 'processing' | 'completed' | 'failed';
-
-/**
- * Request to generate a course using AI
- */
+// AI Generation Types
 export interface AICourseGenerationRequest {
   courseName: string;
   description?: string;
@@ -25,66 +14,50 @@ export interface AICourseGenerationRequest {
   selectedTopics?: SelectedTopic[];
 }
 
-/**
- * A topic selected for course generation
- */
 export interface SelectedTopic {
   id: string;
   name: string;
   subtopics: string[];
 }
 
-/**
- * Response from AI course generation request
- */
 export interface AICourseGenerationResponse {
   jobId: string;
-  status: JobStatusType;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
   message: string;
 }
 
-/**
- * Job status for tracking AI generation progress
- */
+export interface JobProgress {
+  currentStepName: string;
+  percentage: number;
+  step: number;
+  totalSteps: number;
+}
+
 export interface JobStatus {
   id: string;
-  status: JobStatusType;
-  progress: number;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  progress: number | JobProgress;
   result?: any;
   error?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-/**
- * Course metadata from AI generation
- */
-export interface CourseMetadata {
-  courseName: string;
-  description: string;
-  educationLevel: string;
-  difficulty: string;
-}
-
-/**
- * Complete generated course structure
- */
 export interface GeneratedCourse {
   topics: GeneratedTopic[];
-  metadata: CourseMetadata;
+  metadata: {
+    courseName: string;
+    description: string;
+    educationLevel: string;
+    difficulty: string;
+  };
 }
 
-/**
- * A generated topic with its subtopics
- */
 export interface GeneratedTopic {
   title: string;
   subtopics: GeneratedSubtopic[];
 }
 
-/**
- * A generated subtopic with content
- */
 export interface GeneratedSubtopic {
   title: string;
   theory: string;

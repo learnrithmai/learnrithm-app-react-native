@@ -5,13 +5,14 @@
  * elegant typography, refined spacing, and purposeful design.
  */
 
-import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, Dimensions, Alert, Share } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, Dimensions, Alert, Share, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getCourseData } from '@/constants/courseData';
+import { quizApi } from '@/lib/api/client';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -23,20 +24,137 @@ export default function CourseDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams();
 
-  const course = useMemo(() => getCourseData(id as string), [id]);
+  const [course, setCourse] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
 
+  useEffect(() => {
+    const fetchCourse = async () => {
+      try {
+        setLoading(true);
+        console.log('Fetching course with ID:', id);
+        const response = await quizApi.getCourse(id as string);
+        console.log('Course API response:', response);
+        if (response.success && response.course) {
+          console.log('Course data loaded:', {
+            id: response.course.id,
+            title: response.course.title,
+            hasContent: !!response.course.content,
+            contentPreview: response.course.content?.substring(0, 100)
+          });
+          setCourse(response.course);
+        } else {
+          console.error('Course fetch failed:', response);
+          setError('Course not found');
+        }
+      } catch (err) {
+        console.error('Error fetching course:', err);
+        setError('Failed to load course');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCourse();
+  }, [id]);
+
+  // Parse course content to extract modules/lessons
+  const parsedModules = useMemo(() => {
+    if (!course?.content) {
+      console.log('No course content to parse');
+      return [];
+    }
+
+    try {
+      const content = JSON.parse(course.content);
+      console.log('Parsed course content structure:', {
+        hasSections: !!content.sections,
+        sectionsCount: content.sections?.length,
+        contentKeys: Object.keys(content)
+      });
+
+      if (content.sections && Array.isArray(content.sections)) {
+        const modules = content.sections.map((section: any, index: number) => ({
+          id: `module-${index}`,
+          title: section.title || `Module ${index + 1}`,
+          description: '',
+          duration: '',
+          completed: false,
+          lessons: (section.subtopics || []).map((sub: any, subIndex: number) => ({
+            id: `lesson-${index}-${subIndex}`,
+            title: sub.title || `Lesson ${subIndex + 1}`,
+            description: sub.theory || '',
+            videoUrl: sub.youtube ? `https://www.youtube.com/embed/${sub.youtube}` : '',
+            youtubeVideoId: sub.youtube || '',
+            duration: '',
+            content: sub.theory || '',
+            keyTakeaways: [],
+            relatedResources: [],
+            completed: sub.done || false,
+          }))
+        }));
+
+        console.log('Generated parsedModules:', {
+          moduleCount: modules.length,
+          totalLessons: modules.reduce((sum: number, m: any) => sum + m.lessons.length, 0),
+          firstModule: modules[0]?.title,
+          firstLesson: modules[0]?.lessons[0]?.title,
+          firstLessonId: modules[0]?.lessons[0]?.id
+        });
+
+        return modules;
+      }
+    } catch (err) {
+      console.error('Error parsing course content:', err);
+    }
+
+    return [];
+  }, [course]);
+
   const handleStartLearning = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    for (const module of course.modules) {
-      const incompleteLesson = module.lessons.find((l) => !l.completed);
+    const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
+    let lessonToOpen = null;
+
+    // Debug logging
+    console.log('handleStartLearning called:', {
+      courseId: course?.id,
+      courseTitle: course?.title,
+      parsedModulesLength: parsedModules.length,
+      courseModulesLength: course?.modules?.length,
+      modulesLength: modules.length,
+      isLoading: loading
+    });
+
+    for (const module of modules) {
+      const incompleteLesson = module.lessons.find((l: any) => !l.completed);
       if (incompleteLesson) {
-        router.push(`/course/lesson/${course.id}/${incompleteLesson.id}`);
-        return;
+        lessonToOpen = incompleteLesson;
+        console.log('Found incomplete lesson:', lessonToOpen);
+        break;
       }
     }
-    router.push(`/course/lesson/${course.id}/${course.modules[0].lessons[0].id}`);
+
+    if (!lessonToOpen && modules.length > 0 && modules[0].lessons.length > 0) {
+      lessonToOpen = modules[0].lessons[0];
+      console.log('Using first lesson:', lessonToOpen);
+    }
+
+    console.log('Final lessonToOpen:', lessonToOpen);
+
+    if (lessonToOpen && course?.id) {
+      // Store lesson data with courseId in AsyncStorage
+      const lessonDataWithCourse = { ...lessonToOpen, courseId: course.id };
+      AsyncStorage.setItem('currentLessonData', JSON.stringify(lessonDataWithCourse));
+      const navigationPath = `/course/lesson`;
+      console.log('Navigating to:', navigationPath);
+      router.push(navigationPath);
+    } else {
+      console.error('Cannot navigate to lesson:', { lessonToOpen, courseId: course?.id, hasCourse: !!course, hasModules: !!modules });
+      Alert.alert('Error', 'Unable to start learning. Course data may be incomplete.');
+    }
   };
 
   const handleModulePress = (moduleId: string) => {
@@ -54,12 +172,39 @@ export default function CourseDetailScreen() {
 
   const handleLessonPress = (lessonId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/course/lesson/${course.id}/${lessonId}`);
+
+    // Find the lesson data to pass as parameter
+    const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
+    let lessonData = null;
+
+    for (const module of modules) {
+      const lesson = module.lessons.find((l: any) => l.id === lessonId);
+      if (lesson) {
+        lessonData = lesson;
+        break;
+      }
+    }
+
+    if (lessonData && course?.id) {
+      // Store lesson data with courseId in AsyncStorage
+      const lessonDataWithCourse = { ...lessonData, courseId: course.id };
+      AsyncStorage.setItem('currentLessonData', JSON.stringify(lessonDataWithCourse));
+      console.log('Navigating to lesson:', { courseId: course.id, lessonId });
+      router.push(`/course/lesson`);
+    } else {
+      console.error('Cannot navigate to lesson:', { lessonId, courseId: course?.id, lessonData });
+      Alert.alert('Error', 'Unable to open lesson. Course data may be incomplete.');
+    }
   };
 
   const handleDownload = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/course/download/${course.id}`);
+    if (course?.id) {
+      router.push(`/course/download/${course.id}`);
+    } else {
+      console.error('Cannot navigate to download: course ID is missing');
+      Alert.alert('Error', 'Unable to download course. Course data may be incomplete.');
+    }
   };
 
   const handleShare = async () => {
@@ -137,88 +282,112 @@ export default function CourseDetailScreen() {
     </View>
   );
 
-  const renderSyllabus = () => (
-    <View style={styles.tabContent}>
-      <View style={styles.syllabusHeader}>
-        <Text style={styles.sectionHeading}>Course Content</Text>
-        <Text style={styles.subheading}>
-          {course.modules.length} modules • {course.modules.reduce((acc, m) => acc + m.lessons.length, 0)} lessons
-        </Text>
-      </View>
+  const renderSyllabus = () => {
+    const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
+    return (
+      <View style={styles.tabContent}>
+        <View style={styles.syllabusHeader}>
+          <Text style={styles.sectionHeading}>Course Content</Text>
+          <Text style={styles.subheading}>
+            {modules.length} modules • {modules.reduce((acc: number, m: any) => acc + m.lessons.length, 0)} lessons
+          </Text>
+        </View>
 
-      {course.modules.map((module, moduleIndex) => {
-        const isExpanded = expandedModules.has(module.id);
-        const completedLessons = module.lessons.filter((l) => l.completed).length;
-        const moduleProgress = Math.round((completedLessons / module.lessons.length) * 100);
+        {modules.map((module: any, moduleIndex: number) => {
+          const isExpanded = expandedModules.has(module.id);
+          const completedLessons = module.lessons.filter((l: any) => l.completed).length;
+          const moduleProgress = Math.round((completedLessons / module.lessons.length) * 100);
 
-        return (
-          <View key={module.id} style={styles.moduleCard}>
-            <TouchableOpacity
-              style={styles.moduleHeader}
-              onPress={() => handleModulePress(module.id)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.moduleLeft}>
-                <View style={styles.moduleIconContainer}>
-                  <Ionicons name={isExpanded ? 'chevron-down' : 'chevron-forward'} size={20} color={Colors.primary} />
+          return (
+            <View key={module.id} style={styles.moduleCard}>
+              <TouchableOpacity
+                style={styles.moduleHeader}
+                onPress={() => handleModulePress(module.id)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.moduleLeft}>
+                  <View style={styles.moduleIconContainer}>
+                    <Ionicons name={isExpanded ? 'chevron-down' : 'chevron-forward'} size={20} color={Colors.primary} />
+                  </View>
+                  <View style={styles.moduleInfo}>
+                    <Text style={styles.moduleTitle}>{module.title}</Text>
+                    <Text style={styles.moduleSubtext}>{module.lessons.length} lessons • {module.duration}</Text>
+                  </View>
                 </View>
-                <View style={styles.moduleInfo}>
-                  <Text style={styles.moduleTitle}>{module.title}</Text>
-                  <Text style={styles.moduleSubtext}>{module.lessons.length} lessons • {module.duration}</Text>
+                <View style={styles.moduleProgress}>
+                  {renderProgressRing(moduleProgress, 40)}
                 </View>
-              </View>
-              <View style={styles.moduleProgress}>
-                {renderProgressRing(moduleProgress, 40)}
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
 
-            {isExpanded && (
-              <View style={styles.lessonsList}>
-                {module.lessons.map((lesson, lessonIndex) => {
-                  const isCurrent = !lesson.completed && moduleIndex === 0 && lessonIndex === 0;
+              {isExpanded && (
+                <View style={styles.lessonsList}>
+                  {module.lessons.map((lesson: any, lessonIndex: number) => {
+                    const isCurrent = !lesson.completed && moduleIndex === 0 && lessonIndex === 0;
 
-                  return (
-                    <TouchableOpacity
-                      key={lesson.id}
-                      style={[
-                        styles.lessonItem,
-                        isCurrent && styles.lessonItemCurrent,
-                      ]}
-                      onPress={() => handleLessonPress(lesson.id)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={styles.lessonLeft}>
-                        {lesson.completed ? (
-                          <View style={[styles.lessonStatus, styles.lessonStatusCompleted]}>
-                            <Ionicons name="checkmark" size={14} color={Colors.background.secondary} />
+                    return (
+                      <TouchableOpacity
+                        key={lesson.id}
+                        style={[
+                          styles.lessonItem,
+                          isCurrent && styles.lessonItemCurrent,
+                        ]}
+                        onPress={() => handleLessonPress(lesson.id)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.lessonLeft}>
+                          {lesson.completed ? (
+                            <View style={[styles.lessonStatus, styles.lessonStatusCompleted]}>
+                              <Ionicons name="checkmark" size={14} color={Colors.background.secondary} />
+                            </View>
+                          ) : isCurrent ? (
+                            <View style={[styles.lessonStatus, styles.lessonStatusCurrent]}>
+                              <Ionicons name="play" size={10} color={Colors.background.secondary} />
+                            </View>
+                          ) : (
+                            <View style={styles.lessonStatus} />
+                          )}
+                          <View style={styles.lessonInfo}>
+                            <Text style={styles.lessonTitle}>{lesson.title}</Text>
+                            <Text style={styles.lessonDuration}>{lesson.duration}</Text>
                           </View>
-                        ) : isCurrent ? (
-                          <View style={[styles.lessonStatus, styles.lessonStatusCurrent]}>
-                            <Ionicons name="play" size={10} color={Colors.background.secondary} />
+                        </View>
+                        {lesson.quiz && (
+                          <View style={styles.quizIndicator}>
+                            <Ionicons name="document-text" size={16} color={Colors.background.secondary} />
                           </View>
-                        ) : (
-                          <View style={styles.lessonStatus} />
                         )}
-                        <View style={styles.lessonInfo}>
-                          <Text style={styles.lessonTitle}>{lesson.title}</Text>
-                          <Text style={styles.lessonDuration}>{lesson.duration}</Text>
-                        </View>
-                      </View>
-                      {lesson.quiz && (
-                        <View style={styles.quizIndicator}>
-                          <Ionicons name="document-text" size={16} color={Colors.background.secondary} />
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        );
-      })}
-    </View>
-  );
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+        <Text style={styles.loadingText}>Loading course...</Text>
+      </View>
+    );
+  }
+
+  if (error || !course) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
+        <Ionicons name="alert-circle" size={48} color={Colors.error} />
+        <Text style={styles.errorTitle}>{error || 'Course not found'}</Text>
+        <TouchableOpacity style={styles.errorButton} onPress={() => router.replace('/courses')}>
+          <Text style={styles.errorButtonText}>Back to Courses</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -233,9 +402,9 @@ export default function CourseDetailScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.closeButton}
-          onPress={() => router.replace('/courses')}
+          onPress={() => router.back()}
           activeOpacity={0.6}
-          accessibilityLabel="Close"
+          accessibilityLabel="Go back"
           accessibilityRole="button"
         >
           <Ionicons name="close" size={24} color={Colors.text.primary} />
@@ -323,6 +492,7 @@ export default function CourseDetailScreen() {
           style={styles.continueButton}
           onPress={handleStartLearning}
           activeOpacity={0.8}
+          disabled={loading || !course?.id || parsedModules.length === 0}
         >
           <Ionicons name="play-circle" size={24} color={Colors.background.secondary} />
           <Text style={styles.continueButtonText}>Start Learning</Text>
@@ -331,6 +501,7 @@ export default function CourseDetailScreen() {
           style={styles.downloadButton}
           onPress={handleDownload}
           activeOpacity={0.8}
+          disabled={loading}
         >
           <Ionicons name="download-outline" size={20} color={Colors.primary} />
           <Text style={styles.downloadButtonText}>Download</Text>
@@ -762,6 +933,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.background.secondary,
     marginLeft: Spacing.sm,
+  },
+  loadingText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    color: Colors.text.primary,
+    marginTop: Spacing.md,
+  },
+  errorTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    color: Colors.text.primary,
+    marginTop: Spacing.md,
+    textAlign: 'center',
+  },
+  errorButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.xl,
+    ...Shadows.medium,
+  },
+  errorButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    fontWeight: '700',
+    color: Colors.background.secondary,
   },
   downloadButton: {
     flexDirection: 'row',

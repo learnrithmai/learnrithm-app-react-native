@@ -1,287 +1,387 @@
-/**
- * Course Created Success Screen
- *
- * Celebratory screen after completing the 8-step course creation flow.
- */
-
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { courseCopy } from '@/constants/courseCopy';
-import { subjectOptions, educationLevelOptions, difficultyLevelOptions, learningMaterialsOptions, getSubjectColor } from '@/constants/courseCreationOptions';
-import { Spacing, Colors } from '@/styles/theme';
-import { useCourseCreation } from '@/context/CourseCreationContext';
-import { quizApi } from '@/lib/api/client';
-import * as Haptics from 'expo-haptics';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useCourseCreation } from '../../../context/CourseCreationContext';
+import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
+import { aiApi } from '../../../lib/api/aiApi';
+import { AICourseGenerationRequest, GeneratedCourse } from '../../../types/ai';
+import { quizApi } from '../../../lib/api/client';
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { state, reset } = useCourseCreation();
+  const params = useLocalSearchParams();
+  const { state } = useCourseCreation();
 
-  const { courseSubject, focusAreas, educationLevel, difficultyLevel, country, schoolName, curriculum, learningMaterials } = state;
-
-  const [loading, setLoading] = useState(true);
-  const [createdCourseId, setCreatedCourseId] = useState<string | null>(null);
+  const [showProgress, setShowProgress] = useState(true);
+  const [generatedCourse, setGeneratedCourse] = useState<GeneratedCourse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null); // Store jobId in component state
+  const [isInitializing, setIsInitializing] = useState(false); // Prevent duplicate initialization
+  const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
 
-  const subjectColor = getSubjectColor(courseSubject);
-  const subject = subjectOptions.find((s) => s.id === courseSubject);
-  const eduLevel = educationLevelOptions.find((e) => e.id === educationLevel);
-  const diffLevel = difficultyLevelOptions.find((d) => d.id === difficultyLevel);
-  const materials = learningMaterialsOptions.find((m) => m.id === learningMaterials);
-
-  // Create course on mount
-  useEffect(() => {
-    const createCourse = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const response = await quizApi.createCourse({
-          title: subject?.label || courseSubject || 'My Course',
-          content: JSON.stringify({
-            sections: focusAreas.map((area, index) => ({
-              title: area,
-              content: `Learn about ${area} with ${eduLevel?.label || 'High School'} level content suitable for ${difficultyLevel?.label || 'intermediate'} learners.`,
-            }))
-          }),
-          mainTopic: courseSubject || 'General',
-          subtopic: focusAreas[0] || 'Introduction',
-          difficulty: difficultyLevel || 'medium',
-          contentType: 'text',
-          description: `Course created for ${subject?.label || courseSubject} with focus on ${focusAreas.join(', ')}`,
-        });
-
-        if (response.success && response.course?.id) {
-          setCreatedCourseId(response.course.id);
-          console.log('Course created successfully with ID:', response.course.id);
-        } else {
-          setError(response.message || 'Failed to create course');
+  const handleAIGenerationComplete = async (result: GeneratedCourse) => {
+    console.log('AI Generation Complete! Result:', result);
+    try {
+      // Transform result to ensure proper structure for display
+      const transformedResult: GeneratedCourse = {
+        topics: result.topics || [],
+        metadata: result.metadata || {
+          courseName: (result as any).mainTopic || state.courseSubject || 'My Course',
+          description: (result as any).description || 'AI-generated course',
+          educationLevel: (result as any).educationLevel || state.educationLevel,
+          difficulty: (result as any).difficulty || state.difficultyLevel || 'Intermediate'
         }
-      } catch (err: any) {
-        console.error('Error creating course:', err);
-        setError(err.message || 'Failed to create course');
-      } finally {
-        setLoading(false);
+      };
+
+      console.log('Transformed result for display:', transformedResult);
+      setGeneratedCourse(transformedResult);
+      setShowProgress(false);
+
+      // Create the course in the database with AI-generated content
+      const courseId = await createCourseWithAIContent(result);
+
+      // Navigate to course details using the actual course ID
+      if (courseId) {
+        console.log('Navigating to course details with ID:', courseId);
+        router.push(`/course/detail/${courseId}`);
+      } else {
+        console.error('No course ID available for navigation');
+        setError('Course created but unable to navigate. Please try again.');
+        setShowProgress(false);
       }
-    };
-
-    createCourse();
-  }, []);
-
-  const handleStartLearning = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (createdCourseId) {
-      router.push(`/course/detail/${createdCourseId}`);
-    } else if (error) {
-      Alert.alert('Error', 'Course creation failed. Please try again.');
-    } else {
-      Alert.alert('Please wait', 'Course is still being created...');
+    } catch (error) {
+      console.error('Error creating course with AI content:', error);
+      setError('Failed to create course. Please try again.');
+      setShowProgress(false);
     }
   };
 
-  const handleEditCourse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    reset(); // Reset the course creation context
-    router.replace('/courses');
+  const handleAIGenerationError = (error: Error) => {
+    console.error('AI generation error:', error);
+    setError(error.message);
+    setShowProgress(false);
+
+    Alert.alert(
+      'Generation Failed',
+      error.message || 'Failed to generate course content. Please try again.',
+      [
+        { text: 'Try Again', onPress: () => router.back() },
+        { text: 'Cancel', onPress: () => router.push('/(tabs)') }
+      ]
+    );
   };
 
-  return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Close Button */}
-      <TouchableOpacity
-        style={styles.closeButtonTop}
-        onPress={handleEditCourse}
-        activeOpacity={0.6}
-        accessibilityLabel="Close"
-        accessibilityRole="button"
-      >
-        <Ionicons name="close" size={24} color={Colors.text.primary} />
-      </TouchableOpacity>
+  const handleCancelGeneration = () => {
+    setShowProgress(false);
+    router.back();
+  };
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        {loading ? (
-          /* Loading State */
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={subjectColor} />
-            <Text style={styles.loadingText}>Creating your course...</Text>
-          </View>
-        ) : error ? (
-          /* Error State */
-          <View style={styles.errorContainer}>
-            <Ionicons name="alert-circle" size={64} color="#EF4444" />
-            <Text style={styles.errorTitle}>Course Creation Failed</Text>
-            <Text style={styles.errorMessage}>{error}</Text>
-          </View>
-        ) : (
-          /* Success State */
-          <>
-            {/* Success Icon */}
-            <View style={styles.successContainer}>
-              <View style={[styles.successIcon, { backgroundColor: subjectColor }]}>
-                <Ionicons name="checkmark" size={64} color="#FFFFFF" />
-              </View>
-            </View>
+  const createCourseWithAIContent = async (aiResult: GeneratedCourse): Promise<string | null> => {
+    try {
+      console.log('Creating course with AI result:', aiResult);
 
-            {/* Title and Subtitle */}
-            <View style={styles.headerContainer}>
-              <Text style={styles.title}>{courseCopy.success.title}</Text>
-              <Text style={styles.subtitle}>{courseCopy.success.subtitle}</Text>
-            </View>
+      // Handle different response structures from backend
+      let topics: GeneratedTopic[] = [];
+      let courseName = state.courseSubject || 'My Course';
+      let description = `AI-generated course focused on ${state.focusAreas.join(', ')}`;
 
-            {/* Course Summary */}
-            <View style={styles.summaryContainer}>
-              <View style={[styles.summaryHeader, { backgroundColor: subjectColor }]}>
-                <Text style={styles.emoji}>{subject?.emoji}</Text>
-                <Text style={styles.subjectName}>{subject?.label}</Text>
-              </View>
+      // Check if result matches the expected GeneratedCourse structure
+      if (aiResult.topics && Array.isArray(aiResult.topics)) {
+        topics = aiResult.topics;
+        if (aiResult.metadata?.courseName) {
+          courseName = aiResult.metadata.courseName;
+        }
+        if (aiResult.metadata?.description) {
+          description = aiResult.metadata.description;
+        }
+      }
+      // Handle backend response structure with data object
+      else if ((aiResult as any).data) {
+        console.log('Processing backend data structure:', (aiResult as any).data);
+        const data = (aiResult as any).data;
 
-              {/* Focus Areas */}
-              {focusAreas.length > 0 && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>Focus Areas</Text>
-                  <View style={styles.tagsContainer}>
-                    {focusAreas.slice(0, 3).map((area, index) => (
-                      <View key={index} style={[styles.tag, { backgroundColor: subjectColor + '20' }]}>
-                        <Text style={[styles.tagText, { color: subjectColor }]}>{area}</Text>
-                      </View>
-                    ))}
-                    {focusAreas.length > 3 && (
-                      <Text style={styles.moreText}>+{focusAreas.length - 3} more</Text>
-                    )}
-                  </View>
-                </View>
-              )}
+        // Extract topics from data object (could be nested under mainTopic)
+        if (data[aiResult.mainTopic || state.courseSubject]) {
+          topics = data[aiResult.mainTopic || state.courseSubject];
+        } else if (Array.isArray(data)) {
+          topics = data;
+        } else if (Object.keys(data).length > 0) {
+          // Get first array in the data object
+          const firstKey = Object.keys(data).find(key => Array.isArray(data[key]));
+          if (firstKey) {
+            topics = data[firstKey];
+          }
+        }
 
-              {/* Education Level */}
-              {eduLevel && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>Education Level</Text>
-                  <View style={styles.summaryItem}>
-                    <Text style={styles.itemIcon}>{eduLevel.icon}</Text>
-                    <Text style={styles.itemText}>{eduLevel.label}</Text>
-                  </View>
-                </View>
-              )}
+        // Use mainTopic as course name if available
+        if ((aiResult as any).mainTopic) {
+          courseName = (aiResult as any).mainTopic;
+        }
+      }
 
-              {/* Difficulty Level */}
-              {diffLevel && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>Difficulty</Text>
-                  <View style={styles.summaryItem}>
-                    <Text style={styles.itemIcon}>{diffLevel.icon}</Text>
-                    <Text style={styles.itemText}>{diffLevel.label}</Text>
-                  </View>
-                </View>
-              )}
+      console.log('Extracted topics:', topics);
+      console.log('Course name:', courseName);
+      console.log('Number of topics:', topics.length);
 
-              {/* Country */}
-              {country && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>Location</Text>
-                  <View style={styles.summaryItem}>
-                    <Text style={styles.flag}>{country.flag}</Text>
-                    <Text style={styles.itemText}>{country.name}</Text>
-                  </View>
-                </View>
-              )}
+      if (topics.length === 0) {
+        throw new Error('No topics found in AI-generated content');
+      }
 
-              {/* School Name */}
-              {schoolName && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>School</Text>
-                  <View style={styles.summaryItem}>
-                    <Ionicons name="school" size={20} color={Colors.text.secondary} />
-                    <Text style={styles.itemText}>{schoolName}</Text>
-                  </View>
-                </View>
-              )}
+      // Transform AI-generated content into course format
+      const courseData = {
+        title: courseName,
+        description: description,
+        mainTopic: state.courseSubject || 'General',
+        subtopic: topics[0]?.title || 'Introduction',
+        difficulty: state.difficultyLevel || 'Intermediate',
+        educationLevel: state.educationLevel || 'High School',
+        content: JSON.stringify({
+          sections: topics.map((topic: any) => ({
+            title: topic.title || topic.order || `Section ${topic.order || 1}`,
+            subtopics: (topic.subtopics || []).map((sub: any) => ({
+              title: sub.title || sub.name || 'Subtopic',
+              theory: sub.theory || '',
+              youtube: sub.youtube || '',
+              image: sub.image || '',
+              done: sub.done || false
+            }))
+          }))
+        }),
+        selectedSubtopics: JSON.stringify(topics),
+        metadata: {
+          courseName: courseName,
+          description: description,
+          mainTopic: state.courseSubject,
+          focusAreas: state.focusAreas,
+          country: state.country?.name,
+          schoolName: state.schoolName,
+          curriculum: state.curriculum,
+          learningMaterials: state.learningMaterials,
+          educationLevel: state.educationLevel,
+          difficulty: state.difficultyLevel
+        }
+      };
 
-              {/* Learning Materials */}
-              {materials && (
-                <View style={styles.summarySection}>
-                  <Text style={styles.sectionTitle}>Learning Materials</Text>
-                  <View style={styles.summaryItem}>
-                    <Text style={styles.itemIcon}>{materials.icon}</Text>
-                    <Text style={styles.itemText}>{materials.label}</Text>
-                    {materials.isPremium && (
-                      <View style={styles.premiumBadge}>
-                        <Text style={styles.premiumText}>Premium</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              )}
-            </View>
-          </>
-        )}
-      </ScrollView>
+      console.log('Creating course with data:', courseData);
+      const response = await quizApi.createCourse(courseData);
+      console.log('Course created successfully:', response);
 
-      {/* Buttons */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={[styles.secondaryButton, styles.button]}
-          onPress={handleEditCourse}
-          activeOpacity={0.8}
-          disabled={loading}
-        >
-          <Text style={styles.secondaryButtonText}>{courseCopy.success.editCourse}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.primaryButton, styles.button, { backgroundColor: subjectColor, opacity: loading ? 0.5 : 1 }]}
-          onPress={handleStartLearning}
-          activeOpacity={0.8}
-          disabled={loading || !createdCourseId}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.primaryButtonText}>{courseCopy.success.startLearning}</Text>
-          )}
-        </TouchableOpacity>
+      // Store the actual course ID for navigation
+      if (response.course?.id) {
+        setCreatedCourseId(response.course.id);
+        console.log('Stored course ID:', response.course.id);
+        return response.course.id; // Return the course ID for immediate use
+      }
+
+      return null;
+    } catch (error) {
+      console.error('Error creating course:', error);
+      throw error;
+    }
+  };
+
+  const startAIGeneration = async () => {
+    try {
+      // Map frontend field names to backend expected field names
+      const request: AICourseGenerationRequest = {
+        courseName: state.courseSubject || 'My Course', // For topics API
+        description: `Course focused on ${state.focusAreas.join(', ')}`,
+        educationLevel: state.educationLevel || 'High School',
+        difficulty: state.difficultyLevel || 'Intermediate',
+        language: 'English',
+        numberOfTopics: 5,
+        focusAreas: state.focusAreas,
+        country: state.country?.name,
+        schoolName: state.schoolName,
+        curriculum: state.curriculum,
+        learningMaterials: state.learningMaterials,
+        selectedTopics: state.selectedSubtopics // Add selected subtopics
+      };
+
+      // But for the course generation API, we need to use different field names
+      // The backend expects: course, subtopic, educationLevel, etc.
+      const hasUserSelections = state.selectedSubtopics && state.selectedSubtopics.length > 0;
+
+      const courseGenerationRequest: any = {
+        course: state.courseSubject || 'My Course', // Backend expects 'course' not 'courseName'
+        subtopic: hasUserSelections
+          ? state.selectedSubtopics.map(t => t.name).join(', ') // Use selected topic names
+          : state.focusAreas.join(', '), // Fallback to focus areas
+        educationLevel: state.educationLevel || 'High School',
+        language: 'English',
+        // Only include topicCount if user didn't make selections
+        ...(hasUserSelections ? {} : { topicCount: 5 }),
+        learningMaterials: state.learningMaterials,
+        country: state.country?.name,
+        school: state.schoolName, // Backend expects 'school' not 'schoolName'
+        curriculum: state.curriculum,
+        selectedTopics: hasUserSelections ? state.selectedSubtopics : undefined
+      };
+
+      const response = await aiApi.generateCourse(courseGenerationRequest);
+      console.log('AI Course Generation Response:', response);
+      console.log('Job ID from response:', response.jobId);
+      // Backend returns { success: true, jobId: "...", message: "..." }
+      return response.jobId || response.jobId;
+    } catch (error) {
+      console.error('Error starting AI generation:', error);
+      throw error;
+    }
+  };
+
+  // Start AI generation when component mounts
+  useEffect(() => {
+    console.log('CourseCreatedSuccess component mounted');
+
+    // Prevent duplicate initialization
+    if (isInitializing || jobId) {
+      console.log('Already initializing or job exists, skipping...');
+      return;
+    }
+
+    const initializeGeneration = async () => {
+      try {
+        setIsInitializing(true);
+        console.log('Starting AI generation initialization...');
+        console.log('Current state:', {
+          courseSubject: state.courseSubject,
+          focusAreas: state.focusAreas,
+          selectedSubtopics: state.selectedSubtopics,
+          educationLevel: state.educationLevel
+        });
+
+        const generatedJobId = await startAIGeneration();
+        console.log('Generated Job ID:', generatedJobId);
+        console.log('Generated Job ID type:', typeof generatedJobId);
+
+        if (generatedJobId) {
+          setJobId(generatedJobId); // Store the jobId in component state
+          console.log('Job ID set in state:', generatedJobId);
+        } else {
+          console.error('Job ID is null/undefined!');
+          throw new Error('Failed to get job ID from response');
+        }
+      } catch (error) {
+        console.error('AI generation initialization failed:', error);
+        handleAIGenerationError(error as Error);
+      } finally {
+        setIsInitializing(false);
+      }
+    };
+
+    initializeGeneration();
+
+    return () => {
+      console.log('CourseCreatedSuccess component unmounting');
+      // Cleanup if component unmounts
+      if (jobId) {
+        console.log('Cancelling job on unmount:', jobId);
+        aiApi.cancelJob(jobId).catch(console.error);
+      }
+    };
+  }, [isInitializing, jobId]);
+
+  if (error) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorTitle}>Generation Failed</Text>
+        <Text style={styles.errorMessage}>{error}</Text>
       </View>
+    );
+  }
+
+  if (!showProgress && generatedCourse) {
+    // Handle different data structures for display
+    const courseName = generatedCourse.metadata?.courseName ||
+                     (generatedCourse as any).mainTopic ||
+                     state.courseSubject ||
+                     'Your Course';
+    const topicsCount = generatedCourse.topics?.length || 0;
+
+    return (
+      <View style={styles.successContainer}>
+        <Text style={styles.successTitle}>Course Created Successfully!</Text>
+        <Text style={styles.successMessage}>
+          Your AI-generated course &quot;{courseName}&quot; is ready.
+        </Text>
+        <Text style={styles.topicCount}>
+          {topicsCount} topics generated
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {showProgress && jobId ? (
+        <AIGenerationProgress
+          jobId={jobId}
+          onComplete={handleAIGenerationComplete}
+          onError={handleAIGenerationError}
+          onCancel={handleCancelGeneration}
+        />
+      ) : (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#4F46E5" />
+          <Text style={styles.loadingText}>Initializing AI generation...</Text>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.background.primary },
-  closeButtonTop: { position: 'absolute', top: 10, right: 10, zIndex: 1000, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.8)', borderRadius: 20 },
-  scrollView: { flex: 1 },
-  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: Spacing.xxl },
-  loadingText: { marginTop: Spacing.md, fontFamily: 'DMSans_400Regular', fontSize: 16, color: Colors.text.secondary },
-  errorContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: Spacing.xxl, paddingHorizontal: Spacing.xl },
-  errorTitle: { fontFamily: 'DMSans_700Bold', fontSize: 24, color: Colors.text.primary, marginTop: Spacing.md, marginBottom: Spacing.sm },
-  errorMessage: { fontFamily: 'DMSans_400Regular', fontSize: 16, color: Colors.text.secondary, textAlign: 'center' },
-  successContainer: { alignItems: 'center', justifyContent: 'center', paddingTop: Spacing.xxl, paddingBottom: Spacing.xl },
-  successIcon: { width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center', shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 1, shadowRadius: 16, elevation: 8 },
-  headerContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.xl, alignItems: 'center' },
-  title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 32, color: Colors.text.primary, lineHeight: 40, marginBottom: Spacing.sm, textAlign: 'center' },
-  subtitle: { fontFamily: 'DMSans_400Regular', fontSize: 16, color: Colors.text.secondary, lineHeight: 22, textAlign: 'center' },
-  summaryContainer: { paddingHorizontal: Spacing.md, marginBottom: Spacing.xl },
-  summaryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.lg, borderRadius: 16, marginBottom: Spacing.lg },
-  emoji: { fontSize: 48, marginRight: Spacing.md },
-  subjectName: { fontFamily: 'DMSans_400Regular', fontSize: 24, color: '#FFFFFF', fontWeight: '700' },
-  summarySection: { marginBottom: Spacing.lg },
-  sectionTitle: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.secondary, fontWeight: '600', marginBottom: Spacing.sm, marginLeft: Spacing.xs },
-  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap' },
-  tag: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: 20, marginRight: Spacing.sm, marginBottom: Spacing.sm },
-  tagEmoji: { fontSize: 16, marginRight: Spacing.xs },
-  tagText: { fontFamily: 'DMSans_400Regular', fontSize: 14, fontWeight: '600' },
-  moreText: { fontFamily: 'DMSans_400Regular', fontSize: 14, color: Colors.text.secondary, marginLeft: Spacing.sm, marginTop: Spacing.sm },
-  summaryItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.background.secondary, padding: Spacing.md, borderRadius: 12 },
-  itemIcon: { fontSize: 20, marginRight: Spacing.md },
-  itemText: { flex: 1, fontFamily: 'DMSans_400Regular', fontSize: 16, color: Colors.text.primary, fontWeight: '600' },
-  flag: { fontSize: 20, marginRight: Spacing.md },
-  premiumBadge: { backgroundColor: '#FF9600', paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: 12 },
-  premiumText: { fontFamily: 'DMSans_400Regular', fontSize: 10, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
-  bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider, gap: Spacing.md },
-  button: { flex: 1 },
-  secondaryButton: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, borderWidth: 2, borderColor: Colors.ui.border },
-  secondaryButtonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: Colors.text.secondary, fontWeight: '600' },
-  primaryButton: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  primaryButtonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 20,
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  successContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  successTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#10B981',
+    marginBottom: 10,
+  },
+  successMessage: {
+    fontSize: 16,
+    color: '#1F2937',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  topicCount: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#DC2626',
+    marginBottom: 10,
+  },
+  errorMessage: {
+    fontSize: 16,
+    color: '#1F2937',
+    textAlign: 'center',
+  },
 });

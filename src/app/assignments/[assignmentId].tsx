@@ -160,7 +160,12 @@ export default function AssignmentDetail() {
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
+    try {
+      router.back();
+    } catch (error) {
+      console.error('Navigation error:', error);
+      router.replace('/dashboard');
+    }
   };
 
   const handleStartQuiz = () => {

@@ -31,13 +31,6 @@ import { quizApi } from '@/lib/api/client';
 
 const screenWidth = Dimensions.get('window').width;
 
-// Mock data for courses (keep for now)
-const mockRecentCourses = [
-  { id: 1, title: 'Algebra Fundamentals', lessons: 8, createdAt: '2 days ago' },
-  { id: 2, title: 'World History 101', lessons: 12, createdAt: '5 days ago' },
-  { id: 3, title: 'Introduction to Physics', lessons: 6, createdAt: '1 week ago' },
-];
-
 export default function Dashboard() {
   // Protect this route - will redirect to login if not authenticated
   useProtectedRoute();
@@ -51,8 +44,9 @@ export default function Dashboard() {
   console.log('Dashboard: Auth user:', user);
   console.log('Dashboard: userName:', userName);
 
-  // State for real quiz results
+  // State for real quiz results and courses
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
+  const [recentCourses, setRecentCourses] = useState<any[]>([]);
   const [stats, setStats] = useState({
     coursesGenerated: 0,
     quizzesGenerated: 0,
@@ -60,15 +54,19 @@ export default function Dashboard() {
   });
   const [loading, setLoading] = useState(true);
 
-  // Fetch real quiz results from database
+  // Fetch real quiz results and courses from database
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
         console.log('Dashboard: Fetching data...');
 
-        // Fetch progress data
-        const progressResponse = await quizApi.getProgress();
+        // Fetch all data in parallel using optimized dashboard endpoints
+        const [progressResponse, coursesResponse, quizResponse] = await Promise.all([
+          quizApi.getProgress(),
+          quizApi.listDashboardCourses(10),
+          quizApi.getDashboardResults(10)
+        ]);
 
         console.log('Dashboard: Progress Response:', JSON.stringify(progressResponse, null, 2));
 
@@ -82,8 +80,47 @@ export default function Dashboard() {
           });
         }
 
-        // Fetch quiz results
-        const quizResponse = await quizApi.getResults();
+        console.log('Dashboard: Courses Response:', JSON.stringify(coursesResponse, null, 2));
+
+        if (coursesResponse && coursesResponse.success && Array.isArray(coursesResponse.courses)) {
+          console.log('Dashboard: Found', coursesResponse.courses.length, 'courses');
+
+          // Transform backend course data to match dashboard format
+          const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
+            // Calculate number of lessons from course content
+            let lessonCount = 0;
+            if (course.content) {
+              try {
+                const content = typeof course.content === 'string' ? JSON.parse(course.content) : course.content;
+                if (content.sections && Array.isArray(content.sections)) {
+                  lessonCount = content.sections.reduce((sum: number, section: any) => {
+                    return sum + (section.subtopics ? section.subtopics.length : 0);
+                  }, 0);
+                }
+              } catch (err) {
+                console.error('Dashboard: Error parsing course content:', err);
+              }
+            }
+
+            // Format date
+            const createdAt = course.updatedAt || course.createdAt;
+            const dateStr = createdAt ? new Date(createdAt).toLocaleDateString() : 'Recently';
+
+            return {
+              id: course.id,
+              title: course.title || course.mainTopic || 'Course',
+              lessons: lessonCount || 0,
+              createdAt: dateStr,
+              progress: course.progress || 0,
+              completed: course.completed || false,
+            };
+          });
+
+          console.log('Dashboard: Transformed courses:', transformedCourses);
+          setRecentCourses(transformedCourses);
+        } else {
+          console.log('Dashboard: No courses found or invalid response structure');
+        }
 
         console.log('Dashboard: Quiz Response:', JSON.stringify(quizResponse, null, 2));
 
@@ -155,12 +192,12 @@ export default function Dashboard() {
     </View>
   );
 
-  const renderRecentCourse = ({ item, index }: { item: typeof mockRecentCourses[0]; index: number }) => (
+  const renderRecentCourse = ({ item, index }: { item: any; index: number }) => (
     <TouchableOpacity
       key={`course-${index}`}
       style={styles.recentCard}
       activeOpacity={0.8}
-      onPress={() => {}}
+      onPress={() => handleNavigate(`/course/detail/${item.id}`)}
     >
       <View style={styles.recentIcon}>
         <Ionicons name="book" size={24} color={Colors.primary} />
@@ -169,7 +206,7 @@ export default function Dashboard() {
         <Text style={styles.recentTitle} numberOfLines={2}>
           {item.title}
         </Text>
-        <Text style={styles.recentSubtitle}>{item.lessons} lessons</Text>
+        <Text style={styles.recentSubtitle}>{item.lessons} lessons · {item.progress}% complete</Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
     </TouchableOpacity>
@@ -275,13 +312,25 @@ export default function Dashboard() {
             <Text style={styles.sectionTitle}>Recent Courses</Text>
           </View>
           <FlatList
-            data={mockRecentCourses}
+            data={recentCourses.length > 0 ? recentCourses : []}
             renderItem={renderRecentCourse}
             keyExtractor={(item) => item.id.toString()}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentList}
             ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Ionicons name="book-outline" size={40} color={Colors.text.tertiary} />
+                <Text style={styles.emptyText}>No courses yet</Text>
+                <TouchableOpacity
+                  style={styles.emptyButton}
+                  onPress={() => handleNavigate('/course/create')}
+                >
+                  <Text style={styles.emptyButtonText}>Create Your First Course</Text>
+                </TouchableOpacity>
+              </View>
+            }
           />
         </View>
 

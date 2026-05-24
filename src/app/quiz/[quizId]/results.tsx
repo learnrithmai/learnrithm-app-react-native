@@ -21,12 +21,11 @@ import {
   Animated,
   ActivityIndicator,
   Alert,
-} from 'react-native';
+ Platform, Share } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   Colors,
