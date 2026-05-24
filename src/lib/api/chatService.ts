@@ -124,10 +124,32 @@ export const chatService = {
    */
   async getConversations(): Promise<Conversation[]> {
     try {
+      console.log('🔄 [ChatService] Fetching conversations...');
       const response = await apiClient.get('/chat/conversations');
+      console.log('✅ [ChatService] Conversations fetched successfully:', response.data?.length || 0, 'conversations');
+
+      // Debug: Log the structure of the first conversation
+      if (response.data && response.data.length > 0) {
+        console.log('📋 [ChatService] First conversation structure:', JSON.stringify(response.data[0], null, 2));
+        console.log('📋 [ChatService] First conversation fields:', Object.keys(response.data[0]));
+
+        // Check if required fields exist
+        const firstConv = response.data[0];
+        console.log('📋 [ChatService] Required fields check:', {
+          hasId: !!firstConv.id,
+          hasTitle: !!firstConv.title,
+          hasCreatedAt: !!firstConv.createdAt,
+          hasMessageCount: !!firstConv.messageCount,
+          titleValue: firstConv.title,
+          titleType: typeof firstConv.title
+        });
+      }
+
       return response.data;
     } catch (error: any) {
-      console.error('Get conversations error:', error);
+      console.error('❌ [ChatService] Get conversations error:', error.message);
+      console.error('❌ [ChatService] Error response:', error.response?.data);
+      console.error('❌ [ChatService] Error status:', error.response?.status);
       throw error;
     }
   },

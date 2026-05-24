@@ -6,11 +6,19 @@
  */
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { JobStatus, GeneratedCourse } from '../types/ai';
+import { aiApi } from '../lib/api/aiApi';
 
 export interface Country {
   name: string;
   code: string;
   flag: string;
+}
+
+export interface SelectedTopic {
+  id: string;
+  name: string;
+  subtopics: string[];
 }
 
 export interface CourseCreationState {
@@ -38,9 +46,20 @@ export interface CourseCreationState {
   // Step 8: Learning materials
   learningMaterials: string | null;
 
+  // Step 9: Selected subtopics (from TopicsSelection)
+  selectedSubtopics: SelectedTopic[];
+
   // Progress tracking
   currentStep: number;
   totalSteps: number;
+
+  // AI Generation fields
+  aiJobId: string | null;
+  aiJobStatus: JobStatus | null;
+  aiCourseResult: GeneratedCourse | null;
+  isGeneratingCourse: boolean;
+  generationProgress: number;
+  generationError: string | null;
 }
 
 interface CourseCreationContextType {
@@ -51,6 +70,11 @@ interface CourseCreationContextType {
   goToStep: (step: number) => void;
   nextStep: () => void;
   previousStep: () => void;
+
+  // AI Generation methods
+  startAICourseGeneration: (request: any) => Promise<string>;
+  cancelAIGeneration: () => Promise<void>;
+  resetAIGeneration: () => void;
 }
 
 const initialState: CourseCreationState = {
@@ -62,8 +86,17 @@ const initialState: CourseCreationState = {
   schoolName: '',
   curriculum: null,
   learningMaterials: null,
+  selectedSubtopics: [],
   currentStep: 1,
   totalSteps: 8,
+
+  // AI Generation initial state
+  aiJobId: null,
+  aiJobStatus: null,
+  aiCourseResult: null,
+  isGeneratingCourse: false,
+  generationProgress: 0,
+  generationError: null,
 };
 
 const CourseCreationContext = createContext<CourseCreationContextType | undefined>(undefined);
@@ -110,6 +143,67 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
     }));
   };
 
+  const startAICourseGeneration = async (request: any): Promise<string> => {
+    try {
+      setState(prev => ({
+        ...prev,
+        isGeneratingCourse: true,
+        generationProgress: 0,
+        generationError: null
+      }));
+
+      const response = await aiApi.generateCourse(request);
+
+      setState(prev => ({
+        ...prev,
+        aiJobId: response.jobId,
+        aiJobStatus: { id: response.jobId, status: response.status, progress: 0 } as JobStatus
+      }));
+
+      return response.jobId;
+    } catch (error) {
+      const err = error as Error;
+      setState(prev => ({
+        ...prev,
+        isGeneratingCourse: false,
+        generationError: err.message
+      }));
+      throw err;
+    }
+  };
+
+  const cancelAIGeneration = async (): Promise<void> => {
+    const { aiJobId } = state;
+
+    if (aiJobId) {
+      try {
+        await aiApi.cancelJob(aiJobId);
+        setState(prev => ({
+          ...prev,
+          isGeneratingCourse: false,
+          aiJobId: null,
+          aiJobStatus: null,
+          generationError: 'Generation cancelled by user'
+        }));
+      } catch (error) {
+        console.error('Error cancelling AI generation:', error);
+        throw error;
+      }
+    }
+  };
+
+  const resetAIGeneration = (): void => {
+    setState(prev => ({
+      ...prev,
+      aiJobId: null,
+      aiJobStatus: null,
+      aiCourseResult: null,
+      isGeneratingCourse: false,
+      generationProgress: 0,
+      generationError: null
+    }));
+  };
+
   return (
     <CourseCreationContext.Provider
       value={{
@@ -120,6 +214,9 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
         goToStep,
         nextStep,
         previousStep,
+        startAICourseGeneration,
+        cancelAIGeneration,
+        resetAIGeneration
       }}
     >
       {children}

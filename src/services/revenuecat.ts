@@ -129,7 +129,7 @@ export function initializeRevenueCat(): void {
 async function testRevenueCatConnection(): Promise<{
   success: boolean;
   offeringsCount: number;
-  packages: Array<{ identifier: string; title: string; price: string }>;
+  packages: { identifier: string; title: string; price: string }[];
   error: string | null;
 }> {
   try {

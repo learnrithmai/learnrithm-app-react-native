@@ -18,7 +18,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-} from 'react-native';
+ Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { copy } from '@/constants/copy';
@@ -26,7 +26,6 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
-import { Alert } from 'react-native';
 import Logo from '@/components/Logo';
 
 interface Particle {

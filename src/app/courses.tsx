@@ -47,7 +47,13 @@ export default function CoursesScreen() {
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
+    // Safe navigation with fallback
+    try {
+      router.back();
+    } catch (error) {
+      console.error('Navigation error:', error);
+      router.replace('/dashboard');
+    }
   };
 
   return (

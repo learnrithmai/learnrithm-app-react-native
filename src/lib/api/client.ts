@@ -13,7 +13,7 @@ import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'ax
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // API Configuration
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
 const API_TIMEOUT = 90000; // 90 seconds - increased for AI operations that can take 30-60s
 
 // Storage key for access token
@@ -141,9 +141,12 @@ const createApiClient = (): AxiosInstance => {
 
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
+          console.log('🔑 [API Client] Adding auth token to request:', config.url);
+        } else {
+          console.warn('⚠️  [API Client] No auth token found for request:', config.url);
         }
       } catch (error) {
-        console.error('Error adding auth token to request:', error);
+        console.error('❌ [API Client] Error adding auth token to request:', error);
       }
 
       return config;
@@ -415,12 +418,12 @@ export const quizApi = {
     topic: string;
     score: number;
     totalQuestions: number;
-    answeredQuestions: Array<{
+    answeredQuestions: {
       question: string;
       userAnswer: string;
       correctAnswer: string;
       isCorrect: boolean;
-    }>;
+    }[];
   }): Promise<any> => {
     const response = await apiClient.post('/ai/analyze-quiz-results', data);
     return response;
@@ -505,6 +508,73 @@ export const quizApi = {
     message?: string;
   }> => {
     const response = await apiClient.get(`/course/${courseId}`);
+    return response.data;
+  },
+
+  /**
+   * List all courses for the authenticated user
+   */
+  listCourses: async (): Promise<{
+    success: boolean;
+    courses?: Array<{
+      id: string;
+      title: string;
+      description?: string;
+      mainTopic: string;
+      subtopic: string;
+      content?: string;
+      contentType?: string;
+      difficulty?: string;
+      progress: number;
+      completed: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+      videoId?: string | null;
+      metadata?: any;
+    }>;
+  }> => {
+    const response = await apiClient.get('/course');
+    return response.data;
+  },
+
+  /**
+   * Get optimized courses list for dashboard (lightweight, limited)
+   */
+  listDashboardCourses: async (limit: number = 10): Promise<{
+    success: boolean;
+    courses?: Array<{
+      id: string;
+      title: string;
+      mainTopic: string;
+      subtopic: string;
+      progress: number;
+      completed: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+      contentType?: string;
+      difficulty?: string;
+    }>;
+  }> => {
+    const response = await apiClient.get(`/course/dashboard?limit=${limit}`);
+    return response.data;
+  },
+
+  /**
+   * Get optimized quiz results for dashboard (lightweight, limited)
+   */
+  getDashboardResults: async (limit: number = 10): Promise<{
+    success: boolean;
+    quizResults?: Array<{
+      id: string;
+      topic: string;
+      score: number;
+      totalQuestions: number;
+      accuracy: number;
+      createdAt: Date;
+      completed: boolean;
+    }>;
+  }> => {
+    const response = await apiClient.get(`/quiz/dashboard?limit=${limit}`);
     return response.data;
   },
 };

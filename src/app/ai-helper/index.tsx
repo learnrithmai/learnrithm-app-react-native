@@ -38,6 +38,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
+import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 
 // Chat Session Types
 type ChatMode = 'study' | 'homework';
@@ -92,9 +93,27 @@ export default function AIHelper() {
   const inputRef = useRef<TextInput>(null);
 
   // Filter chat sessions based on search
-  const filteredSessions = conversations.filter((session) =>
-    session.title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredSessions = conversations.filter((session) => {
+    const title = session.title || 'New Conversation';
+    const cleanSearchQuery = searchQuery.trim(); // Remove any surrounding whitespace
+    const cleanTitle = title.trim();
+    const matches = cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
+    console.log('🔍 [AI Helper] Filtering session:', {
+      id: session.id,
+      title: cleanTitle,
+      searchQuery: cleanSearchQuery,
+      matches: matches
+    });
+    return matches;
+  });
+
+  // Debug logging
+  console.log('📊 [AI Helper] Conversation state:', {
+    total: conversations.length,
+    filtered: filteredSessions.length,
+    searchQuery: searchQuery,
+    isLoading: isLoadingConversations
+  });
 
   useEffect(() => {
     // Scroll to bottom when messages change
@@ -135,14 +154,43 @@ export default function AIHelper() {
     };
   }, []);
 
+  // Ensure search query is reset when history modal opens
+  useEffect(() => {
+    if (showHistory) {
+      console.log('🔧 [AI Helper] History modal opened, clearing search query');
+      setSearchQuery('');
+    }
+  }, [showHistory]);
+
   const loadConversations = async () => {
     try {
+      console.log('🔄 [AI Helper] Loading conversations...');
+
+      // Check if user is authenticated first
+      const authenticated = await isAuthenticated();
+      if (!authenticated) {
+        console.warn('⚠️  [AI Helper] User not authenticated');
+        showAuthAlert({ response: { status: 401 } }, Alert);
+        return;
+      }
+
       setIsLoadingConversations(true);
       const convs = await chatService.getConversations();
+      console.log('✅ [AI Helper] Conversations loaded:', convs.length, 'conversations');
+
+      // Debug: Log first few conversations to see their structure
+      if (convs.length > 0) {
+        console.log('📝 [AI Helper] Sample conversations:', JSON.stringify(convs.slice(0, 3), null, 2));
+        console.log('📝 [AI Helper] First conversation title:', convs[0]?.title);
+        console.log('📝 [AI Helper] First conversation structure:', Object.keys(convs[0] || {}));
+      }
+
       setConversations(convs);
+      setIsLoadingConversations(false);
     } catch (error) {
-      console.error('Failed to load conversations:', error);
-    } finally {
+      console.error('❌ [AI Helper] Failed to load conversations:', error);
+      const message = handleAuthError(error);
+      Alert.alert('Error', message);
       setIsLoadingConversations(false);
     }
   };
@@ -346,12 +394,15 @@ export default function AIHelper() {
   const handleOpenSession = async (conversationId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowHistory(false);
-    
+
     try {
+      console.log('🔄 [AI Helper] Opening conversation:', conversationId);
       // Load conversation with messages
       const conversation = await chatService.getConversation(conversationId);
       setCurrentConversationId(conversationId);
-      
+
+      console.log('✅ [AI Helper] Conversation opened:', conversation.messages?.length || 0, 'messages');
+
       // Convert backend messages to frontend format
       const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
         id: msg.id,
@@ -359,11 +410,11 @@ export default function AIHelper() {
         content: msg.content,
         timestamp: msg.timestamp,
       }));
-      
+
       setMessages(frontendMessages);
     } catch (error) {
-      console.error('Failed to load conversation:', error);
-      Alert.alert('Error', 'Failed to load conversation');
+      console.error('❌ [AI Helper] Failed to load conversation:', error);
+      Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
     }
   };
 
@@ -474,47 +525,56 @@ export default function AIHelper() {
       .replace(/\*\*([^*]+)\*\*/g, '**$1**'); // Preserve bold for emphasis
   };
 
-  const renderChatSession = (session: Conversation) => (
-    <TouchableOpacity
-      key={session.id}
-      style={styles.chatSessionCard}
-      onPress={() => handleOpenSession(session.id)}
-      activeOpacity={0.7}
-    >
-      <View style={styles.chatSessionContent}>
-        <View style={[
-          styles.modeIcon,
-          { backgroundColor: Colors.primary }
-        ]}>
-          <Ionicons
-            name="book"
-            size={20}
-            color="#FFFFFF"
-          />
-        </View>
+  const renderChatSession = (session: Conversation) => {
+    console.log('🎨 [AI Helper] Rendering conversation:', {
+      id: session.id,
+      title: session.title,
+      messageCount: session.messageCount,
+      createdAt: session.createdAt
+    });
 
-        <View style={styles.chatSessionInfo}>
-          <Text style={styles.chatSessionTitle} numberOfLines={1}>
-            {session.title}
-          </Text>
-          <Text style={styles.chatSessionMeta}>
-            {session.messageCount} messages • {getTimeAgo(session.createdAt)}
-          </Text>
-        </View>
+    return (
+      <TouchableOpacity
+        key={session.id}
+        style={styles.chatSessionCard}
+        onPress={() => handleOpenSession(session.id)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.chatSessionContent}>
+          <View style={[
+            styles.modeIcon,
+            { backgroundColor: Colors.primary }
+          ]}>
+            <Ionicons
+              name="book"
+              size={20}
+              color="#FFFFFF"
+            />
+          </View>
 
-        <TouchableOpacity
-          style={styles.deleteChatButton}
-          onPress={(e) => {
-            e.stopPropagation();
-            handleDeleteSession(session.id);
-          }}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="trash" size={16} color={Colors.text.tertiary} />
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
+          <View style={styles.chatSessionInfo}>
+            <Text style={styles.chatSessionTitle} numberOfLines={1}>
+              {session.title || 'New Conversation'}
+            </Text>
+            <Text style={styles.chatSessionMeta}>
+              {session.messageCount || 0} messages • {getTimeAgo(session.createdAt || new Date().toISOString())}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.deleteChatButton}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleDeleteSession(session.id);
+            }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="trash" size={16} color={Colors.text.tertiary} />
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   const renderTypingIndicator = () => {
     if (!isTyping) return null;
@@ -546,7 +606,12 @@ export default function AIHelper() {
 
           <TouchableOpacity
             style={styles.historyButton}
-            onPress={() => setShowHistory(true)}
+            onPress={() => {
+              console.log('🔘 [AI Helper] History button clicked, reloading conversations...');
+              setSearchQuery(''); // Ensure search query is cleared
+              loadConversations(); // Reload conversations when opening history
+              setShowHistory(true);
+            }}
             activeOpacity={0.6}
           >
             <Ionicons name="time-outline" size={20} color={Colors.text.primary} />
@@ -670,7 +735,10 @@ export default function AIHelper() {
                     placeholder="Search chats..."
                     placeholderTextColor={Colors.text.tertiary}
                     value={searchQuery}
-                    onChangeText={setSearchQuery}
+                    onChangeText={(text) => {
+                      console.log('✍️ [AI Helper] Search input changed:', { value: text, trimmed: text.trim() });
+                      setSearchQuery(text.trim());
+                    }}
                   />
                   {searchQuery.length > 0 && (
                     <TouchableOpacity
@@ -710,9 +778,13 @@ export default function AIHelper() {
                       <Text style={styles.emptyHistorySubtext}>
                         {searchQuery ? 'Try a different search term' : 'Start a new chat to begin!'}
                       </Text>
+                      <Text style={styles.debugInfo}>
+                        DEBUG: {conversations.length} total conversations, {filteredSessions.length} filtered
+                      </Text>
                     </View>
                   ) : (
                     <View style={styles.chatListContainer}>
+                      {console.log('🎨 [AI Helper] Rendering', filteredSessions.length, 'conversations')}
                       {filteredSessions.map(renderChatSession)}
                     </View>
                   )}
@@ -1233,6 +1305,14 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     textAlign: 'center',
     marginTop: Spacing.sm,
+  },
+  debugInfo: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 10,
+    color: Colors.text.tertiary,
+    textAlign: 'center',
+    marginTop: Spacing.md,
+    opacity: 0.7,
   },
   fileUploadModal: {
     backgroundColor: Colors.background.secondary,

@@ -20,7 +20,7 @@ import {
   TouchableWithoutFeedback,
   FlatList,
   ActivityIndicator,
-} from 'react-native';
+ Alert } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,7 +33,6 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
-import { Alert } from 'react-native';
 
 // Types
 type MessageSender = 'user' | 'ai';
@@ -84,11 +83,14 @@ export default function ChatSession() {
 
   const loadConversation = async () => {
     if (!chatId || typeof chatId !== 'string') return;
-    
+
     try {
+      console.log('🔄 [Chat Session] Loading conversation:', chatId);
       setIsLoading(true);
       const conversation = await chatService.getConversation(chatId);
-      
+
+      console.log('✅ [Chat Session] Conversation loaded:', conversation.messages?.length || 0, 'messages');
+
       // Convert backend messages to frontend format
       const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
         id: msg.id,
@@ -96,11 +98,11 @@ export default function ChatSession() {
         content: msg.content,
         timestamp: msg.timestamp,
       }));
-      
+
       setMessages(frontendMessages);
     } catch (error) {
-      console.error('Failed to load conversation:', error);
-      Alert.alert('Error', 'Failed to load conversation');
+      console.error('❌ [Chat Session] Failed to load conversation:', error);
+      Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
     } finally {
       setIsLoading(false);
     }
