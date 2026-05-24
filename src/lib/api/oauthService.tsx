@@ -116,13 +116,15 @@ export const oauthService = {
   async handleAppleCallback(
     code: string,
     user?: any,
-    name?: any
+    name?: any,
+    clientType?: 'native' | 'ios' | 'web'
   ): Promise<OAuthResponse> {
     try {
       const response = await apiClient.post('/oauth/apple/callback', {
         code,
         user,
         name,
+        clientType,
       });
 
       const data = response.data;
@@ -136,6 +138,23 @@ export const oauthService = {
       return data;
     } catch (error: any) {
       console.error('Apple callback error:', error);
+
+      // Provide detailed error feedback
+      if (error.response?.status === 500) {
+        console.error('Apple OAuth backend error:', error.response.data);
+        throw new Error('Apple Sign-In is temporarily unavailable. Please try again later or contact support.');
+      } else if (error.response?.status === 401) {
+        console.error('Apple OAuth authentication failed:', error.response.data);
+        throw new Error('Apple Sign-In authentication failed. Please try again.');
+      } else if (error.response?.status === 409) {
+        // Account linking scenario
+        return {
+          error: 'Account with this email already exists. Please link your Apple account in settings.',
+          requiresAccountLinking: true,
+          existingEmail: error.response.data?.existingEmail || 'Unknown',
+        } as OAuthResponse;
+      }
+
       throw new Error(error.response?.data?.error || 'Apple authentication failed');
     }
   },

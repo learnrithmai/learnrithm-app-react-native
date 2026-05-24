@@ -27,12 +27,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { discoveryOptions } from '@/constants/onboardingOptions';
 import { useAuth } from '@/context/AuthContext';
+import oauthService from '@/lib/api/oauthService';
 
 export default function SignupStepDiscoveryReferral() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
-  const { register } = useAuth();
+  const { register, refreshUser, refreshSubscriptionStatus } = useAuth();
   const { currentStep, totalSteps } = state;
 
   const [discovery, setDiscovery] = useState(state.howDidYouHear || '');
@@ -66,6 +67,33 @@ export default function SignupStepDiscoveryReferral() {
         age: state.age,
         privacyPolicy: true,
       };
+
+      const isApplePrivateFlow =
+        state.authMethod === 'apple' &&
+        !!state.oauthAppleId &&
+        !!state.oauthAccessToken &&
+        !!state.oauthRefreshToken;
+
+      if (isApplePrivateFlow) {
+        if (!state.email) {
+          throw new Error('Email is required to complete Apple Sign-In.');
+        }
+
+        await oauthService.handleApplePrivateEmail(
+          state.oauthAppleId as string,
+          state.email,
+          state.name,
+          {
+            accessToken: state.oauthAccessToken as string,
+            refreshToken: state.oauthRefreshToken as string,
+          }
+        );
+
+        await refreshUser();
+        await refreshSubscriptionStatus();
+        router.replace('/dashboard');
+        return;
+      }
 
       await register(registerData);
 
