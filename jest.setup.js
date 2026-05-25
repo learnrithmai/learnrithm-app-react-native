@@ -22,3 +22,6 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('expo-linear-gradient', () => ({
   LinearGradient: 'LinearGradient',
 }));
+
+// Mock global React Native variables
+global.__DEV__ = true;

@@ -1,0 +1,85 @@
+export interface Segment {
+  type: 'markdown' | 'math';
+  content?: string;
+  expression?: string;
+  isBlock?: boolean;
+}
+
+export function parseContent(content: string): Segment[] {
+  const segments: Segment[] = [];
+  let lastIndex = 0;
+  let match;
+
+  // Match block math $$...$$ first, then inline math $...$
+  const blockMathRegex = /\$\$([\s\S]*?)\$\$/g;
+  const inlineMathRegex = /\$([^$\n]+)\$/g;
+
+  // Find all math expressions (both block and inline)
+  const allMathMatches: {match: string, index: number, type: 'block' | 'inline'}[] = [];
+
+  // Find block math
+  while ((match = blockMathRegex.exec(content)) !== null) {
+    allMathMatches.push({
+      match: match[0],
+      index: match.index,
+      type: 'block'
+    });
+  }
+
+  // Find inline math
+  while ((match = inlineMathRegex.exec(content)) !== null) {
+    allMathMatches.push({
+      match: match[0],
+      index: match.index,
+      type: 'inline'
+    });
+  }
+
+  // Sort matches by position
+  allMathMatches.sort((a, b) => a.index - b.index);
+
+  // Build segments
+  allMathMatches.forEach((mathMatch) => {
+    // Skip overlapping matches (e.g. inline math matches nested inside block math)
+    if (mathMatch.index < lastIndex) {
+      return;
+    }
+
+    // Add markdown before math
+    if (mathMatch.index > lastIndex) {
+      segments.push({
+        type: 'markdown',
+        content: content.substring(lastIndex, mathMatch.index)
+      });
+    }
+
+    // Add math segment
+    segments.push({
+      type: 'math',
+      expression: mathMatch.match.match(/^\$\$(.*?)\$\$/)
+        ? mathMatch.match.replace(/^\$\$(.*?)\$\$/, '$1')
+        : mathMatch.match.replace(/^\$(.*?)\$/, '$1'),
+      isBlock: mathMatch.type === 'block'
+    });
+
+    lastIndex = mathMatch.index + mathMatch.match.length;
+  });
+
+  // Add remaining markdown
+  if (lastIndex < content.length) {
+    segments.push({
+      type: 'markdown',
+      content: content.substring(lastIndex)
+    });
+  }
+
+  // If no math found, treat entire content as markdown
+  if (segments.length === 0) {
+    segments.push({
+      type: 'markdown',
+      content
+    });
+  }
+
+  return segments;
+}

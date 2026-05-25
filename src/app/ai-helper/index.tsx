@@ -257,14 +257,14 @@ export default function AIHelper() {
     // Prepare chat messages for API
     const chatMessages: ChatMessage[] = [
       ...messages.map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
+        role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
         content: m.content,
       })),
       {
-        role: 'user',
+        role: 'user' as 'user' | 'assistant',
         content: isImage
           ? `${inputText.trim()}\n\n[Image: ${fileName}]\n(I've uploaded an image for you to analyze)`
-          : fileContent 
+          : fileContent
           ? `${inputText.trim()}\n\n[File: ${fileName}]\n${fileContent}`
           : inputText.trim(),
       },
@@ -784,7 +784,10 @@ export default function AIHelper() {
                     </View>
                   ) : (
                     <View style={styles.chatListContainer}>
-                      {console.log('🎨 [AI Helper] Rendering', filteredSessions.length, 'conversations')}
+                      {(() => {
+                        console.log('🎨 [AI Helper] Rendering', filteredSessions.length, 'conversations');
+                        return null;
+                      })()}
                       {filteredSessions.map(renderChatSession)}
                     </View>
                   )}

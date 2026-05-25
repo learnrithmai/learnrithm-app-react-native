@@ -47,7 +47,7 @@ export default function QuizCreation() {
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [showYearSelection, setShowYearSelection] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerResult | null>(null);
+  const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
 
   const handleIncrement = () => {

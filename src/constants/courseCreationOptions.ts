@@ -29,6 +29,7 @@ export interface EducationLevelOption {
   label: string;
   description: string;
   levelIndicator: LevelIndicator;
+  icon?: string;
 }
 
 export interface DifficultyLevelOption {
@@ -37,6 +38,7 @@ export interface DifficultyLevelOption {
   description: string;
   color: string;
   difficultyVisual: DifficultyVisual;
+  icon?: string;
 }
 
 export interface CurriculumOption {
@@ -44,6 +46,7 @@ export interface CurriculumOption {
   label: string;
   country: string;
   gradeRange: string;
+  flag?: string;
 }
 
 export interface LearningMaterialOption {
@@ -52,6 +55,7 @@ export interface LearningMaterialOption {
   description: string;
   isPremium: boolean;
   materialType: 'text' | 'video' | 'interactive' | 'mixed';
+  icon?: string;
 }
 
 // Step 1: Course Subjects
@@ -154,24 +158,28 @@ export const educationLevelOptions: EducationLevelOption[] = [
     label: 'High School',
     description: 'Grades 9-12',
     levelIndicator: 'intermediate',
+    icon: 'school',
   },
   {
     id: 'k-12',
     label: 'K-12',
     description: 'Kindergarten through 12th grade',
     levelIndicator: 'foundation',
+    icon: 'school-outline',
   },
   {
     id: 'university',
     label: 'University',
     description: 'College and university level',
     levelIndicator: 'advanced',
+    icon: 'school',
   },
   {
     id: 'skill-development',
     label: 'Skill Development',
     description: 'Professional and personal growth',
     levelIndicator: 'professional',
+    icon: 'briefcase',
   },
 ];
 
