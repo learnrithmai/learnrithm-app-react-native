@@ -34,10 +34,13 @@ import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
+import { useAuth } from '@/context/AuthContext';
+import LimitReachedModal from '@/components/LimitReachedModal';
 
 export default function QuizCreation() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { usageStats, refreshUsageStats, isPro } = useAuth();
 
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState('10');
@@ -49,6 +52,18 @@ export default function QuizCreation() {
   const [showYearSelection, setShowYearSelection] = useState(false);
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerResult | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
+  const [showQuizLimitModal, setShowQuizLimitModal] = useState(false);
+
+  const checkQuizGenerationLimit = (requestedQuestions: number): boolean => {
+    if (isPro) return true;
+
+    if (!usageStats) {
+      refreshUsageStats();
+      return false;
+    }
+
+    return usageStats.remainingQuizQuestions >= requestedQuestions;
+  };
 
   const handleIncrement = () => {
     const currentCount = parseInt(questionCount) || 10;
@@ -78,8 +93,15 @@ export default function QuizCreation() {
     setIsLoading(true);
 
     try {
-      // Call backend AI API to generate quiz questions
+      // Check if user can generate quiz questions
       const numQuestions = parseInt(questionCount) || 10;
+      if (!checkQuizGenerationLimit(numQuestions)) {
+        setShowQuizLimitModal(true);
+        setIsLoading(false);
+        return;
+      }
+
+      // Call backend AI API to generate quiz questions
       const response = await quizApi.generateQuiz({
         topic: topic,
         numberOfQuestions: numQuestions,
@@ -133,7 +155,8 @@ export default function QuizCreation() {
         params: quizParams, // Store parameters for regeneration
       }));
 
-      // XP reward system removed
+      // Refresh usage stats after successful generation
+      await refreshUsageStats();
 
       // Navigate to solo quiz screen
       setTimeout(() => {
@@ -153,6 +176,9 @@ export default function QuizCreation() {
       } else if (error.response?.status === 429) {
         errorTitle = 'Rate Limited';
         errorMessage = 'Too many quiz creation attempts. Please try again later.';
+      } else if (error.response?.status === 403) {
+        errorTitle = 'Limit Reached';
+        errorMessage = 'You have reached your free tier limit for quiz questions.';
       } else if (error.response?.status === 500) {
         errorTitle = 'Server Error';
         errorMessage = 'The quiz service is temporarily unavailable. Please try again later.';
@@ -258,6 +284,16 @@ export default function QuizCreation() {
         const topicName = fileName.replace(/\.pdf$/i, '');
         setTopic(topicName);
 
+        // Check if user can generate quiz questions from PDF
+        const numQuestions = parseInt(questionCount) || 10;
+        if (!checkQuizGenerationLimit(numQuestions)) {
+          setShowQuizLimitModal(true);
+          setSelectedFile(null);
+          setShowPDFUploadSheet(false);
+          setIsUploadingPDF(false);
+          return;
+        }
+
         // Automatically upload and create quiz
         setIsUploadingPDF(true);
         try {
@@ -270,7 +306,7 @@ export default function QuizCreation() {
             topic: topicName,
             subtopics: [],
             difficulty: 'medium',
-            numberOfQuestions: parseInt(questionCount) || 10,
+            numberOfQuestions: numQuestions,
             questions: uploadResponse.questions || [],
             timeLimit: null,
             allowMultipleAttempts: false,
@@ -728,6 +764,16 @@ export default function QuizCreation() {
           </View>
         </TouchableWithoutFeedback>
       </Modal>
+
+      {usageStats && (
+        <LimitReachedModal
+          visible={showQuizLimitModal}
+          limitType="quiz"
+          usedAmount={usageStats.quizQuestionsGenerated}
+          totalLimit={100}
+          onDismiss={() => setShowQuizLimitModal(false)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

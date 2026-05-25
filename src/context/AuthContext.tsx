@@ -13,6 +13,13 @@ import { router } from 'expo-router';
 
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
 import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
+import { getUserUsage } from '@/lib/api/client';
+import {
+  setExternalUserId,
+  removeExternalUserId,
+  syncPlayerIdToBackend,
+} from '@/services/oneSignal';
+import { markSignupShown } from '@/services/notificationPermissionManager';
 
 interface AuthContextType {
   // State
@@ -21,6 +28,13 @@ interface AuthContextType {
   isLoading: boolean;
   authError: string | null;
   isPro: boolean;
+  usageStats: {
+    coursesGenerated: number;
+    quizQuestionsGenerated: number;
+    isPro: boolean;
+    remainingCourses: number;
+    remainingQuizQuestions: number;
+  } | null;
 
   // Actions
   login: (credentials: LoginRequest) => Promise<void>;
@@ -29,6 +43,7 @@ interface AuthContextType {
   clearError: () => void;
   refreshUser: () => Promise<void>;
   refreshSubscriptionStatus: () => Promise<void>;
+  refreshUsageStats: () => Promise<void>;
   fetchUserFromBackend: () => Promise<void>;
 }
 
@@ -52,6 +67,23 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isPro, setIsPro] = useState(false);
+  const [usageStats, setUsageStats] = useState<{
+    coursesGenerated: number;
+    quizQuestionsGenerated: number;
+    isPro: boolean;
+    remainingCourses: number;
+    remainingQuizQuestions: number;
+  } | null>(null);
+
+  const refreshUsageStats = useCallback(async () => {
+    try {
+      const stats = await getUserUsage();
+      setUsageStats(stats);
+      console.log('[Auth] Usage stats refreshed:', stats);
+    } catch (error) {
+      console.error('[Auth] Failed to refresh usage stats:', error);
+    }
+  }, []);
 
   // Initialize auth state on app start
   useEffect(() => {
@@ -81,6 +113,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         // Refresh subscription status after successful auto-login
         console.log('[Auth] 🔄 Refreshing subscription status on app startup...');
         await refreshSubscriptionStatus();
+
+        // Refresh usage stats
+        await refreshUsageStats();
         console.log('[Auth] ✅ Subscription status refreshed. Final Pro status:', isPro);
       } else if (needsReauth) {
         // User needs to re-authenticate
@@ -147,8 +182,20 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] RevenueCat identification failed:', err);
       }
 
+      // Set OneSignal External User ID for push notifications
+      try {
+        await setExternalUserId(response.user.id);
+        console.log('[Auth] OneSignal External User ID set');
+      } catch (err) {
+        // Non-fatal — don't block login if OneSignal fails
+        console.warn('[Auth] OneSignal identification failed:', err);
+      }
+
       // Refresh subscription status after login
       await refreshSubscriptionStatus();
+
+      // Refresh usage stats after login
+      await refreshUsageStats();
 
       // Navigate to dashboard on successful login
       router.replace('/dashboard');
@@ -160,7 +207,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus]);
+  }, [refreshSubscriptionStatus, refreshUsageStats]);
 
   const register = useCallback(async (userData: RegisterRequest) => {
     try {
@@ -187,6 +234,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Refresh subscription status after registration
       await refreshSubscriptionStatus();
 
+      // Refresh usage stats after registration
+      await refreshUsageStats();
+
       // Navigate to dashboard on successful registration
       router.replace('/dashboard');
     } catch (error: any) {
@@ -197,7 +247,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus]);
+  }, [refreshSubscriptionStatus, refreshUsageStats]);
 
   const logout = useCallback(async () => {
     try {
@@ -209,6 +259,14 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         await logOutRevenueCat();
       } catch (err) {
         console.warn('[Auth] RevenueCat logout failed:', err);
+      }
+
+      // Remove OneSignal External User ID
+      try {
+        await removeExternalUserId();
+        console.log('[Auth] OneSignal External User ID removed');
+      } catch (err) {
+        console.warn('[Auth] OneSignal logout failed:', err);
       }
 
       await authService.logout();
@@ -364,6 +422,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     isLoading,
     authError,
     isPro,
+    usageStats,
     // Actions
     login,
     register,
@@ -371,6 +430,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     clearError,
     refreshUser,
     refreshSubscriptionStatus,
+    refreshUsageStats,
     fetchUserFromBackend,
   };
 

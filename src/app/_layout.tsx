@@ -16,6 +16,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
 import { initializeRevenueCat } from '@/services/revenuecat';
+import { initializeOneSignal } from '@/services/oneSignal';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -56,6 +57,9 @@ export default function RootLayout() {
 
       // Initialize RevenueCat for subscription management
       initializeRevenueCat();
+
+      // Initialize OneSignal for push notifications
+      initializeOneSignal();
     }
   }, []);
 

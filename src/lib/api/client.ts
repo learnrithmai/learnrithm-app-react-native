@@ -19,6 +19,18 @@ const API_TIMEOUT = 90000; // 90 seconds - increased for AI operations that can 
 // Storage key for access token
 const ACCESS_TOKEN_KEY = 'auth_access_token';
 
+// Usage statistics
+export const getUserUsage = async (): Promise<{
+  coursesGenerated: number;
+  quizQuestionsGenerated: number;
+  isPro: boolean;
+  remainingCourses: number;
+  remainingQuizQuestions: number;
+}> => {
+  const response = await apiClient.get('/user/usage');
+  return response.data;
+};
+
 // Types for Quiz API
 export interface QuizSession {
   id: string;
