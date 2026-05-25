@@ -1,8 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet , Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Alert } from 'react-native';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 
 const COPY_FEEDBACK_DURATION = 2000;
@@ -18,7 +17,7 @@ export const CopyableCodeBlock: React.FC<CopyableCodeBlockProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const isMounted = useRef(true);
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<NodeJS.Timeout>(null);
 
   const handleCopy = async () => {
     try {

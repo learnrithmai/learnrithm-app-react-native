@@ -29,6 +29,9 @@ export const Colors = {
   warningLight: '#FFAD70',
   warningDark: '#CC5F00',
 
+  // Error - Red
+  error: '#EF4444',
+
   // Backgrounds
   background: {
     primary: '#FDF8F0', // Warm Cream
@@ -50,6 +53,7 @@ export const Colors = {
     divider: '#F0F2F5',
     shadow: 'rgba(26, 95, 159, 0.08)',
     cardShadow: 'rgba(26, 95, 159, 0.12)',
+    error: '#EF4444',
   },
 
   // Social Auth
@@ -132,6 +136,10 @@ export const Shadows = {
     shadowRadius: 24,
     elevation: 8,
   },
+  // Aliases
+  md: 'medium' as any,
+  lg: 'large' as any,
+  sm: 'small' as any,
 };
 
 // Stylesheet

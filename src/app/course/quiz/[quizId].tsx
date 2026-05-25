@@ -362,7 +362,6 @@ export default function QuizScreen() {
                         <VideoView
                           style={styles.video}
                           player={player}
-                          allowsFullscreen
                           nativeControls
                         />
                       </View>

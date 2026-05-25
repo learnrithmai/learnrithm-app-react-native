@@ -37,7 +37,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
 import type { QuizSession, LeaderboardResponse } from '@/lib/api/client';
 
-const { width: SCREEN_WIDTH } = { width: 393, height: 852 };
+const { width: SCREEN_WIDTH } = { width: 393, height: 852 } as { width: number, height: number };
 
 export default function GroupQuiz() {
   const router = useRouter();
@@ -164,7 +164,7 @@ export default function GroupQuiz() {
   };
 
   const getQuizById = (code: string) => {
-    return createdQuizzes.find(q => q.code === code);
+    return createdQuizzes.find(q => q.sessionCode === code);
   };
 
   const handleJoinQuiz = async () => {
@@ -424,9 +424,9 @@ export default function GroupQuiz() {
           <TouchableWithoutFeedback onPress={() => {}}>
             <View style={[styles.quizLeaderboardSheet, { paddingBottom: insets.bottom }]}>
               <View style={styles.bottomSheetHandle} />
-              <View style={styles.quizLeaderboardHeader}>
+              <View style={styles.leaderboardHeader}>
                 <View style={styles.quizCodeBadge}>
-                  <Text style={styles.quizCodeText}>{selectedQuizForLeaderboard.code}</Text>
+                  <Text style={styles.quizCodeText}>{selectedQuizForLeaderboard.sessionCode}</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.closeSheetButton}
@@ -1755,5 +1755,10 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
+  },
+  fileInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
 });

@@ -55,7 +55,7 @@ export default function QuizTakingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { quizId, questionCount: questionCountParam, mode } = useLocalSearchParams();
-  const questionCount = parseInt(questionCountParam) || 10;
+  const questionCount = parseInt(typeof questionCountParam === 'string' ? questionCountParam : '10') || 10;
   const isSoloQuiz = mode === 'solo';
 
   // Quiz state

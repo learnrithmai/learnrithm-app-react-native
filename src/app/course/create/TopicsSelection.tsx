@@ -188,7 +188,7 @@ export default function TopicsSelection() {
     }
 
     // Save selected topics with their subtopics to context
-    const selectedTopicsData: Array<{ id: string; name: string; subtopics: string[] }> = [];
+    const selectedTopicsData: { id: string; name: string; subtopics: string[] }[] = [];
 
     topics.forEach((topic) => {
       const selectedSubtopicsInTopic = topic.subtopics

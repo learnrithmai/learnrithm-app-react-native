@@ -27,6 +27,9 @@ export interface AuthUser {
   isVerified?: boolean;
   country?: string;
   plan?: string;
+  age?: number | string;
+  whoAreYou?: string;
+  howDidYouFindUs?: string;
 }
 
 // Token interface

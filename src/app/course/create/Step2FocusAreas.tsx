@@ -293,6 +293,11 @@ export default function Step2FocusAreas() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background.primary },
+  backgroundLayers: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  layer1: { opacity: 0.3 },
+  layer2: { opacity: 0.5 },
+  layer3: { opacity: 0.2 },
   topBar: { paddingHorizontal: Spacing.sm, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, height: 50 },
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   closeButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
