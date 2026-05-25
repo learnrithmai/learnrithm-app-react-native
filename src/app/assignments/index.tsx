@@ -32,7 +32,7 @@ import * as Haptics from 'expo-haptics';
 import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
 // Transform backend assignment to frontend display format
-const transformAssignment = (apiAssignment: ApiAssignment): typeof allAssignments[0] => {
+const transformAssignment = (apiAssignment: ApiAssignment): Assignment => {
   // Check if assignment has a submission (this means it's completed)
   const hasSubmission = !!apiAssignment.submission;
   const isCompleted = hasSubmission || apiAssignment.status === 'graded' || apiAssignment.status === 'expired';

@@ -4,7 +4,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useCourseCreation } from '../../../context/CourseCreationContext';
 import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
 import { aiApi } from '../../../lib/api/aiApi';
-import { AICourseGenerationRequest, GeneratedCourse } from '../../../types/ai';
+import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
 
 export default function CourseCreatedSuccess() {
@@ -99,10 +99,11 @@ export default function CourseCreatedSuccess() {
       else if ((aiResult as any).data) {
         console.log('Processing backend data structure:', (aiResult as any).data);
         const data = (aiResult as any).data;
+        const mainTopic = (aiResult as any).mainTopic || aiResult.metadata?.courseName || state.courseSubject;
 
         // Extract topics from data object (could be nested under mainTopic)
-        if (data[aiResult.mainTopic || state.courseSubject]) {
-          topics = data[aiResult.mainTopic || state.courseSubject];
+        if (data[mainTopic]) {
+          topics = data[mainTopic];
         } else if (Array.isArray(data)) {
           topics = data;
         } else if (Object.keys(data).length > 0) {
@@ -114,8 +115,8 @@ export default function CourseCreatedSuccess() {
         }
 
         // Use mainTopic as course name if available
-        if ((aiResult as any).mainTopic) {
-          courseName = (aiResult as any).mainTopic;
+        if (mainTopic) {
+          courseName = mainTopic;
         }
       }
 

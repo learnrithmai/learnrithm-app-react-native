@@ -313,7 +313,7 @@ export default function QuizResultDetailsScreen() {
             {quizResult.analysis.aiSuggestions && quizResult.analysis.aiSuggestions.length > 0 && (
               <View style={styles.analysisSection}>
                 <View style={styles.analysisHeader}>
-                  <Ionicons name="lightbulb" size={20} color={Colors.primary} />
+                  <Ionicons name="bulb" size={20} color={Colors.primary} />
                   <Text style={styles.analysisTitle}>Suggestions</Text>
                 </View>
                 {quizResult.analysis.aiSuggestions.map((suggestion, index) => (

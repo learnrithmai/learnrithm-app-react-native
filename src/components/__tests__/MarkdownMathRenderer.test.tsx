@@ -1,4 +1,4 @@
-import { parseContent } from '../MarkdownMathRenderer';
+import { parseContent } from '../../utils/mathParser';
 
 describe('MarkdownMathRenderer', () => {
   describe('parseContent', () => {

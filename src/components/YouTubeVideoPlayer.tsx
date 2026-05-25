@@ -10,7 +10,7 @@
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { YoutubeIframe } from 'react-native-youtube-iframe';
+import YoutubeIframe from 'react-native-youtube-iframe';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/styles/theme';
 
@@ -29,7 +29,7 @@ export default function YouTubeVideoPlayer({
   onReady,
   onError,
 }: YouTubePlayerProps) {
-  const playerRef = useRef<YoutubeIframe>(null);
+  const playerRef = useRef<any>(null);
 
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);

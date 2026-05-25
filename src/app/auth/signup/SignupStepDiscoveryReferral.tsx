@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { discoveryOptions } from '@/constants/onboardingOptions';
 import { useAuth } from '@/context/AuthContext';
+import type { RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 
 export default function SignupStepDiscoveryReferral() {
@@ -55,28 +56,16 @@ export default function SignupStepDiscoveryReferral() {
       setIsLoading(true);
 
       // Collect all user data from onboarding state
-      const parsedAge = state.age ? parseInt(state.age, 10) : undefined;
-
-      // Map auth method to backend expected values
-      const authMethodMap = {
-        'email': 'normal',
-        'apple': 'apple',
-        'google': 'google',
-        'facebook': 'facebook',
-        'instagram': 'instagram',
-        'twitter': 'twitter',
-      };
-
       const registerData = {
         name: state.name,
         email: state.email,
         password: state.password,
-        country: state.country?.name || undefined, // Send country name, not code or object
+        country: state.country,
         referralCode: referralCode || undefined,
-        method: authMethodMap[state.authMethod] || 'normal',
+        method: state.authMethod,
         howDidYouFindUs: discovery,
         whoAreYou: state.whoAreYou,
-        age: isNaN(parsedAge) ? undefined : parsedAge, // Only send valid numbers
+        age: state.age,
         privacyPolicy: true,
       };
 

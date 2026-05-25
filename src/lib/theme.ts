@@ -1,4 +1,33 @@
-import { Theme as NavigationTheme } from '@react-navigation/native';
+// Navigation theme interface for React Navigation
+interface NavigationTheme {
+  dark: boolean;
+  colors: {
+    primary: string;
+    background: string;
+    card: string;
+    text: string;
+    border: string;
+    notification: string;
+  };
+  fonts: {
+    regular: {
+      fontFamily: string;
+      fontWeight: string;
+    };
+    medium: {
+      fontFamily: string;
+      fontWeight: string;
+    };
+    bold: {
+      fontFamily: string;
+      fontWeight: string;
+    };
+    heavy: {
+      fontFamily: string;
+      fontWeight: string;
+    };
+  };
+}
 
 export const theme = {
   light: {

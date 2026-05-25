@@ -6,91 +6,11 @@ import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
 import { MathExpression } from './MathExpression';
 import { CopyableCodeBlock } from './CopyableCodeBlock';
 import { MarkdownMathErrorBoundary } from './MarkdownMathErrorBoundary';
-
-interface Segment {
-  type: 'markdown' | 'math';
-  content?: string;
-  expression?: string;
-  isBlock?: boolean;
-}
+import { Segment, parseContent } from '../utils/mathParser';
 
 interface MarkdownMathRendererProps {
   content: string;
   style?: ViewStyle;
-}
-
-function parseContent(content: string): Segment[] {
-  const segments: Segment[] = [];
-  let lastIndex = 0;
-  let match;
-
-  // Match block math $$...$$ first, then inline math $...$
-  const blockMathRegex = /\$\$([\s\S]*?)\$\$/g;
-  const inlineMathRegex = /\$([^$\n]+)\$/g;
-
-  // Find all math expressions (both block and inline)
-  const allMathMatches: Array<{match: string, index: number, type: 'block' | 'inline'}> = [];
-
-  // Find block math
-  while ((match = blockMathRegex.exec(content)) !== null) {
-    allMathMatches.push({
-      match: match[0],
-      index: match.index,
-      type: 'block'
-    });
-  }
-
-  // Find inline math
-  while ((match = inlineMathRegex.exec(content)) !== null) {
-    allMathMatches.push({
-      match: match[0],
-      index: match.index,
-      type: 'inline'
-    });
-  }
-
-  // Sort matches by position
-  allMathMatches.sort((a, b) => a.index - b.index);
-
-  // Build segments
-  allMathMatches.forEach((mathMatch) => {
-    // Add markdown before math
-    if (mathMatch.index > lastIndex) {
-      segments.push({
-        type: 'markdown',
-        content: content.substring(lastIndex, mathMatch.index)
-      });
-    }
-
-    // Add math segment
-    segments.push({
-      type: 'math',
-      expression: mathMatch.match.match(/^\$\$(.*?)\$\$/)
-        ? mathMatch.match.replace(/^\$\$(.*?)\$\$/, '$1')
-        : mathMatch.match.replace(/^\$(.*?)\$/, '$1'),
-      isBlock: mathMatch.type === 'block'
-    });
-
-    lastIndex = mathMatch.index + mathMatch.match.length;
-  });
-
-  // Add remaining markdown
-  if (lastIndex < content.length) {
-    segments.push({
-      type: 'markdown',
-      content: content.substring(lastIndex)
-    });
-  }
-
-  // If no math found, treat entire content as markdown
-  if (segments.length === 0) {
-    segments.push({
-      type: 'markdown',
-      content
-    });
-  }
-
-  return segments;
 }
 
 const markdownStyles = StyleSheet.create({
@@ -272,8 +192,14 @@ const markdownStyles = StyleSheet.create({
   },
 });
 
-// Custom renderers for markdown elements
-const renderRules = useMemo(() => ({
+export const MarkdownMathRenderer: React.FC<MarkdownMathRendererProps> = ({
+  content,
+  style
+}) => {
+  const [loading, setLoading] = useState(false);
+
+  // Custom renderers for markdown elements
+  const renderRules = useMemo(() => ({
   // Code blocks
   code_block: (node: any, children: any, parent: any, styles: any) => {
     const language = node?.lang || 'code';
@@ -331,18 +257,12 @@ const renderRules = useMemo(() => ({
   },
 }), []);
 
-export const MarkdownMathRenderer: React.FC<MarkdownMathRendererProps> = ({
-  content,
-  style
-}) => {
-  const [loading, setLoading] = useState(false);
-
   const segments = useMemo(() => {
     try {
       return parseContent(content);
     } catch (error) {
       console.error('Error parsing content:', error);
-      return [{ type: 'markdown', content }];
+      return [{ type: 'markdown', content }] as Segment[];
     }
   }, [content]);
 

@@ -143,7 +143,7 @@ const createApiClient = (): AxiosInstance => {
   console.log('[API Client] Configuration:', {
     baseURL: API_BASE_URL,
     timeout: API_TIMEOUT,
-    isDevelopment: __DEV__,
+    isDevelopment: typeof __DEV__ !== 'undefined' ? __DEV__ : false,
   });
 
   // Request interceptor - add auth token
@@ -535,7 +535,7 @@ export const quizApi = {
    */
   listCourses: async (): Promise<{
     success: boolean;
-    courses?: Array<{
+    courses?: {
       id: string;
       title: string;
       description?: string;
@@ -550,7 +550,7 @@ export const quizApi = {
       updatedAt: Date;
       videoId?: string | null;
       metadata?: any;
-    }>;
+    }[];
   }> => {
     const response = await apiClient.get('/course');
     return response.data;
@@ -561,7 +561,7 @@ export const quizApi = {
    */
   listDashboardCourses: async (limit: number = 10): Promise<{
     success: boolean;
-    courses?: Array<{
+    courses?: {
       id: string;
       title: string;
       mainTopic: string;
@@ -572,7 +572,7 @@ export const quizApi = {
       updatedAt: Date;
       contentType?: string;
       difficulty?: string;
-    }>;
+    }[];
   }> => {
     const response = await apiClient.get(`/course/dashboard?limit=${limit}`);
     return response.data;
@@ -583,7 +583,7 @@ export const quizApi = {
    */
   getDashboardResults: async (limit: number = 10): Promise<{
     success: boolean;
-    quizResults?: Array<{
+    quizResults?: {
       id: string;
       topic: string;
       score: number;
@@ -591,7 +591,7 @@ export const quizApi = {
       accuracy: number;
       createdAt: Date;
       completed: boolean;
-    }>;
+    }[];
   }> => {
     const response = await apiClient.get(`/quiz/dashboard?limit=${limit}`);
     return response.data;

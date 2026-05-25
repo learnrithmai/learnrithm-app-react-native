@@ -177,14 +177,14 @@ export default function ChatSession() {
     // Prepare chat messages for API
     const chatMessages: ChatMessage[] = [
       ...messages.map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
+        role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
         content: m.content,
       })),
       {
-        role: 'user',
+        role: 'user' as 'user' | 'assistant',
         content: isImage
           ? `${inputText.trim()}\n\n[Image: ${fileName}]\n(I've uploaded an image for you to analyze)`
-          : fileContent 
+          : fileContent
           ? `${inputText.trim()}\n\n[File: ${fileName}]\n${fileContent}`
           : inputText.trim(),
       },
