@@ -117,18 +117,34 @@ export default function OnboardingSuccessScreen() {
       setIsRegistering(true);
 
       // Call the real registration API
-      await register({
+      const parsedAge = state.age ? parseInt(state.age, 10) : undefined;
+
+      // Map auth method to backend expected values
+      const authMethodMap = {
+        'email': 'normal',
+        'apple': 'apple',
+        'google': 'google',
+        'facebook': 'facebook',
+        'instagram': 'instagram',
+        'twitter': 'twitter',
+      };
+
+      const registrationData = {
         name: state.name,
         email: state.email,
         password: state.password,
-        country: state.country?.code || undefined,
-        method: state.authMethod === 'email' ? 'normal' : (state.authMethod || 'normal'),
+        country: state.country?.name || undefined, // Send country name, not code
+        method: authMethodMap[state.authMethod] || 'normal',
         howDidYouFindUs: state.howDidYouHear || undefined,
         whoAreYou: state.whoAreYou || undefined,
-        age: state.age ? parseInt(state.age) : undefined,
+        age: isNaN(parsedAge) ? undefined : parsedAge, // Only send valid numbers
         privacyPolicy: true, // Assuming this was agreed to during signup
         referralCode: state.referralCode || undefined,
-      });
+      };
+
+      console.log('🔵 Onboarding registration data:', JSON.stringify(registrationData, null, 2));
+
+      await register(registrationData);
 
       // Registration and navigation are handled by the auth context
     } catch (error: any) {

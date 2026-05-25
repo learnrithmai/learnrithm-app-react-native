@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Platform, Modal } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Platform, Modal, BlurView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,12 +8,14 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
+import { useAuth } from '@/context/AuthContext';
 import MarkdownMathRenderer from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 
 export default function CourseLessonScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isPro } = useAuth();
 
   const [lesson, setLesson] = useState<any | null>(null);
   const [course, setCourse] = useState<any | null>(null);
@@ -27,6 +29,7 @@ export default function CourseLessonScreen() {
   const [generatingQuiz, setGeneratingQuiz] = useState<boolean>(false);
   const [showBottomSheet, setShowBottomSheet] = useState<boolean>(false);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -236,6 +239,30 @@ export default function CourseLessonScreen() {
     setExpandedTopics(newExpandedTopics);
   };
 
+  // Determine video rendering behavior based on learning materials and pro status
+  const shouldShowVideo = useMemo(() => {
+    if (!lesson?.youtubeVideoId) return false;
+
+    // Get learning materials type from course metadata
+    const learningMaterials = course?.metadata?.learningMaterials;
+
+    // If text-only, never show videos
+    if (learningMaterials === 'text') return false;
+
+    // If video+text, show only if pro user
+    if (learningMaterials === 'video-text') {
+      return isPro; // Only show videos for pro users
+    }
+
+    // Default: show video if it exists (backward compatibility)
+    return true;
+  }, [lesson?.youtubeVideoId, course?.metadata?.learningMaterials, isPro]);
+
+  const handleUpgradeToPro = () => {
+    setShowPremiumModal(false);
+    router.push('/pricing');
+  };
+
 
   if (loading) {
     return (
@@ -292,27 +319,36 @@ export default function CourseLessonScreen() {
         </Text>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} stickyHeaderIndices={lesson?.youtubeVideoId ? [0] : []}>
-        {/* YouTube Video Player - TEMPORARILY DISABLED FOR INVESTIGATION */}
-        {/* {lesson?.youtubeVideoId && (
-          <View style={styles.videoContainer}>
-            <YoutubePlayer
-              height={240}
-              play={false}
-              videoId={lesson.youtubeVideoId}
-              webViewProps={{
-                allowsFullscreenVideo: true,
-                javaScriptEnabled: true,
-                domStorageEnabled: true,
-              }}
-            />
-          </View>
-        )} */}
-
-        {/* YouTube Video Player - INSIDE APP */}
-        {lesson?.youtubeVideoId && (
+      <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} stickyHeaderIndices={shouldShowVideo ? [0] : []}>
+        {/* YouTube Video Player - Only show if conditions met */}
+        {lesson?.youtubeVideoId && course?.metadata?.learningMaterials === 'video-text' && (
           <View style={styles.stickyVideoContainer}>
-            {videoError ? (
+            {!isPro ? (
+              // Blurred video for free users with upgrade prompt
+              <TouchableOpacity
+                style={styles.blurredVideoContainer}
+                activeOpacity={1}
+                onPress={() => setShowPremiumModal(true)}
+              >
+                {/* Video thumbnail background - very dimmed */}
+                <View style={styles.videoThumbnailPlaceholder}>
+                  <Ionicons name="play-circle" size={80} color="rgba(255, 255, 255, 0.2)" />
+                </View>
+
+                {/* Strong blur overlay */}
+                <View style={styles.blurOverlay}>
+                  <View style={styles.upgradePrompt}>
+                    <Ionicons name="diamond" size={48} color="#FF9600" />
+                    <Text style={styles.upgradePromptTitle}>Premium Video</Text>
+                    <Text style={styles.upgradePromptText}>Upgrade to Pro to unlock enhanced video learning</Text>
+                    <View style={styles.upgradePromptButton}>
+                      <Text style={styles.upgradePromptButtonText}>Upgrade Now</Text>
+                    </View>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ) : videoError ? (
+              // Video error state for pro users
               <View style={styles.videoErrorContainer}>
                 <Text style={styles.videoErrorText}>Unable to play video in-app</Text>
                 <TouchableOpacity
@@ -332,10 +368,11 @@ export default function CourseLessonScreen() {
                 </TouchableOpacity>
               </View>
             ) : (
+              // Normal video playback for pro users
               <WebView
                 style={styles.webView}
                 source={{
-                  uri: `https://www.youtube.com/embed/${lesson.youtubeVideoId === '8qi-hv48Hws' ? '_fXGTSN9P6w' : lesson.youtubeVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
+                  uri: `https://www.youtube.com/embed/${lesson.youtubeVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
                   headers: {
                     'Referer': 'com.learnrithm.learnrithmai'
                   }
@@ -563,6 +600,39 @@ export default function CourseLessonScreen() {
             </ScrollView>
           </Animated.View>
         </TouchableOpacity>
+      </Modal>
+
+      {/* Premium Upgrade Modal */}
+      <Modal
+        visible={showPremiumModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPremiumModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalIconContainer}>
+              <Ionicons name="diamond" size={48} color="#FF9600" />
+            </View>
+            <Text style={styles.modalTitle}>Premium Video Content</Text>
+            <Text style={styles.modalMessage}>
+              Video lessons are available for Pro users. Upgrade to get enhanced learning with video content and personalized recommendations.
+            </Text>
+            <TouchableOpacity
+              style={styles.upgradeModalButton}
+              onPress={handleUpgradeToPro}
+            >
+              <Text style={styles.upgradeModalButtonText}>Upgrade to Pro</Text>
+              <Ionicons name="arrow-forward" size={20} color={Colors.background.secondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cancelModalButton}
+              onPress={() => setShowPremiumModal(false)}
+            >
+              <Text style={styles.cancelModalButtonText}>Maybe Later</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -968,5 +1038,142 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.small,
     fontWeight: '600',
     color: Colors.primary,
+  },
+  // Blurred video styles for premium feature
+  blurredVideoContainer: {
+    position: 'relative',
+    backgroundColor: '#000',
+    marginHorizontal: 0,
+    marginBottom: Spacing.lg,
+    borderRadius: 0,
+    overflow: 'hidden',
+    zIndex: 10,
+    width: '100%',
+    height: 240,
+  },
+  videoThumbnailPlaceholder: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#1a1a1a',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  blurOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  upgradePrompt: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  upgradePromptTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '700',
+    color: Colors.background.secondary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+  upgradePromptText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.background.secondary + 'CC',
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
+    lineHeight: Typography.body.fontSize.regular * 1.4,
+  },
+  upgradePromptButton: {
+    backgroundColor: '#FF9600',
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    ...Shadows.medium,
+  },
+  upgradePromptButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    fontWeight: '700',
+    color: Colors.background.secondary,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.lg,
+  },
+  modalContent: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'center',
+    ...Shadows.large,
+  },
+  modalIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FF9600' + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  modalTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
+    lineHeight: Typography.body.fontSize.regular * 1.5,
+  },
+  upgradeModalButton: {
+    backgroundColor: '#FF9600',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+    width: '100%',
+    gap: Spacing.sm,
+  },
+  upgradeModalButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.large,
+    fontWeight: '700',
+    color: Colors.background.secondary,
+  },
+  cancelModalButton: {
+    paddingVertical: Spacing.sm,
+  },
+  cancelModalButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
   },
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,10 +9,21 @@ import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
+import { useOneSignal } from '@/hooks/useOneSignal';
+import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 
 export default function Pricing() {
   const router = useRouter();
-  const { refreshSubscriptionStatus } = useAuth();
+  const { refreshSubscriptionStatus, user } = useAuth();
+  const {
+    showPermissionModal,
+    permissionMessage,
+    permissionStatus,
+    handlePermissionGranted,
+    handlePermissionDeclined,
+    handlePermissionDismissed,
+    showPermissionRequest,
+  } = useOneSignal();
 
   const handleDismiss = () => {
     console.log('[Pricing] Paywall dismissed');
@@ -82,6 +93,13 @@ export default function Pricing() {
     );
   };
 
+  // Show permission request when user visits pricing page
+  useEffect(() => {
+    if (user?.id) {
+      showPermissionRequest();
+    }
+  }, [user?.id, showPermissionRequest]);
+
   return (
     <View style={styles.screen}>
       <RevenueCatUI.Paywall
@@ -94,6 +112,16 @@ export default function Pricing() {
         onRestoreCompleted={handleRestoreCompleted}
         onRestoreError={handleRestoreError}
         onDismiss={handleDismiss}
+      />
+
+      {/* Notification Permission Modal */}
+      <NotificationPermissionModal
+        visible={showPermissionModal}
+        message={permissionMessage}
+        permissionStatus={permissionStatus}
+        onEnable={handlePermissionGranted}
+        onDisable={handlePermissionDeclined}
+        onDismiss={handlePermissionDismissed}
       />
     </View>
   );

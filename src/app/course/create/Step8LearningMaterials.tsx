@@ -4,21 +4,26 @@
  * User selects between text-based (free) or video+text (premium).
  */
 
-import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { learningMaterialsOptions, getSubjectColor } from '@/constants/courseCreationOptions';
-import { Spacing, Colors } from '@/styles/theme';
+import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 
 export default function Step8LearningMaterials() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, reset } = useCourseCreation();
+  const { isPro } = useAuth();
+
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [pendingSelection, setPendingSelection] = useState<string | null>(null);
 
   const { courseSubject, learningMaterials, currentStep, totalSteps } = state;
 
@@ -29,8 +34,25 @@ export default function Step8LearningMaterials() {
   }, [learningMaterials]);
 
   const handleSelectMaterials = (materialsId: string) => {
+    const selectedOption = learningMaterialsOptions.find(option => option.id === materialsId);
+
+    if (selectedOption?.isPremium && !isPro) {
+      setPendingSelection(materialsId);
+      setShowPremiumModal(true);
+      return;
+    }
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     update('learningMaterials', materialsId);
+  };
+
+  const handleMaybeLater = () => {
+    // Allow premium selection and continue
+    if (pendingSelection) {
+      update('learningMaterials', pendingSelection);
+      setPendingSelection(null);
+    }
+    setShowPremiumModal(false);
   };
 
   const handleCreateCourse = () => {
@@ -134,6 +156,41 @@ export default function Step8LearningMaterials() {
           <Text style={styles.buttonText}>{courseCopy.step8.continue}</Text>
         </TouchableOpacity>
       </View>
+
+      <Modal
+        visible={showPremiumModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPremiumModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.iconContainer}>
+              <Ionicons name="diamond" size={48} color="#FF9600" />
+            </View>
+            <Text style={styles.modalTitle}>Premium Feature</Text>
+            <Text style={styles.modalMessage}>
+              Video + Text mode is available for Pro users. Upgrade to get enhanced learning with video recommendations.
+            </Text>
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={() => {
+                router.push('/pricing');
+                setShowPremiumModal(false);
+              }}
+            >
+              <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
+              <Ionicons name="arrow-forward" size={20} color={Colors.text.light} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={handleMaybeLater}
+            >
+              <Text style={styles.cancelButtonText}>Maybe Later</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -169,4 +226,69 @@ const styles = StyleSheet.create({
   button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
   buttonText: { fontFamily: 'DMSans_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
   buttonDisabled: { opacity: 0.5 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.lg,
+  },
+  modalContent: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'center',
+    ...Shadows.medium,
+  },
+  iconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FF9600' + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  modalTitle: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
+    lineHeight: 20,
+  },
+  upgradeButton: {
+    backgroundColor: '#FF9600',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+    width: '100%',
+    gap: Spacing.sm,
+  },
+  upgradeButtonText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 16,
+    color: Colors.text.light,
+  },
+  cancelButton: {
+    paddingVertical: Spacing.sm,
+  },
+  cancelButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
 });

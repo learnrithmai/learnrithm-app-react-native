@@ -55,18 +55,32 @@ export default function SignupStepDiscoveryReferral() {
       setIsLoading(true);
 
       // Collect all user data from onboarding state
+      const parsedAge = state.age ? parseInt(state.age, 10) : undefined;
+
+      // Map auth method to backend expected values
+      const authMethodMap = {
+        'email': 'normal',
+        'apple': 'apple',
+        'google': 'google',
+        'facebook': 'facebook',
+        'instagram': 'instagram',
+        'twitter': 'twitter',
+      };
+
       const registerData = {
         name: state.name,
         email: state.email,
         password: state.password,
-        country: state.country,
+        country: state.country?.name || undefined, // Send country name, not code or object
         referralCode: referralCode || undefined,
-        method: state.authMethod,
+        method: authMethodMap[state.authMethod] || 'normal',
         howDidYouFindUs: discovery,
         whoAreYou: state.whoAreYou,
-        age: state.age,
+        age: isNaN(parsedAge) ? undefined : parsedAge, // Only send valid numbers
         privacyPolicy: true,
       };
+
+      console.log('🔵 Registration data being sent:', JSON.stringify(registerData, null, 2));
 
       const isApplePrivateFlow =
         state.authMethod === 'apple' &&
@@ -100,8 +114,22 @@ export default function SignupStepDiscoveryReferral() {
       // Navigation will be handled by AuthContext on successful registration
     } catch (error: any) {
       console.error('Registration error:', error);
+      console.error('Error response:', error.response?.data);
+
+      // Show more detailed error message
+      let errorMessage = 'Registration failed. Please try again.';
+      if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      } else if (error.response?.data?.errorMsg) {
+        errorMessage = error.response.data.errorMsg;
+      } else if (error.response?.data?.details) {
+        errorMessage = error.response.data.details;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
       setErrors({
-        discovery: error.message || 'Registration failed. Please try again.',
+        discovery: errorMessage,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {

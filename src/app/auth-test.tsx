@@ -69,7 +69,7 @@ export default function AuthTestComponent() {
         name: testName,
         email: testEmail,
         password: testPassword,
-        country: 'US',
+        country: 'United States', // Use country name, not code
         privacyPolicy: true,
       });
       Alert.alert('Success', 'Registration test passed!');

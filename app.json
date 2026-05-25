@@ -1,5 +1,12 @@
 {
   "plugins": [
+    [
+      "onesignal-expo-plugin",
+      {
+        "mode": "development",
+        "appGroupName": "group.com.learnrithm.learnrithmai.onesignal"
+      }
+    ],
     "expo-router",
     "expo-image-picker",
     "expo-video"
@@ -18,11 +25,18 @@
             "com.googleusercontent.apps.290479659526-rf98v7p2fj24bglvso6br340gbvi7her"
           ]
         }
+      ],
+      "UIBackgroundModes": [
+        "remote-notification"
       ]
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
         "Default"
+      ],
+      "aps-environment": "development",
+      "com.apple.security.application-groups": [
+        "group.com.learnrithm.learnrithmai.onesignal"
       ]
     }
   },

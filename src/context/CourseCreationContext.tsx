@@ -5,9 +5,25 @@
  * Follows the same patterns as OnboardingContext for consistency.
  */
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { JobStatus, GeneratedCourse } from '../types/ai';
 import { aiApi } from '../lib/api/aiApi';
+import { useAuth } from '@/context/AuthContext';
+import LimitReachedModal from '@/components/LimitReachedModal';
+
+// Safe hook to handle case where AuthProvider is not available
+const useAuthSafe = () => {
+  try {
+    return useAuth();
+  } catch (error) {
+    console.warn('useAuth called outside AuthProvider, returning default values');
+    return {
+      usageStats: null,
+      refreshUsageStats: async () => {},
+      isPro: false,
+    };
+  }
+};
 
 export interface Country {
   name: string;
@@ -103,6 +119,19 @@ const CourseCreationContext = createContext<CourseCreationContextType | undefine
 
 export function CourseCreationProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CourseCreationState>(initialState);
+  const [showCourseLimitModal, setShowCourseLimitModal] = useState(false);
+  const { usageStats, refreshUsageStats, isPro } = useAuthSafe();
+
+  const checkCourseGenerationLimit = (): boolean => {
+    if (isPro) return true;
+
+    if (!usageStats) {
+      refreshUsageStats();
+      return false;
+    }
+
+    return usageStats.remainingCourses > 0;
+  };
 
   const update = (key: keyof CourseCreationState, value: any) => {
     setState((prevState) => ({
@@ -145,6 +174,12 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
 
   const startAICourseGeneration = async (request: any): Promise<string> => {
     try {
+      // Check if user can generate a course
+      if (!checkCourseGenerationLimit()) {
+        setShowCourseLimitModal(true);
+        throw new Error('Course limit reached');
+      }
+
       setState(prev => ({
         ...prev,
         isGeneratingCourse: true,
@@ -160,14 +195,19 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
         aiJobStatus: { id: response.jobId, status: response.status, progress: 0 } as JobStatus
       }));
 
+      // Refresh usage stats after successful generation
+      await refreshUsageStats();
+
       return response.jobId;
     } catch (error) {
       const err = error as Error;
-      setState(prev => ({
-        ...prev,
-        isGeneratingCourse: false,
-        generationError: err.message
-      }));
+      if (err.message !== 'Course limit reached') {
+        setState(prev => ({
+          ...prev,
+          isGeneratingCourse: false,
+          generationError: err.message
+        }));
+      }
       throw err;
     }
   };
@@ -220,6 +260,16 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+
+      {usageStats && (
+        <LimitReachedModal
+          visible={showCourseLimitModal}
+          limitType="course"
+          usedAmount={usageStats.coursesGenerated}
+          totalLimit={5}
+          onDismiss={() => setShowCourseLimitModal(false)}
+        />
+      )}
     </CourseCreationContext.Provider>
   );
 }
