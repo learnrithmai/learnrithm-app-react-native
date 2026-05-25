@@ -4,7 +4,7 @@
  * Comprehensive types and mock data for the quiz feature.
  */
 
-import { VideoViewRef } from 'expo-video';
+import { VideoView } from 'expo-video';
 
 // ============================================================================
 // TYPES
@@ -23,15 +23,15 @@ export interface Quiz {
 }
 
 export interface QuizQuestion {
-  id: string;
+  id: string | number;
   quizId: string;
-  type: 'multiple-choice' | 'true-false' | 'fill-blank';
+  type: 'multiple-choice' | 'true-false' | 'fill-blank' | string;
   question: string;
   options: string[];
   correctAnswer: number; // index of correct option
   explanation: string;
   explanationVideo?: string;
-  difficulty: 'easy' | 'medium' | 'hard';
+  difficulty: 'easy' | 'medium' | 'hard' | string;
   topic?: string;
   points: number;
 }

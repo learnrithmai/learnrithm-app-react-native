@@ -11,9 +11,14 @@ import Purchases, {
   LOG_LEVEL,
   PurchasesPackage,
   CustomerInfo,
-  Offerings,
   PurchasesError,
 } from 'react-native-purchases';
+
+// Define Offerings type since it's not exported
+interface Offerings {
+  all: Record<string, any>;
+  current: any | null;
+}
 
 // ─── REVENUECAT API KEYS ───────
 // Get these from: https://app.revenuecat.com/dashboard/[your-project]/settings/api-keys
@@ -121,14 +126,14 @@ export function initializeRevenueCat(): void {
     Purchases.configure({ apiKey });
 
     console.log('\n[RevenueCat] ✅ Configuration successful!');
-    console.log('[RevenueCat] 📦 SDK Version:', Purchases.VERSION || 'unknown');
+    console.log('[RevenueCat] 📦 SDK Version:', (Purchases as any).VERSION || 'unknown');
     console.log('[RevenueCat] 🌐 Environment:', __DEV__ ? 'SANDBOX (Development)' : 'PRODUCTION');
 
     // Test the connection by trying to get offerings (async test, fire and forget)
     testRevenueCatConnection().then(testResult => {
       if (testResult.success) {
         console.log('\n[RevenueCat] ✅ CONNECTION TEST PASSED');
-        console.log('[RevenueCat] 📦 Available Offerings:', testResult.offingsCount);
+        console.log('[RevenueCat] 📦 Available Offerings:', testResult.offeringsCount);
         if (testResult.packages.length > 0) {
           console.log('[RevenueCat] 📦 Available Packages:');
           testResult.packages.forEach((pkg, idx) => {
@@ -478,7 +483,7 @@ export async function getSubscriptionExpiration(): Promise<Date | null> {
       return null;
     }
 
-    return new Date(activeEntitlement.expirationDate * 1000); // Convert to milliseconds
+    return new Date(Number(activeEntitlement.expirationDate) * 1000); // Convert to milliseconds
   } catch (error) {
     console.error('[RevenueCat] Failed to get expiration date:', error);
     return null;

@@ -207,7 +207,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus, refreshUsageStats]);
+  }, [refreshSubscriptionStatus]);
 
   const register = useCallback(async (userData: RegisterRequest) => {
     try {
@@ -247,7 +247,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus, refreshUsageStats]);
+  }, [refreshSubscriptionStatus]);
 
   const logout = useCallback(async () => {
     try {
@@ -333,7 +333,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         };
 
         setUser(updatedUser);
-        await authService.storeUserData(updatedUser);
       } else {
         console.warn('[Auth] Backend user fetch failed:', response.status);
       }

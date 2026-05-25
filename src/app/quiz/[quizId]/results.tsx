@@ -101,7 +101,7 @@ export default function QuizResultsScreen() {
         const mostRecentResult = response.quizResults[0];
 
         const apiResults: QuizResult = {
-          quizId,
+          quizId: typeof quizId === 'string' ? quizId : String(quizId),
           score: mostRecentResult.score,
           percentage: mostRecentResult.accuracy,
           correctAnswers: mostRecentResult.score,
@@ -297,7 +297,7 @@ export default function QuizResultsScreen() {
         <View style={styles.scoreCard}>
           {/* Circular Progress */}
           <View style={styles.circularProgress}>
-            <Text style={[
+            <Animated.Text style={[
               styles.circularProgressText,
               {
                 color: percentageAnimation.current.interpolate({
@@ -307,7 +307,7 @@ export default function QuizResultsScreen() {
               },
             ]}>
               {results.percentage}%
-            </Text>
+            </Animated.Text>
           </View>
 
           {/* Performance Message */}

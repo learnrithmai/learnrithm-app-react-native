@@ -14,6 +14,7 @@
   "scheme": "learnrithm",
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
+    "deploymentTarget": "16.4",
     "config": {
       "usesNonExemptEncryption": false
     },
