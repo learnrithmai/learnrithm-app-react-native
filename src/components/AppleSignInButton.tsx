@@ -18,7 +18,7 @@ import {
   Platform,
   View
 } from 'react-native';
-import { appleAuth, AppleButton } from '@invertase/react-native-apple-authentication';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import appleSignInService from '@/lib/api/appleSignInService';
 
 // Types
@@ -79,33 +79,35 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       console.log('🍎 [Apple Sign-In] Starting native Apple Sign-In flow...');
 
       // Check if Apple Sign-In is available
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
+
       if (!isAvailable) {
         throw new Error('Apple Sign-In is not available on this device');
       }
 
       // Perform native Apple Sign-In
-      const appleAuthRequestResponse = await appleAuth.performRequest({
-        requestedOperation: appleAuth.Operation.LOGIN,
-        requestedScopes: [appleAuth.Scope.FULL_NAME, appleAuth.Scope.EMAIL],
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
       });
 
-      console.log('🍎 [Apple Sign-In] Got authorization code:', {
-        hasCode: !!appleAuthRequestResponse.authorizationCode,
-        hasIdentityToken: !!appleAuthRequestResponse.identityToken,
-        hasUser: !!appleAuthRequestResponse.user,
-        email: appleAuthRequestResponse.email,
-        state: appleAuthRequestResponse.state,
+      console.log('🍎 [Apple Sign-In] Got credential:', {
+        hasIdentityToken: !!credential.identityToken,
+        hasUser: !!credential.user,
+        hasEmail: !!credential.email,
+        hasFullName: !!credential.fullName,
       });
 
       // Extract user information
       const userInfo: AppleUser = {
-        email: appleAuthRequestResponse.email,
+        email: credential.email,
         name: {
-          givenName: appleAuthRequestResponse.fullName?.givenName,
-          familyName: appleAuthRequestResponse.fullName?.familyName,
+          givenName: credential.fullName?.givenName,
+          familyName: credential.fullName?.familyName,
         },
-        idToken: appleAuthRequestResponse.identityToken,
-        nonce: appleAuthRequestResponse.nonce,
+        idToken: credential.identityToken,
       };
 
       console.log('🍎 [Apple Sign-In] User info extracted:', {
@@ -114,9 +116,18 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         hasIdToken: !!userInfo.idToken,
       });
 
-      // Send authorization code to backend for token exchange
-      // The backend handles the actual token exchange with Apple
-      const response = await appleSignInService.signIn();
+      // Normalize the name
+      const normalizedName = userInfo.name?.givenName && userInfo.name?.familyName
+        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
+        : null;
+
+      // Call the updated oauth service
+      const response = await appleSignInService.signInWithToken(
+        credential.identityToken,
+        credential.user,
+        normalizedName,
+        credential.email
+      );
 
       console.log('🍎 [Apple Sign-In] Backend response:', {
         success: response.success,
@@ -152,14 +163,12 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       // Handle specific Apple Sign-In errors
       let errorMessage = 'Apple Sign-In failed. Please try again.';
 
-      if (error.code === appleAuth.Error.CANCELED) {
+      if (error.code === 'ERR_CANCELED') {
         errorMessage = 'Apple Sign-In was canceled.';
-      } else if (error.code === appleAuth.Error.FAILED) {
-        errorMessage = 'Apple Sign-In failed. Please try again.';
-      } else if (error.code === appleAuth.Error.NOT_HANDLED) {
+      } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
         errorMessage = 'Apple Sign-In was not handled properly.';
-      } else if (error.code === appleAuth.Error.UNKNOWN) {
-        errorMessage = 'An unknown error occurred during Apple Sign-In.';
+      } else if (error.code === 'ERR_REQUEST_FAILED') {
+        errorMessage = 'Apple Sign-In failed. Please try again.';
       } else if (error.message) {
         errorMessage = error.message;
       }
@@ -213,9 +222,9 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         </View>
       ) : (
         <>
-          <AppleButton
-            buttonStyle={appleAuth.AppleSignInStyle.BLACK}
-            buttonType={appleAuth.AppleButtonType.SIGN_IN}
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
             cornerRadius={12}
             style={styles.appleButton}
           />
