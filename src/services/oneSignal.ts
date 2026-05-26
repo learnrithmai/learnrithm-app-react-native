@@ -6,6 +6,7 @@
  */
 
 import * as OneSignal from 'react-native-onesignal';
+import { LogLevel } from 'react-native-onesignal';
 
 // Check which OneSignal API version is available
 const isNewAPI = typeof OneSignal.initialize === 'function';
@@ -32,6 +33,12 @@ export async function initializeOneSignal(): Promise<void> {
     }
 
     console.log('[OneSignal] Initializing with App ID:', appId);
+
+    // Enable verbose logging for debugging (only if module is available)
+    if (typeof OneSignal.Debug !== 'undefined') {
+      OneSignal.Debug.setLogLevel(LogLevel.Verbose);
+      console.log('[OneSignal] Verbose logging enabled');
+    }
 
     // Use modern API if available
     if (isNewAPI) {
