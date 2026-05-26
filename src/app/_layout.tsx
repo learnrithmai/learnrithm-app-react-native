@@ -47,9 +47,12 @@ export default function RootLayout() {
       });
 
       // Configure Apple Sign-In
-      import('@invertase/react-native-apple-authentication').then(({ appleAuth }) => {
-        if (appleAuth.isSupported) {
-          console.log('Apple Sign-In is supported');
+      import('expo-apple-authentication').then(async (AppleAuthentication) => {
+        const isAvailable = await AppleAuthentication.isAvailableAsync();
+        if (isAvailable) {
+          console.log('Apple Sign-In is supported on this device');
+        } else {
+          console.log('Apple Sign-In is not available on this device');
         }
       }).catch(err => {
         console.error('Failed to check Apple Sign-In support:', err);

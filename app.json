@@ -9,7 +9,8 @@
     ],
     "expo-router",
     "expo-image-picker",
-    "expo-video"
+    "expo-video",
+    "expo-apple-authentication"
   ],
   "scheme": "learnrithm",
   "ios": {
@@ -18,6 +19,7 @@
     "config": {
       "usesNonExemptEncryption": false
     },
+    "usesAppleSignIn": true,
     "infoPlist": {
       "CFBundleURLTypes": [
         {
