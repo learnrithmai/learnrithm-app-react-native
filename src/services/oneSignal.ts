@@ -7,6 +7,8 @@
 
 import * as OneSignal from 'react-native-onesignal';
 import { LogLevel } from 'react-native-onesignal';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 // Check which OneSignal API version is available
 const isNewAPI = typeof OneSignal.initialize === 'function';
@@ -17,6 +19,8 @@ console.log('[OneSignal] SDK Version Detection:', {
   isNewAPI,
   isOldAPI,
   isModuleAvailable,
+  platform: Platform.OS,
+  isExpoGo: Constants.appOwnership === 'expo',
 });
 
 /**
