@@ -75,7 +75,7 @@ export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const { login, isLoading, authError, clearError } = useAuth();
+  const { login, oauthLogin, isLoading, authError, clearError, fetchUserFromBackend } = useAuth();
   const { update, setAuthMethod } = useOnboarding();
 
   const [email, setEmail] = useState('');
@@ -244,8 +244,18 @@ export default function SignInScreen() {
         return;
       }
 
-      // Navigation is handled by the auth context on successful login
-      // (tokens are stored in oauthService.handleGoogleCallback)
+      // Complete OAuth login flow
+      try {
+        await oauthLogin();
+      } catch (authUpdateError) {
+        console.error('Failed to complete OAuth login:', authUpdateError);
+        Alert.alert(
+          'Login Issue',
+          'Authentication was successful but there was an issue completing the login. Please try again.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
     } catch (error: any) {
       console.error('Google sign-in error:', error);
 
@@ -362,8 +372,18 @@ export default function SignInScreen() {
         return;
       }
 
-      // Navigation is handled by the auth context on successful login
-      // (tokens are stored in oauthService.handleAppleCallback)
+      // Complete OAuth login flow
+      try {
+        await oauthLogin();
+      } catch (authUpdateError) {
+        console.error('Failed to complete OAuth login:', authUpdateError);
+        Alert.alert(
+          'Login Issue',
+          'Authentication was successful but there was an issue completing the login. Please try again.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
     } catch (error: any) {
       console.error('Apple sign-in error:', error);
 
