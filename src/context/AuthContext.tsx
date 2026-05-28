@@ -10,6 +10,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { ReactNode } from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
 import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
@@ -46,6 +47,8 @@ interface AuthContextType {
   refreshSubscriptionStatus: () => Promise<void>;
   refreshUsageStats: () => Promise<void>;
   fetchUserFromBackend: () => Promise<void>;
+  updateUser: (userData: Partial<AuthUser>) => Promise<void>;
+  setUser: (user: AuthUser | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -197,9 +200,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       // Refresh usage stats after login
       await refreshUsageStats();
-
-      // Navigate to dashboard on successful login
-      router.replace('/dashboard');
     } catch (error: any) {
       const errorMessage = error.message || 'Login failed. Please try again.';
       setAuthError(errorMessage);
@@ -442,9 +442,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       // Refresh usage stats after login
       await refreshUsageStats();
-
-      // Navigate to dashboard on successful login
-      router.replace('/dashboard');
     } catch (error: any) {
       console.error('OAuth login error:', error);
       setAuthError(error.message || 'Login failed');
@@ -454,6 +451,34 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setIsLoading(false);
     }
   }, [fetchUserFromBackend, refreshSubscriptionStatus, refreshUsageStats]);
+
+  const updateUser = useCallback(async (userData: Partial<AuthUser>) => {
+    try {
+      setIsLoading(true);
+      setAuthError(null);
+
+      // Need user ID for backend call
+      if (!user?.id) {
+        throw new Error('User ID not found. Please log in again.');
+      }
+
+      // Call backend to update user
+      const updatedUser = await authService.updateUser({
+        id: user.id,
+        name: userData.name,
+      });
+
+      // Update local state with backend response
+      setUser(updatedUser);
+      console.log('[Auth] User updated successfully:', updatedUser);
+    } catch (error: any) {
+      console.error('[Auth] Update user error:', error);
+      setAuthError(error.message || 'Failed to update profile');
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
 
   const value: AuthContextType = {
     // State
@@ -473,6 +498,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     refreshSubscriptionStatus,
     refreshUsageStats,
     fetchUserFromBackend,
+    updateUser,
+    setUser,
   };
 
   return (

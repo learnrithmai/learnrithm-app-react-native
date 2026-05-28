@@ -45,12 +45,21 @@ type AppleFullName = {
 };
 
 const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
-  if (!fullName) return null;
+  if (!fullName) {
+    console.log('[Apple Name] No fullName provided');
+    return null;
+  }
 
+  // Handle string case
   if (typeof fullName === 'string') {
     const trimmed = fullName.trim();
-    return trimmed.length > 0 ? trimmed : null;
+    const result = trimmed.length > 0 ? trimmed : null;
+    console.log('[Apple Name] String input:', result);
+    return result;
   }
+
+  // Handle object case
+  console.log('[Apple Name] Object input:', JSON.stringify(fullName));
 
   const parts = [
     fullName.namePrefix,
@@ -61,13 +70,19 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
   ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
 
   if (parts.length > 0) {
-    return parts.join(' ');
+    const result = parts.join(' ');
+    console.log('[Apple Name] Constructed from parts:', result);
+    return result;
   }
 
+  // Fallback to nickname
   if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
-    return fullName.nickname.trim();
+    const result = fullName.nickname.trim();
+    console.log('[Apple Name] Using nickname:', result);
+    return result;
   }
 
+  console.log('[Apple Name] No valid name found');
   return null;
 };
 
@@ -244,7 +259,10 @@ export default function SignInScreen() {
         return;
       }
 
-      // Complete OAuth login flow
+      // Check if we got a valid name from Google
+      const userName = response.userData?.user?.name;
+
+      // Complete OAuth login flow first
       try {
         await oauthLogin();
       } catch (authUpdateError) {
@@ -254,6 +272,18 @@ export default function SignInScreen() {
           'Authentication was successful but there was an issue completing the login. Please try again.',
           [{ text: 'OK' }]
         );
+        return;
+      }
+
+      // Now check if we need to collect name (after user is authenticated)
+      if (!userName || userName === 'Student' || userName.length < 2) {
+        console.log('[Google Sign-In] No valid name, navigating to name collection');
+        await router.push({
+          pathname: '/auth/OAuthNameCollection',
+          params: {
+            source: 'google',
+          },
+        });
         return;
       }
     } catch (error: any) {
@@ -333,25 +363,44 @@ export default function SignInScreen() {
       // Extract relevant data from credential
       const { user, email, fullName, identityToken } = credential;
 
+      console.log('[Apple Sign-In] Received credential:', {
+        user,
+        email: email ? 'Provided' : 'Hidden',
+        fullName: fullName ? JSON.stringify(fullName) : 'Not provided',
+      });
+
       if (!identityToken) {
         throw new Error('Failed to get identity token from Apple');
       }
 
       // Normalize the name
-      const normalizedName = normalizeAppleName(fullName);
+      let normalizedName = normalizeAppleName(fullName);
 
-      // Store Apple user data on first sign-in (email and name are only provided once)
-      await storeAppleUserData(user, email, normalizedName);
+      // Log name extraction results
+      console.log('[Apple Sign-In] Extracted name:', normalizedName || 'No name found');
 
-      // For returning users, retrieve stored email/name if not provided this time
-      let finalEmail = email;
-      let finalName = normalizedName;
+      // Store the name immediately if we got it
+      if (normalizedName) {
+        await storeAppleUserData(user, email || null, normalizedName);
+      }
 
-      if (!email || !normalizedName) {
+      // Try to get stored name if we didn't get one from this sign-in
+      if (!normalizedName) {
+        console.log('[Apple Sign-In] No name from current sign-in, checking storage...');
         const storedData = await getAppleUserData(user);
-        if (storedData) {
-          finalEmail = finalEmail || storedData.email;
-          finalName = finalName || storedData.name;
+        if (storedData && storedData.name) {
+          normalizedName = storedData.name;
+          console.log('[Apple Sign-In] Retrieved name from storage:', normalizedName);
+        }
+      }
+
+      // Get email (may be null if user chose to hide it)
+      let finalEmail = email;
+      if (!finalEmail) {
+        const storedData = await getAppleUserData(user);
+        if (storedData && storedData.email) {
+          finalEmail = storedData.email;
+          console.log('[Apple Sign-In] Retrieved email from storage');
         }
       }
 
@@ -359,7 +408,7 @@ export default function SignInScreen() {
       const response = await oauthService.handleAppleCallback(
         identityToken,
         user,
-        finalName || undefined,
+        normalizedName,
         finalEmail || undefined
       );
 
@@ -372,7 +421,10 @@ export default function SignInScreen() {
         return;
       }
 
-      // Complete OAuth login flow
+      // Check if we got a valid name from backend response
+      const userName = response.userData?.user?.name;
+
+      // Complete OAuth login flow first
       try {
         await oauthLogin();
       } catch (authUpdateError) {
@@ -382,6 +434,18 @@ export default function SignInScreen() {
           'Authentication was successful but there was an issue completing the login. Please try again.',
           [{ text: 'OK' }]
         );
+        return;
+      }
+
+      // Now check if we need to collect name (after user is authenticated)
+      if (!userName || userName === 'Student' || userName.length < 2) {
+        console.log('[Apple Sign-In] No valid name, navigating to name collection');
+        await router.push({
+          pathname: '/auth/OAuthNameCollection',
+          params: {
+            source: 'apple',
+          },
+        });
         return;
       }
     } catch (error: any) {

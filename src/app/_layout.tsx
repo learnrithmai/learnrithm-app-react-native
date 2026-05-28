@@ -12,6 +12,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { OnboardingProvider } from '@/context/OnboardingContext';
+import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
@@ -82,26 +83,29 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <OnboardingProvider>
-          <CourseCreationProvider>
-            <GamificationProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  presentation: 'card',
-                  animation: 'slide_from_right',
-                  contentStyle: { backgroundColor: '#FFFFFF' },
-                }}
-              >
-                {/* All routes have access to AuthContext, OnboardingContext, CourseCreationContext, and GamificationContext */}
-                <Stack.Screen
-                  name="pricing"
-                  options={{
-                    title: 'Pricing',
-                  }}
-                />
-              </Stack>
-            </GamificationProvider>
-          </CourseCreationProvider>
+          <GamifiedOnboardingProvider>
+            <CourseCreationProvider>
+              <GamificationProvider>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen
+                    name="index"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen
+                    name="(tabs)"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen
+                    name="pricing"
+                    options={{
+                      title: 'Pricing',
+                      presentation: 'modal',
+                    }}
+                  />
+                </Stack>
+              </GamificationProvider>
+            </CourseCreationProvider>
+          </GamifiedOnboardingProvider>
         </OnboardingProvider>
       </AuthProvider>
       <StatusBar style="auto" />

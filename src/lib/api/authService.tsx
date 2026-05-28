@@ -397,6 +397,24 @@ export const authService = {
       return { isPro: false };
     }
   },
+
+  /**
+   * Update user profile (name, etc.)
+   */
+  async updateUser(userData: { id: string; name?: string }): Promise<AuthUser> {
+    try {
+      const response = await apiClient.post('/user/update-info', userData);
+      const updatedUser = response.data.user || response.data;
+
+      // Update stored user data
+      await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(updatedUser));
+
+      return updatedUser;
+    } catch (error: any) {
+      console.error('Update user error:', error);
+      throw new Error(error.response?.data?.error || 'Failed to update profile. Please try again.');
+    }
+  },
 };
 
 export default authService;
