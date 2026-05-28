@@ -110,21 +110,23 @@ export const oauthService = {
     }
   },
 
-  /**
-   * Handle Apple Sign In callback
-   */
+/**
+ * Handle Apple Sign In callback
+ * Updated to use identityToken verification instead of authorization code exchange
+ */
   async handleAppleCallback(
-    code: string,
-    user?: any,
-    name?: any,
-    clientType?: 'native' | 'ios' | 'web'
+    identityToken: string,
+    user: string,
+    name?: string,
+    email?: string
   ): Promise<OAuthResponse> {
     try {
       const response = await apiClient.post('/oauth/apple/callback', {
-        code,
+        identityToken,
         user,
         name,
-        clientType,
+        email,
+        clientType: 'ios',
       });
 
       const data = response.data;
