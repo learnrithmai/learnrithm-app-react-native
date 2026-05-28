@@ -24,12 +24,14 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import { useOnboarding } from '@/context/OnboardingContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
+import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 
 type AppleFullName = {
   givenName?: string;
@@ -104,55 +106,58 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // Try to dynamically import Apple auth
-      let appleAuth: any;
+      // Check if Apple Sign-In is available on this device
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
 
-      try {
-        const appleModule = await import('@invertase/react-native-apple-authentication');
-        appleAuth = appleModule.appleAuth;
-      } catch (importError) {
-        console.error('Failed to import Apple auth:', importError);
+      if (!isAvailable) {
         Alert.alert(
           'Apple Sign-In Not Available',
-          'Apple Sign-In requires a development build. Please create a development build with: npx expo run:ios or npx expo run:android',
+          'Apple Sign-In is not available on this device. Requires iOS 13+.',
           [{ text: 'OK' }]
         );
         setIsLoading(false);
         return;
       }
 
-      // Check if Apple authentication is available
-      if (!appleAuth || !appleAuth.isSupported) {
-        Alert.alert(
-          'Apple Sign-In Not Available',
-          'Apple Sign-In is not available on this device',
-          [{ text: 'OK' }]
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      // Perform Apple sign-in
-      const appleAuthRequestResponse = await appleAuth.performRequest({
-        requestedOperation: appleAuth.Operation.LOGIN,
-        requestedScopes: [appleAuth.Scope.EMAIL, appleAuth.Scope.FULL_NAME],
+      // Perform Apple sign-in with proper scopes
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
       });
 
-      // Get the authorization code
-      const { authorizationCode, user, email, fullName } = appleAuthRequestResponse;
+      // Extract relevant data from credential
+      const { user, email, fullName, identityToken } = credential;
 
-      if (!authorizationCode) {
-        throw new Error('Failed to get authorization code from Apple');
+      if (!identityToken) {
+        throw new Error('Failed to get identity token from Apple');
       }
 
-      // Call backend to exchange code for tokens
+      // Normalize the name
       const normalizedName = normalizeAppleName(fullName);
 
+      // Store Apple user data on first sign-in (email and name are only provided once)
+      await storeAppleUserData(user, email, normalizedName);
+
+      // For returning users, retrieve stored email/name if not provided this time
+      let finalEmail = email;
+      let finalName = normalizedName;
+
+      if (!email || !normalizedName) {
+        const storedData = await getAppleUserData(user);
+        if (storedData) {
+          finalEmail = finalEmail || storedData.email;
+          finalName = finalName || storedData.name;
+        }
+      }
+
+      // Call backend to verify identity token and exchange for JWT
       const response = await oauthService.handleAppleCallback(
-        authorizationCode,
+        identityToken,
         user,
-        normalizedName || undefined,
-        'ios'
+        finalName || undefined,
+        finalEmail || undefined
       );
 
       if (response.requiresAccountLinking) {
@@ -165,25 +170,6 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // Handle private email case
-      if (response.needsEmail) {
-        // Store OAuth data in onboarding context for later use
-        update('oauthProvider', 'apple');
-        update('oauthAppleId', response.appleId);
-        update('oauthName', response.name);
-        update('oauthAccessToken', response.accessToken);
-        update('oauthRefreshToken', response.refreshToken);
-        update('name', response.name || '');
-        update('email', '');
-
-        // Navigate to email input screen for private email
-        setAuthMethod('apple');
-        update('currentStep', 1);
-        router.push('/auth/signup/SignupStepNameEmail');
-        setIsLoading(false);
-        return;
-      }
-
       // If login was successful, the auth context will handle navigation
       setIsLoading(false);
     } catch (error: any) {
@@ -191,31 +177,21 @@ export default function AuthChoiceScreen() {
       setIsLoading(false);
 
       // Handle specific error codes
-      const knownErrors = ['CANCELLED', 'FAILED', 'NOT_HANDLED', 'UNKNOWN', '1000'];
-
-      if (error.code && knownErrors.some(err => error.code.includes(err))) {
-        if (error.code.includes('CANCELLED')) {
-          console.log('Apple sign-in cancelled');
-        } else if (error.code === '1000') {
-          // AuthorizationError - Bundle ID mismatch or missing configuration
-          Alert.alert(
-            'Apple Sign-In Configuration Error',
-            'Apple Sign-In requires proper configuration:\n\n1. Bundle ID must match Apple Developer Portal\n2. Apple Sign-In must be enabled in Xcode capabilities\n3. Apple Team ID and Key ID must be configured\n\nPlease contact your developer to configure Apple Sign-In.',
-            [{ text: 'OK' }]
-          );
-        } else if (error.code.includes('FAILED')) {
-          Alert.alert(
-            'Apple Sign-Up Failed',
-            error.message || 'An error occurred during Apple sign-up',
-            [{ text: 'OK' }]
-          );
-        } else if (error.code.includes('NOT_HANDLED')) {
-          Alert.alert(
-            'Apple Sign-In Not Handled',
-            'Apple Sign-In was not handled properly',
-            [{ text: 'OK' }]
-          );
-        }
+      if (error.code === 'ERR_CANCELED') {
+        console.log('Apple sign-in cancelled');
+        // Don't show alert for cancelled - user intentionally cancelled
+      } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
+        Alert.alert(
+          'Apple Sign-In Not Handled',
+          'Apple Sign-In was not handled properly by the system.',
+          [{ text: 'OK' }]
+        );
+      } else if (error.code === 'ERR_REQUEST_FAILED') {
+        Alert.alert(
+          'Apple Sign-Up Failed',
+          'Failed to complete Apple Sign-In. Please try again.',
+          [{ text: 'OK' }]
+        );
       } else {
         Alert.alert(
           'Apple Sign-Up Failed',
