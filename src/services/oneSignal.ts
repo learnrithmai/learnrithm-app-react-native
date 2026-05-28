@@ -5,10 +5,32 @@
  * Handles both modern and legacy OneSignal API versions
  */
 
-import * as OneSignal from 'react-native-onesignal';
-import { LogLevel } from 'react-native-onesignal';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
+import { OneSignal as OneSignalSDK } from 'react-native-onesignal';
+
+type OneSignalLegacyDeviceState = {
+  userId?: string;
+  pushToken?: string;
+  isSubscribed?: boolean;
+  isPushDisabled?: boolean;
+};
+
+type OneSignalLegacyApi = {
+  setAppId?: (appId: string) => void;
+  setNotificationOpenedHandler?: (handler: (event: any) => void) => void;
+  setNotificationWillShowInForegroundHandler?: (handler: (event: any) => void) => void;
+  promptForPushNotificationsWithUserResponse?: () => Promise<{ accepted: boolean }>;
+  getDeviceState?: () => Promise<OneSignalLegacyDeviceState>;
+  setExternalUserId?: (userId: string) => Promise<void>;
+  removeExternalUserId?: () => Promise<void>;
+  disablePush?: () => Promise<void>;
+  enablePush?: () => Promise<void>;
+};
+
+const OneSignal = OneSignalSDK as typeof OneSignalSDK & OneSignalLegacyApi;
+
+// Enhanced module detection
+console.log('[OneSignal] Debug - Module object:', OneSignal);
+console.log('[OneSignal] Debug - Available methods:', Object.getOwnPropertyNames(OneSignal).filter(key => typeof OneSignal[key] === 'function'));
 
 // Check which OneSignal API version is available
 const isNewAPI = typeof OneSignal.initialize === 'function';
@@ -19,8 +41,6 @@ console.log('[OneSignal] SDK Version Detection:', {
   isNewAPI,
   isOldAPI,
   isModuleAvailable,
-  platform: Platform.OS,
-  isExpoGo: Constants.appOwnership === 'expo',
 });
 
 /**
@@ -37,12 +57,6 @@ export async function initializeOneSignal(): Promise<void> {
     }
 
     console.log('[OneSignal] Initializing with App ID:', appId);
-
-    // Enable verbose logging for debugging (only if module is available)
-    if (typeof OneSignal.Debug !== 'undefined') {
-      OneSignal.Debug.setLogLevel(LogLevel.Verbose);
-      console.log('[OneSignal] Verbose logging enabled');
-    }
 
     // Use modern API if available
     if (isNewAPI) {

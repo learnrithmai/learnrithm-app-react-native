@@ -6,7 +6,6 @@
  */
 
 import { OneSignal as OneSignalSDK } from 'react-native-onesignal';
-import Constants from 'expo-constants';
 
 type OneSignalLegacyDeviceState = {
   userId?: string;
