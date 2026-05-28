@@ -1,0 +1,190 @@
+/**
+ * Gamified Onboarding Context
+ *
+ * Manages the state for the gamified 10-screen onboarding flow.
+ * Separate from traditional OnboardingContext to maintain clean separation.
+ * Collects personalization metadata (optional) vs core user fields (required).
+ */
+
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ONBOARDING_STORAGE_KEYS } from '@/constants/onboarding';
+
+/**
+ * Gamified onboarding data structure
+ * These are personalization preferences stored as metadata, not core user fields
+ */
+export interface GamifiedOnboardingData {
+  // Screen 1 - Grade & Confidence
+  gradeLevel: string;  // "struggling", "average", "pretty-good", "top-of-class"
+
+  // Screen 2 - Study Level
+  studyLevel: string;  // "secondary-school", "university", "professional-exam", "language-skill", "primary-school", "something-else"
+
+  // Screen 3 - Subject
+  subject: string;  // User's chosen subject/topic
+
+  // Screen 4 - Pain Points
+  painPoints: string[];  // Multi-selected pain points
+
+  // Screen 6 - Daily Goal
+  dailyGoalMinutes: number;  // 5, 10, 20, or 30+ minutes
+
+  // Screen 8 - Name
+  name: string;  // User's display name
+}
+
+/**
+ * Initial empty state for gamified onboarding
+ */
+const initialGamifiedData: GamifiedOnboardingData = {
+  gradeLevel: '',
+  studyLevel: '',
+  subject: '',
+  painPoints: [],
+  dailyGoalMinutes: 10,
+  name: '',
+};
+
+/**
+ * XP System State
+ */
+interface XPState {
+  totalXP: number;
+  screenXP: { [key: number]: number }; // XP earned per screen
+  streak: number; // Consecutive days (starts at 1)
+}
+
+/**
+ * Context type definition
+ */
+interface GamifiedOnboardingContextType {
+  // Data
+  data: GamifiedOnboardingData;
+  xpState: XPState;
+  currentScreen: number;
+  totalScreens: number;
+
+  // Actions
+  updateData: (key: keyof GamifiedOnboardingData, value: any) => void;
+  updateMultipleData: (updates: Partial<GamifiedOnboardingData>) => void;
+  addXP: (amount: number) => void;
+  setCurrentScreen: (screen: number) => void;
+  completeScreen: (screen: number) => void;
+  resetGamifiedOnboarding: () => void;
+}
+
+// Create context with undefined default value
+const GamifiedOnboardingContext = createContext<GamifiedOnboardingContextType | undefined>(undefined);
+
+/**
+ * Provider component for gamified onboarding context
+ */
+export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [data, setData] = useState<GamifiedOnboardingData>(initialGamifiedData);
+  const [xpState, setXpState] = useState<XPState>({
+    totalXP: 0,
+    screenXP: {},
+    streak: 1,
+  });
+  const [currentScreen, setCurrentScreen] = useState(1);
+  const totalScreens = 10;
+
+  // Load saved gamified onboarding data from AsyncStorage on mount
+  useEffect(() => {
+    const loadSavedData = async () => {
+      try {
+        const savedDataString = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_DATA);
+        if (savedDataString) {
+          const savedData = JSON.parse(savedDataString);
+          console.log('[GamifiedOnboarding] Loading saved data:', savedData);
+          setData(savedData);
+        }
+      } catch (error) {
+        console.error('[GamifiedOnboarding] Failed to load saved data:', error);
+      }
+    };
+
+    loadSavedData();
+  }, []);
+
+  /**
+   * Update a single field in the onboarding data
+   */
+  const updateData = (key: keyof GamifiedOnboardingData, value: any) => {
+    setData(prev => ({ ...prev, [key]: value }));
+  };
+
+  /**
+   * Update multiple fields at once
+   */
+  const updateMultipleData = (updates: Partial<GamifiedOnboardingData>) => {
+    setData(prev => ({ ...prev, ...updates }));
+  };
+
+  /**
+   * Add XP to total and track per-screen earnings
+   */
+  const addXP = (amount: number) => {
+    setXpState(prev => ({
+      totalXP: prev.totalXP + amount,
+      screenXP: {
+        ...prev.screenXP,
+        [currentScreen]: amount,
+      },
+    }));
+  };
+
+  /**
+   * Mark a screen as completed and move to next
+   */
+  const completeScreen = (screen: number) => {
+    setCurrentScreen(screen + 1);
+  };
+
+  /**
+   * Reset all state to initial values
+   */
+  const resetGamifiedOnboarding = () => {
+    setData(initialGamifiedData);
+    setXpState({
+      totalXP: 0,
+      screenXP: {},
+      streak: 1,
+    });
+    setCurrentScreen(1);
+  };
+
+  const value: GamifiedOnboardingContextType = {
+    data,
+    xpState,
+    currentScreen,
+    totalScreens,
+    updateData,
+    updateMultipleData,
+    addXP,
+    setCurrentScreen,
+    completeScreen,
+    resetGamifiedOnboarding,
+  };
+
+  return (
+    <GamifiedOnboardingContext.Provider value={value}>
+      {children}
+    </GamifiedOnboardingContext.Provider>
+  );
+};
+
+/**
+ * Hook to use the gamified onboarding context
+ * Throws an error if used outside of GamifiedOnboardingProvider
+ */
+export const useGamifiedOnboarding = (): GamifiedOnboardingContextType => {
+  const context = useContext(GamifiedOnboardingContext);
+
+  if (!context) {
+    throw new Error('useGamifiedOnboarding must be used within a GamifiedOnboardingProvider');
+  }
+
+  return context;
+};
