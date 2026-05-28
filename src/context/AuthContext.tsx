@@ -40,6 +40,7 @@ interface AuthContextType {
   login: (credentials: LoginRequest) => Promise<void>;
   register: (userData: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
+  oauthLogin: () => Promise<void>;
   clearError: () => void;
   refreshUser: () => Promise<void>;
   refreshSubscriptionStatus: () => Promise<void>;
@@ -308,11 +309,16 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   const fetchUserFromBackend = useCallback(async () => {
     try {
+      console.log('[Auth] 🔍 Starting fetchUserFromBackend...');
       const accessToken = await authService.getAccessToken();
+      console.log('[Auth] 🔍 Access token:', accessToken ? `${accessToken.substring(0, 20)}...` : 'NULL');
+
       if (!accessToken) {
         console.warn('[Auth] No access token available for backend user fetch');
         return;
       }
+
+      console.log('[Auth] 🔍 Requesting:', `${process.env.EXPO_PUBLIC_API_URL}/user/me`);
 
       const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/user/me`, {
         method: 'GET',
@@ -321,6 +327,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           'Authorization': `Bearer ${accessToken}`,
         },
       });
+
+      console.log('[Auth] 🔍 Response status:', response.status);
 
       if (response.ok) {
         const backendData = await response.json();
@@ -333,8 +341,12 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         };
 
         setUser(updatedUser);
+        // Set authenticated state when we successfully fetch user data
+        setIsAuthenticated(true);
       } else {
         console.warn('[Auth] Backend user fetch failed:', response.status);
+        const errorText = await response.text();
+        console.warn('[Auth] Error response:', errorText);
       }
     } catch (error) {
       console.error('[Auth] Error fetching user from backend:', error);
@@ -414,6 +426,35 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     }
   }, []);
 
+  const oauthLogin = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setAuthError(null);
+
+      // Fetch user data from backend
+      await fetchUserFromBackend();
+
+      // Set authenticated state
+      setIsAuthenticated(true);
+
+      // Refresh subscription status after login
+      await refreshSubscriptionStatus();
+
+      // Refresh usage stats after login
+      await refreshUsageStats();
+
+      // Navigate to dashboard on successful login
+      router.replace('/dashboard');
+    } catch (error: any) {
+      console.error('OAuth login error:', error);
+      setAuthError(error.message || 'Login failed');
+      setIsAuthenticated(false);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchUserFromBackend, refreshSubscriptionStatus, refreshUsageStats]);
+
   const value: AuthContextType = {
     // State
     user,
@@ -426,6 +467,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     login,
     register,
     logout,
+    oauthLogin,
     clearError,
     refreshUser,
     refreshSubscriptionStatus,

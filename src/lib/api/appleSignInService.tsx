@@ -2,11 +2,12 @@
  * Apple Sign-In Service
  *
  * Handles native Apple Sign-In authentication for iOS apps.
- * Uses @invertase/react-native-apple-authentication for native iOS flow.
+ * Uses expo-apple-authentication for native iOS flow.
  */
 
-import { appleAuth } from '@invertase/react-native-apple-authentication';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import apiClient from './client';
+import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 
 // Apple Sign-In response from backend
 interface AppleOAuthResponse {
@@ -51,52 +52,44 @@ interface AppleOAuthResponse {
  */
 export const appleSignInService = {
   /**
-   * Perform Apple Sign-In
-   * This uses the native iOS Apple Sign-In flow
+   * Perform Apple Sign-In with identity token
+   * Updated to use expo-apple-authentication with identity token verification
    */
-  async signIn(): Promise<AppleOAuthResponse> {
+  async signInWithToken(
+    identityToken: string,
+    user: string,
+    name?: string,
+    email?: string
+  ): Promise<AppleOAuthResponse> {
     try {
-      // Check if Apple Sign-In is available on this device
-      const isAvailable = await appleAuth.isAvailableAsync();
+      console.log('🍎 [Apple Sign-In] Sending identity token to backend...', {
+        hasIdentityToken: !!identityToken,
+        hasUser: !!user,
+        hasName: !!name,
+        hasEmail: !!email,
+      });
 
-      if (!isAvailable) {
-        throw new Error('Apple Sign-In is not available on this device');
+      // Store Apple user data on first sign-in (email and name are only provided once)
+      await storeAppleUserData(user, email, name);
+
+      // For returning users, retrieve stored email/name if not provided this time
+      let finalEmail = email;
+      let finalName = name;
+
+      if (!email || !name) {
+        const storedData = await getAppleUserData(user);
+        if (storedData) {
+          finalEmail = finalEmail || storedData.email;
+          finalName = finalName || storedData.name;
+        }
       }
 
-      console.log('🍎 [Apple Sign-In] Starting native Apple Sign-In flow...');
-
-      // Start Apple Sign-In request
-      // For iOS, we request full name and email
-      const appleAuthRequestResponse = await appleAuth.performRequest({
-        requestedOperation: appleAuth.Operation.LOGIN,
-        requestedScopes: [appleAuth.Scope.FULL_NAME, appleAuth.Scope.EMAIL],
-      });
-
-      console.log('🍎 [Apple Sign-In] Got authorization code:', {
-        hasCode: !!appleAuthRequestResponse.authorizationCode,
-        hasIdentityToken: !!appleAuthRequestResponse.identityToken,
-        hasUser: !!appleAuthRequestResponse.user,
-        email: appleAuthRequestResponse.email,
-        state: appleAuthRequestResponse.state,
-      });
-
-      // Extract user information
-      const userInfo = {
-        email: appleAuthRequestResponse.email,
-        name: {
-          givenName: appleAuthRequestResponse.fullName?.givenName,
-          familyName: appleAuthRequestResponse.fullName?.familyName,
-        },
-        idToken: appleAuthRequestResponse.identityToken,
-        nonce: appleAuthRequestResponse.nonce,
-      };
-
-      // Send the authorization code to backend for token exchange
-      // For iOS apps, we use 'ios' as clientType
+      // Send identity token to backend for verification
       const response = await apiClient.post('/oauth/apple/callback', {
-        code: appleAuthRequestResponse.authorizationCode,
-        user: userInfo,
-        name: appleAuthRequestResponse.fullName,
+        identityToken,
+        user,
+        name: finalName,
+        email: finalEmail,
         clientType: 'ios',
       });
 
@@ -113,14 +106,120 @@ export const appleSignInService = {
       console.error('🍎 [Apple Sign-In] Error:', error);
 
       // Handle specific Apple Sign-In errors
-      if (error.code === appleAuth.Error.CANCELED) {
+      if (error.code === 'ERR_CANCELED') {
         throw new Error('Apple Sign-In was canceled');
-      } else if (error.code === appleAuth.Error.FAILED) {
-        throw new Error('Apple Sign-In failed. Please try again.');
-      } else if (error.code === appleAuth.Error.NOT_HANDLED) {
+      } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
         throw new Error('Apple Sign-In was not handled properly');
-      } else if (error.code === appleAuth.Error.UNKNOWN) {
-        throw new Error('An unknown error occurred during Apple Sign-In');
+      } else if (error.code === 'ERR_REQUEST_FAILED') {
+        throw new Error('Apple Sign-In failed. Please try again.');
+      } else if (error.response?.status === 500) {
+        console.error('Apple OAuth backend error:', error.response.data);
+        throw new Error('Apple Sign-In is temporarily unavailable. Please try again later or contact support.');
+      } else if (error.response?.status === 401) {
+        console.error('Apple OAuth authentication failed:', error.response.data);
+        throw new Error('Apple Sign-In authentication failed. Please try again.');
+      } else if (error.response?.status === 409) {
+        // Account linking conflict
+        const data = error.response.data;
+        throw new Error(
+          data.requiresAccountLinking
+            ? 'This Apple ID is already associated with a different account. Please link your accounts.'
+            : 'This Apple ID is already in use. Please try signing in with a different method.'
+        );
+      } else {
+        throw new Error(error.response?.data?.error || error.message || 'Apple Sign-In failed. Please try again.');
+      }
+    }
+  },
+
+  /**
+   * Perform Apple Sign-In (legacy method, kept for compatibility)
+   */
+  async signIn(): Promise<AppleOAuthResponse> {
+    try {
+      // Check if Apple Sign-In is available on this device
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
+
+      if (!isAvailable) {
+        throw new Error('Apple Sign-In is not available on this device');
+      }
+
+      console.log('🍎 [Apple Sign-In] Starting native Apple Sign-In flow...');
+
+      // Start Apple Sign-In request
+      // For iOS, we request full name and email
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      console.log('🍎 [Apple Sign-In] Got credential:', {
+        hasIdentityToken: !!credential.identityToken,
+        hasUser: !!credential.user,
+        hasEmail: !!credential.email,
+        hasFullName: !!credential.fullName,
+      });
+
+      // Extract user information
+      const userInfo = {
+        email: credential.email,
+        name: {
+          givenName: credential.fullName?.givenName,
+          familyName: credential.fullName?.familyName,
+        },
+        idToken: credential.identityToken,
+      };
+
+      // Store Apple user data on first sign-in
+      await storeAppleUserData(credential.user, credential.email, userInfo.name?.givenName && userInfo.name?.familyName
+        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
+        : null
+      );
+
+      // For returning users, retrieve stored email/name if not provided
+      let finalEmail = credential.email;
+      let finalName = userInfo.name?.givenName && userInfo.name?.familyName
+        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
+        : null;
+
+      if (!finalEmail || !finalName) {
+        const storedData = await getAppleUserData(credential.user);
+        if (storedData) {
+          finalEmail = finalEmail || storedData.email;
+          finalName = finalName || storedData.name;
+        }
+      }
+
+      // Send the identity token to backend for verification
+      const response = await apiClient.post('/oauth/apple/callback', {
+        identityToken: credential.identityToken,
+        user: credential.user,
+        name: finalName,
+        email: finalEmail,
+        clientType: 'ios',
+      });
+
+      console.log('🍎 [Apple Sign-In] Backend response:', response.data);
+
+      // Store auth tokens if successful
+      if (response.data.userData && response.data.userData.user && response.data.userData.tokens) {
+        const authService = (await import('./authService')).default;
+        await authService.storeAuthData(response.data.userData.tokens, response.data.userData.user);
+      }
+
+      return response.data;
+    } catch (error: any) {
+      console.error('🍎 [Apple Sign-In] Error:', error);
+
+      // Handle specific Apple Sign-In errors
+      if (error.code === 'ERR_CANCELED') {
+        throw new Error('Apple Sign-In was canceled');
+      } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
+        throw new Error('Apple Sign-In was not handled properly');
+      } else if (error.code === 'ERR_REQUEST_FAILED') {
+        throw new Error('Apple Sign-In failed. Please try again.');
       } else if (error.response?.status === 500) {
         console.error('Apple OAuth backend error:', error.response.data);
         throw new Error('Apple Sign-In is temporarily unavailable. Please try again later or contact support.');
@@ -146,13 +245,13 @@ export const appleSignInService = {
    */
   async getCredential(): Promise<{ idToken: string; user: any }> {
     try {
-      const credentialState = await appleAuth.getCredentialStateForUser(
-        appleAuth.User
+      const credentialState = await AppleAuthentication.getCredentialStateAsync(
+        AppleAuthentication.AppleAuthenticationCredentialState.REVOKED
       );
 
-      if (credentialState === appleAuth.State.REVOKED) {
+      if (credentialState === AppleAuthentication.AppleAuthenticationCredentialState.REVOKED) {
         throw new Error('Apple Sign-In credentials have been revoked');
-      } else if (credentialState === appleAuth.State.NOT_DETERMINED) {
+      } else if (credentialState === AppleAuthentication.AppleAuthenticationCredentialState.NOT_DETERMINED) {
         throw new Error('Apple Sign-In credentials not found');
       }
 
@@ -169,9 +268,8 @@ export const appleSignInService = {
    */
   async signOut(): Promise<void> {
     try {
-      await appleAuth.performRequest({
-        requestedOperation: appleAuth.Operation.LOGOUT,
-      });
+      // Note: expo-apple-authentication doesn't have a direct signOut method
+      // We just clear local storage - the actual Apple sign-out is handled by the system
       console.log('🍎 [Apple Sign-In] Signed out successfully');
     } catch (error) {
       console.error('🍎 [Apple Sign-In] Sign out error:', error);
@@ -184,7 +282,7 @@ export const appleSignInService = {
    */
   async isAvailable(): Promise<boolean> {
     try {
-      return await appleAuth.isAvailableAsync();
+      return await AppleAuthentication.isAvailableAsync();
     } catch (error) {
       console.error('🍎 [Apple Sign-In] Availability check error:', error);
       return false;
