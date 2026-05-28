@@ -16,8 +16,9 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  View
+  View,
 } from 'react-native';
+import { router } from 'expo-router';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import appleSignInService from '@/lib/api/appleSignInService';
 
@@ -100,12 +101,29 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         hasFullName: !!credential.fullName,
       });
 
-      // Extract user information
+      // Extract user information with detailed logging
+      const fullNameObj = credential.fullName;
+      console.log('🍎 [Apple Sign-In] Full name object:', fullNameObj ? JSON.stringify(fullNameObj) : 'Not provided');
+
+      // Construct name from all available parts
+      const nameParts = [
+        fullNameObj?.namePrefix,
+        fullNameObj?.givenName,
+        fullNameObj?.middleName,
+        fullNameObj?.familyName,
+        fullNameObj?.nameSuffix,
+        fullNameObj?.nickname,
+      ].filter((part) => part && part.trim().length > 0);
+
+      const normalizedName = nameParts.length > 0 ? nameParts.join(' ') : null;
+
+      console.log('🍎 [Apple Sign-In] Extracted name:', normalizedName || 'No name found');
+
       const userInfo: AppleUser = {
         email: credential.email,
         name: {
-          givenName: credential.fullName?.givenName,
-          familyName: credential.fullName?.familyName,
+          givenName: fullNameObj?.givenName,
+          familyName: fullNameObj?.familyName,
         },
         idToken: credential.identityToken,
       };
@@ -115,11 +133,6 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         hasName: !!userInfo.name,
         hasIdToken: !!userInfo.idToken,
       });
-
-      // Normalize the name
-      const normalizedName = userInfo.name?.givenName && userInfo.name?.familyName
-        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
-        : null;
 
       // Call the updated oauth service
       const response = await appleSignInService.signInWithToken(
@@ -138,8 +151,27 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
 
       // Handle successful sign-in
       if (response.success && response.userData?.user) {
-        console.log('🍎 [Apple Sign-In] Sign-in successful for:', response.userData.user.email);
-        onSuccess?.();
+        const userName = response.userData.user.name;
+        const userEmail = response.userData.user.email;
+
+        console.log('🍎 [Apple Sign-In] Sign-in successful for:', userEmail);
+        console.log('🍎 [Apple Sign-In] User name:', userName);
+
+        // Check if name is missing or invalid
+        if (!userName || userName === 'Student' || userName.length < 2) {
+          console.log('🍎 [Apple Sign-In] No valid name, navigating to name collection');
+          await router.push({
+            pathname: '/auth/OAuthNameCollection',
+            params: {
+              source: 'apple',
+              name: userName || null,
+              email: userEmail || null,
+            },
+          });
+          onSuccess?.();
+        } else {
+          onSuccess?.();
+        }
       } else if (response.needsEmail) {
         // User needs to provide email (Apple privacy feature)
         Alert.alert(
@@ -226,6 +258,7 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
             buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
             cornerRadius={12}
+            onPress={handleAppleSignIn}
             style={styles.appleButton}
           />
           <Text style={styles.fallbackButtonText}>{buttonText}</Text>

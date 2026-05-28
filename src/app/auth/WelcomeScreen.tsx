@@ -78,7 +78,7 @@ export default function WelcomeScreen() {
 
   const handleGetStarted = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/auth/AuthChoiceScreen');
+    router.push('/onboarding/Screen1_GradeCheck');
   };
 
   const handleSignIn = () => {

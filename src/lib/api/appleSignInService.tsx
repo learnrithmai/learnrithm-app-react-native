@@ -162,35 +162,56 @@ export const appleSignInService = {
         hasFullName: !!credential.fullName,
       });
 
-      // Extract user information
+      // Extract user information with detailed logging
+      const fullNameObj = credential.fullName;
+      console.log('🍎 [Apple Sign-In] Full name object:', fullNameObj ? JSON.stringify(fullNameObj) : 'Not provided');
+
+      // Construct name from all available parts
+      const nameParts = [
+        fullNameObj?.namePrefix,
+        fullNameObj?.givenName,
+        fullNameObj?.middleName,
+        fullNameObj?.familyName,
+        fullNameObj?.nameSuffix,
+        fullNameObj?.nickname,
+      ].filter((part) => part && part.trim().length > 0);
+
+      const constructedName = nameParts.length > 0 ? nameParts.join(' ') : null;
+
+      console.log('🍎 [Apple Sign-In] Extracted name:', constructedName || 'No name found');
+
       const userInfo = {
         email: credential.email,
         name: {
-          givenName: credential.fullName?.givenName,
-          familyName: credential.fullName?.familyName,
+          givenName: fullNameObj?.givenName,
+          familyName: fullNameObj?.familyName,
         },
         idToken: credential.identityToken,
       };
 
-      // Store Apple user data on first sign-in
-      await storeAppleUserData(credential.user, credential.email, userInfo.name?.givenName && userInfo.name?.familyName
-        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
-        : null
-      );
+      // Store the name immediately if we got it
+      if (constructedName) {
+        await storeAppleUserData(credential.user, credential.email, constructedName);
+      }
 
-      // For returning users, retrieve stored email/name if not provided
+      // For returning users, retrieve stored email/name if not provided this time
       let finalEmail = credential.email;
-      let finalName = userInfo.name?.givenName && userInfo.name?.familyName
-        ? `${userInfo.name.givenName} ${userInfo.name.familyName}`
-        : null;
+      let finalName = constructedName;
 
       if (!finalEmail || !finalName) {
         const storedData = await getAppleUserData(credential.user);
         if (storedData) {
           finalEmail = finalEmail || storedData.email;
           finalName = finalName || storedData.name;
+          console.log('🍎 [Apple Sign-In] Retrieved data from storage:', storedData);
         }
       }
+
+      console.log('🍎 [Apple Sign-In] Final data being sent:', {
+        finalName: finalName || 'Not provided',
+        finalEmail: finalEmail ? 'Provided' : 'Hidden',
+        user,
+      });
 
       // Send the identity token to backend for verification
       const response = await apiClient.post('/oauth/apple/callback', {
