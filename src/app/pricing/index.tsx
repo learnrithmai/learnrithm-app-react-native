@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
 import { useOneSignal } from '@/hooks/useOneSignal';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
+import { NotificationPermissionPrompt } from '@/components/NotificationPermissionPrompt';
 
 export default function Pricing() {
   const router = useRouter();
@@ -24,6 +25,8 @@ export default function Pricing() {
     handlePermissionDismissed,
     showPermissionRequest,
   } = useOneSignal();
+
+  const [showPrePermissionPrompt, setShowPrePermissionPrompt] = useState(false);
 
   const handleDismiss = () => {
     console.log('[Pricing] Paywall dismissed');
@@ -93,12 +96,24 @@ export default function Pricing() {
     );
   };
 
-  // Show permission request when user visits pricing page
+  // Show pre-permission prompt when user visits pricing page
   useEffect(() => {
     if (user?.id) {
-      showPermissionRequest();
+      // Show the pre-permission explanation screen first
+      setShowPrePermissionPrompt(true);
     }
-  }, [user?.id, showPermissionRequest]);
+  }, [user?.id]);
+
+  const handlePrePermissionEnable = () => {
+    setShowPrePermissionPrompt(false);
+    // After user accepts pre-permission, show the actual system dialog
+    showPermissionRequest();
+  };
+
+  const handlePrePermissionNotNow = () => {
+    setShowPrePermissionPrompt(false);
+    // User can still use the app without enabling notifications
+  };
 
   return (
     <View style={styles.screen}>
@@ -112,6 +127,13 @@ export default function Pricing() {
         onRestoreCompleted={handleRestoreCompleted}
         onRestoreError={handleRestoreError}
         onDismiss={handleDismiss}
+      />
+
+      {/* Pre-Permission Notification Prompt */}
+      <NotificationPermissionPrompt
+        visible={showPrePermissionPrompt}
+        onEnable={handlePrePermissionEnable}
+        onNotNow={handlePrePermissionNotNow}
       />
 
       {/* Notification Permission Modal */}

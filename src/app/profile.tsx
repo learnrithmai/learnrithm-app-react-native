@@ -19,6 +19,8 @@ import {
   StyleSheet,
   Alert,
   Image,
+  Linking,
+  TextInput,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,19 +29,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import authService from '@/lib/api/authService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function Profile() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { logout, isPro, user, fetchUserFromBackend } = useAuth();
+  const { logout, isPro, user, fetchUserFromBackend, updateUser } = useAuth();
   const [profileImage, setProfileImage] = useState<string | null>(user?.image || null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isEditingBirthdate, setIsEditingBirthdate] = useState(false);
+  const [birthdateInput, setBirthdateInput] = useState(user?.birthDate ? new Date(user.birthDate).toISOString().split('T')[0] : '');
 
   // Update profile image state when user data changes
   React.useEffect(() => {
     if (user?.image) {
       setProfileImage(user.image);
     }
-  }, [user]);
+    // Only update birthdate input if not currently editing and the value is different
+    if (user?.birthDate && !isEditingBirthdate) {
+      const formattedDate = new Date(user.birthDate).toISOString().split('T')[0];
+      if (birthdateInput !== formattedDate) {
+        setBirthdateInput(formattedDate);
+      }
+    }
+  }, [user?.birthDate, isEditingBirthdate]);
 
   // Fetch fresh user data from backend when profile page mounts
   React.useEffect(() => {
@@ -56,11 +71,6 @@ export default function Profile() {
     loadFreshUserData();
   }, [fetchUserFromBackend]);
 
-
-  const handleSettings = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    console.log('Navigate to settings');
-  };
 
   const handlePickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -89,7 +99,9 @@ export default function Profile() {
           return;
         }
 
+        // Show preview and upload
         setProfileImage(file.uri);
+        await uploadProfileImageToBackend(file.uri);
       }
     } catch (error) {
       console.error('Error picking image:', error);
@@ -150,6 +162,183 @@ export default function Profile() {
   const handleUpgradeToPro = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     router.push('/pricing');
+  };
+
+  const handleEditBirthdate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (user?.birthDate) {
+      // Birthdate already set, enable editing
+      setIsEditingBirthdate(true);
+    } else {
+      // No birthdate set, show setup prompt
+      Alert.alert(
+        'Set Your Date of Birth',
+        'Please enter your date of birth (YYYY-MM-DD format) to personalize your learning experience.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Set Date',
+            onPress: () => {
+              setIsEditingBirthdate(true);
+            }
+          }
+        ]
+      );
+    }
+  };
+
+  const handleSaveBirthdate = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (!birthdateInput) {
+      Alert.alert('Invalid Date', 'Please enter your date of birth');
+      return;
+    }
+
+    // Validate date format (YYYY-MM-DD)
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dateRegex.test(birthdateInput)) {
+      Alert.alert('Invalid Format', 'Please enter date in YYYY-MM-DD format (e.g., 1990-01-15)');
+      return;
+    }
+
+    // Validate date and calculate age
+    const birthdate = new Date(birthdateInput);
+    const today = new Date();
+    let age = today.getFullYear() - birthdate.getFullYear();
+    const monthDiff = today.getMonth() - birthdate.getMonth();
+
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthdate.getDate())) {
+      age--;
+    }
+
+    if (isNaN(birthdate.getTime()) || age < 5 || age > 120) {
+      Alert.alert('Invalid Date', 'Please enter a valid date of birth (age must be between 5 and 120 years)');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      // Retry logic for MongoDB connection issues
+      let retryCount = 0;
+      const maxRetries = 3;
+      let success = false;
+
+      while (retryCount < maxRetries && !success) {
+        try {
+          await updateUser({ id: user?.id || '', birthDate: birthdate.toISOString() });
+          success = true;
+          setIsEditingBirthdate(false);
+          Alert.alert('Success', 'Date of birth updated successfully');
+          // Don't call fetchUserFromBackend here to prevent blinking
+          // The AuthContext will automatically update the user state
+        } catch (updateError: any) {
+          retryCount++;
+          console.warn(`Birthdate update attempt ${retryCount} failed:`, updateError.message);
+
+          if (retryCount < maxRetries) {
+            // Wait before retry (exponential backoff)
+            await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
+          } else {
+            throw updateError;
+          }
+        }
+      }
+    } catch (error: any) {
+      console.error('Failed to update birthdate after retries:', error);
+      Alert.alert(
+        'Update Failed',
+        'Failed to update date of birth. Please check your connection and try again.',
+        [{ text: 'OK', onPress: () => {} }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCancelBirthdateEdit = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsEditingBirthdate(false);
+    setBirthdateInput(user?.birthDate ? new Date(user.birthDate).toISOString().split('T')[0] : '');
+  };
+
+  const uploadProfileImageToBackend = async (fileUri: string) => {
+    try {
+      setIsUploadingImage(true);
+
+      const formData = new FormData();
+
+      // Get file info
+      const fileName = fileUri.split('/').pop() || 'profile.jpg';
+      const fileType = fileUri.endsWith('.png') ? 'image/png' : 'image/jpeg';
+
+      formData.append('file', {
+        uri: fileUri,
+        name: fileName,
+        type: fileType,
+      } as any);
+
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
+      const accessToken = await authService.getAccessToken();
+
+      const response = await fetch(`${apiUrl}/user/image-upload`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Authorization': `Bearer ${accessToken}`,
+        },
+        body: formData,
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          setProfileImage(data.imageUrl);
+          Alert.alert('Success', 'Profile picture updated successfully');
+          // Refresh user data from backend
+          await fetchUserFromBackend();
+        } else {
+          throw new Error(data.error || 'Upload failed');
+        }
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Upload failed');
+      }
+    } catch (error: any) {
+      console.error('Image upload error:', error);
+      Alert.alert('Error', error.message || 'Failed to upload profile picture. Please try again.');
+      // Revert to original image on error
+      setProfileImage(user?.image || null);
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
+  const handlePrivacyPolicy = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const privacyPolicyUrl = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
+    if (privacyPolicyUrl) {
+      Linking.openURL(privacyPolicyUrl).catch(err => {
+        console.error('Could not open privacy policy:', err);
+        Alert.alert('Error', 'Could not open privacy policy. Please visit learnrithm.com/privacy');
+      });
+    } else {
+      Alert.alert('Error', 'Privacy policy URL not configured');
+    }
+  };
+
+  const handleTermsOfService = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const termsOfServiceUrl = process.env.EXPO_PUBLIC_TERMS_OF_SERVICE_URL;
+    if (termsOfServiceUrl) {
+      Linking.openURL(termsOfServiceUrl).catch(err => {
+        console.error('Could not open terms of service:', err);
+        Alert.alert('Error', 'Could not open terms of service. Please visit learnrithm.com/terms');
+      });
+    } else {
+      Alert.alert('Error', 'Terms of service URL not configured');
+    }
   };
 
   const handleBack = () => {
@@ -235,17 +424,58 @@ export default function Profile() {
           </View>
         </View>
 
-        {/* Age */}
+        {/* Date of Birth */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Age</Text>
-          <View style={styles.infoCard}>
-            <View style={styles.infoIcon}>
-              <Ionicons name="calendar-outline" size={20} color={Colors.text.tertiary} />
+          <Text style={styles.sectionTitle}>Date of Birth</Text>
+
+          {isEditingBirthdate ? (
+            <View style={styles.editBirthdateContainer}>
+              <TextInput
+                style={styles.birthdateInput}
+                value={birthdateInput}
+                onChangeText={setBirthdateInput}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={Colors.text.tertiary}
+                maxLength={10}
+                editable={!isLoading}
+              />
+              <View style={styles.birthdateActionButtons}>
+                <TouchableOpacity
+                  onPress={handleSaveBirthdate}
+                  style={[styles.birthdateSaveButton, isLoading && styles.buttonDisabled]}
+                  activeOpacity={0.8}
+                  disabled={isLoading}
+                >
+                  <Text style={styles.birthdateSaveButtonText}>
+                    {isLoading ? 'Saving...' : 'Save'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleCancelBirthdateEdit}
+                  style={[styles.birthdateCancelButton, isLoading && styles.buttonDisabled]}
+                  activeOpacity={0.8}
+                  disabled={isLoading}
+                >
+                  <Text style={styles.birthdateCancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            <Text style={styles.infoText}>
-              {user?.age ? `${user.age} years old` : 'Not set'}
-            </Text>
-          </View>
+          ) : (
+            <TouchableOpacity
+              onPress={handleEditBirthdate}
+              style={styles.infoCard}
+              activeOpacity={0.8}
+              disabled={isLoading}
+            >
+              <View style={styles.infoIcon}>
+                <Ionicons name="calendar-outline" size={20} color={Colors.text.tertiary} />
+              </View>
+              <Text style={styles.infoText}>
+                {user?.birthDate ? new Date(user.birthDate).toLocaleDateString() : 'Not set'}
+              </Text>
+              <Ionicons name="create-outline" size={20} color={Colors.primary} />
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Country */}
@@ -302,21 +532,6 @@ export default function Profile() {
         {/* Account Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={handleSettings}
-            activeOpacity={0.8}
-          >
-            <View style={styles.actionIcon}>
-              <Ionicons name="settings-outline" size={22} color={Colors.primary} />
-            </View>
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Settings</Text>
-              <Text style={styles.actionSubtitle}>Manage your account preferences</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
-          </TouchableOpacity>
 
           {isPro ? (
             <View style={[styles.actionCard, styles.proMemberCard]}>
@@ -402,22 +617,7 @@ export default function Profile() {
 
           <TouchableOpacity
             style={styles.privacyCard}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Alert.alert(
-                'Privacy Policy',
-                'Learn how we protect and use your data.',
-                [
-                  {
-                    text: 'View Privacy Policy',
-                    onPress: () => {
-                      console.log('Open Privacy Policy');
-                    },
-                  },
-                ],
-                { cancelable: true }
-              );
-            }}
+            onPress={handlePrivacyPolicy}
             activeOpacity={0.8}
           >
             <Ionicons name="lock-closed-outline" size={20} color={Colors.primary} />
@@ -429,22 +629,7 @@ export default function Profile() {
 
           <TouchableOpacity
             style={styles.privacyCard}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Alert.alert(
-                'Terms of Service',
-                'Read our terms and conditions.',
-                [
-                  {
-                    text: 'View Terms',
-                    onPress: () => {
-                      console.log('Open Terms of Service');
-                    },
-                  },
-                ],
-                { cancelable: true }
-              );
-            }}
+            onPress={handleTermsOfService}
             activeOpacity={0.8}
           >
             <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
@@ -781,5 +966,70 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+
+  editBirthdateContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  birthdateInput: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+    borderRadius: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  birthdateActionButtons: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginLeft: Spacing.md,
+  },
+
+  birthdateSaveButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  birthdateSaveButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.background.secondary,
+    fontWeight: '600',
+  },
+
+  birthdateCancelButton: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  birthdateCancelButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
   },
 });

@@ -27,7 +27,7 @@ export interface AuthUser {
   isVerified?: boolean;
   country?: string;
   plan?: string;
-  age?: number | string;
+  birthDate?: string;
   whoAreYou?: string;
   howDidYouFindUs?: string;
 }
@@ -399,9 +399,9 @@ export const authService = {
   },
 
   /**
-   * Update user profile (name, etc.)
+   * Update user profile (name, birthdate, etc.)
    */
-  async updateUser(userData: { id: string; name?: string }): Promise<AuthUser> {
+  async updateUser(userData: { id: string; name?: string; birthDate?: string }): Promise<AuthUser> {
     try {
       const response = await apiClient.post('/user/update-info', userData);
       const updatedUser = response.data.user || response.data;

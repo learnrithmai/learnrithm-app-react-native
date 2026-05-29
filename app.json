@@ -10,7 +10,21 @@
     "expo-router",
     "expo-image-picker",
     "expo-video",
-    "expo-apple-authentication"
+    "expo-apple-authentication",
+    "@react-native-firebase/app",
+    "@react-native-firebase/analytics",
+    [
+      "react-native-appsflyer",
+      {
+        "appId": "id6764579820",
+        "devKey": "ouQXRg3EBRSevMTVrQEiD6",
+        "isDebug": true,
+        "onInstallConversionFailureListener": true,
+        "onDeepLinkListener": true,
+        "timeToWaitForATTUserAuthorization": 60,
+        "waitForATTUserAuthorization": false
+      }
+    ]
   ],
   "scheme": "learnrithm",
   "ios": {
@@ -20,6 +34,7 @@
       "usesNonExemptEncryption": false
     },
     "usesAppleSignIn": true,
+    "googleServicesFile": "./GoogleService-Info.plist",
     "infoPlist": {
       "CFBundleURLTypes": [
         {
@@ -31,7 +46,8 @@
       ],
       "UIBackgroundModes": [
         "remote-notification"
-      ]
+      ],
+      "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy."
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
@@ -47,7 +63,8 @@
     "permissions": [
       "android.permission.RECORD_AUDIO"
     ],
-    "package": "com.learnrithm.learnrithmai"
+    "package": "com.learnrithm.learnrithmai",
+    "googleServicesFile": "./google-services.json"
   },
   "extra": {
     "router": {},

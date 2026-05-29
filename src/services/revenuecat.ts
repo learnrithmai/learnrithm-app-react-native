@@ -13,6 +13,8 @@ import Purchases, {
   CustomerInfo,
   PurchasesError,
 } from 'react-native-purchases';
+import { logPurchaseEvent } from './firebaseAnalytics';
+import { appsFlyerService } from './appsflyer';
 
 // Define Offerings type since it's not exported
 interface Offerings {
@@ -240,10 +242,23 @@ export async function identifyUser(
           attributes.user_name = userAttributes.name;
         }
 
+        // Get AppsFlyer ID and include in attributes for better attribution
+        let appsFlyerId: string | null = null;
+        try {
+          appsFlyerId = await appsFlyerService.getAppsFlyerUID();
+          if (appsFlyerId) {
+            attributes.$appsflyerId = appsFlyerId;
+            attributes.appsFlyerId = appsFlyerId;
+          }
+        } catch (err) {
+          console.warn('[RevenueCat] Failed to get AppsFlyer ID:', err);
+        }
+
         await Purchases.setAttributes(attributes);
         console.log('[RevenueCat] ✅ User attributes set successfully:');
         console.log('[RevenueCat]    Email:', userAttributes.email ? '***' + userAttributes.email.slice(-8) : 'not set');
         console.log('[RevenueCat]    Name:', userAttributes.name || 'not set');
+        console.log('[RevenueCat]    AppsFlyer ID:', appsFlyerId || 'not available');
         console.log('[RevenueCat] 📊 Dashboard will now show subscriber name and email instead of just ID');
       } catch (attrError) {
         console.warn('[RevenueCat] Failed to set user attributes:', attrError);
@@ -399,6 +414,57 @@ export async function purchasePackage(
   try {
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     const isPro = typeof customerInfo.entitlements.active[PRO_ENTITLEMENT_ID] !== 'undefined';
+
+    // Log purchase event to Firebase Analytics for Google Ads
+    // This runs asynchronously and won't block the purchase flow
+    if (isPro) {
+      const transactionId = `purchase_${Date.now()}`; // Generate unique transaction ID
+
+      // Firebase Analytics
+      logPurchaseEvent({
+        transactionId,
+        amount: pkg.product.price,
+        currency: pkg.product.currencyCode || 'USD',
+        itemName: pkg.product.title.replace('Learnrithm ', ''),
+        itemId: pkg.product.identifier,
+      }).catch(error => {
+        console.warn('[RevenueCat] Firebase Analytics logging failed:', error);
+        // Don't throw - purchase is still successful even if analytics fails
+      });
+
+      // AppsFlyer - Determine if subscription or one-time purchase
+      const isSubscription = pkg.product.identifier.includes('subscription') ||
+                           pkg.product.identifier.includes('pro') ||
+                           pkg.product.identifier.includes('premium');
+      const isTrial = pkg.product.identifier.includes('trial');
+
+      if (isSubscription) {
+        // Log subscription event to AppsFlyer
+        appsFlyerService.logSubscription({
+          transactionId: `sub_${Date.now()}`,
+          amount: pkg.product.price,
+          currency: pkg.product.currencyCode || 'USD',
+          planName: pkg.product.identifier,
+          isTrial,
+        }).catch(error => {
+          console.warn('[RevenueCat] AppsFlyer subscription event failed:', error);
+        });
+        console.log('[RevenueCat] Subscription event sent to AppsFlyer');
+      } else {
+        // Log one-time purchase to AppsFlyer
+        appsFlyerService.logPurchase({
+          transactionId,
+          amount: pkg.product.price,
+          currency: pkg.product.currencyCode || 'USD',
+          productName: pkg.product.title.replace('Learnrithm ', ''),
+          itemId: pkg.product.identifier,
+        }).catch(error => {
+          console.warn('[RevenueCat] AppsFlyer purchase event failed:', error);
+        });
+        console.log('[RevenueCat] Purchase event sent to AppsFlyer');
+      }
+    }
+
     return { success: true, isPro, customerInfo, error: null };
   } catch (error) {
     const purchasesError = error as PurchasesError;

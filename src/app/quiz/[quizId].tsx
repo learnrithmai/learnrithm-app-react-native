@@ -48,6 +48,7 @@ import { QuizQuestion, calculatePoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
 import type { QuizQuestion as ApiQuizQuestion, CompletedQuestion } from '@/lib/api/client';
+import { logQuizEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -170,6 +171,11 @@ export default function QuizTakingScreen() {
           setQuestions(formattedQuestions);
           setStartTime(Date.now());
           setQuestionStartTime(Date.now());
+
+          // Log quiz started event
+          logQuizEvent('QUIZ_STARTED', {
+            [ANALYTICS_PARAMS.QUESTION_COUNT]: formattedQuestions.length,
+          }).catch(console.error);
         } else {
           // Quiz data not found, offer to create new quiz
           Alert.alert(
@@ -251,6 +257,11 @@ export default function QuizTakingScreen() {
         setQuestions(formattedQuestions);
         setStartTime(Date.now());
         setQuestionStartTime(Date.now());
+
+        // Log quiz started event
+        logQuizEvent('QUIZ_STARTED', {
+          [ANALYTICS_PARAMS.QUESTION_COUNT]: formattedQuestions.length,
+        }).catch(console.error);
       }
 
       // Clear loading state after successfully loading questions
@@ -387,6 +398,12 @@ export default function QuizTakingScreen() {
       ...prev,
       [currentQuestionIndex]: answerIndex
     }));
+
+    // Log quiz question answered event
+    logQuizEvent('QUIZ_QUESTION_ANSWERED', {
+      [ANALYTICS_PARAMS.QUESTION_INDEX]: currentQuestionIndex + 1,
+      [ANALYTICS_PARAMS.IS_CORRECT]: answerIndex === currentQuestion.correctAnswer,
+    }).catch(console.error);
 
     const timeTaken = (Date.now() - questionStartTime) / 1000;
     const correct = answerIndex === currentQuestion.correctAnswer;
@@ -528,6 +545,13 @@ export default function QuizTakingScreen() {
 
       setResults(quizResults);
       setCompleted(true);
+
+      // Log quiz completed event
+      logQuizEvent('QUIZ_COMPLETED', {
+        [ANALYTICS_PARAMS.SCORE]: quizResults.score,
+        [ANALYTICS_PARAMS.TOTAL_QUESTIONS]: questions.length,
+        [ANALYTICS_PARAMS.PASS_RATE]: quizResults.percentage,
+      }).catch(console.error);
 
       // Navigate to results screen
       setTimeout(() => {

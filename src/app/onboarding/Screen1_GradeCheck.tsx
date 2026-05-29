@@ -30,6 +30,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { GRADE_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen1_GradeCheck() {
   const insets = useSafeAreaInsets();
@@ -72,6 +73,11 @@ export default function Screen1_GradeCheck() {
 
     setSelectedGrade(gradeId);
     updateData('gradeLevel', gradeId);
+
+    // Log onboarding grade selected event
+    logOnboardingEvent('ONBOARDING_GRADE_SELECTED', {
+      [ANALYTICS_PARAMS.GRADE_LEVEL]: gradeId,
+    }).catch(console.error);
 
     // Award XP
     addXP(SCREEN_XP_VALUES[1]);

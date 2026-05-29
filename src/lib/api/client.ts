@@ -11,6 +11,15 @@
 
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Sentry from '@sentry/react-native';
+
+// Extended type for request config with metadata
+interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
+  metadata?: {
+    transaction?: any;
+    startTime?: number;
+  };
+}
 
 // API Configuration
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
@@ -148,8 +157,21 @@ const createApiClient = (): AxiosInstance => {
 
   // Request interceptor - add auth token
   client.interceptors.request.use(
-    async (config: InternalAxiosRequestConfig) => {
+    async (config: ExtendedAxiosRequestConfig) => {
       try {
+        // Create Sentry transaction for API call
+        const transaction = Sentry.startTransaction({
+          op: 'http.client',
+          name: `${config.method?.toUpperCase() || 'GET'} ${config.url}`,
+        });
+
+        // Store transaction in config for response handler
+        config.metadata = {
+          ...config.metadata,
+          transaction,
+          startTime: Date.now(),
+        };
+
         // Skip token for auth endpoints
         if (config.url?.includes('/auth/')) {
           return config;
@@ -164,6 +186,21 @@ const createApiClient = (): AxiosInstance => {
         } else {
           console.warn('⚠️  [API Client] No auth token found for request:', config.url);
         }
+
+        // Add breadcrumb for request
+        Sentry.addBreadcrumb({
+          category: 'http',
+          message: `Sending ${config.method?.toUpperCase() || 'GET'} to ${config.url}`,
+          level: 'info',
+          data: {
+            url: config.url,
+            method: config.method,
+            headers: {
+              ...config.headers,
+              Authorization: '[REDACTED]', // Don't send auth tokens
+            },
+          },
+        });
       } catch (error) {
         console.error('❌ [API Client] Error adding auth token to request:', error);
       }
@@ -171,14 +208,57 @@ const createApiClient = (): AxiosInstance => {
       return config;
     },
     (error) => {
+      // Capture request setup errors in Sentry
+      Sentry.captureException(error);
       return Promise.reject(error);
     }
   );
 
-  // Response interceptor - handle auth errors
+  // Response interceptor - handle auth errors and Sentry tracking
   client.interceptors.response.use(
-    (response) => response,
+    (response) => {
+      const extendedConfig = response.config as ExtendedAxiosRequestConfig;
+      const transaction = extendedConfig.metadata?.transaction;
+      const startTime = extendedConfig.metadata?.startTime;
+      const duration = startTime ? Date.now() - startTime : 0;
+
+      // Finish transaction with success status
+      if (transaction) {
+        transaction.setTag('http.status_code', response.status);
+        transaction.setData('http.response_size', JSON.stringify(response.data)?.length || 0);
+        transaction.setStatus('ok');
+        transaction.finish();
+      }
+
+      // Add success breadcrumb
+      Sentry.addBreadcrumb({
+        category: 'http',
+        message: `Received ${response.status} from ${response.config.url}`,
+        level: 'info',
+        data: {
+          url: response.config.url,
+          status: response.status,
+          duration: duration,
+          responseSize: JSON.stringify(response.data)?.length || 0,
+        },
+      });
+
+      return response;
+    },
     async (error: AxiosError) => {
+      const extendedConfig = error.config as ExtendedAxiosRequestConfig | undefined;
+      const transaction = extendedConfig?.metadata?.transaction;
+      const startTime = extendedConfig?.metadata?.startTime;
+      const duration = startTime ? Date.now() - startTime : 0;
+
+      // Finish transaction with error status
+      if (transaction) {
+        transaction.setStatus('internal_error');
+        transaction.setTag('http.status_code', error.response?.status);
+        transaction.setData('http.error', error.message);
+        transaction.finish();
+      }
+
       if (error.response) {
         // Server responded with error status
         const status = error.response.status;
@@ -188,8 +268,7 @@ const createApiClient = (): AxiosInstance => {
           case 400:
             // Bad Request - often due to validation errors, log but don't be too noisy
             console.warn('Bad Request:', data?.error || error.message);
-            // Don't reject the promise for 400 errors - let the caller handle it
-            return Promise.reject(error);
+            break;
           case 401:
             // Check if this is an AI service error (don't logout for AI API issues)
             const url = error.config?.url || '';
@@ -198,24 +277,23 @@ const createApiClient = (): AxiosInstance => {
             if (isAIError) {
               // Don't logout for AI service errors - let the caller handle it
               console.error('AI Service Error:', data?.error || 'AI service authentication failed');
-              return Promise.reject(error);
-            }
-
-            console.error('Unauthorized:', data?.error || 'Authentication required');
-            // Clear auth data and force logout
-            try {
-              await AsyncStorage.multiRemove([
-                'auth_access_token',
-                'auth_refresh_token',
-                'auth_user_data',
-                'auth_token_expires',
-              ]);
-              // Call global auth error handler if available
-              if (typeof global !== 'undefined' && (global as any).handleAuthError) {
-                (global as any).handleAuthError();
+            } else {
+              console.error('Unauthorized:', data?.error || 'Authentication required');
+              // Clear auth data and force logout
+              try {
+                await AsyncStorage.multiRemove([
+                  'auth_access_token',
+                  'auth_refresh_token',
+                  'auth_user_data',
+                  'auth_token_expires',
+                ]);
+                // Call global auth error handler if available
+                if (typeof global !== 'undefined' && (global as any).handleAuthError) {
+                  (global as any).handleAuthError();
+                }
+              } catch (clearError) {
+                console.error('Error clearing auth data on 401:', clearError);
               }
-            } catch (clearError) {
-              console.error('Error clearing auth data on 401:', clearError);
             }
             break;
           case 403:
@@ -233,12 +311,57 @@ const createApiClient = (): AxiosInstance => {
           default:
             console.warn('API Error:', data?.error || error.message);
         }
+
+        // Capture HTTP errors in Sentry
+        Sentry.captureException(error, {
+          contexts: {
+            http: {
+              url: error.config?.url,
+              method: error.config?.method,
+              status: error.response?.status,
+              response: data?.error || error.message,
+              duration: duration,
+            },
+          },
+          tags: {
+            http_status: status.toString(),
+            error_type: 'http_error',
+          },
+          level: status >= 500 ? 'error' : 'warning',
+        });
       } else if (error.request) {
         // Request made but no response
         console.error('Network Error:', 'No response from server');
+
+        Sentry.captureException(error, {
+          contexts: {
+            http: {
+              url: error.config?.url,
+              method: error.config?.method,
+              error: 'No response from server',
+              duration: duration,
+            },
+          },
+          tags: {
+            network_error: 'true',
+            error_type: 'network_error',
+          },
+        });
       } else {
         // Error in request setup
         console.error('Request Error:', error.message);
+
+        Sentry.captureException(error, {
+          contexts: {
+            http: {
+              error: error.message,
+              duration: duration,
+            },
+          },
+          tags: {
+            error_type: 'request_setup_error',
+          },
+        });
       }
 
       return Promise.reject(error);

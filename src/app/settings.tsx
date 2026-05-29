@@ -17,7 +17,7 @@
  * - Sophisticated typography
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,12 @@ import {
   StyleSheet,
   Alert,
   Linking,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors } from '@/styles/theme';
@@ -34,12 +39,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
+import authService from '@/lib/api/authService';
 
 export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+
+  // Delete account confirmation states
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [confirmationText, setConfirmationText] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [textError, setTextError] = useState('');
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -98,9 +110,82 @@ export default function Settings() {
 
   const handleDeleteAccount = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setShowDeleteModal(true);
+  };
+
+  const performAccountDeletion = async () => {
+    // Validate confirmation text
+    if (confirmationText.toLowerCase() !== 'delete account') {
+      setTextError('Please type "delete account" exactly');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    setIsDeleting(true);
+    setTextError('');
+
+    try {
+      const userEmail = user?.email;
+      if (!userEmail) {
+        throw new Error('User email not found');
+      }
+
+      // Get API URL and auth token
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
+      const authToken = await authService.getAccessToken();
+
+      // Call delete API with confirmation text
+      const response = await fetch(`${apiUrl}/user/delete-user/${encodeURIComponent(userEmail)}?reason=user_request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ confirmationText: confirmationText }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || data.message || `Failed to delete account (${response.status})`);
+      }
+
+      // Success
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        'Account Deleted',
+        'Your account has been successfully deleted.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              logout();
+              router.replace('/WelcomeScreen');
+            }
+          }
+        ]
+      );
+      setShowDeleteModal(false);
+      setConfirmationText('');
+    } catch (error) {
+      console.error('Delete account error:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Deletion Failed',
+        error instanceof Error ? error.message : 'Failed to delete account. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
     Alert.alert(
-      'Delete Account',
-      'This action cannot be undone. All your data including courses, quizzes, and progress will be permanently deleted.\n\nAre you sure you want to delete your account?',
+      'Export My Data',
+      'Your data will be compiled and sent to your email address. This may take a few minutes.',
       [
         {
           text: 'Cancel',
@@ -108,12 +193,41 @@ export default function Settings() {
           onPress: () => {},
         },
         {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: () => {
-            // TODO: Implement actual account deletion API call
-            console.log('Delete account for:', state.email);
-            Alert.alert('Account Deletion Requested', 'You will receive an email to confirm the deletion of your account.');
+          text: 'Export',
+          style: 'default',
+          onPress: async () => {
+            try {
+              const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
+              const accessToken = await authService.getAccessToken();
+
+              const userEmail = user?.email || state.email;
+
+              if (!userEmail) {
+                console.error('[Settings] No user email found for export. User:', user, 'State:', state);
+                throw new Error('User email not found. Please log in again.');
+              }
+
+              const response = await fetch(`${apiUrl}/user/export-data/${encodeURIComponent(userEmail)}`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${accessToken}`,
+                },
+              });
+
+              if (response.ok) {
+                Alert.alert(
+                  'Export Requested',
+                  'Your data export has been requested. You will receive an email with your data within 24 hours.'
+                );
+              } else {
+                const errorData = await response.json();
+                throw new Error(errorData.errorMsg || 'Export request failed');
+              }
+            } catch (error) {
+              console.error('Export data error:', error);
+              Alert.alert('Error', 'Failed to request data export. Please try again.');
+            }
           },
         },
       ],
@@ -121,30 +235,12 @@ export default function Settings() {
     );
   };
 
-  const handleExportData = () => {
+  const handleClearCache = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Implement actual data export functionality
-    Alert.alert(
-      'Export Data',
-      'Your data will be sent to your email address. This may take a few minutes.',
-      [
-        {
-          text: 'OK',
-          onPress: () => {
-            console.log('Export data for:', state.email);
-          },
-        },
-      ],
-      { cancelable: false }
-    );
-  };
 
-  const handleClearCache = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Implement cache clearing functionality
     Alert.alert(
       'Clear Cache',
-      'App cache will be cleared to free up storage space.',
+      'App cache will be cleared to free up storage space. Your authentication will be preserved, but some temporary data may be cleared.',
       [
         {
           text: 'Cancel',
@@ -153,9 +249,47 @@ export default function Settings() {
         },
         {
           text: 'Clear',
-          style: 'default',
-          onPress: () => {
-            console.log('Clear app cache');
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              // Get all keys
+              const keys = await AsyncStorage.getAllKeys();
+
+              // Define authentication keys to preserve
+              const authKeys = [
+                'auth_access_token',
+                'auth_refresh_token',
+                'auth_user_data',
+                'auth_token_expires'
+              ];
+
+              // Filter keys to remove (exclude auth keys)
+              const keysToRemove = keys.filter(key => !authKeys.includes(key));
+
+              // Remove all non-auth keys
+              if (keysToRemove.length > 0) {
+                await AsyncStorage.multiRemove(keysToRemove);
+              }
+
+              Alert.alert(
+                'Cache Cleared',
+                'App cache has been cleared successfully. Your authentication is preserved.',
+                [
+                  {
+                    text: 'OK',
+                    onPress: () => {
+                      // Optionally refresh user data from backend
+                      if (state.email) {
+                        console.log('Cache cleared for user:', state.email);
+                      }
+                    }
+                  }
+                ]
+              );
+            } catch (error) {
+              console.error('Clear cache error:', error);
+              Alert.alert('Error', 'Failed to clear cache. Please try again.');
+            }
           },
         },
       ],
@@ -245,7 +379,7 @@ export default function Settings() {
           {renderSettingItem(
             'mail-outline',
             'Email',
-            state.email || 'Not set',
+            user?.email || state.email || 'Not set',
             () => {}
           )}
         </View>
@@ -356,15 +490,8 @@ export default function Settings() {
           {renderSettingItem(
             'person-remove-outline',
             'Delete Account',
-            'Permanently delete your account and data',
+            'Delete your account and data',
             handleDeleteAccount,
-            true
-          )}
-          {renderSettingItem(
-            'log-out-outline',
-            'Sign Out',
-            'Sign out of the app',
-            handleSignOut,
             true
           )}
         </View>
@@ -401,6 +528,134 @@ export default function Settings() {
         {/* Extra padding for tab bar */}
         <View style={styles.tabSpacer} />
       </ScrollView>
+
+      {/* Delete Account Modal */}
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setShowDeleteModal(false);
+        }}
+        accessibilityLabel="Delete account confirmation"
+        accessibilityRole="alert"
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowDeleteModal(false);
+                  setConfirmationText('');
+                  setTextError('');
+                }}
+                style={styles.modalCloseButton}
+                accessibilityLabel="Close modal"
+                accessibilityRole="button"
+              >
+                <Ionicons name="close" size={24} color={Colors.text.primary} />
+              </TouchableOpacity>
+              <Ionicons name="warning" size={32} color="#FF3B30" />
+              <Text style={styles.modalTitle}>Delete Account</Text>
+            </View>
+
+            <View style={styles.modalScroll}>
+              <Text style={styles.modalWarningText}>
+                This will permanently delete your account and all data.
+              </Text>
+
+              <View style={styles.deletionList} accessibilityRole="list" accessibilityLabel="Items that will be deleted">
+                <View style={styles.deletionItem}>
+                  <Ionicons name="close-circle" size={18} color="#FF3B30" />
+                  <Text style={styles.deletionItemText}>Courses & progress</Text>
+                </View>
+                <View style={styles.deletionItem}>
+                  <Ionicons name="close-circle" size={18} color="#FF3B30" />
+                  <Text style={styles.deletionItemText}>Quiz history & scores</Text>
+                </View>
+                <View style={styles.deletionItem}>
+                  <Ionicons name="close-circle" size={18} color="#FF3B30" />
+                  <Text style={styles.deletionItemText}>Account settings & data</Text>
+                </View>
+              </View>
+
+              <View style={styles.warningBox}>
+                <Ionicons name="alert-circle" size={18} color="#FF9500" />
+                <Text style={styles.warningBoxText}>
+                  Cannot be undone. Cancel subscriptions via Apple ID first.
+                </Text>
+              </View>
+
+              <View style={styles.confirmationSection}>
+                <Text style={styles.confirmationLabel}>
+                  Type <Text style={styles.confirmationHighlight}>&quot;delete account&quot;</Text> to confirm:
+                </Text>
+
+                <TextInput
+                  style={styles.confirmationInput}
+                  placeholder="delete account"
+                  placeholderTextColor={Colors.text.tertiary}
+                  value={confirmationText}
+                  onChangeText={(text) => {
+                    setConfirmationText(text);
+                    if (textError) setTextError('');
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!isDeleting}
+                  accessibilityLabel="Type delete account to confirm"
+                  accessibilityHint="Type the phrase delete account to confirm account deletion"
+                />
+
+                {textError ? (
+                  <Text style={styles.errorText} accessibilityRole="alert">{textError}</Text>
+                ) : null}
+
+                <Text style={styles.hintText}>
+                  {confirmationText.toLowerCase() === 'delete account' ? '✓ Ready to delete' : 'Type: delete account'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton]}
+                onPress={() => {
+                  setShowDeleteModal(false);
+                  setConfirmationText('');
+                  setTextError('');
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                disabled={isDeleting}
+                accessibilityLabel="Cancel account deletion"
+                accessibilityRole="button"
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalButton,
+                  styles.deleteButton,
+                  (isDeleting || confirmationText.toLowerCase() !== 'delete account') && styles.deleteButtonDisabled
+                ]}
+                onPress={performAccountDeletion}
+                disabled={isDeleting || confirmationText.toLowerCase() !== 'delete account'}
+                accessibilityLabel="Delete account permanently"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isDeleting || confirmationText.toLowerCase() !== 'delete account' }}
+              >
+                <Text style={styles.deleteButtonText}>
+                  {isDeleting ? 'Deleting...' : 'Delete Account'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -632,5 +887,200 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
     lineHeight: 16,
+  },
+
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+
+  modalContent: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: 20,
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    maxHeight: '80%',
+  },
+
+  modalHeader: {
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.ui.border,
+    backgroundColor: Colors.background.secondary,
+    position: 'relative',
+    minHeight: 60,
+  },
+
+  modalCloseButton: {
+    position: 'absolute',
+    right: Spacing.sm,
+    top: Spacing.sm,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.ui.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  modalTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 18,
+    color: Colors.text.primary,
+    marginTop: Spacing.xs,
+  },
+
+  modalScroll: {
+    padding: Spacing.md,
+    flex: 1,
+  },
+
+  modalWarningText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    lineHeight: 20,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+
+  deletionList: {
+    marginBottom: Spacing.sm,
+  },
+
+  deletionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+
+  deletionItemText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+  },
+
+  warningBox: {
+    flexDirection: 'row',
+    backgroundColor: '#FEF3E7',
+    borderRadius: 8,
+    padding: Spacing.sm,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+
+  warningBoxText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+    flex: 1,
+    lineHeight: 16,
+  },
+
+  modalButtons: {
+    flexDirection: 'row',
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    backgroundColor: Colors.background.secondary,
+    gap: Spacing.sm,
+  },
+
+  modalButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    alignItems: 'center',
+    minHeight: 36,
+  },
+
+  cancelButton: {
+    backgroundColor: Colors.ui.divider,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  cancelButtonText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 14,
+    color: Colors.text.primary,
+  },
+
+  deleteButton: {
+    backgroundColor: '#FF3B30',
+  },
+
+  deleteButtonDisabled: {
+    backgroundColor: '#FECACA',
+    opacity: 0.6,
+  },
+
+  deleteButtonText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 14,
+    color: 'white',
+  },
+
+  confirmationSection: {
+    padding: Spacing.md,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  confirmationLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.primary,
+    lineHeight: 18,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+
+  confirmationHighlight: {
+    fontFamily: 'DMSans_700Bold',
+    color: '#FF3B30',
+  },
+
+  confirmationInput: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: 8,
+    padding: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+    textAlign: 'center',
+  },
+
+  hintText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
+    textAlign: 'center',
+  },
+
+  errorText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: '#FF3B30',
+    marginTop: Spacing.xs,
+    textAlign: 'center',
   },
 });

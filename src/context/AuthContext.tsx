@@ -21,6 +21,10 @@ import {
   syncPlayerIdToBackend,
 } from '@/services/oneSignal';
 import { markSignupShown } from '@/services/notificationPermissionManager';
+import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
+import { identifyUser as identifySentryUser, updateSubscriptionContext, clearUser as clearSentryUser } from '../lib/sentry/userContext';
+import { appsFlyerService } from '@/services/appsflyer';
+import { attService } from '@/services/att';
 
 interface AuthContextType {
   // State
@@ -114,6 +118,17 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           console.warn('[Auth] RevenueCat identification failed during auto-login:', err);
         }
 
+        // Identify to Firebase Analytics
+        try {
+          await identifyFirebaseUser(userData.id, {
+            email: userData.email,
+            name: userData.name,
+          });
+        } catch (err) {
+          // Non-fatal — don't block auto-login if Firebase identification fails
+          console.warn('[Auth] Firebase Analytics identification failed during auto-login:', err);
+        }
+
         // Refresh subscription status after successful auto-login
         console.log('[Auth] 🔄 Refreshing subscription status on app startup...');
         await refreshSubscriptionStatus();
@@ -186,6 +201,54 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] RevenueCat identification failed:', err);
       }
 
+      // Identify to Firebase Analytics
+      try {
+        await identifyFirebaseUser(response.user.id, {
+          email: response.user.email,
+          name: response.user.name,
+        });
+      } catch (err) {
+        // Non-fatal — don't block login if Firebase identification fails
+        console.warn('[Auth] Firebase Analytics identification failed:', err);
+      }
+
+      // Identify to AppsFlyer for mobile attribution
+      try {
+        await appsFlyerService.setCustomerUserId(response.user.id);
+        console.log('[Auth] AppsFlyer customer user ID set');
+      } catch (err) {
+        // Non-fatal — don't block login if AppsFlyer identification fails
+        console.warn('[Auth] AppsFlyer identification failed:', err);
+      }
+
+      // Request ATT permission (soft ask, 2-second delay)
+      // Non-blocking - won't affect login flow
+      requestATTPermission().catch(err => {
+        console.warn('[Auth] ATT request failed:', err);
+      });
+
+      // Log registration event to AppsFlyer (for new users)
+      try {
+        await appsFlyerService.logRegistration(response.user.id, 'email');
+        console.log('[Auth] Registration event sent to AppsFlyer');
+      } catch (err) {
+        console.warn('[Auth] AppsFlyer registration event failed:', err);
+      }
+
+      // Identify to Sentry for error tracking and analytics
+      try {
+        identifySentryUser({
+          id: response.user.id,
+          email: response.user.email,
+          name: response.user.name,
+          subscriptionStatus: isPro ? 'pro' : 'free',
+          subscriptionSource: response.user.subscriptionSource || 'none',
+        });
+      } catch (err) {
+        // Non-fatal — don't block login if Sentry identification fails
+        console.warn('[Auth] Sentry identification failed:', err);
+      }
+
       // Set OneSignal External User ID for push notifications
       try {
         await setExternalUserId(response.user.id);
@@ -232,6 +295,17 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] RevenueCat identification failed:', err);
       }
 
+      // Identify to Firebase Analytics
+      try {
+        await identifyFirebaseUser(response.user.id, {
+          email: response.user.email,
+          name: response.user.name,
+        });
+      } catch (err) {
+        // Non-fatal — don't block registration if Firebase identification fails
+        console.warn('[Auth] Firebase Analytics identification failed:', err);
+      }
+
       // Refresh subscription status after registration
       await refreshSubscriptionStatus();
 
@@ -250,6 +324,28 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     }
   }, [refreshSubscriptionStatus]);
 
+  /**
+   * Request ATT permission with optimal timing
+   * Non-blocking - won't affect login flow
+   */
+  const requestATTPermission = async (): Promise<void> => {
+    try {
+      // Wait 2 seconds after login before showing ATT prompt
+      // This is a "soft ask" - user has just had a positive experience (login success)
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      const status = await attService.requestPermission();
+
+      if (status === 'authorized') {
+        console.log('[Auth] ATT authorized - enhanced attribution available');
+      } else {
+        console.log('[Auth] ATT not authorized - using probabilistic attribution');
+      }
+    } catch (error) {
+      console.error('[Auth] ATT permission request failed:', error);
+    }
+  };
+
   const logout = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -260,6 +356,28 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         await logOutRevenueCat();
       } catch (err) {
         console.warn('[Auth] RevenueCat logout failed:', err);
+      }
+
+      // Reset Firebase Analytics user identification
+      try {
+        await resetFirebaseUser();
+      } catch (err) {
+        console.warn('[Auth] Firebase Analytics user reset failed:', err);
+      }
+
+      // Clear AppsFlyer customer user ID
+      try {
+        await appsFlyerService.unsetCustomerUserId();
+        console.log('[Auth] AppsFlyer customer user ID unset');
+      } catch (err) {
+        console.warn('[Auth] AppsFlyer unset failed:', err);
+      }
+
+      // Clear Sentry user identification
+      try {
+        clearSentryUser();
+      } catch (err) {
+        console.warn('[Auth] Sentry user clearing failed:', err);
       }
 
       // Remove OneSignal External User ID
@@ -400,6 +518,19 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         // Backend already considers RevenueCat + Polar + Paystack
         setIsPro(backendIsPro);
         console.log('[Auth] ✅ Final Pro status (Backend):', backendIsPro);
+
+        // Update Sentry subscription context
+        try {
+          updateSubscriptionContext({
+            isPro: backendIsPro,
+            subscriptionSource: subscriptionSource,
+            plan: backendData?.subscriptionPlan,
+            remainingCourses: usageStats?.remainingCourses,
+            remainingQuizQuestions: usageStats?.remainingQuizQuestions,
+          });
+        } catch (err) {
+          console.warn('[Auth] Failed to update Sentry subscription context:', err);
+        }
       } else if (backendResponse.status === 400) {
         console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
         // Fallback to RevenueCat status for 400 errors (often validation issues)

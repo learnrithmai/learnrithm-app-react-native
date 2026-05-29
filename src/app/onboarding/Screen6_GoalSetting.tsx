@@ -29,6 +29,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { DAILY_GOAL_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen6_GoalSetting() {
   const insets = useSafeAreaInsets();
@@ -83,6 +84,12 @@ export default function Screen6_GoalSetting() {
 
     setSelectedGoal(goalId);
     updateData('dailyGoalMinutes', minutes);
+
+    // Log goal selected event
+    logOnboardingEvent('ONBOARDING_GOAL_SELECTED', {
+      [ANALYTICS_PARAMS.DAILY_GOAL_MINUTES]: minutes,
+    }).catch(console.error);
+
     addXP(SCREEN_XP_VALUES[6]);
     triggerXPFloat();
 
