@@ -33,6 +33,7 @@ import { XPBar } from '@/components/XPBar';
 import { authService, RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 // XP count-up animation value
 const TOTAL_XP = 700; // Sum of all XP from screens 1-8 (screens 9-12 don't award XP)
@@ -128,6 +129,13 @@ export default function Screen9_Signup() {
           text: 'Skip Anyway',
           style: 'destructive',
           onPress: () => {
+            // Log onboarding step completed event for skip
+            logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+              [ANALYTICS_PARAMS.STEP_NUMBER]: 9,
+              [ANALYTICS_PARAMS.STEP_NAME]: 'Signup_Skipped',
+              [ANALYTICS_PARAMS.TOTAL_XP]: xpState.totalXP,
+            }).catch(console.error);
+
             // Navigate to course ready without saving
             router.push('/onboarding/Screen10_CourseReady');
           },
@@ -440,6 +448,13 @@ export default function Screen9_Signup() {
         ONBOARDING_STORAGE_KEYS.ONBOARDING_DATA,
         JSON.stringify(gamifiedData)
       );
+
+      // Log onboarding step completed event for signup step
+      logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+        [ANALYTICS_PARAMS.STEP_NUMBER]: 9,
+        [ANALYTICS_PARAMS.STEP_NAME]: 'Signup',
+        [ANALYTICS_PARAMS.TOTAL_XP]: xpState.totalXP,
+      }).catch(console.error);
 
       console.log('[Onboarding] Gamified data saved:', gamifiedData);
     } catch (error) {

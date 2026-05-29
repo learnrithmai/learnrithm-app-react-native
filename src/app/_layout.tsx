@@ -18,6 +18,12 @@ import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { initializeOneSignal } from '@/services/oneSignal';
+import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
+
+// ADD SENTRY IMPORT
+import { initializeSentry } from '../lib/sentry';
+import SentryErrorBoundary from '../components/SentryErrorBoundary';
+import { useSentryNavigationTracking } from '../hooks/useSentryNavigationTracking';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -29,6 +35,20 @@ export default function RootLayout() {
   });
 
   const [isReady, setIsReady] = useState(false);
+
+  // ADD NAVIGATION TRACKING
+  useSentryNavigationTracking();
+
+  // ADD SENTRY INITIALIZATION - MUST BE FIRST
+  useEffect(() => {
+    // Initialize Sentry before anything else
+    if (Constants.appOwnership !== 'expo') {
+      initializeSentry();
+    }
+  }, []);
+
+  // Enable automatic screen tracking
+  useAnalyticsTracking();
 
   // Configure Google Sign-In at app startup (only in development builds)
   useEffect(() => {
@@ -81,33 +101,35 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <OnboardingProvider>
-          <GamifiedOnboardingProvider>
-            <CourseCreationProvider>
-              <GamificationProvider>
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen
-                    name="index"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="pricing"
-                    options={{
-                      title: 'Pricing',
-                      presentation: 'modal',
-                    }}
-                  />
-                </Stack>
-              </GamificationProvider>
-            </CourseCreationProvider>
-          </GamifiedOnboardingProvider>
-        </OnboardingProvider>
-      </AuthProvider>
+      <SentryErrorBoundary>
+        <AuthProvider>
+          <OnboardingProvider>
+            <GamifiedOnboardingProvider>
+              <CourseCreationProvider>
+                <GamificationProvider>
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen
+                      name="index"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="(tabs)"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="pricing"
+                      options={{
+                        title: 'Pricing',
+                        presentation: 'modal',
+                      }}
+                    />
+                  </Stack>
+                </GamificationProvider>
+              </CourseCreationProvider>
+            </GamifiedOnboardingProvider>
+          </OnboardingProvider>
+        </AuthProvider>
+      </SentryErrorBoundary>
       <StatusBar style="auto" />
     </SafeAreaProvider>
   );

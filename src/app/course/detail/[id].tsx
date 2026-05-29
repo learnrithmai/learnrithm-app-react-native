@@ -14,6 +14,7 @@ import { quizApi } from '@/lib/api/client';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -45,6 +46,12 @@ export default function CourseDetailScreen() {
             contentPreview: response.course.content?.substring(0, 100)
           });
           setCourse(response.course);
+
+          // Log course opened event
+          logCourseEvent('COURSE_OPENED', {
+            [ANALYTICS_PARAMS.COURSE_ID]: response.course.id,
+            [ANALYTICS_PARAMS.SUBJECT]: response.course.mainTopic || response.course.title || 'Unknown',
+          }).catch(console.error);
         } else {
           console.error('Course fetch failed:', response);
           setError('Course not found');

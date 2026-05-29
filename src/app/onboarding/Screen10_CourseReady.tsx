@@ -21,6 +21,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { logOnboardingEvent } from '@/services/analytics';
 
 export default function Screen10_CourseReady() {
   const insets = useSafeAreaInsets();
@@ -54,6 +55,10 @@ export default function Screen10_CourseReady() {
     const markOnboardingComplete = async () => {
       try {
         await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+
+        // Log onboarding completed event
+        await logOnboardingEvent('ONBOARDING_COMPLETED').catch(console.error);
+
         console.log('[Onboarding] Marked as complete at course ready screen');
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);

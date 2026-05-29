@@ -6,6 +6,7 @@ import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
 import { aiApi } from '../../../lib/api/aiApi';
 import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
+import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
@@ -40,6 +41,17 @@ export default function CourseCreatedSuccess() {
       // Create the course in the database with AI-generated content
       const courseId = await createCourseWithAIContent(result);
 
+      // Log course generation completed event
+      if (courseId) {
+        await logCourseEvent('COURSE_GENERATION_COMPLETED', {
+          [ANALYTICS_PARAMS.COURSE_ID]: courseId,
+          [ANALYTICS_PARAMS.LESSON_COUNT]: transformedResult.topics?.length || 0,
+        });
+      }
+
+      // Navigate to course details using the actual course ID
+      const courseId = await createCourseWithAIContent(result);
+
       // Navigate to course details using the actual course ID
       if (courseId) {
         console.log('Navigating to course details with ID:', courseId);
@@ -60,6 +72,11 @@ export default function CourseCreatedSuccess() {
     console.error('AI generation error:', error);
     setError(error.message);
     setShowProgress(false);
+
+    // Log course generation failed event
+    logCourseEvent('COURSE_GENERATION_FAILED', {
+      [ANALYTICS_PARAMS.ERROR_TYPE]: error.message || 'Unknown error',
+    }).catch(console.error);
 
     Alert.alert(
       'Generation Failed',
@@ -218,6 +235,11 @@ export default function CourseCreatedSuccess() {
         curriculum: state.curriculum,
         selectedTopics: hasUserSelections ? state.selectedSubtopics : undefined
       };
+
+      // Log course generation initiated event
+      await logCourseEvent('COURSE_GENERATION_INITIATED', {
+        [ANALYTICS_PARAMS.SUBJECT]: state.courseSubject || 'Unknown',
+      });
 
       const response = await aiApi.generateCourse(courseGenerationRequest);
       console.log('AI Course Generation Response:', response);

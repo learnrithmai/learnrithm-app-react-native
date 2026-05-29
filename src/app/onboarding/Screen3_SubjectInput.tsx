@@ -22,6 +22,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TRENDING_TOPICS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen3_SubjectInput() {
   const insets = useSafeAreaInsets();
@@ -45,6 +46,12 @@ export default function Screen3_SubjectInput() {
     }
 
     updateData('subject', subject);
+
+    // Log subject entered event
+    logOnboardingEvent('ONBOARDING_SUBJECT_ENTERED', {
+      [ANALYTICS_PARAMS.SUBJECT]: subject,
+    }).catch(console.error);
+
     addXP(SCREEN_XP_VALUES[3]);
     completeScreen(3);
     router.push('/onboarding/Screen4_PainPoints');

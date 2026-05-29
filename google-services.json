@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "614116649956",
+    "project_id": "learnrithm-ai-mobile",
+    "storage_bucket": "learnrithm-ai-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:614116649956:android:6023e833e44c48f37c75f1",
+        "android_client_info": {
+          "package_name": "com.learnrithmai.learnrithmaiteacher"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCo1BO_EduGK-nkfrysXpJeWDlqOWB7ahs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
