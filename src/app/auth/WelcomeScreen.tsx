@@ -28,6 +28,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
+import { logOnboardingEvent } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -78,11 +79,19 @@ export default function WelcomeScreen() {
 
   const handleGetStarted = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    // Log onboarding started event
+    logOnboardingEvent('ONBOARDING_STARTED').catch(console.error);
+
     router.push('/onboarding/Screen1_GradeCheck');
   };
 
   const handleSignIn = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Log signup started event
+    logOnboardingEvent('SIGNUP_STARTED').catch(console.error);
+
     router.push('/auth/SignInScreen');
   };
 
