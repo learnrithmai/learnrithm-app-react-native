@@ -5,8 +5,28 @@
  * Provides graceful fallback if native module isn't available
  */
 
-import * as OneSignal from 'react-native-onesignal';
-import Constants from 'expo-constants';
+import { OneSignal as OneSignalSDK } from 'react-native-onesignal';
+
+type OneSignalLegacyDeviceState = {
+  userId?: string;
+  pushToken?: string;
+  isSubscribed?: boolean;
+  isPushDisabled?: boolean;
+};
+
+type OneSignalLegacyApi = {
+  setAppId?: (appId: string) => void;
+  setNotificationOpenedHandler?: (handler: (event: any) => void) => void;
+  setNotificationWillShowInForegroundHandler?: (handler: (event: any) => void) => void;
+  promptForPushNotificationsWithUserResponse?: () => Promise<{ accepted: boolean }>;
+  getDeviceState?: () => Promise<OneSignalLegacyDeviceState>;
+  setExternalUserId?: (userId: string) => Promise<void>;
+  removeExternalUserId?: () => Promise<void>;
+  disablePush?: () => Promise<void>;
+  enablePush?: () => Promise<void>;
+};
+
+const OneSignal = OneSignalSDK as typeof OneSignalSDK & OneSignalLegacyApi;
 
 // Check which OneSignal API version is available
 const isNewAPI = typeof OneSignal.initialize === 'function';
@@ -37,9 +57,7 @@ export async function initializeOneSignal(): Promise<void> {
     // Use modern API if available
     if (isNewAPI) {
       console.log('[OneSignal] Using modern OneSignal API');
-      await OneSignal.initialize({
-        appId: appId,
-      });
+      OneSignal.initialize(appId);
 
       console.log('[OneSignal] ✅ Modern API initialized');
     } else if (isOldAPI) {
@@ -85,12 +103,21 @@ export async function initializeOneSignal(): Promise<void> {
       try {
         let deviceState: any = null;
 
-        if (typeof OneSignal.User?.getSubscription === 'function') {
-          deviceState = await OneSignal.User.getSubscription();
+        if (typeof OneSignal.User?.getOnesignalId === 'function') {
+          const playerId = await OneSignal.User.getOnesignalId();
+          const pushToken = await OneSignal.User.pushSubscription.getTokenAsync?.();
+          const subscribed = await OneSignal.User.pushSubscription.getOptedInAsync?.();
+
+          deviceState = {
+            playerId,
+            pushToken,
+            subscribed,
+          };
+
           console.log('[OneSignal] Modern Device State:', {
-            playerId: deviceState?.id,
-            pushToken: deviceState?.pushToken ? '***HIDDEN***' : 'not set',
-            subscribed: deviceState?.subscribed,
+            playerId,
+            pushToken: pushToken ? '***HIDDEN***' : 'not set',
+            subscribed,
           });
         } else if (typeof OneSignal.getDeviceState === 'function') {
           deviceState = await OneSignal.getDeviceState();
@@ -128,26 +155,29 @@ export async function requestNotificationPermission(): Promise<{
 
     let deviceState: any = null;
     let granted = false;
+    let playerId: string | undefined;
 
     // Modern API
-    if (typeof OneSignal.User?.pushSubscription?.enableAsync === 'function') {
-      await OneSignal.User.pushSubscription.enableAsync();
-      deviceState = await OneSignal.User.getSubscription();
-      granted = deviceState?.subscribed || false;
+    if (typeof OneSignal.Notifications?.requestPermission === 'function') {
+      granted = await OneSignal.Notifications.requestPermission(true);
+      playerId = (await OneSignal.User.getOnesignalId?.()) ?? undefined;
+      deviceState = { playerId };
       console.log('[OneSignal] ✅ Modern API permission granted');
     }
     // Legacy API
     else if (typeof OneSignal.promptForPushNotificationsWithUserResponse === 'function') {
       const { accepted } = await OneSignal.promptForPushNotificationsWithUserResponse();
-      deviceState = await OneSignal.getDeviceState();
+      deviceState = await OneSignal.getDeviceState?.();
       granted = accepted;
+      playerId = deviceState?.userId;
       console.log('[OneSignal] ✅ Legacy API permission granted');
     }
 
-    if (granted && deviceState) {
-      const playerId = deviceState?.id || deviceState?.userId || undefined;
-      console.log('[OneSignal] Player ID:', playerId);
-      return { granted: true, playerId };
+    if (granted && (playerId || deviceState)) {
+      const resolvedPlayerId =
+        playerId || deviceState?.playerId || deviceState?.id || deviceState?.userId || undefined;
+      console.log('[OneSignal] Player ID:', resolvedPlayerId);
+      return { granted: true, playerId: resolvedPlayerId };
     } else {
       console.log('[OneSignal] ❌ Permission denied');
       return { granted: false };
@@ -218,9 +248,8 @@ export async function getPlayerId(): Promise<string | null> {
     let playerId: string | null = null;
 
     // Modern API
-    if (typeof OneSignal.User?.getSubscription === 'function') {
-      const subscription = await OneSignal.User.getSubscription();
-      playerId = subscription?.id || null;
+    if (typeof OneSignal.User?.getOnesignalId === 'function') {
+      playerId = await OneSignal.User.getOnesignalId();
     }
     // Legacy API
     else if (typeof OneSignal.getDeviceState === 'function') {
@@ -283,8 +312,15 @@ async function syncPlayerIdToBackend(): Promise<void> {
  */
 async function getAccessToken(): Promise<string | null> {
   try {
-    const { getAccessToken } = await import('@/lib/api/authService');
-    return await getAccessToken();
+    const module = await import('@/lib/api/authService');
+    const service = module.authService ?? module.default;
+
+    if (!service?.getAccessToken) {
+      console.warn('[OneSignal] authService.getAccessToken not available');
+      return null;
+    }
+
+    return await service.getAccessToken();
   } catch (error) {
     console.error('[OneSignal] Error getting access token:', error);
     return null;
@@ -347,9 +383,8 @@ export async function areNotificationsEnabled(): Promise<boolean> {
     let enabled = false;
 
     // Modern API
-    if (typeof OneSignal.User?.getSubscription === 'function') {
-      const subscription = await OneSignal.User.getSubscription();
-      enabled = subscription?.subscribed || false;
+    if (typeof OneSignal.User?.pushSubscription?.getOptedInAsync === 'function') {
+      enabled = await OneSignal.User.pushSubscription.getOptedInAsync();
     }
     // Legacy API
     else if (typeof OneSignal.getDeviceState === 'function') {
