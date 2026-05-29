@@ -82,6 +82,17 @@
           "organization": "learnrithm-ai"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.learnrithm.learnrithmai",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
   }
 }
