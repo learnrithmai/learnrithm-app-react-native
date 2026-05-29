@@ -93,6 +93,9 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
+    },
+    "android": {
+      "package": "com.learnrithm.learnrithmai"
     }
   }
 }
