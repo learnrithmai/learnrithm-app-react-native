@@ -18,7 +18,9 @@ const SENTRY_DEBUG = process.env.EXPO_PUBLIC_SENTRY_DEBUG === 'true';
 // Sample rates (100% for pre-launch, adjust for production scale)
 const TRACES_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE || '1.0');
 const PROFILES_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_PROFILES_SAMPLE_RATE || '1.0');
-const REPLAY_SESSION_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE || '1.0');
+
+// Session Replay rates (from Sentry wizard: 10% of sessions, 100% on error)
+const REPLAY_SESSION_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE || '0.1');
 const REPLAY_ERROR_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_REPLAY_ERROR_SAMPLE_RATE || '1.0');
 
 /**
@@ -37,6 +39,12 @@ export const initializeSentry = () => {
     release: SENTRY_RELEASE,
     debug: SENTRY_DEBUG,
 
+    // Adds more context data to events (IP address, cookies, user, etc.)
+    sendDefaultPii: true,
+
+    // Enable Logs
+    enableLogs: true,
+
     // Performance Monitoring
     tracesSampleRate: TRACES_SAMPLE_RATE,
 
@@ -54,6 +62,16 @@ export const initializeSentry = () => {
         // For pre-launch testing, don't mask
         // Enable masking in production for privacy
         maskAllText: false,
+      }),
+      // Feedback widget integration
+      Sentry.feedbackIntegration({
+        // Enable auto-init in development
+        autoInject: true,
+        // Customization options
+        colorScheme: "system",
+        formTitle: "Report an Issue",
+        submitButtonLabel: "Send Report",
+        messagePlaceholder: "Describe what happened...",
       }),
       // Standard integrations
       inboundFiltersIntegration(),

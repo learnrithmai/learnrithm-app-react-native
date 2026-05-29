@@ -71,5 +71,17 @@
     "eas": {
       "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
     }
+  },
+  "expo": {
+    "plugins": [
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "react-native",
+          "organization": "learnrithm-ai"
+        }
+      ]
+    ]
   }
 }

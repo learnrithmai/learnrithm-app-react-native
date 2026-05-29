@@ -1,8 +1,10 @@
-const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
+const {
+  getSentryExpoConfig
+} = require("@sentry/react-native/metro");
 
 module.exports = (() => {
-  const config = getDefaultConfig(__dirname);
+  const config = getSentryExpoConfig(__dirname);
 
   // Add src directory to module roots for @/ path resolution
   config.resolver.rootNodeModulePath = path.resolve(__dirname);
