@@ -23,5 +23,10 @@ module.exports = (() => {
     path.resolve(__dirname, 'src'),
   ];
 
+  // Remove invalid watcher option if present
+  if (config.server) {
+    delete config.server.watcher;
+  }
+
   return config;
 })();
