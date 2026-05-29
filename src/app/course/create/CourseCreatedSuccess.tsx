@@ -50,9 +50,6 @@ export default function CourseCreatedSuccess() {
       }
 
       // Navigate to course details using the actual course ID
-      const courseId = await createCourseWithAIContent(result);
-
-      // Navigate to course details using the actual course ID
       if (courseId) {
         console.log('Navigating to course details with ID:', courseId);
         router.push(`/course/detail/${courseId}`);
