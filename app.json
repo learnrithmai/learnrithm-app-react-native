@@ -1,6 +1,5 @@
 {
   "plugins": [
-    "./plugins/withModularHeaders",
     [
       "onesignal-expo-plugin",
       {
@@ -81,6 +80,14 @@
           "url": "https://sentry.io/",
           "project": "react-native",
           "organization": "learnrithm-ai"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
         }
       ]
     ],
