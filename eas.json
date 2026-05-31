@@ -12,7 +12,11 @@
         "cache": {
           "disabled": true
         }
-      }
+      },
+      "env": {
+        "EAS_BUILD_NPM_CACHE_ENABLED": "0"
+      },
+      "preBuildCommand": "rm -f package-lock.json && npm install"
     },
     "preview": {
       "distribution": "internal"
