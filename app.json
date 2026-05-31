@@ -1,4 +1,6 @@
 {
+  "name": "learnrithm-app",
+  "version": "1.0.0",
   "plugins": [
     [
       "onesignal-expo-plugin",
@@ -11,8 +13,6 @@
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
-    "@react-native-firebase/app",
-    "@react-native-firebase/analytics",
     [
       "react-native-appsflyer",
       {
@@ -24,7 +24,9 @@
         "timeToWaitForATTUserAuthorization": 60,
         "waitForATTUserAuthorization": false
       }
-    ]
+    ],
+    "@react-native-firebase/app",
+    "@react-native-firebase/analytics"
   ],
   "scheme": "learnrithm",
   "ios": {
@@ -89,8 +91,7 @@
             "useFrameworks": "static"
           }
         }
-      ],
-      "expo-glass-effect"
+      ]
     ],
     "extra": {
       "eas": {
