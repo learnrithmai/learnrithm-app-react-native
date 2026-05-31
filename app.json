@@ -89,7 +89,8 @@
             "useFrameworks": "static"
           }
         }
-      ]
+      ],
+      "expo-glass-effect"
     ],
     "extra": {
       "eas": {
