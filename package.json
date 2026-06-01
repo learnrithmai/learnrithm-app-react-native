@@ -95,7 +95,8 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-test-renderer": "19.1.0",
-    "react-native-renderer": "19.1.0"
+    "react-native-renderer": "19.1.0",
+    "expo-dev-menu": "56.0.16"
   },
   "private": true
 }
