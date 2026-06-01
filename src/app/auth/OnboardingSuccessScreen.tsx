@@ -120,7 +120,7 @@ export default function OnboardingSuccessScreen() {
       const parsedAge = state.age ? parseInt(state.age, 10) : undefined;
 
       // Map auth method to backend expected values
-      const authMethodMap = {
+      const authMethodMap: Record<string, 'normal' | 'google' | 'apple' | 'facebook' | 'instagram' | 'twitter'> = {
         'email': 'normal',
         'apple': 'apple',
         'google': 'google',
@@ -134,7 +134,7 @@ export default function OnboardingSuccessScreen() {
         email: state.email,
         password: state.password,
         country: state.country?.name || undefined, // Send country name, not code
-        method: authMethodMap[state.authMethod] || 'normal',
+        method: authMethodMap[state.authMethod] ?? 'normal',
         howDidYouFindUs: state.howDidYouHear || undefined,
         whoAreYou: state.whoAreYou || undefined,
         age: isNaN(parsedAge) ? undefined : parsedAge, // Only send valid numbers
