@@ -40,6 +40,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
+import Constants from 'expo-constants';
 
 export default function Settings() {
   const router = useRouter();
@@ -326,6 +327,19 @@ export default function Settings() {
     router.push('/pricing');
   };
 
+  // Debug/Development handlers
+  const isDevelopment = __DEV__ || Constants.appOwnership !== 'expo';
+
+  const handleNotificationTests = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/test-notifications');
+  };
+
+  const handleAuthTests = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/auth-test');
+  };
+
   const renderSettingItem = (icon: any, title: string, subtitle: string | undefined, onPress: () => void, destructive: boolean = false) => (
     <TouchableOpacity
       style={[styles.settingItem, destructive && styles.settingItemDestructive]}
@@ -512,6 +526,25 @@ export default function Settings() {
             </View>
           </View>
         </View>
+
+        {/* Developer/Debug Section - Only in development */}
+        {isDevelopment && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Developer Options</Text>
+            {renderSettingItem(
+              'notifications-outline',
+              'Notification Tests',
+              'Test push notifications',
+              handleNotificationTests
+            )}
+            {renderSettingItem(
+              'code-working-outline',
+              'Auth Tests',
+              'Test authentication',
+              handleAuthTests
+            )}
+          </View>
+        )}
 
         {/* Sign Out Button at Bottom */}
         <View style={styles.section}>
