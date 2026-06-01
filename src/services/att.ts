@@ -8,8 +8,9 @@
  */
 
 import * as TrackingTransparency from 'expo-tracking-transparency';
+import { PermissionStatus } from 'expo-modules-core';
 
-export type ATTStatus = 'authorized' | 'denied' | 'not-determined' | 'restricted';
+export type ATTStatus = 'granted' | 'denied' | 'undetermined';
 
 /**
  * ATT Service Class
@@ -18,7 +19,7 @@ export type ATTStatus = 'authorized' | 'denied' | 'not-determined' | 'restricted
  * Handles permission requests, status checking, and IDFA access.
  */
 class ATTService {
-  private currentStatus: ATTStatus = 'not-determined';
+  private currentStatus: ATTStatus = 'undetermined';
   private hasRequestedPermission = false;
 
   /**
@@ -26,12 +27,12 @@ class ATTService {
    */
   async getStatus(): Promise<ATTStatus> {
     try {
-      const status = await TrackingTransparency.getTrackingPermissionsStatus();
-      this.currentStatus = this.mapStatus(status);
+      const response = await TrackingTransparency.getTrackingPermissionsAsync();
+      this.currentStatus = this.mapStatus(response.status);
       return this.currentStatus;
     } catch (error) {
       console.error('[ATT] Failed to get status:', error);
-      return 'not-determined';
+      return 'undetermined';
     }
   }
 
@@ -45,7 +46,7 @@ class ATTService {
   async requestPermission(): Promise<ATTStatus> {
     // Don't show dialog if already determined
     const currentStatus = await this.getStatus();
-    if (currentStatus !== 'not-determined') {
+    if (currentStatus !== 'undetermined') {
       console.log('[ATT] Status already determined:', currentStatus);
       return currentStatus;
     }
@@ -58,14 +59,14 @@ class ATTService {
 
     try {
       console.log('[ATT] Requesting tracking permission...');
-      const { status } = await TrackingTransparency.requestTrackingPermissions();
+      const response = await TrackingTransparency.requestTrackingPermissionsAsync();
 
-      this.currentStatus = this.mapStatus(status);
+      this.currentStatus = this.mapStatus(response.status);
       this.hasRequestedPermission = true;
 
       console.log('[ATT] Permission result:', this.currentStatus);
 
-      if (this.currentStatus === 'authorized') {
+      if (this.currentStatus === 'granted') {
         console.log('[ATT] ✅ Tracking authorized - IDFA available');
       } else {
         console.log('[ATT] ⚠️ Tracking not authorized - probabilistic modeling only');
@@ -85,13 +86,13 @@ class ATTService {
    */
   async getAdvertisingIdentifier(): Promise<string | null> {
     const status = await this.getStatus();
-    if (status !== 'authorized') {
+    if (status !== 'granted') {
       console.log('[ATT] IDFA not available - status:', status);
       return null;
     }
 
     try {
-      const idfa = await TrackingTransparency.getAdvertisingIdentifier();
+      const idfa = await TrackingTransparency.getAdvertisingId();
       console.log('[ATT] IDFA available:', idfa ? 'Yes' : 'No');
       return idfa;
     } catch (error) {
@@ -105,7 +106,7 @@ class ATTService {
    */
   async isAuthorized(): Promise<boolean> {
     const status = await this.getStatus();
-    return status === 'authorized';
+    return status === 'granted';
   }
 
   /**
@@ -114,7 +115,7 @@ class ATTService {
    */
   async canRequestPermission(): Promise<boolean> {
     const status = await this.getStatus();
-    return status === 'not-determined' && !this.hasRequestedPermission;
+    return status === 'undetermined' && !this.hasRequestedPermission;
   }
 
   /**
@@ -128,25 +129,23 @@ class ATTService {
     return {
       currentStatus: this.currentStatus,
       hasRequestedPermission: this.hasRequestedPermission,
-      idfaAvailable: this.currentStatus === 'authorized',
+      idfaAvailable: this.currentStatus === 'granted',
     };
   }
 
   /**
    * Map Expo status to our status type
    */
-  private mapStatus(status: TrackingTransparency.TrackingStatus): ATTStatus {
+  private mapStatus(status: PermissionStatus): ATTStatus {
     switch (status) {
-      case TrackingTransparency.TrackingStatus.AUTHORIZED:
-        return 'authorized';
-      case TrackingTransparency.TrackingStatus.DENIED:
+      case PermissionStatus.GRANTED:
+        return 'granted';
+      case PermissionStatus.DENIED:
         return 'denied';
-      case TrackingTransparency.TrackingStatus.NOT_DETERMINED:
-        return 'not-determined';
-      case TrackingTransparency.TrackingStatus.RESTRICTED:
-        return 'restricted';
+      case PermissionStatus.UNDETERMINED:
+        return 'undetermined';
       default:
-        return 'not-determined';
+        return 'undetermined';
     }
   }
 
@@ -155,14 +154,12 @@ class ATTService {
    */
   getStatusDescription(status: ATTStatus): string {
     switch (status) {
-      case 'authorized':
+      case 'granted':
         return 'User authorized tracking - IDFA available for accurate attribution';
       case 'denied':
         return 'User denied tracking - Using probabilistic attribution';
-      case 'not-determined':
+      case 'undetermined':
         return 'User has not been prompted yet - Can request permission';
-      case 'restricted':
-        return 'Tracking restricted (e.g., parental controls) - Limited attribution';
       default:
         return 'Unknown status';
     }
@@ -191,6 +188,8 @@ export const initializeATT = async (): Promise<ATTStatus> => {
 
     const status = await attService.requestPermission();
     console.log('[ATT] Final status:', attService.getStatusDescription(status));
+
+    return status;
 
     return status;
 
