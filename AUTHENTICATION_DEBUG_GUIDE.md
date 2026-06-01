@@ -67,7 +67,7 @@ The app should store tokens in AsyncStorage with these keys:
 ### 5. Test API Directly
 You can test the API endpoint directly:
 ```bash
-curl -X GET "https://nonarticulative-atypical-jessi.ngrok-free.dev/api/v2/chat/conversations" \
+curl -X GET "https://pulvinate-sammy-nonprotective.ngrok-free.dev/api/v2/chat/conversations" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_TOKEN_HERE"
 ```

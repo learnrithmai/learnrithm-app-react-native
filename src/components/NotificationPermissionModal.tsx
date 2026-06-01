@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.background.secondary,
     borderRadius: 20,
     padding: 24,
     width: '100%',
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   modalButtonText: {
-    color: Colors.text.onPrimary,
+    color: Colors.text.inverse,
     fontSize: 16,
     fontWeight: '700',
   },

@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   timelineDotLast: {
-    backgroundColor: Colors.success,
+    backgroundColor: Colors.secondary,
   },
   timelineDate: {
     fontFamily: 'DMSans_700Bold',

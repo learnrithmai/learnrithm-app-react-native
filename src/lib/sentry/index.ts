@@ -65,8 +65,6 @@ export const initializeSentry = () => {
       }),
       // Feedback widget integration
       Sentry.feedbackIntegration({
-        // Enable auto-init in development
-        autoInject: true,
         // Customization options
         colorScheme: "system",
         formTitle: "Report an Issue",

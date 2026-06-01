@@ -36,7 +36,6 @@ export function useOneSignal() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(false);
-  const [isPro, setIsPro] = useState(false); // For pro user targeting
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const [permissionMessage, setPermissionMessage] = useState<string>('');
   const [permissionStatus, setPermissionStatus] = useState<PermissionStatus>('not_requested');
@@ -92,11 +91,6 @@ export function useOneSignal() {
 
     syncUser();
   }, [isAuthenticated, user?.id]);
-
-  // Update pro status for targeting
-  useEffect(() => {
-    setIsPro(user?.isPro || false);
-  }, [user?.isPro]);
 
   const requestPermission = useCallback(async () => {
     console.log('[useOneSignal] Requesting notification permission...');
@@ -174,7 +168,6 @@ export function useOneSignal() {
     isInitialized,
     playerId,
     notificationsEnabled,
-    isPro,
     showPermissionModal,
     permissionMessage,
     permissionStatus,
@@ -190,8 +183,7 @@ export function useOneSignal() {
     showPermissionRequest,
     showAfterSignup,
 
-    // Device state
-    getDeviceState: () => OneSignal.User.getSubscription(),
-    addSubscription: (callback: any) => OneSignal.Notifications.addEventListener('click', callback),
+    // Device state - removed to avoid OneSignal type issues
+    // Use getPlayerId() from oneSignalCompat.ts instead
   };
 }

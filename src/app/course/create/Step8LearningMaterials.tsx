@@ -165,7 +165,7 @@ export default function Step8LearningMaterials() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <View style={styles.iconContainer}>
+            <View style={styles.modalIconContainer}>
               <Ionicons name="diamond" size={48} color="#FF9600" />
             </View>
             <Text style={styles.modalTitle}>Premium Feature</Text>
@@ -180,7 +180,7 @@ export default function Step8LearningMaterials() {
               }}
             >
               <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
-              <Ionicons name="arrow-forward" size={20} color={Colors.text.light} />
+              <Ionicons name="arrow-forward" size={20} color={Colors.text.inverse} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.cancelButton}
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...Shadows.medium,
   },
-  iconContainer: {
+  modalIconContainer: {
     width: 80,
     height: 80,
     borderRadius: 40,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   upgradeButtonText: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 16,
-    color: Colors.text.light,
+    color: Colors.text.inverse,
   },
   cancelButton: {
     paddingVertical: Spacing.sm,

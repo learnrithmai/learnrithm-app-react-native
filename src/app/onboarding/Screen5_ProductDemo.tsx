@@ -336,7 +336,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: Colors.ui.border,
-    transition: 'all 0.3s ease',
   },
   activeCard: {
     borderColor: Colors.primary,

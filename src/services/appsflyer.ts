@@ -15,7 +15,7 @@ const APPSFLYER_DEV_KEY = process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY || '';
 const APPSFLYER_APP_ID = process.env.EXPO_PUBLIC_APPSFLYER_APP_ID || '';
 
 // Event names matching AppsFlyer conventions
-export const APPSFLYER_EVENTS = {
+const APPSFLYER_EVENTS = {
   // Standard events
   COMPLETE_REGISTRATION: 'af_complete_registration',
   PURCHASE: 'af_purchase',
@@ -36,6 +36,9 @@ export const APPSFLYER_EVENTS = {
   REVENUE_CAT_PURCHASE: 'revenuecat_purchase',
   RENEWAL: 'revenuecat_renewal',
 } as const;
+
+// Export event names
+export { APPSFLYER_EVENTS };
 
 type AppsFlyerEventHandler = (event: any) => void;
 
@@ -68,22 +71,29 @@ class AppsFlyerService {
         devKey: APPSFLYER_DEV_KEY,
         appId: APPSFLYER_APP_ID,
         isDebug: __DEV__,
-        onInstallConversionData: (data: any) => {
-          console.log('[AppsFlyer] 📊 Install Conversion Data:', data);
-          this.conversionListener?.(data);
-        },
-        onInstallConversionFailure: (data: any) => {
-          console.warn('[AppsFlyer] ⚠️ Install Conversion Failure:', data);
-        },
-        onDeepLinking: (data: any) => {
-          console.log('[AppsFlyer] 🔗 Deep Link Data:', data);
-          this.deepLinkListener?.(data);
-        },
+        onInstallConversionDataListener: true,
+        onDeepLinkListener: true,
         timeToWaitForATTUserAuthorization: 60,
-        waitForATTUserAuthorization: false, // We'll handle ATT manually
+        manualStart: false,
       };
 
-      await ReactNativeAppsFlyer.init(config);
+      // Set up conversion data listener
+      ReactNativeAppsFlyer.onInstallConversionData((data: any) => {
+        console.log('[AppsFlyer] 📊 Install Conversion Data:', data);
+        this.conversionListener?.(data);
+      });
+
+      ReactNativeAppsFlyer.onInstallConversionFailure((data: any) => {
+        console.warn('[AppsFlyer] ⚠️ Install Conversion Failure:', data);
+      });
+
+      // Set up deep link listener
+      ReactNativeAppsFlyer.onDeepLink((data: any) => {
+        console.log('[AppsFlyer] 🔗 Deep Link Data:', data);
+        this.deepLinkListener?.(data);
+      });
+
+      await ReactNativeAppsFlyer.initSdk(config);
 
       this.isInitialized = true;
       console.log('[AppsFlyer] ✅ SDK initialized successfully');
@@ -324,13 +334,21 @@ class AppsFlyerService {
       return null;
     }
 
-    try {
-      const uid = await ReactNativeAppsFlyer.getAppsFlyerUID();
-      return uid;
-    } catch (error) {
-      console.error('[AppsFlyer] Failed to get UID:', error);
-      return null;
-    }
+    return new Promise((resolve) => {
+      try {
+        ReactNativeAppsFlyer.getAppsFlyerUID((error: Error, uid: string) => {
+          if (error) {
+            console.error('[AppsFlyer] Failed to get UID:', error);
+            resolve(null);
+          } else {
+            resolve(uid);
+          }
+        });
+      } catch (error) {
+        console.error('[AppsFlyer] Failed to get UID:', error);
+        resolve(null);
+      }
+    });
   }
 
   /**
@@ -341,44 +359,43 @@ class AppsFlyerService {
   }
 
   /**
-   * Update SKAdNetwork conversion value (iOS 14+)
+   * Disable SKAdNetwork (if needed)
    */
-  async updateConversionValue(value: number, coarseValue: string = 'low'): Promise<void> {
+  disableSKAD(disable: boolean): void {
     if (!this.isInitialized) {
       return;
     }
 
     try {
-      await ReactNativeAppsFlyer.updateConversionValue(value, coarseValue);
-      console.log('[AppsFlyer] 📊 Conversion value updated:', { value, coarseValue });
+      ReactNativeAppsFlyer.disableSKAD(disable);
+      console.log('[AppsFlyer] SKAD disabled:', disable);
     } catch (error) {
-      console.error('[AppsFlyer] Failed to update conversion value:', error);
+      console.error('[AppsFlyer] Failed to disable SKAD:', error);
     }
   }
 
   /**
-   * Record user milestone and update conversion value
+   * Record user milestone
+   * Note: SKAdNetwork conversion value tracking is not available in this version
+   * Use AppsFlyer events instead for milestone tracking
    */
   async recordMilestone(milestone: 'registration' | 'first_lesson' | 'trial' | 'subscription' | 'engagement'): Promise<void> {
-    const cvMap = {
-      'registration': 1,
-      'first_lesson': 2,
-      'trial': 3,
-      'subscription': 4,
-      'engagement': 5,
+    const eventMap = {
+      'registration': APPSFLYER_EVENTS.COMPLETE_REGISTRATION,
+      'first_lesson': APPSFLYER_EVENTS.LESSON_COMPLETED,
+      'trial': APPSFLYER_EVENTS.TRIAL_STARTED,
+      'subscription': APPSFLYER_EVENTS.SUBSCRIBE,
+      'engagement': 'af_engagement',
     };
 
-    const cv = cvMap[milestone] || 0;
-    await this.updateConversionValue(cv);
-    console.log('[AppsFlyer] 🎯 Milestone recorded:', milestone, 'CV:', cv);
+    const eventName = eventMap[milestone] || milestone;
+    await this.logEvent(eventName, { milestone });
+    console.log('[AppsFlyer] 🎯 Milestone recorded:', milestone);
   }
 }
 
 // Export singleton instance
 export const appsFlyerService = new AppsFlyerService();
-
-// Export event names
-export { APPSFLYER_EVENTS };
 
 /**
  * Initialize AppsFlyer early in app lifecycle

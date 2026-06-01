@@ -5,12 +5,11 @@ import * as Sentry from '@sentry/react-native';
 
 /**
  * Hook to automatically track navigation with Sentry
- * Creates transactions and breadcrumbs for navigation events
+ * Creates breadcrumbs and contexts for navigation events
  */
 export const useSentryNavigationTracking = (): void => {
   const pathname = usePathname();
   const previousPathname = useRef<string | null>(null);
-  const transactionRef = useRef<Sentry.Transaction | null>(null);
 
   useEffect(() => {
     // Skip initial mount (avoid logging the first screen twice)
@@ -21,19 +20,6 @@ export const useSentryNavigationTracking = (): void => {
 
     // Only log when pathname actually changes
     if (pathname !== previousPathname.current) {
-      // Finish previous transaction if exists
-      if (transactionRef.current) {
-        transactionRef.current.finish();
-      }
-
-      // Create new navigation transaction
-      const transaction = Sentry.startTransaction({
-        op: 'navigation',
-        name: `Navigate to ${pathname}`,
-      });
-
-      transactionRef.current = transaction;
-
       // Convert pathname to readable screen name
       const screenName = pathnameToScreenName(pathname);
 
@@ -62,15 +48,6 @@ export const useSentryNavigationTracking = (): void => {
       previousPathname.current = pathname;
     }
   }, [pathname]);
-
-  // Cleanup transaction on unmount
-  useEffect(() => {
-    return () => {
-      if (transactionRef.current) {
-        transactionRef.current.finish();
-      }
-    };
-  }, []);
 };
 
 /**
@@ -101,11 +78,6 @@ const pathnameToScreenName = (pathname: string): string => {
  */
 export const useManualNavigationTracking = (screenName: string, fromScreen?: string): void => {
   useEffect(() => {
-    const transaction = Sentry.startTransaction({
-      op: 'navigation',
-      name: `Navigate to ${screenName}`,
-    });
-
     Sentry.addBreadcrumb({
       category: 'navigation',
       message: `Navigated from ${fromScreen || 'unknown'} to ${screenName}`,
@@ -123,9 +95,5 @@ export const useManualNavigationTracking = (screenName: string, fromScreen?: str
       previousScreen: fromScreen,
       timestamp: new Date().toISOString(),
     });
-
-    return () => {
-      transaction.finish();
-    };
   }, [screenName, fromScreen]);
 };

@@ -76,8 +76,8 @@ export const ANALYTICS_PARAMS = {
   METHOD: 'method',
 
   // Course
-  SUBJECT: 'subject',
-  USER_PLAN: 'user_plan',
+  COURSE_SUBJECT: 'subject',
+  COURSE_USER_PLAN: 'user_plan',
   LESSON_COUNT: 'lesson_count',
   COURSE_ID: 'course_id',
   LESSON_INDEX: 'lesson_index',
