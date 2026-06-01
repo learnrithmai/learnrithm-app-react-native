@@ -16,7 +16,6 @@ import * as Sentry from '@sentry/react-native';
 // Extended type for request config with metadata
 interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
   metadata?: {
-    transaction?: any;
     startTime?: number;
   };
 }
@@ -159,16 +158,9 @@ const createApiClient = (): AxiosInstance => {
   client.interceptors.request.use(
     async (config: ExtendedAxiosRequestConfig) => {
       try {
-        // Create Sentry transaction for API call
-        const transaction = Sentry.startTransaction({
-          op: 'http.client',
-          name: `${config.method?.toUpperCase() || 'GET'} ${config.url}`,
-        });
-
-        // Store transaction in config for response handler
+        // Store start time for performance tracking
         config.metadata = {
           ...config.metadata,
-          transaction,
           startTime: Date.now(),
         };
 
@@ -218,17 +210,8 @@ const createApiClient = (): AxiosInstance => {
   client.interceptors.response.use(
     (response) => {
       const extendedConfig = response.config as ExtendedAxiosRequestConfig;
-      const transaction = extendedConfig.metadata?.transaction;
       const startTime = extendedConfig.metadata?.startTime;
       const duration = startTime ? Date.now() - startTime : 0;
-
-      // Finish transaction with success status
-      if (transaction) {
-        transaction.setTag('http.status_code', response.status);
-        transaction.setData('http.response_size', JSON.stringify(response.data)?.length || 0);
-        transaction.setStatus('ok');
-        transaction.finish();
-      }
 
       // Add success breadcrumb
       Sentry.addBreadcrumb({
@@ -247,17 +230,8 @@ const createApiClient = (): AxiosInstance => {
     },
     async (error: AxiosError) => {
       const extendedConfig = error.config as ExtendedAxiosRequestConfig | undefined;
-      const transaction = extendedConfig?.metadata?.transaction;
       const startTime = extendedConfig?.metadata?.startTime;
       const duration = startTime ? Date.now() - startTime : 0;
-
-      // Finish transaction with error status
-      if (transaction) {
-        transaction.setStatus('internal_error');
-        transaction.setTag('http.status_code', error.response?.status);
-        transaction.setData('http.error', error.message);
-        transaction.finish();
-      }
 
       if (error.response) {
         // Server responded with error status
