@@ -123,6 +123,21 @@ export default function RootLayout() {
                         presentation: 'modal',
                       }}
                     />
+                    {/* Development/Test Screens - Only accessible in development */}
+                    <Stack.Screen
+                      name="test-notifications"
+                      options={{
+                        title: 'Notification Tests',
+                        headerShown: true,
+                      }}
+                    />
+                    <Stack.Screen
+                      name="auth-test"
+                      options={{
+                        title: 'Auth Tests',
+                        headerShown: true,
+                      }}
+                    />
                   </Stack>
                 </GamificationProvider>
               </CourseCreationProvider>

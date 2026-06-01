@@ -210,7 +210,7 @@ export const appleSignInService = {
       console.log('🍎 [Apple Sign-In] Final data being sent:', {
         finalName: finalName || 'Not provided',
         finalEmail: finalEmail ? 'Provided' : 'Hidden',
-        user,
+        user: credential.user,
       });
 
       // Send the identity token to backend for verification
@@ -263,20 +263,11 @@ export const appleSignInService = {
 
   /**
    * Get user credential (for re-authentication scenarios)
+   * Note: This will trigger a new sign-in flow
    */
   async getCredential(): Promise<{ idToken: string; user: any }> {
     try {
-      const credentialState = await AppleAuthentication.getCredentialStateAsync(
-        AppleAuthentication.AppleAuthenticationCredentialState.REVOKED
-      );
-
-      if (credentialState === AppleAuthentication.AppleAuthenticationCredentialState.REVOKED) {
-        throw new Error('Apple Sign-In credentials have been revoked');
-      } else if (credentialState === AppleAuthentication.AppleAuthenticationCredentialState.NOT_DETERMINED) {
-        throw new Error('Apple Sign-In credentials not found');
-      }
-
-      // Get new credentials
+      // Trigger a new sign-in flow to get fresh credentials
       return this.signIn();
     } catch (error) {
       console.error('🍎 [Apple Sign-In] Get credential error:', error);

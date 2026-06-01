@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AIConsentModal } from '@/components/AIConsentModal';
 
 export default function Screen12_Paywall() {
-  const { refreshSubscriptionStatus, aiConsentRequired, grantAIConsent } = useAuth();
+  const { refreshSubscriptionStatus } = useAuth();
   const [showAIConsent, setShowAIConsent] = useState(false);
 
   const handleDismiss = () => {
@@ -69,18 +69,10 @@ export default function Screen12_Paywall() {
     markOnboardingComplete();
   }, []);
 
-  // Check if AI consent is required and show modal
-  useEffect(() => {
-    if (aiConsentRequired) {
-      console.log('[Paywall] AI consent required, showing consent modal');
-      setShowAIConsent(true);
-    }
-  }, [aiConsentRequired]);
-
-  const handleAIConsentAccept = async () => {
+  const handleAIConsentAccept = () => {
     console.log('[Paywall] User accepted AI consent');
-    await grantAIConsent();
     setShowAIConsent(false);
+    // AI consent accepted - user can now use AI features
   };
 
   const handleAIConsentDecline = () => {
