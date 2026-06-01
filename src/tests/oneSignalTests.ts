@@ -28,21 +28,23 @@ export const OneSignalTestSuite = {
     console.log('[Test 1] Testing OneSignal initialization...');
 
     try {
-      const subscription = await OneSignal.User.getSubscription();
+      const subscriptionId = await (OneSignal as any).User.pushSubscription.getIdAsync();
+      const subscriptionToken = await (OneSignal as any).User.pushSubscription.getTokenAsync();
+      const optedIn = await (OneSignal as any).User.pushSubscription.getOptedInAsync();
 
-      if (!subscription) {
-        console.log('❌ FAILED: OneSignal not initialized - subscription is null');
+      if (!subscriptionId) {
+        console.log('❌ FAILED: OneSignal not initialized - subscription ID is null');
         return { passed: false, error: 'OneSignal not initialized' };
       }
 
       console.log('✅ PASSED: OneSignal initialized');
       console.log('Subscription State:', {
-        subscribed: subscription.subscribed,
-        playerId: subscription.id,
-        pushToken: subscription.pushToken ? '***HIDDEN***' : 'not set',
+        subscribed: optedIn,
+        playerId: subscriptionId,
+        pushToken: subscriptionToken ? '***HIDDEN***' : 'not set',
       });
 
-      return { passed: true, data: subscription };
+      return { passed: true, data: { subscriptionId, subscriptionToken, optedIn } };
     } catch (error) {
       console.log('❌ FAILED: OneSignal initialization error:', error);
       return { passed: false, error };
@@ -56,8 +58,7 @@ export const OneSignalTestSuite = {
     console.log('[Test 2] Testing notification permission status...');
 
     try {
-      const subscription = await OneSignal.User.getSubscription();
-      const hasPermission = subscription?.subscribed;
+      const hasPermission = await (OneSignal as any).Notifications.getPermissionAsync();
 
       console.log(`Permission Status: ${hasPermission ? '✅ Granted' : '❌ Not Granted'}`);
 
@@ -187,17 +188,19 @@ export const OneSignalTestSuite = {
     console.log('[Test 7] Testing user subscription...');
 
     try {
-      const subscription = await OneSignal.User.getSubscription();
+      const subscriptionId = await (OneSignal as any).User.pushSubscription.getIdAsync();
+      const subscriptionToken = await (OneSignal as any).User.pushSubscription.getTokenAsync();
+      const optedIn = await (OneSignal as any).User.pushSubscription.getOptedInAsync();
 
       console.log('Subscription Status:', {
-        subscriptionEnabled: subscription?.subscribed ? '✅ Enabled' : '❌ Disabled',
-        playerId: subscription?.id || 'not set',
-        pushToken: subscription?.pushToken ? '***HIDDEN***' : 'not set',
+        subscriptionEnabled: optedIn ? '✅ Enabled' : '❌ Disabled',
+        playerId: subscriptionId || 'not set',
+        pushToken: subscriptionToken ? '***HIDDEN***' : 'not set',
       });
 
       console.log('✅ PASSED: User subscription data retrieved');
 
-      return { passed: true, data: subscription };
+      return { passed: true, data: { subscriptionId, subscriptionToken, optedIn } };
     } catch (error) {
       console.log('❌ FAILED: Error checking user subscription:', error);
       return { passed: false, error };
@@ -216,11 +219,14 @@ export const OneSignalTestSuite = {
     }
 
     try {
-      await OneSignal.login(userId);
+      await (OneSignal as any).User.pushSubscription.addObserver(async (event) => {
+        console.log('Subscription changed:', event);
+      });
+      await (OneSignal as any).login(userId);
       console.log('✅ PASSED: External user ID set');
 
-      const subscription = await OneSignal.User.getSubscription();
-      console.log(`Current player ID: ${subscription?.id}`);
+      const subscriptionId = await (OneSignal as any).User.pushSubscription.getIdAsync();
+      console.log(`Current player ID: ${subscriptionId}`);
 
       return { passed: true };
     } catch (error) {
@@ -292,23 +298,23 @@ export const quickOneSignalTest = async () => {
 
   try {
     // Check if OneSignal is available
-    if (!OneSignal.User || !OneSignal.User.getSubscription) {
+    if (!(OneSignal as any).User || !(OneSignal as any).User.pushSubscription) {
       console.log('❌ OneSignal native module not available');
       console.log('💡 This is expected in Expo Go - use a development build instead');
       return false;
     }
 
-    const subscription = await OneSignal.User.getSubscription();
+    const subscriptionId = await (OneSignal as any).User.pushSubscription.getIdAsync();
 
-    if (!subscription) {
+    if (!subscriptionId) {
       console.log('❌ OneSignal not initialized properly');
       return false;
     }
 
     console.log('✅ OneSignal is working!');
     console.log('📱 Device State:', {
-      subscribed: subscription.subscribed,
-      playerId: subscription.id,
+      subscribed: await (OneSignal as any).User.pushSubscription.getOptedInAsync(),
+      playerId: subscriptionId,
     });
 
     return true;
