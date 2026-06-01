@@ -56,16 +56,27 @@ export default function SignupStepDiscoveryReferral() {
       setIsLoading(true);
 
       // Collect all user data from onboarding state
+      const authMethodMap: Record<string, 'normal' | 'google' | 'apple' | 'facebook' | 'instagram' | 'twitter'> = {
+        'email': 'normal',
+        'apple': 'apple',
+        'google': 'google',
+        'facebook': 'facebook',
+        'instagram': 'instagram',
+        'twitter': 'twitter',
+      };
+
+      const parsedAge = state.age ? parseInt(state.age, 10) : undefined;
+
       const registerData = {
         name: state.name,
         email: state.email,
         password: state.password,
-        country: state.country,
+        country: state.country?.name,
         referralCode: referralCode || undefined,
-        method: state.authMethod,
+        method: state.authMethod ? authMethodMap[state.authMethod] ?? 'normal' : 'normal',
         howDidYouFindUs: discovery,
         whoAreYou: state.whoAreYou,
-        age: state.age,
+        age: isNaN(parsedAge) ? undefined : parsedAge,
         privacyPolicy: true,
       };
 
