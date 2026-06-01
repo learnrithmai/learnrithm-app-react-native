@@ -88,21 +88,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static",
-            "forceStaticLinking": [
-              "React-RCTFabric",
-              "React-RCTImage",
-              "Google-Mobile-Ads-SDK",
-              "RNFBApp",
-              "RNFBAnalytics",
-              "FirebaseAnalytics",
-              "FirebaseCore",
-              "FirebaseCoreInternal",
-              "FirebaseInstallations",
-              "GoogleAppMeasurement",
-              "GoogleUtilities",
-              "nanopb"
-            ]
+            "useFrameworks": "dynamic"
           }
         }
       ]
