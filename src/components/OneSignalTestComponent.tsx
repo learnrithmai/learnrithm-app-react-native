@@ -126,7 +126,7 @@ export const OneSignalTestComponent: React.FC = () => {
           disabled={isRunning}
         >
           {isRunning ? (
-            <ActivityIndicator color={Colors.text.onPrimary} />
+            <ActivityIndicator color={Colors.text.inverse} />
           ) : (
             <Text style={styles.buttonText}>Run Quick Test</Text>
           )}
@@ -261,22 +261,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   secondaryButton: {
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.background.secondary,
     borderWidth: 2,
     borderColor: Colors.primary,
   },
   tertiaryButton: {
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.background.secondary,
   },
   quaternaryButton: {
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.background.secondary,
     borderWidth: 2,
     borderColor: Colors.text.secondary,
   },
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text.onPrimary,
+    color: Colors.text.inverse,
   },
   secondaryButtonText: {
     color: Colors.primary,
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   resultsContainer: {
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.background.secondary,
     borderRadius: 12,
     padding: 16,
   },
