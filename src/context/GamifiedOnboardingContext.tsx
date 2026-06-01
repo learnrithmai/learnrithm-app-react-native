@@ -132,6 +132,7 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
         ...prev.screenXP,
         [currentScreen]: amount,
       },
+      streak: prev.streak,
     }));
   };
 

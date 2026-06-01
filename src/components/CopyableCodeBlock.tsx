@@ -17,7 +17,7 @@ export const CopyableCodeBlock: React.FC<CopyableCodeBlockProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const isMounted = useRef(true);
-  const timeoutRef = useRef<NodeJS.Timeout>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleCopy = async () => {
     try {

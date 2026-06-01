@@ -79,7 +79,7 @@ export default function LimitReachedModal({
 
           <TouchableOpacity style={styles.upgradeButton} onPress={handleUpgrade}>
             <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
-            <Ionicons name="arrow-forward" size={20} color={Colors.text.light} />
+            <Ionicons name="arrow-forward" size={20} color={Colors.text.inverse} />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.cancelButton} onPress={onDismiss}>
@@ -118,12 +118,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   title: {
-    ...Typography.h3,
+    fontFamily: Typography.display.fontFamily,
+    fontSize: Typography.display.fontSize.title,
+    color: Colors.text.primary,
     textAlign: 'center',
     marginBottom: Spacing.sm,
   },
   message: {
-    ...Typography.body,
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize.regular,
     color: Colors.text.secondary,
     textAlign: 'center',
     marginBottom: Spacing.md,
@@ -138,7 +141,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   benefitText: {
-    ...Typography.body,
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize.regular,
     color: Colors.text.primary,
     flex: 1,
   },
@@ -155,14 +159,17 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   upgradeButtonText: {
-    ...Typography.button,
-    color: Colors.text.light,
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize.large,
+    color: Colors.text.inverse,
+    fontWeight: '700',
   },
   cancelButton: {
     paddingVertical: Spacing.sm,
   },
   cancelButtonText: {
-    ...Typography.body,
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize.regular,
     color: Colors.text.secondary,
   },
 });

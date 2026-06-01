@@ -18,7 +18,6 @@ import { getUserUsage } from '@/lib/api/client';
 import {
   setExternalUserId,
   removeExternalUserId,
-  syncPlayerIdToBackend,
 } from '@/services/oneSignal';
 import { markSignupShown } from '@/services/notificationPermissionManager';
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
@@ -90,6 +89,92 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       console.log('[Auth] Usage stats refreshed:', stats);
     } catch (error) {
       console.error('[Auth] Failed to refresh usage stats:', error);
+    }
+  }, []);
+
+  const refreshSubscriptionStatus = useCallback(async () => {
+    try {
+      console.log('[Auth] 🔄 Starting subscription status refresh...');
+
+      // Source of truth 1: RevenueCat SDK (instant, local)
+      const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
+      console.log('[Auth] 📱 RevenueCat SDK status:', rcIsPro);
+
+      // Source of truth 2: Your backend DB (checks ALL payment providers)
+      // This call verifies subscription status across RevenueCat, Polar, and Paystack
+
+      // Get the access token properly with await
+      const accessToken = await authService.getAccessToken();
+
+      if (!accessToken) {
+        console.warn('[Auth] No access token available, using RevenueCat status only');
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat only):', rcIsPro);
+        return;
+      }
+
+      // API_URL already includes /api/v2, so just add /subscriptions/verify
+      console.log('[Auth] 🌐 Calling backend subscription verification...');
+      const backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (backendResponse.ok) {
+        const backendData = await backendResponse.json();
+        const backendIsPro = backendData?.isPro ?? false;
+        const subscriptionSource = backendData?.subscriptionSource || 'unknown';
+
+        console.log('[Auth] ✅ Backend subscription status:', {
+          isPro: backendIsPro,
+          source: subscriptionSource,
+          plan: backendData?.subscriptionPlan,
+          allSources: backendData?.allSources,
+        });
+
+        // Use the backend's unified status (checks all payment providers)
+        // Backend already considers RevenueCat + Polar + Paystack
+        setIsPro(backendIsPro);
+        console.log('[Auth] ✅ Final Pro status (Backend):', backendIsPro);
+
+        // Update Sentry subscription context
+        try {
+          updateSubscriptionContext({
+            isPro: backendIsPro,
+            subscriptionSource: subscriptionSource,
+            plan: backendData?.subscriptionPlan,
+            remainingCourses: usageStats?.remainingCourses,
+            remainingQuizQuestions: usageStats?.remainingQuizQuestions,
+          });
+        } catch (err) {
+          console.warn('[Auth] Failed to update Sentry subscription context:', err);
+        }
+      } else if (backendResponse.status === 400) {
+        console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
+        // Fallback to RevenueCat status for 400 errors (often validation issues)
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from 400):', rcIsPro);
+      } else {
+        console.warn('[Auth] Backend subscription check failed (' + backendResponse.status + '), using RevenueCat status');
+        // Fallback to RevenueCat status if backend call fails
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
+      }
+    } catch (err) {
+      console.warn('[Auth] Failed to refresh subscription status:', err);
+      // Fallback to RevenueCat status on error
+      try {
+        const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
+        setIsPro(rcIsPro);
+        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
+      } catch (rcErr) {
+        console.error('[Auth] RevenueCat status check also failed:', rcErr);
+        setIsPro(false);
+        console.log('[Auth] ❌ Final Pro status (all checks failed): false');
+      }
     }
   }, []);
 
@@ -242,7 +327,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           email: response.user.email,
           name: response.user.name,
           subscriptionStatus: isPro ? 'pro' : 'free',
-          subscriptionSource: response.user.subscriptionSource || 'none',
+          subscriptionSource: 'none',
         });
       } catch (err) {
         // Non-fatal — don't block login if Sentry identification fails
@@ -336,7 +421,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       const status = await attService.requestPermission();
 
-      if (status === 'authorized') {
+      if (status === 'granted') {
         console.log('[Auth] ATT authorized - enhanced attribution available');
       } else {
         console.log('[Auth] ATT not authorized - using probabilistic attribution');
@@ -470,92 +555,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       console.error('[Auth] Error fetching user from backend:', error);
     }
   }, [user]);
-
-  const refreshSubscriptionStatus = useCallback(async () => {
-    try {
-      console.log('[Auth] 🔄 Starting subscription status refresh...');
-
-      // Source of truth 1: RevenueCat SDK (instant, local)
-      const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
-      console.log('[Auth] 📱 RevenueCat SDK status:', rcIsPro);
-
-      // Source of truth 2: Your backend DB (checks ALL payment providers)
-      // This call verifies subscription status across RevenueCat, Polar, and Paystack
-
-      // Get the access token properly with await
-      const accessToken = await authService.getAccessToken();
-
-      if (!accessToken) {
-        console.warn('[Auth] No access token available, using RevenueCat status only');
-        setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat only):', rcIsPro);
-        return;
-      }
-
-      // API_URL already includes /api/v2, so just add /subscriptions/verify
-      console.log('[Auth] 🌐 Calling backend subscription verification...');
-      const backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${accessToken}`,
-        },
-      });
-
-      if (backendResponse.ok) {
-        const backendData = await backendResponse.json();
-        const backendIsPro = backendData?.isPro ?? false;
-        const subscriptionSource = backendData?.subscriptionSource || 'unknown';
-
-        console.log('[Auth] ✅ Backend subscription status:', {
-          isPro: backendIsPro,
-          source: subscriptionSource,
-          plan: backendData?.subscriptionPlan,
-          allSources: backendData?.allSources,
-        });
-
-        // Use the backend's unified status (checks all payment providers)
-        // Backend already considers RevenueCat + Polar + Paystack
-        setIsPro(backendIsPro);
-        console.log('[Auth] ✅ Final Pro status (Backend):', backendIsPro);
-
-        // Update Sentry subscription context
-        try {
-          updateSubscriptionContext({
-            isPro: backendIsPro,
-            subscriptionSource: subscriptionSource,
-            plan: backendData?.subscriptionPlan,
-            remainingCourses: usageStats?.remainingCourses,
-            remainingQuizQuestions: usageStats?.remainingQuizQuestions,
-          });
-        } catch (err) {
-          console.warn('[Auth] Failed to update Sentry subscription context:', err);
-        }
-      } else if (backendResponse.status === 400) {
-        console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
-        // Fallback to RevenueCat status for 400 errors (often validation issues)
-        setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from 400):', rcIsPro);
-      } else {
-        console.warn('[Auth] Backend subscription check failed (' + backendResponse.status + '), using RevenueCat status');
-        // Fallback to RevenueCat status if backend call fails
-        setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
-      }
-    } catch (err) {
-      console.warn('[Auth] Failed to refresh subscription status:', err);
-      // Fallback to RevenueCat status on error
-      try {
-        const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
-        setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
-      } catch (rcErr) {
-        console.error('[Auth] RevenueCat status check also failed:', rcErr);
-        setIsPro(false);
-        console.log('[Auth] ❌ Final Pro status (all checks failed): false');
-      }
-    }
-  }, []);
 
   const oauthLogin = useCallback(async () => {
     try {
