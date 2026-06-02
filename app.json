@@ -32,7 +32,7 @@
   "scheme": "learnrithm",
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "deploymentTarget": "16.4",
+    "deploymentTarget": "17.0",
     "config": {
       "usesNonExemptEncryption": false
     },
