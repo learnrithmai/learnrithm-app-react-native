@@ -24,14 +24,14 @@
     "@react-navigation/native": "^7.1.8",
     "@sentry/react-native": "^8.13.0",
     "axios": "^1.15.0",
-    "expo": "~54.0.33",
+    "expo": "~54.0.35",
     "expo-apple-authentication": "~8.0.8",
     "expo-av": "~16.0.8",
     "expo-blur": "^56.0.3",
     "expo-build-properties": "~1.0.10",
     "expo-clipboard": "^55.0.13",
     "expo-constants": "~55.0.7",
-    "expo-dev-client": "~55.0.7",
+    "expo-dev-client": "~5.0.20",
     "expo-document-picker": "~14.0.8",
     "expo-file-system": "~19.0.21",
     "expo-font": "~14.0.11",
@@ -95,8 +95,7 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-test-renderer": "19.1.0",
-    "react-native-renderer": "19.1.0",
-    "expo-dev-menu": "56.0.16"
+    "react-native-renderer": "19.1.0"
   },
   "private": true
 }
