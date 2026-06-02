@@ -2,6 +2,7 @@
   "name": "learnrithm-app",
   "version": "1.0.0",
   "plugins": [
+    "plugins/withKotlinFix.js",
     [
       "onesignal-expo-plugin",
       {
