@@ -59,12 +59,10 @@ export default function Profile() {
   // Fetch fresh user data from backend when profile page mounts
   React.useEffect(() => {
     const loadFreshUserData = async () => {
-      console.log('[Profile] Fetching fresh user data from backend...');
       try {
         await fetchUserFromBackend();
-        console.log('[Profile] ✅ Fresh user data loaded successfully');
       } catch (error) {
-        console.error('[Profile] ❌ Failed to fetch fresh user data:', error);
+        console.error('[Profile] Failed to fetch fresh user data:', error);
       }
     };
 
@@ -598,7 +596,6 @@ export default function Profile() {
                   {
                     text: 'Request Export',
                     onPress: () => {
-                      console.log('Request data export for:', user?.email || 'unknown');
                       Alert.alert('Export Requested', 'You will receive an email with your data within 24 hours.');
                     },
                   },

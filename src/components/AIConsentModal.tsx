@@ -58,7 +58,7 @@ export function AIConsentModal({
         version: '1.0',
       }));
 
-      console.log('[AI Consent] User accepted AI data disclosure');
+      // AI Consent accepted
 
       // Call parent callback
       onAccept();
@@ -73,7 +73,7 @@ export function AIConsentModal({
 
   const handleDecline = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    console.log('[AI Consent] User declined AI data disclosure');
+    // AI Consent declined
     onDecline();
   };
 
@@ -192,7 +192,7 @@ export function AIConsentModal({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Your Privacy Matters</Text>
               <Text style={styles.sectionText}>
-                We are committed to protecting your privacy. Here's how we handle AI-generated content:
+                We are committed to protecting your privacy. Here&apos;s how we handle AI-generated content:
               </Text>
               <View style={styles.privacyPoints}>
                 <View style={styles.privacyItem}>
@@ -300,7 +300,7 @@ export async function hasAIConsent(): Promise<{ consented: boolean; timestamp?: 
 export async function resetAIConsent(): Promise<void> {
   try {
     await AsyncStorage.removeItem(AI_CONSENT_STORAGE_KEY);
-    console.log('[AI Consent] Consent status reset');
+    // AI Consent status reset
   } catch (error) {
     console.error('[AI Consent] Error resetting consent:', error);
   }

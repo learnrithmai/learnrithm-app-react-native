@@ -147,13 +147,6 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // Log API configuration for debugging
-  console.log('[API Client] Configuration:', {
-    baseURL: API_BASE_URL,
-    timeout: API_TIMEOUT,
-    isDevelopment: typeof __DEV__ !== 'undefined' ? __DEV__ : false,
-  });
-
   // Request interceptor - add auth token
   client.interceptors.request.use(
     async (config: ExtendedAxiosRequestConfig) => {
@@ -174,9 +167,8 @@ const createApiClient = (): AxiosInstance => {
 
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
-          console.log('🔑 [API Client] Adding auth token to request:', config.url);
         } else {
-          console.warn('⚠️  [API Client] No auth token found for request:', config.url);
+          console.warn('[API Client] No auth token found for request:', config.url);
         }
 
         // Add breadcrumb for request
@@ -194,7 +186,7 @@ const createApiClient = (): AxiosInstance => {
           },
         });
       } catch (error) {
-        console.error('❌ [API Client] Error adding auth token to request:', error);
+        console.error('[API Client] Error adding auth token to request:', error);
       }
 
       return config;

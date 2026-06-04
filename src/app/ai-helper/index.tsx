@@ -98,21 +98,7 @@ export default function AIHelper() {
     const cleanSearchQuery = searchQuery.trim(); // Remove any surrounding whitespace
     const cleanTitle = title.trim();
     const matches = cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
-    console.log('🔍 [AI Helper] Filtering session:', {
-      id: session.id,
-      title: cleanTitle,
-      searchQuery: cleanSearchQuery,
-      matches: matches
-    });
     return matches;
-  });
-
-  // Debug logging
-  console.log('📊 [AI Helper] Conversation state:', {
-    total: conversations.length,
-    filtered: filteredSessions.length,
-    searchQuery: searchQuery,
-    isLoading: isLoadingConversations
   });
 
   useEffect(() => {
@@ -157,14 +143,12 @@ export default function AIHelper() {
   // Ensure search query is reset when history modal opens
   useEffect(() => {
     if (showHistory) {
-      console.log('🔧 [AI Helper] History modal opened, clearing search query');
       setSearchQuery('');
     }
   }, [showHistory]);
 
   const loadConversations = async () => {
     try {
-      console.log('🔄 [AI Helper] Loading conversations...');
 
       // Check if user is authenticated first
       const authenticated = await isAuthenticated();
@@ -176,13 +160,9 @@ export default function AIHelper() {
 
       setIsLoadingConversations(true);
       const convs = await chatService.getConversations();
-      console.log('✅ [AI Helper] Conversations loaded:', convs.length, 'conversations');
 
       // Debug: Log first few conversations to see their structure
       if (convs.length > 0) {
-        console.log('📝 [AI Helper] Sample conversations:', JSON.stringify(convs.slice(0, 3), null, 2));
-        console.log('📝 [AI Helper] First conversation title:', convs[0]?.title);
-        console.log('📝 [AI Helper] First conversation structure:', Object.keys(convs[0] || {}));
       }
 
       setConversations(convs);
@@ -396,12 +376,10 @@ export default function AIHelper() {
     setShowHistory(false);
 
     try {
-      console.log('🔄 [AI Helper] Opening conversation:', conversationId);
       // Load conversation with messages
       const conversation = await chatService.getConversation(conversationId);
       setCurrentConversationId(conversationId);
 
-      console.log('✅ [AI Helper] Conversation opened:', conversation.messages?.length || 0, 'messages');
 
       // Convert backend messages to frontend format
       const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
@@ -526,13 +504,6 @@ export default function AIHelper() {
   };
 
   const renderChatSession = (session: Conversation) => {
-    console.log('🎨 [AI Helper] Rendering conversation:', {
-      id: session.id,
-      title: session.title,
-      messageCount: session.messageCount,
-      createdAt: session.createdAt
-    });
-
     return (
       <TouchableOpacity
         key={session.id}
@@ -607,7 +578,6 @@ export default function AIHelper() {
           <TouchableOpacity
             style={styles.historyButton}
             onPress={() => {
-              console.log('🔘 [AI Helper] History button clicked, reloading conversations...');
               setSearchQuery(''); // Ensure search query is cleared
               loadConversations(); // Reload conversations when opening history
               setShowHistory(true);
@@ -736,7 +706,6 @@ export default function AIHelper() {
                     placeholderTextColor={Colors.text.tertiary}
                     value={searchQuery}
                     onChangeText={(text) => {
-                      console.log('✍️ [AI Helper] Search input changed:', { value: text, trimmed: text.trim() });
                       setSearchQuery(text.trim());
                     }}
                   />
@@ -785,7 +754,6 @@ export default function AIHelper() {
                   ) : (
                     <View style={styles.chatListContainer}>
                       {(() => {
-                        console.log('🎨 [AI Helper] Rendering', filteredSessions.length, 'conversations');
                         return null;
                       })()}
                       {filteredSessions.map(renderChatSession)}

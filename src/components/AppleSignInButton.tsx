@@ -64,7 +64,6 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
     try {
       const available = await appleSignInService.isAvailable();
       setIsAvailable(available);
-      console.log('🍎 [Apple Sign-In] Available:', available);
     } catch (error) {
       console.error('🍎 [Apple Sign-In] Availability check failed:', error);
       setIsAvailable(false);
@@ -77,7 +76,6 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
     setIsLoading(true);
 
     try {
-      console.log('🍎 [Apple Sign-In] Starting native Apple Sign-In flow...');
 
       // Check if Apple Sign-In is available
       const isAvailable = await AppleAuthentication.isAvailableAsync();
@@ -94,16 +92,8 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         ],
       });
 
-      console.log('🍎 [Apple Sign-In] Got credential:', {
-        hasIdentityToken: !!credential.identityToken,
-        hasUser: !!credential.user,
-        hasEmail: !!credential.email,
-        hasFullName: !!credential.fullName,
-      });
-
-      // Extract user information with detailed logging
+      // Extract user information
       const fullNameObj = credential.fullName;
-      console.log('🍎 [Apple Sign-In] Full name object:', fullNameObj ? JSON.stringify(fullNameObj) : 'Not provided');
 
       // Construct name from all available parts
       const nameParts = [
@@ -117,7 +107,6 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
 
       const normalizedName = nameParts.length > 0 ? nameParts.join(' ') : null;
 
-      console.log('🍎 [Apple Sign-In] Extracted name:', normalizedName || 'No name found');
 
       const userInfo: AppleUser = {
         email: credential.email,
@@ -128,12 +117,6 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         idToken: credential.identityToken,
       };
 
-      console.log('🍎 [Apple Sign-In] User info extracted:', {
-        email: userInfo.email,
-        hasName: !!userInfo.name,
-        hasIdToken: !!userInfo.idToken,
-      });
-
       // Call the updated oauth service
       const response = await appleSignInService.signInWithToken(
         credential.identityToken,
@@ -142,24 +125,13 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         credential.email
       );
 
-      console.log('🍎 [Apple Sign-In] Backend response:', {
-        success: response.success,
-        hasUserData: !!response.userData,
-        hasUser: !!response.userData?.user,
-        needsEmail: response.needsEmail,
-      });
-
       // Handle successful sign-in
       if (response.success && response.userData?.user) {
         const userName = response.userData.user.name;
         const userEmail = response.userData.user.email;
 
-        console.log('🍎 [Apple Sign-In] Sign-in successful for:', userEmail);
-        console.log('🍎 [Apple Sign-In] User name:', userName);
-
         // Check if name is missing or invalid
         if (!userName || userName === 'Student' || userName.length < 2) {
-          console.log('🍎 [Apple Sign-In] No valid name, navigating to name collection');
           await router.push({
             pathname: '/auth/OAuthNameCollection',
             params: {

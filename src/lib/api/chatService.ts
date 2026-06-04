@@ -72,10 +72,9 @@ export const chatService = {
   ): Promise<void> {
     try {
       const token = await this.getStoredToken();
-      
-      console.log('Sending chat request with token:', token ? 'Yes' : 'No');
-      console.log('Request messages:', request.messages);
-      
+
+      console.log('[ChatService] Starting chat with token:', !!token);
+
       // Use the non-streaming AI chat endpoint for React Native compatibility
       const response = await apiClient.post('/ai/chat', {
         messages: request.messages,
@@ -84,17 +83,13 @@ export const chatService = {
         timeout: 90000,
       });
 
-      console.log('Response status:', response.status);
-      console.log('Response data:', response.data);
 
       // The non-streaming endpoint returns the full response
       if (response.data) {
         const content = response.data.content || response.data.message || response.data.response || JSON.stringify(response.data);
-        
-        console.log('Extracted content:', content);
-        console.log('Content type:', typeof content);
-        console.log('Content length:', content?.length);
-        
+
+        console.log('[ChatService] Received response content length:', content.length);
+
         if (!content || content === '' || content === 'null' || content === 'undefined') {
           console.error('Content is empty or invalid');
           throw new Error('Received empty response from AI');
@@ -124,26 +119,7 @@ export const chatService = {
    */
   async getConversations(): Promise<Conversation[]> {
     try {
-      console.log('🔄 [ChatService] Fetching conversations...');
       const response = await apiClient.get('/chat/conversations');
-      console.log('✅ [ChatService] Conversations fetched successfully:', response.data?.length || 0, 'conversations');
-
-      // Debug: Log the structure of the first conversation
-      if (response.data && response.data.length > 0) {
-        console.log('📋 [ChatService] First conversation structure:', JSON.stringify(response.data[0], null, 2));
-        console.log('📋 [ChatService] First conversation fields:', Object.keys(response.data[0]));
-
-        // Check if required fields exist
-        const firstConv = response.data[0];
-        console.log('📋 [ChatService] Required fields check:', {
-          hasId: !!firstConv.id,
-          hasTitle: !!firstConv.title,
-          hasCreatedAt: !!firstConv.createdAt,
-          hasMessageCount: !!firstConv.messageCount,
-          titleValue: firstConv.title,
-          titleType: typeof firstConv.title
-        });
-      }
 
       return response.data;
     } catch (error: any) {

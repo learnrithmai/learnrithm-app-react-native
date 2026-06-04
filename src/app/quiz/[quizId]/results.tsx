@@ -135,13 +135,6 @@ export default function QuizResultsScreen() {
               isCorrect: q.userAnswer === q.correctAnswer || q.selectedAnswer === q.correctAnswer
             }));
 
-            console.log('Sending quiz results for AI analysis:', {
-              topic: mostRecentResult.questions[0]?.topic || 'Quiz',
-              score: mostRecentResult.score,
-              totalQuestions: mostRecentResult.totalQuestions,
-              answeredQuestionsCount: answeredQuestions.length
-            });
-
             const analysisResponse = await quizApi.analyzeQuizResults({
               topic: mostRecentResult.questions[0]?.topic || 'Quiz',
               score: mostRecentResult.score,
@@ -149,7 +142,6 @@ export default function QuizResultsScreen() {
               answeredQuestions
             });
 
-            console.log('AI analysis response:', analysisResponse);
             setAnalysis(analysisResponse);
           } catch (analysisError) {
             console.error('Failed to analyze results:', analysisError);

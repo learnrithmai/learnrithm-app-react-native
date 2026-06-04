@@ -40,7 +40,6 @@ export async function storeAppleUserData(
       );
     }
 
-    console.log('[Apple Storage] Stored user data for:', appleId);
   } catch (error) {
     console.error('[Apple Storage] Failed to store user data:', error);
     throw new Error('Failed to store Apple user data securely');
@@ -64,11 +63,9 @@ export async function getAppleUserData(
     );
 
     if (email || name) {
-      console.log('[Apple Storage] Retrieved user data for:', appleId);
       return { email, name };
     }
 
-    console.log('[Apple Storage] No stored data found for:', appleId);
     return null;
   } catch (error) {
     console.error('[Apple Storage] Failed to retrieve user data:', error);
@@ -105,7 +102,6 @@ export async function clearAppleUserData(appleId: string): Promise<void> {
   try {
     await SecureStore.deleteItemAsync(APPLE_STORAGE_KEYS.EMAIL_PREFIX + appleId);
     await SecureStore.deleteItemAsync(APPLE_STORAGE_KEYS.NAME_PREFIX + appleId);
-    console.log('[Apple Storage] Cleared user data for:', appleId);
   } catch (error) {
     console.error('[Apple Storage] Failed to clear user data:', error);
   }

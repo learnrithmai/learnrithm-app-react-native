@@ -200,7 +200,6 @@ export default function QuizTakingScreen() {
         // Load group quiz from backend API
         const response = await quizApi.startSession(quizId as string);
 
-        console.log('Group quiz response:', response);
 
         if (!response || !response.questions || response.questions.length === 0) {
           throw new Error('No questions found in quiz response');

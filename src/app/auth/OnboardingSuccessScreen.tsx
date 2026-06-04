@@ -142,7 +142,6 @@ export default function OnboardingSuccessScreen() {
         referralCode: state.referralCode || undefined,
       };
 
-      console.log('🔵 Onboarding registration data:', JSON.stringify(registrationData, null, 2));
 
       await register(registrationData);
 

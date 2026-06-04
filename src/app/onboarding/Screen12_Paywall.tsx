@@ -21,13 +21,11 @@ export default function Screen12_Paywall() {
   const [showAIConsent, setShowAIConsent] = useState(false);
 
   const handleDismiss = () => {
-    console.log('[Paywall] Paywall dismissed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     navigateToDashboard();
   };
 
   const handlePurchaseCompleted = async () => {
-    console.log('[Paywall] Purchase completed');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await refreshSubscriptionStatus();
     navigateToDashboard();
@@ -40,7 +38,6 @@ export default function Screen12_Paywall() {
   };
 
   const handleRestoreCompleted = async () => {
-    console.log('[Paywall] Restore completed');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await refreshSubscriptionStatus();
     navigateToDashboard();
@@ -50,7 +47,6 @@ export default function Screen12_Paywall() {
     try {
       router.replace('/dashboard');
     } catch (error) {
-      console.log('[Paywall] Navigate error, trying alternative:', error);
       router.push('/dashboard');
     }
   };
@@ -60,7 +56,6 @@ export default function Screen12_Paywall() {
     const markOnboardingComplete = async () => {
       try {
         await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
-        console.log('[Onboarding] Marked as complete at paywall screen');
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);
       }
@@ -70,13 +65,11 @@ export default function Screen12_Paywall() {
   }, []);
 
   const handleAIConsentAccept = () => {
-    console.log('[Paywall] User accepted AI consent');
     setShowAIConsent(false);
     // AI consent accepted - user can now use AI features
   };
 
   const handleAIConsentDecline = () => {
-    console.log('[Paywall] User declined AI consent - may limit AI features');
     setShowAIConsent(false);
     // User can still proceed but with limited AI functionality
   };
@@ -89,7 +82,6 @@ export default function Screen12_Paywall() {
           onPurchaseCompleted={handlePurchaseCompleted}
           onPurchaseError={handlePurchaseError}
           onPurchaseCancelled={() => {
-            console.log('[Paywall] Purchase cancelled');
           }}
           onRestoreCompleted={handleRestoreCompleted}
           onRestoreError={handlePurchaseError}

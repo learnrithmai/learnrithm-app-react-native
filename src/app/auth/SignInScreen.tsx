@@ -46,21 +46,16 @@ type AppleFullName = {
 
 const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
   if (!fullName) {
-    console.log('[Apple Name] No fullName provided');
     return null;
   }
 
   // Handle string case
   if (typeof fullName === 'string') {
     const trimmed = fullName.trim();
-    const result = trimmed.length > 0 ? trimmed : null;
-    console.log('[Apple Name] String input:', result);
-    return result;
+    return trimmed.length > 0 ? trimmed : null;
   }
 
   // Handle object case
-  console.log('[Apple Name] Object input:', JSON.stringify(fullName));
-
   const parts = [
     fullName.namePrefix,
     fullName.givenName,
@@ -70,19 +65,14 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
   ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
 
   if (parts.length > 0) {
-    const result = parts.join(' ');
-    console.log('[Apple Name] Constructed from parts:', result);
-    return result;
+    return parts.join(' ');
   }
 
   // Fallback to nickname
   if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
-    const result = fullName.nickname.trim();
-    console.log('[Apple Name] Using nickname:', result);
-    return result;
+    return fullName.nickname.trim();
   }
 
-  console.log('[Apple Name] No valid name found');
   return null;
 };
 
@@ -277,7 +267,6 @@ export default function SignInScreen() {
 
       // Now check if we need to collect name (after user is authenticated)
       if (!userName || userName === 'Student' || userName.length < 2) {
-        console.log('[Google Sign-In] No valid name, navigating to name collection');
         await router.push({
           pathname: '/auth/OAuthNameCollection',
           params: {
@@ -297,9 +286,7 @@ export default function SignInScreen() {
       ];
 
       if (error.code && knownErrors.includes(error.code)) {
-        if (error.code === 'SIGN_IN_CANCELLED') {
-          console.log('Google sign-in cancelled');
-        } else if (error.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
+        if (error.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
           Alert.alert(
             'Google Play Services Not Available',
             'Please install Google Play Services to use Google Sign-In',
@@ -363,21 +350,12 @@ export default function SignInScreen() {
       // Extract relevant data from credential
       const { user, email, fullName, identityToken } = credential;
 
-      console.log('[Apple Sign-In] Received credential:', {
-        user,
-        email: email ? 'Provided' : 'Hidden',
-        fullName: fullName ? JSON.stringify(fullName) : 'Not provided',
-      });
-
       if (!identityToken) {
         throw new Error('Failed to get identity token from Apple');
       }
 
       // Normalize the name
       let normalizedName = normalizeAppleName(fullName);
-
-      // Log name extraction results
-      console.log('[Apple Sign-In] Extracted name:', normalizedName || 'No name found');
 
       // Store the name immediately if we got it
       if (normalizedName) {
@@ -386,11 +364,9 @@ export default function SignInScreen() {
 
       // Try to get stored name if we didn't get one from this sign-in
       if (!normalizedName) {
-        console.log('[Apple Sign-In] No name from current sign-in, checking storage...');
         const storedData = await getAppleUserData(user);
         if (storedData && storedData.name) {
           normalizedName = storedData.name;
-          console.log('[Apple Sign-In] Retrieved name from storage:', normalizedName);
         }
       }
 
@@ -400,7 +376,6 @@ export default function SignInScreen() {
         const storedData = await getAppleUserData(user);
         if (storedData && storedData.email) {
           finalEmail = storedData.email;
-          console.log('[Apple Sign-In] Retrieved email from storage');
         }
       }
 
@@ -439,7 +414,6 @@ export default function SignInScreen() {
 
       // Now check if we need to collect name (after user is authenticated)
       if (!userName || userName === 'Student' || userName.length < 2) {
-        console.log('[Apple Sign-In] No valid name, navigating to name collection');
         await router.push({
           pathname: '/auth/OAuthNameCollection',
           params: {
@@ -453,7 +427,6 @@ export default function SignInScreen() {
 
       // Handle specific error codes
       if (error.code === 'ERR_CANCELED') {
-        console.log('Apple sign-in cancelled');
         // Don't show alert for cancelled - user intentionally cancelled
       } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
         Alert.alert(
@@ -461,16 +434,12 @@ export default function SignInScreen() {
           'Apple Sign-In was not handled properly by the system.',
           [{ text: 'OK' }]
         );
-      } else if (error.code === 'ERR_REQUEST_FAILED') {
-        Alert.alert(
-          'Apple Sign-In Failed',
-          'Failed to complete Apple Sign-In. Please try again.',
-          [{ text: 'OK' }]
-        );
+      } else if (error.code === 'ERR_REQUEST_CANCELED') {
+        // User cancelled - silently ignore
       } else {
         Alert.alert(
-          'Apple Sign-In Failed',
-          error.message || 'An error occurred during Apple sign-in',
+          'Apple Sign-In Error',
+          'An error occurred during Apple Sign-In. Please try again.',
           [{ text: 'OK' }]
         );
       }
