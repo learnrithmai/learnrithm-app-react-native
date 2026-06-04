@@ -281,7 +281,7 @@ export default function Settings() {
                     onPress: () => {
                       // Optionally refresh user data from backend
                       if (state.email) {
-                        console.log('Cache cleared for user:', state.email);
+                        // Cache cleared for user
                       }
                     }
                   }

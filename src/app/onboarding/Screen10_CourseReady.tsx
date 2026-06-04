@@ -59,7 +59,6 @@ export default function Screen10_CourseReady() {
         // Log onboarding completed event
         await logOnboardingEvent('ONBOARDING_COMPLETED').catch(console.error);
 
-        console.log('[Onboarding] Marked as complete at course ready screen');
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);
       }

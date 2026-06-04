@@ -47,29 +47,23 @@ class ATTService {
     // Don't show dialog if already determined
     const currentStatus = await this.getStatus();
     if (currentStatus !== 'undetermined') {
-      console.log('[ATT] Status already determined:', currentStatus);
       return currentStatus;
     }
 
     // Don't request multiple times (iOS requirement)
     if (this.hasRequestedPermission) {
-      console.log('[ATT] Permission already requested once');
       return this.currentStatus;
     }
 
     try {
-      console.log('[ATT] Requesting tracking permission...');
       const response = await TrackingTransparency.requestTrackingPermissionsAsync();
 
       this.currentStatus = this.mapStatus(response.status);
       this.hasRequestedPermission = true;
 
-      console.log('[ATT] Permission result:', this.currentStatus);
 
       if (this.currentStatus === 'granted') {
-        console.log('[ATT] ✅ Tracking authorized - IDFA available');
       } else {
-        console.log('[ATT] ⚠️ Tracking not authorized - probabilistic modeling only');
       }
 
       return this.currentStatus;
@@ -87,13 +81,11 @@ class ATTService {
   async getAdvertisingIdentifier(): Promise<string | null> {
     const status = await this.getStatus();
     if (status !== 'granted') {
-      console.log('[ATT] IDFA not available - status:', status);
       return null;
     }
 
     try {
       const idfa = await TrackingTransparency.getAdvertisingId();
-      console.log('[ATT] IDFA available:', idfa ? 'Yes' : 'No');
       return idfa;
     } catch (error) {
       console.error('[ATT] Failed to get IDFA:', error);
@@ -179,7 +171,6 @@ export const initializeATT = async (): Promise<ATTStatus> => {
 
     if (!canRequest) {
       const currentStatus = await attService.getStatus();
-      console.log('[ATT] Cannot request permission:', attService.getStatusDescription(currentStatus));
       return currentStatus;
     }
 
@@ -187,7 +178,6 @@ export const initializeATT = async (): Promise<ATTStatus> => {
     await new Promise(resolve => setTimeout(resolve, 2000));
 
     const status = await attService.requestPermission();
-    console.log('[ATT] Final status:', attService.getStatusDescription(status));
 
     return status;
 

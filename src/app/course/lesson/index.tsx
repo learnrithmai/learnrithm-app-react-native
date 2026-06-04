@@ -40,9 +40,6 @@ export default function CourseLessonScreen() {
         if (storedLessonData) {
           const lessonData = JSON.parse(storedLessonData);
           setLesson(lessonData);
-          console.log('Loaded lesson from AsyncStorage:', lessonData.title);
-          console.log('YouTube Video ID:', lessonData.youtubeVideoId);
-          console.log('Video URL:', lessonData.videoUrl);
 
           // Load course data if courseId exists
           if (lessonData.courseId) {
@@ -159,7 +156,6 @@ export default function CourseLessonScreen() {
     if (lesson?.title) {
       try {
         setGeneratingQuiz(true);
-        console.log('Generating quiz for:', lesson.title);
 
         // Generate quiz based on current subtopic
         const quizResponse = await quizApi.generateQuiz({
@@ -171,7 +167,6 @@ export default function CourseLessonScreen() {
           subtopics: []
         });
 
-        console.log('Quiz response:', quizResponse);
 
         // Validate response data
         if (!quizResponse || typeof quizResponse !== 'object') {
@@ -202,11 +197,9 @@ export default function CourseLessonScreen() {
           timeLimit: null,
         };
 
-        console.log('Quiz data created:', quizData);
 
         // Store the quiz data using the same format as quiz index page
         await AsyncStorage.setItem(`solo-quiz-${soloQuizId}`, JSON.stringify(quizData));
-        console.log('Quiz data stored with key:', `solo-quiz-${soloQuizId}`);
 
         // Navigate to quiz page with the same format as quiz index page
         setTimeout(() => {
@@ -390,7 +383,6 @@ export default function CourseLessonScreen() {
                   setVideoError('Unable to load video. The video may not be available for embedding.');
                 }}
                 onLoad={() => {
-                  console.log('YouTube video loaded successfully');
                   setVideoError(null);
                 }}
                 onHttpError={(syntheticEvent) => {

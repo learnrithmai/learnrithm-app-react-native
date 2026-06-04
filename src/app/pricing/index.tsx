@@ -29,27 +29,23 @@ export default function Pricing() {
   const [showPrePermissionPrompt, setShowPrePermissionPrompt] = useState(false);
 
   const handleDismiss = () => {
-    console.log('[Pricing] Paywall dismissed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     // Use dismiss for fullScreenModal instead of back
     try {
       router.dismiss();
     } catch (error) {
       // Fallback to navigating to dashboard if dismiss fails
-      console.log('[Pricing] Dismiss failed, navigating to dashboard');
       router.replace('/(tabs)');
     }
   };
 
   const handlePurchaseCompleted = async () => {
-    console.log('[Pricing] Purchase completed');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await refreshSubscriptionStatus();
     // Navigate back immediately after successful purchase
     try {
       router.dismiss();
     } catch (error) {
-      console.log('[Pricing] Dismiss failed, navigating to dashboard');
       router.replace('/(tabs)');
     }
   };
@@ -65,7 +61,6 @@ export default function Pricing() {
   };
 
   const handleRestoreCompleted = async () => {
-    console.log('[Pricing] Restore completed');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await refreshSubscriptionStatus();
     Alert.alert(
@@ -121,7 +116,6 @@ export default function Pricing() {
         onPurchaseCompleted={handlePurchaseCompleted}
         onPurchaseError={handlePurchaseError}
         onPurchaseCancelled={() => {
-          console.log('[Pricing] Purchase cancelled');
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }}
         onRestoreCompleted={handleRestoreCompleted}

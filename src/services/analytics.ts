@@ -44,7 +44,6 @@ export const identifyUser = async (userId: string, traits?: UserTraits): Promise
       }
     }
 
-    console.log(`[Analytics] User identified: ${userId}`, traits);
   } catch (error) {
     console.error('[Analytics] Failed to identify user:', error);
     // Silently fail to not break app functionality
@@ -58,7 +57,6 @@ export const identifyUser = async (userId: string, traits?: UserTraits): Promise
 export const resetUser = async (): Promise<void> => {
   try {
     await analytics().setUserId(null);
-    console.log('[Analytics] User identification reset');
   } catch (error) {
     console.error('[Analytics] Failed to reset user:', error);
     // Silently fail to not break app functionality
@@ -76,7 +74,6 @@ export const logEvent = async (
 ): Promise<void> => {
   try {
     await analytics().logEvent(eventName, params);
-    console.log(`[Analytics] Event logged: ${eventName}`, params);
   } catch (error) {
     console.error(`[Analytics] Failed to log event ${eventName}:`, error);
     // Silently fail to not break app functionality
@@ -94,11 +91,9 @@ export const logRegistrationEvent = async (userId: string, method: string = 'ema
     await analytics().logSignUp({
       method,
     });
-    console.log('[Analytics] ✅ Registration event logged to Firebase');
 
     // AppsFlyer
     await appsFlyerService.logRegistration(userId, method);
-    console.log('[Analytics] ✅ Registration event logged to AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log registration:', error);
   }
@@ -121,7 +116,6 @@ export const logLessonCompleted = async (lessonId: string, lessonName: string): 
     // AppsFlyer custom event
     await appsFlyerService.logLessonCompleted(lessonId, lessonName);
 
-    console.log('[Analytics] ✅ Lesson completed event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log lesson completed:', error);
   }
@@ -158,7 +152,6 @@ export const logSubscriptionStarted = async (params: {
       isTrial,
     });
 
-    console.log('[Analytics] ✅ Subscription started event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log subscription started:', error);
   }
@@ -191,7 +184,6 @@ export const logTutorialCompleted = async (params: {
       content,
     });
 
-    console.log('[Analytics] ✅ Tutorial completed event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log tutorial completed:', error);
   }
@@ -217,7 +209,6 @@ export const logCompleteExercise = async (courseName: string, exerciseName: stri
       exerciseName,
     });
 
-    console.log('[Analytics] ✅ Exercise completed event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log exercise completed:', error);
   }
@@ -243,7 +234,6 @@ export const logCourseCompleted = async (courseName: string, completed: boolean)
       completed,
     });
 
-    console.log('[Analytics] ✅ Course completed event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log course completed:', error);
   }
@@ -269,7 +259,6 @@ export const logCertificateIssued = async (courseName: string, received: boolean
       received,
     });
 
-    console.log('[Analytics] ✅ Certificate issued event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log certificate issued:', error);
   }
@@ -311,7 +300,6 @@ export const logPurchaseEventAppsFlyer = async (params: {
       itemId,
     });
 
-    console.log('[Analytics] ✅ Purchase event logged to Firebase and AppsFlyer');
   } catch (error) {
     console.error('[Analytics] Failed to log purchase:', error);
   }
@@ -331,7 +319,6 @@ export const logScreenView = async (
       screen_name: screenName,
       screen_class: screenClass || screenName,
     });
-    console.log(`[Analytics] Screen view logged: ${screenName}`);
   } catch (error) {
     console.error(`[Analytics] Failed to log screen view ${screenName}:`, error);
     // Silently fail to not break app functionality

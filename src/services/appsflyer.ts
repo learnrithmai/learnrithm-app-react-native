@@ -60,12 +60,10 @@ class AppsFlyerService {
    */
   async initialize(): Promise<boolean> {
     if (this.isInitialized) {
-      console.log('[AppsFlyer] Already initialized');
       return true;
     }
 
     try {
-      console.log('[AppsFlyer] 🚀 Initializing AppsFlyer SDK...');
 
       const config = {
         devKey: APPSFLYER_DEV_KEY,
@@ -79,7 +77,6 @@ class AppsFlyerService {
 
       // Set up conversion data listener
       ReactNativeAppsFlyer.onInstallConversionData((data: any) => {
-        console.log('[AppsFlyer] 📊 Install Conversion Data:', data);
         this.conversionListener?.(data);
       });
 
@@ -89,14 +86,12 @@ class AppsFlyerService {
 
       // Set up deep link listener
       ReactNativeAppsFlyer.onDeepLink((data: any) => {
-        console.log('[AppsFlyer] 🔗 Deep Link Data:', data);
         this.deepLinkListener?.(data);
       });
 
       await ReactNativeAppsFlyer.initSdk(config);
 
       this.isInitialized = true;
-      console.log('[AppsFlyer] ✅ SDK initialized successfully');
       return true;
 
     } catch (error) {
@@ -117,7 +112,6 @@ class AppsFlyerService {
 
     try {
       await ReactNativeAppsFlyer.setCustomerUserId(userId);
-      console.log('[AppsFlyer] 👤 Customer user ID set:', userId);
     } catch (error) {
       console.error('[AppsFlyer] Failed to set customer user ID:', error);
     }
@@ -133,7 +127,6 @@ class AppsFlyerService {
 
     try {
       await ReactNativeAppsFlyer.setCustomerUserId('');
-      console.log('[AppsFlyer] Customer user ID unset');
     } catch (error) {
       console.error('[AppsFlyer] Failed to unset customer user ID:', error);
     }
@@ -150,7 +143,6 @@ class AppsFlyerService {
 
     try {
       await ReactNativeAppsFlyer.logEvent(eventName, eventValues);
-      console.log('[AppsFlyer] 📝 Event logged:', eventName, eventValues);
     } catch (error) {
       console.error('[AppsFlyer] Failed to log event:', error);
     }
@@ -368,7 +360,6 @@ class AppsFlyerService {
 
     try {
       ReactNativeAppsFlyer.disableSKAD(disable);
-      console.log('[AppsFlyer] SKAD disabled:', disable);
     } catch (error) {
       console.error('[AppsFlyer] Failed to disable SKAD:', error);
     }
@@ -390,7 +381,6 @@ class AppsFlyerService {
 
     const eventName = eventMap[milestone] || milestone;
     await this.logEvent(eventName, { milestone });
-    console.log('[AppsFlyer] 🎯 Milestone recorded:', milestone);
   }
 }
 
@@ -403,9 +393,7 @@ export const appsFlyerService = new AppsFlyerService();
  */
 export const initializeAppsFlyer = async (): Promise<void> => {
   try {
-    console.log('[AppsFlyer] Starting initialization...');
     await appsFlyerService.initialize();
-    console.log('[AppsFlyer] Initialization complete');
   } catch (error) {
     console.error('[AppsFlyer] Initialization failed:', error);
   }

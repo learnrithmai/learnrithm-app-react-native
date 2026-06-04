@@ -68,7 +68,6 @@ export function useOneSignal() {
           }
         }
 
-        console.log('[useOneSignal] ✅ Initialization complete:', { enabled, playerId: id });
       } catch (error) {
         console.error('[useOneSignal] ❌ Initialization failed:', error);
       }
@@ -81,10 +80,8 @@ export function useOneSignal() {
   useEffect(() => {
     const syncUser = async () => {
       if (isAuthenticated && user?.id) {
-        console.log('[useOneSignal] Syncing External User ID:', user.id);
         await setExternalUserId(user.id);
       } else if (!isAuthenticated) {
-        console.log('[useOneSignal] Removing External User ID (logged out)');
         await removeExternalUserId();
       }
     };
@@ -93,7 +90,6 @@ export function useOneSignal() {
   }, [isAuthenticated, user?.id]);
 
   const requestPermission = useCallback(async () => {
-    console.log('[useOneSignal] Requesting notification permission...');
     const result = await requestNotificationPermission();
 
     if (result.granted) {

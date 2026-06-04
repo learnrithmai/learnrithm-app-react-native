@@ -41,10 +41,6 @@ export default function Dashboard() {
   const { user } = useAuth();
   const userName = user?.name || 'there';
 
-  // Log user data for debugging
-  console.log('Dashboard: Auth user:', user);
-  console.log('Dashboard: userName:', userName);
-
   // State for real quiz results and courses
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
   const [recentCourses, setRecentCourses] = useState<any[]>([]);
@@ -64,7 +60,6 @@ export default function Dashboard() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        console.log('Dashboard: Fetching data...');
 
         // Fetch all data in parallel using optimized dashboard endpoints
         const [progressResponse, coursesResponse, quizResponse] = await Promise.all([
@@ -73,11 +68,7 @@ export default function Dashboard() {
           quizApi.getDashboardResults(10)
         ]);
 
-        console.log('Dashboard: Progress Response:', JSON.stringify(progressResponse, null, 2));
-
         if (progressResponse && progressResponse.success && progressResponse.progress) {
-          console.log('Dashboard: Found progress data:', progressResponse.progress);
-
           setStats({
             coursesGenerated: progressResponse.progress.coursesGenerated,
             quizzesGenerated: progressResponse.progress.quizzesGenerated,
@@ -85,10 +76,7 @@ export default function Dashboard() {
           });
         }
 
-        console.log('Dashboard: Courses Response:', JSON.stringify(coursesResponse, null, 2));
-
         if (coursesResponse && coursesResponse.success && Array.isArray(coursesResponse.courses)) {
-          console.log('Dashboard: Found', coursesResponse.courses.length, 'courses');
 
           // Transform backend course data to match dashboard format
           const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
@@ -121,20 +109,12 @@ export default function Dashboard() {
             };
           });
 
-          console.log('Dashboard: Transformed courses:', transformedCourses);
           setRecentCourses(transformedCourses);
-        } else {
-          console.log('Dashboard: No courses found or invalid response structure');
         }
 
-        console.log('Dashboard: Quiz Response:', JSON.stringify(quizResponse, null, 2));
-
         if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
-          console.log('Dashboard: Found', quizResponse.quizResults.length, 'quiz results');
-
           // Transform backend data to match dashboard format
           const transformedQuizzes = quizResponse.quizResults.map((result: any, index: number) => {
-            console.log('Dashboard: Transforming result:', result);
             return {
               id: result.id || index + 1,
               title: result.topic || result.title || 'Quiz',
@@ -144,10 +124,7 @@ export default function Dashboard() {
             };
           });
 
-          console.log('Dashboard: Transformed quizzes:', transformedQuizzes);
           setRecentQuizzes(transformedQuizzes);
-        } else {
-          console.log('Dashboard: No quiz results found or invalid response structure');
         }
       } catch (error) {
         console.error('Dashboard: Error fetching data:', error);

@@ -257,7 +257,6 @@ export default function AssignmentDetail() {
           },
           {
             text: 'Contact Support',
-            onPress: () => console.log('Contact support'),
           },
         ] : undefined
       );

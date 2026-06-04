@@ -79,7 +79,7 @@ export function NotificationPermissionPrompt({
 
         {/* Benefits */}
         <View style={styles.content}>
-          <Text style={styles.sectionTitle}>You'll receive notifications for:</Text>
+          <Text style={styles.sectionTitle}>You&apos;ll receive notifications for:</Text>
 
           <View style={styles.benefitItem}>
             <View style={styles.benefitIcon}>

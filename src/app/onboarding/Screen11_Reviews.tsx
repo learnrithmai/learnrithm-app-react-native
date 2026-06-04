@@ -150,7 +150,7 @@ export default function Screen11_Reviews() {
 
                 {/* Quote */}
                 <Text style={styles.reviewQuote}>
-                  "{review.quote}"
+                  &ldquo;{review.quote}&rdquo;
                 </Text>
 
                 {/* Author */}

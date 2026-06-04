@@ -21,7 +21,6 @@ export default function CourseCreatedSuccess() {
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
 
   const handleAIGenerationComplete = async (result: GeneratedCourse) => {
-    console.log('AI Generation Complete! Result:', result);
     try {
       // Transform result to ensure proper structure for display
       const transformedResult: GeneratedCourse = {
@@ -34,7 +33,6 @@ export default function CourseCreatedSuccess() {
         }
       };
 
-      console.log('Transformed result for display:', transformedResult);
       setGeneratedCourse(transformedResult);
       setShowProgress(false);
 
@@ -51,7 +49,6 @@ export default function CourseCreatedSuccess() {
 
       // Navigate to course details using the actual course ID
       if (courseId) {
-        console.log('Navigating to course details with ID:', courseId);
         router.push(`/course/detail/${courseId}`);
       } else {
         console.error('No course ID available for navigation');
@@ -92,7 +89,6 @@ export default function CourseCreatedSuccess() {
 
   const createCourseWithAIContent = async (aiResult: GeneratedCourse): Promise<string | null> => {
     try {
-      console.log('Creating course with AI result:', aiResult);
 
       // Handle different response structures from backend
       let topics: GeneratedTopic[] = [];
@@ -111,7 +107,6 @@ export default function CourseCreatedSuccess() {
       }
       // Handle backend response structure with data object
       else if ((aiResult as any).data) {
-        console.log('Processing backend data structure:', (aiResult as any).data);
         const data = (aiResult as any).data;
         const mainTopic = (aiResult as any).mainTopic || aiResult.metadata?.courseName || state.courseSubject;
 
@@ -134,9 +129,6 @@ export default function CourseCreatedSuccess() {
         }
       }
 
-      console.log('Extracted topics:', topics);
-      console.log('Course name:', courseName);
-      console.log('Number of topics:', topics.length);
 
       if (topics.length === 0) {
         throw new Error('No topics found in AI-generated content');
@@ -177,14 +169,11 @@ export default function CourseCreatedSuccess() {
         }
       };
 
-      console.log('Creating course with data:', courseData);
       const response = await quizApi.createCourse(courseData);
-      console.log('Course created successfully:', response);
 
       // Store the actual course ID for navigation
       if (response.course?.id) {
         setCreatedCourseId(response.course.id);
-        console.log('Stored course ID:', response.course.id);
         return response.course.id; // Return the course ID for immediate use
       }
 
@@ -239,8 +228,6 @@ export default function CourseCreatedSuccess() {
       });
 
       const response = await aiApi.generateCourse(courseGenerationRequest);
-      console.log('AI Course Generation Response:', response);
-      console.log('Job ID from response:', response.jobId);
       // Backend returns { success: true, jobId: "...", message: "..." }
       return response.jobId || response.jobId;
     } catch (error) {
@@ -251,32 +238,20 @@ export default function CourseCreatedSuccess() {
 
   // Start AI generation when component mounts
   useEffect(() => {
-    console.log('CourseCreatedSuccess component mounted');
 
     // Prevent duplicate initialization
     if (isInitializing || jobId) {
-      console.log('Already initializing or job exists, skipping...');
       return;
     }
 
     const initializeGeneration = async () => {
       try {
         setIsInitializing(true);
-        console.log('Starting AI generation initialization...');
-        console.log('Current state:', {
-          courseSubject: state.courseSubject,
-          focusAreas: state.focusAreas,
-          selectedSubtopics: state.selectedSubtopics,
-          educationLevel: state.educationLevel
-        });
 
         const generatedJobId = await startAIGeneration();
-        console.log('Generated Job ID:', generatedJobId);
-        console.log('Generated Job ID type:', typeof generatedJobId);
 
         if (generatedJobId) {
           setJobId(generatedJobId); // Store the jobId in component state
-          console.log('Job ID set in state:', generatedJobId);
         } else {
           console.error('Job ID is null/undefined!');
           throw new Error('Failed to get job ID from response');
@@ -292,10 +267,8 @@ export default function CourseCreatedSuccess() {
     initializeGeneration();
 
     return () => {
-      console.log('CourseCreatedSuccess component unmounting');
       // Cleanup if component unmounts
       if (jobId) {
-        console.log('Cancelling job on unmount:', jobId);
         aiApi.cancelJob(jobId).catch(console.error);
       }
     };

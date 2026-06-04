@@ -107,7 +107,6 @@ export default function YouTubeVideoPlayer({
         onReady={handleReady}
         onChangeState={handleProgress}
         onError={handleError}
-        onProgress={(data) => console.log('Progress:', data)}
         webViewProps={{
           android: {
             forceFullAndroidOpaque: false,

@@ -85,11 +85,9 @@ export default function ChatSession() {
     if (!chatId || typeof chatId !== 'string') return;
 
     try {
-      console.log('🔄 [Chat Session] Loading conversation:', chatId);
       setIsLoading(true);
       const conversation = await chatService.getConversation(chatId);
 
-      console.log('✅ [Chat Session] Conversation loaded:', conversation.messages?.length || 0, 'messages');
 
       // Convert backend messages to frontend format
       const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
@@ -109,24 +107,17 @@ export default function ChatSession() {
   };
 
   const handleSend = async () => {
-    console.log('=== CHAT SESSION HANDLE SEND CALLED ===');
-    console.log('Chat ID:', chatId);
-    console.log('Input text:', inputText);
-    console.log('Current messages count:', messages.length);
 
     if (isTyping) {
-      console.log('=== ALREADY TYPING - RETURNING ===');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     if (!inputText.trim() && !uploadedFile) {
-      console.log('=== NO INPUT - RETURNING ===');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
-    console.log('=== PROCEEDING WITH SEND ===');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     // Set typing state immediately

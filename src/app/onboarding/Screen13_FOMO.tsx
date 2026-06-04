@@ -70,7 +70,6 @@ export default function Screen13_FOMO() {
   const markOnboardingComplete = async () => {
     try {
       await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
-      console.log('[Onboarding] Marked as complete at FOMO screen');
     } catch (error) {
       console.error('[Onboarding] Failed to mark completion:', error);
     }
@@ -144,9 +143,9 @@ export default function Screen13_FOMO() {
             entering={FadeInUp.duration(600).delay(800)}
             style={styles.resultBox}
           >
-            <Text style={styles.resultTitle}>This wasn't a one-time thing</Text>
+            <Text style={styles.resultTitle}>This wasn&apos;t a one-time thing</Text>
             <Text style={styles.resultText}>
-              The more I used it, the better I got. I went from getting C's to consistently scoring in the 90s.{'\n\n'}Now exams don't stress me out anymore because I know I'm prepared.
+              The more I used it, the better I got. I went from getting C&apos;s to consistently scoring in the 90s.{'\n\n'}Now exams don&apos;t stress me out anymore because I know I&apos;m prepared.
             </Text>
           </Animated.View>
 

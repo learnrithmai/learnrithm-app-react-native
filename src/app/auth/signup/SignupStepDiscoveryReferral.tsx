@@ -80,7 +80,6 @@ export default function SignupStepDiscoveryReferral() {
         privacyPolicy: true,
       };
 
-      console.log('🔵 Registration data being sent:', JSON.stringify(registerData, null, 2));
 
       const isApplePrivateFlow =
         state.authMethod === 'apple' &&

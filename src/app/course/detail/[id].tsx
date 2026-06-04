@@ -35,16 +35,8 @@ export default function CourseDetailScreen() {
     const fetchCourse = async () => {
       try {
         setLoading(true);
-        console.log('Fetching course with ID:', id);
         const response = await quizApi.getCourse(id as string);
-        console.log('Course API response:', response);
         if (response.success && response.course) {
-          console.log('Course data loaded:', {
-            id: response.course.id,
-            title: response.course.title,
-            hasContent: !!response.course.content,
-            contentPreview: response.course.content?.substring(0, 100)
-          });
           setCourse(response.course);
 
           // Log course opened event
@@ -70,17 +62,11 @@ export default function CourseDetailScreen() {
   // Parse course content to extract modules/lessons
   const parsedModules = useMemo(() => {
     if (!course?.content) {
-      console.log('No course content to parse');
       return [];
     }
 
     try {
       const content = JSON.parse(course.content);
-      console.log('Parsed course content structure:', {
-        hasSections: !!content.sections,
-        sectionsCount: content.sections?.length,
-        contentKeys: Object.keys(content)
-      });
 
       if (content.sections && Array.isArray(content.sections)) {
         const modules = content.sections.map((section: any, index: number) => ({
@@ -103,14 +89,6 @@ export default function CourseDetailScreen() {
           }))
         }));
 
-        console.log('Generated parsedModules:', {
-          moduleCount: modules.length,
-          totalLessons: modules.reduce((sum: number, m: any) => sum + m.lessons.length, 0),
-          firstModule: modules[0]?.title,
-          firstLesson: modules[0]?.lessons[0]?.title,
-          firstLessonId: modules[0]?.lessons[0]?.id
-        });
-
         return modules;
       }
     } catch (err) {
@@ -125,38 +103,24 @@ export default function CourseDetailScreen() {
     const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
     let lessonToOpen = null;
 
-    // Debug logging
-    console.log('handleStartLearning called:', {
-      courseId: course?.id,
-      courseTitle: course?.title,
-      parsedModulesLength: parsedModules.length,
-      courseModulesLength: course?.modules?.length,
-      modulesLength: modules.length,
-      isLoading: loading
-    });
-
     for (const module of modules) {
       const incompleteLesson = module.lessons.find((l: any) => !l.completed);
       if (incompleteLesson) {
         lessonToOpen = incompleteLesson;
-        console.log('Found incomplete lesson:', lessonToOpen);
         break;
       }
     }
 
     if (!lessonToOpen && modules.length > 0 && modules[0].lessons.length > 0) {
       lessonToOpen = modules[0].lessons[0];
-      console.log('Using first lesson:', lessonToOpen);
     }
 
-    console.log('Final lessonToOpen:', lessonToOpen);
 
     if (lessonToOpen && course?.id) {
       // Store lesson data with courseId in AsyncStorage
       const lessonDataWithCourse = { ...lessonToOpen, courseId: course.id };
       AsyncStorage.setItem('currentLessonData', JSON.stringify(lessonDataWithCourse));
       const navigationPath = `/course/lesson`;
-      console.log('Navigating to:', navigationPath);
       router.push(navigationPath);
     } else {
       console.error('Cannot navigate to lesson:', { lessonToOpen, courseId: course?.id, hasCourse: !!course, hasModules: !!modules });
@@ -196,7 +160,6 @@ export default function CourseDetailScreen() {
       // Store lesson data with courseId in AsyncStorage
       const lessonDataWithCourse = { ...lessonData, courseId: course.id };
       AsyncStorage.setItem('currentLessonData', JSON.stringify(lessonDataWithCourse));
-      console.log('Navigating to lesson:', { courseId: course.id, lessonId });
       router.push(`/course/lesson`);
     } else {
       console.error('Cannot navigate to lesson:', { lessonId, courseId: course?.id, lessonData });

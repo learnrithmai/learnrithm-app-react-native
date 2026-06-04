@@ -35,9 +35,7 @@ export const pollJobStatus = async (
 
   while (attempts < maxAttempts) {
     try {
-      console.log(`Polling attempt ${attempts + 1}/${maxAttempts} for job:`, jobId);
       const jobStatus = await aiApi.getJobStatus(jobId);
-      console.log('Job status response:', jobStatus);
 
       // Call progress callback if provided
       if (onProgress && jobStatus.progress !== undefined) {
@@ -56,9 +54,6 @@ export const pollJobStatus = async (
 
       // Check if job is complete
       if (jobStatus.status === 'completed') {
-        console.log('Job completed successfully!');
-        console.log('Final job status:', jobStatus);
-
         // Check if we have a result or need to fetch it separately
         if (!jobStatus.result && !jobStatus.progress) {
           console.warn('Job completed but no result found in status');
@@ -72,7 +67,6 @@ export const pollJobStatus = async (
 
       // Check if job failed
       if (jobStatus.status === 'failed') {
-        console.log('Job failed:', jobStatus.error);
         const error = new Error(jobStatus.error || 'Job failed without error message');
         if (onError) {
           onError(error);
@@ -90,7 +84,6 @@ export const pollJobStatus = async (
       }
 
       // Wait before next poll
-      console.log(`Waiting ${interval}ms before next poll...`);
       await new Promise(resolve => setTimeout(resolve, interval));
       attempts++;
 
