@@ -62,13 +62,6 @@ export const appleSignInService = {
     email?: string
   ): Promise<AppleOAuthResponse> {
     try {
-      console.log('🍎 [Apple Sign-In] Sending identity token to backend...', {
-        hasIdentityToken: !!identityToken,
-        hasUser: !!user,
-        hasName: !!name,
-        hasEmail: !!email,
-      });
-
       // Store Apple user data on first sign-in (email and name are only provided once)
       await storeAppleUserData(user, email, name);
 
@@ -93,7 +86,6 @@ export const appleSignInService = {
         clientType: 'ios',
       });
 
-      console.log('🍎 [Apple Sign-In] Backend response:', response.data);
 
       // Store auth tokens if successful
       if (response.data.userData && response.data.userData.user && response.data.userData.tokens) {
@@ -144,7 +136,6 @@ export const appleSignInService = {
         throw new Error('Apple Sign-In is not available on this device');
       }
 
-      console.log('🍎 [Apple Sign-In] Starting native Apple Sign-In flow...');
 
       // Start Apple Sign-In request
       // For iOS, we request full name and email
@@ -155,16 +146,8 @@ export const appleSignInService = {
         ],
       });
 
-      console.log('🍎 [Apple Sign-In] Got credential:', {
-        hasIdentityToken: !!credential.identityToken,
-        hasUser: !!credential.user,
-        hasEmail: !!credential.email,
-        hasFullName: !!credential.fullName,
-      });
-
-      // Extract user information with detailed logging
+      // Extract user information
       const fullNameObj = credential.fullName;
-      console.log('🍎 [Apple Sign-In] Full name object:', fullNameObj ? JSON.stringify(fullNameObj) : 'Not provided');
 
       // Construct name from all available parts
       const nameParts = [
@@ -178,7 +161,6 @@ export const appleSignInService = {
 
       const constructedName = nameParts.length > 0 ? nameParts.join(' ') : null;
 
-      console.log('🍎 [Apple Sign-In] Extracted name:', constructedName || 'No name found');
 
       const userInfo = {
         email: credential.email,
@@ -203,15 +185,8 @@ export const appleSignInService = {
         if (storedData) {
           finalEmail = finalEmail || storedData.email;
           finalName = finalName || storedData.name;
-          console.log('🍎 [Apple Sign-In] Retrieved data from storage:', storedData);
         }
       }
-
-      console.log('🍎 [Apple Sign-In] Final data being sent:', {
-        finalName: finalName || 'Not provided',
-        finalEmail: finalEmail ? 'Provided' : 'Hidden',
-        user: credential.user,
-      });
 
       // Send the identity token to backend for verification
       const response = await apiClient.post('/oauth/apple/callback', {
@@ -222,7 +197,6 @@ export const appleSignInService = {
         clientType: 'ios',
       });
 
-      console.log('🍎 [Apple Sign-In] Backend response:', response.data);
 
       // Store auth tokens if successful
       if (response.data.userData && response.data.userData.user && response.data.userData.tokens) {
@@ -282,7 +256,6 @@ export const appleSignInService = {
     try {
       // Note: expo-apple-authentication doesn't have a direct signOut method
       // We just clear local storage - the actual Apple sign-out is handled by the system
-      console.log('🍎 [Apple Sign-In] Signed out successfully');
     } catch (error) {
       console.error('🍎 [Apple Sign-In] Sign out error:', error);
       // Don't throw error for sign out, as it's often handled silently

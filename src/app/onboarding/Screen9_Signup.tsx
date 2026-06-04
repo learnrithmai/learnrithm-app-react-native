@@ -49,7 +49,6 @@ type AppleFullName = {
 
 const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
   if (!fullName) {
-    console.log('[Apple Name] No fullName provided');
     return null;
   }
 
@@ -57,12 +56,10 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
   if (typeof fullName === 'string') {
     const trimmed = fullName.trim();
     const result = trimmed.length > 0 ? trimmed : null;
-    console.log('[Apple Name] String input:', result);
     return result;
   }
 
   // Handle object case
-  console.log('[Apple Name] Object input:', JSON.stringify(fullName));
 
   const parts = [
     fullName.namePrefix,
@@ -74,18 +71,15 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
 
   if (parts.length > 0) {
     const result = parts.join(' ');
-    console.log('[Apple Name] Constructed from parts:', result);
     return result;
   }
 
   // Fallback to nickname
   if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
     const result = fullName.nickname.trim();
-    console.log('[Apple Name] Using nickname:', result);
     return result;
   }
 
-  console.log('[Apple Name] No valid name found');
   return null;
 };
 
@@ -216,7 +210,6 @@ export default function Screen9_Signup() {
       // First authenticate the user (sets them in AuthContext)
       try {
         await oauthLogin();
-        console.log('[Google Sign-In] User authenticated successfully');
       } catch (authError) {
         console.error('[Google Sign-In] Authentication error:', authError);
         Alert.alert(
@@ -230,7 +223,6 @@ export default function Screen9_Signup() {
 
       // Then check if name collection is needed
       if (needsNameCollection) {
-        console.log('[Google Sign-In] No valid name from backend, navigating to name collection');
         // Save gamified onboarding data before redirecting
         await saveOnboardingData();
         // Redirect to name collection
@@ -297,12 +289,6 @@ export default function Screen9_Signup() {
 
       const { user, email, fullName, identityToken } = credential;
 
-      console.log('[Apple Sign-In] Received credential:', {
-        user,
-        email: email ? 'Provided' : 'Hidden',
-        fullName: fullName ? JSON.stringify(fullName) : 'Not provided',
-      });
-
       if (!identityToken) {
         throw new Error('Failed to get identity token from Apple');
       }
@@ -311,7 +297,6 @@ export default function Screen9_Signup() {
       let normalizedName = normalizeAppleName(fullName);
 
       // Log name extraction results
-      console.log('[Apple Sign-In] Extracted name:', normalizedName || 'No name found');
 
       // Store the name immediately if we got it
       if (normalizedName) {
@@ -320,11 +305,9 @@ export default function Screen9_Signup() {
 
       // Try to get stored name if we didn't get one from this sign-in
       if (!normalizedName) {
-        console.log('[Apple Sign-In] No name from current sign-in, checking storage...');
         const storedData = await getAppleUserData(user);
         if (storedData && storedData.name) {
           normalizedName = storedData.name;
-          console.log('[Apple Sign-In] Retrieved name from storage:', normalizedName);
         }
       }
 
@@ -334,7 +317,6 @@ export default function Screen9_Signup() {
         const storedData = await getAppleUserData(user);
         if (storedData && storedData.email) {
           finalEmail = storedData.email;
-          console.log('[Apple Sign-In] Retrieved email from storage');
         }
       }
 
@@ -364,7 +346,6 @@ export default function Screen9_Signup() {
       // First authenticate the user (sets them in AuthContext)
       try {
         await oauthLogin();
-        console.log('[Apple Sign-In] User authenticated successfully');
       } catch (authError) {
         console.error('[Apple Sign-In] Authentication error:', authError);
         Alert.alert(
@@ -378,7 +359,6 @@ export default function Screen9_Signup() {
 
       // Then check if name collection is needed
       if (needsNameCollection) {
-        console.log('[Apple Sign-In] No valid name from backend, navigating to name collection');
         // Save gamified onboarding data before redirecting
         await saveOnboardingData();
         // Redirect to name collection
@@ -456,7 +436,6 @@ export default function Screen9_Signup() {
         [ANALYTICS_PARAMS.TOTAL_XP]: xpState.totalXP,
       }).catch(console.error);
 
-      console.log('[Onboarding] Gamified data saved:', gamifiedData);
     } catch (error) {
       console.error('[Onboarding] Failed to save data:', error);
     }

@@ -105,7 +105,7 @@ export default function Screen7_SocialProof() {
             {TESTIMONIALS.map((testimonial, index) => (
               <View key={index} style={styles.testimonialCard}>
                 <Text style={styles.testimonialQuote}>
-                  "{testimonial.quote}"
+                  &ldquo;{testimonial.quote}&rdquo;
                 </Text>
                 <Text style={styles.testimonialAuthor}>
                   — {testimonial.author}

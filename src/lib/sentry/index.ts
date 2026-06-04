@@ -102,7 +102,6 @@ export const initializeSentry = () => {
     beforeSend: (event) => {
       // Log in development for verification
       if (SENTRY_ENVIRONMENT === 'development' && event.exception) {
-        console.log('[Sentry] Sending event to Sentry:', event.exception?.values?.[0]?.type);
       }
       // Set environment as a tag
       event.tags = event.tags || {};
@@ -114,9 +113,6 @@ export const initializeSentry = () => {
     attachStacktrace: true,
   });
 
-  console.log('[Sentry] Initialized successfully');
-  console.log('[Sentry] Environment:', SENTRY_ENVIRONMENT);
-  console.log('[Sentry] Release:', SENTRY_RELEASE);
 };
 
 /**

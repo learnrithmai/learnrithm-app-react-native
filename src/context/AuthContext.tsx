@@ -86,7 +86,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     try {
       const stats = await getUserUsage();
       setUsageStats(stats);
-      console.log('[Auth] Usage stats refreshed:', stats);
     } catch (error) {
       console.error('[Auth] Failed to refresh usage stats:', error);
     }
@@ -94,11 +93,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   const refreshSubscriptionStatus = useCallback(async () => {
     try {
-      console.log('[Auth] 🔄 Starting subscription status refresh...');
-
       // Source of truth 1: RevenueCat SDK (instant, local)
       const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
-      console.log('[Auth] 📱 RevenueCat SDK status:', rcIsPro);
 
       // Source of truth 2: Your backend DB (checks ALL payment providers)
       // This call verifies subscription status across RevenueCat, Polar, and Paystack
@@ -109,12 +105,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       if (!accessToken) {
         console.warn('[Auth] No access token available, using RevenueCat status only');
         setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat only):', rcIsPro);
         return;
       }
 
       // API_URL already includes /api/v2, so just add /subscriptions/verify
-      console.log('[Auth] 🌐 Calling backend subscription verification...');
       const backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
         method: 'POST',
         headers: {
@@ -128,17 +122,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         const backendIsPro = backendData?.isPro ?? false;
         const subscriptionSource = backendData?.subscriptionSource || 'unknown';
 
-        console.log('[Auth] ✅ Backend subscription status:', {
-          isPro: backendIsPro,
-          source: subscriptionSource,
-          plan: backendData?.subscriptionPlan,
-          allSources: backendData?.allSources,
-        });
-
         // Use the backend's unified status (checks all payment providers)
         // Backend already considers RevenueCat + Polar + Paystack
         setIsPro(backendIsPro);
-        console.log('[Auth] ✅ Final Pro status (Backend):', backendIsPro);
 
         // Update Sentry subscription context
         try {
@@ -156,12 +142,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
         // Fallback to RevenueCat status for 400 errors (often validation issues)
         setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from 400):', rcIsPro);
       } else {
         console.warn('[Auth] Backend subscription check failed (' + backendResponse.status + '), using RevenueCat status');
         // Fallback to RevenueCat status if backend call fails
         setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
       }
     } catch (err) {
       console.warn('[Auth] Failed to refresh subscription status:', err);
@@ -169,11 +153,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       try {
         const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
         setIsPro(rcIsPro);
-        console.log('[Auth] ✅ Final Pro status (RevenueCat fallback from error):', rcIsPro);
       } catch (rcErr) {
         console.error('[Auth] RevenueCat status check also failed:', rcErr);
         setIsPro(false);
-        console.log('[Auth] ❌ Final Pro status (all checks failed): false');
       }
     }
   }, []);
@@ -215,12 +197,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         }
 
         // Refresh subscription status after successful auto-login
-        console.log('[Auth] 🔄 Refreshing subscription status on app startup...');
         await refreshSubscriptionStatus();
 
         // Refresh usage stats
         await refreshUsageStats();
-        console.log('[Auth] ✅ Subscription status refreshed. Final Pro status:', isPro);
       } else if (needsReauth) {
         // User needs to re-authenticate
         setUser(null);
@@ -236,7 +216,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   };
 
   const handleLogoutDueToAuthError = () => {
-    console.log('Auth error detected, logging out...');
     setUser(null);
     setIsAuthenticated(false);
     setAuthError('Your session has expired. Please log in again.');
@@ -300,7 +279,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Identify to AppsFlyer for mobile attribution
       try {
         await appsFlyerService.setCustomerUserId(response.user.id);
-        console.log('[Auth] AppsFlyer customer user ID set');
       } catch (err) {
         // Non-fatal — don't block login if AppsFlyer identification fails
         console.warn('[Auth] AppsFlyer identification failed:', err);
@@ -315,7 +293,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Log registration event to AppsFlyer (for new users)
       try {
         await appsFlyerService.logRegistration(response.user.id, 'email');
-        console.log('[Auth] Registration event sent to AppsFlyer');
       } catch (err) {
         console.warn('[Auth] AppsFlyer registration event failed:', err);
       }
@@ -337,7 +314,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Set OneSignal External User ID for push notifications
       try {
         await setExternalUserId(response.user.id);
-        console.log('[Auth] OneSignal External User ID set');
       } catch (err) {
         // Non-fatal — don't block login if OneSignal fails
         console.warn('[Auth] OneSignal identification failed:', err);
@@ -422,9 +398,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       const status = await attService.requestPermission();
 
       if (status === 'granted') {
-        console.log('[Auth] ATT authorized - enhanced attribution available');
+        // ATT authorized - enhanced attribution available
       } else {
-        console.log('[Auth] ATT not authorized - using probabilistic attribution');
+        // ATT not authorized - using probabilistic attribution
       }
     } catch (error) {
       console.error('[Auth] ATT permission request failed:', error);
@@ -453,7 +429,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Clear AppsFlyer customer user ID
       try {
         await appsFlyerService.unsetCustomerUserId();
-        console.log('[Auth] AppsFlyer customer user ID unset');
       } catch (err) {
         console.warn('[Auth] AppsFlyer unset failed:', err);
       }
@@ -468,7 +443,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Remove OneSignal External User ID
       try {
         await removeExternalUserId();
-        console.log('[Auth] OneSignal External User ID removed');
       } catch (err) {
         console.warn('[Auth] OneSignal logout failed:', err);
       }
@@ -512,16 +486,12 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   const fetchUserFromBackend = useCallback(async () => {
     try {
-      console.log('[Auth] 🔍 Starting fetchUserFromBackend...');
       const accessToken = await authService.getAccessToken();
-      console.log('[Auth] 🔍 Access token:', accessToken ? `${accessToken.substring(0, 20)}...` : 'NULL');
 
       if (!accessToken) {
         console.warn('[Auth] No access token available for backend user fetch');
         return;
       }
-
-      console.log('[Auth] 🔍 Requesting:', `${process.env.EXPO_PUBLIC_API_URL}/user/me`);
 
       const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/user/me`, {
         method: 'GET',
@@ -531,11 +501,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         },
       });
 
-      console.log('[Auth] 🔍 Response status:', response.status);
-
       if (response.ok) {
         const backendData = await response.json();
-        console.log('[Auth] ✅ Fetched fresh user data from backend:', backendData);
 
         // Update user data in context and storage
         const updatedUser: any = {
@@ -600,7 +567,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       // Update local state with backend response
       setUser(updatedUser);
-      console.log('[Auth] User updated successfully:', updatedUser);
     } catch (error: any) {
       console.error('[Auth] Update user error:', error);
       setAuthError(error.message || 'Failed to update profile');

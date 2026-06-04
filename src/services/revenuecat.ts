@@ -61,30 +61,16 @@ export function getRevenueCatConfigStatus() {
  */
 export function initializeRevenueCat(): void {
   try {
-    console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-    console.log('║           🚀 REVENUECAT INITIALIZATION START                  ║');
-    console.log('╚═══════════════════════════════════════════════════════════════╝\n');
-
     if (__DEV__) {
       Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
-      console.log('[RevenueCat] 🔍 DEBUG MODE: Verbose logging enabled');
     }
 
     const apiKey = Platform.OS === 'ios' ? REVENUECAT_API_KEY_IOS : REVENUECAT_API_KEY_ANDROID;
     const configStatus = getRevenueCatConfigStatus();
 
-    console.log('[RevenueCat] 📱 Platform:', configStatus.platform.toUpperCase());
-    console.log('[RevenueCat] 🔑 iOS API Key:', configStatus.iosKeyPrefix, configStatus.hasIOSKey ? '✅' : '❌');
-    console.log('[RevenueCat] 🔑 Android API Key:', configStatus.androidKeyPrefix, configStatus.hasAndroidKey ? '✅' : '❌');
-    console.log('[RevenueCat] 🔑 Active API Key:', configStatus.activeKeyPrefix);
-    console.log('[RevenueCat] 🎯 Entitlement ID:', configStatus.entitlementId);
-
     if (!apiKey) {
-      console.error('\n[RevenueCat] ❌ API key is missing for', Platform.OS);
-      console.error('[RevenueCat] ❌ Please set EXPO_PUBLIC_REVENUECAT_' + Platform.OS.toUpperCase() + '_API_KEY in .env');
-      console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-      console.log('║           ❌ REVENUECAT INITIALIZATION FAILED                   ║');
-      console.log('╚═══════════════════════════════════════════════════════════════╝\n');
+      console.error('[RevenueCat] API key is missing for', Platform.OS);
+      console.error('[RevenueCat] Please set EXPO_PUBLIC_REVENUECAT_' + Platform.OS.toUpperCase() + '_API_KEY in .env');
       return;
     }
 
@@ -105,64 +91,42 @@ export function initializeRevenueCat(): void {
                                  apiKey.startsWith('test_');
 
     if (isInvalidKey || !isValidApiKeyFormat) {
-      console.error('\n[RevenueCat] 😿‼️ The specified API Key is not recognized.');
-      console.error('[RevenueCat] 😿‼️ Ensure that you are using the public app-specific API key, which should look like \'appl_1a2b3c4d5e6f7h\'');
-      console.error('[RevenueCat] 😿‼️ See https://rev.cat/auth for more details.');
+      console.error('[RevenueCat] The specified API Key is not recognized.');
+      console.error('[RevenueCat] Ensure that you are using the public app-specific API key, which should look like \'appl_1a2b3c4d5e6f7h\'');
+      console.error('[RevenueCat] See https://rev.cat/auth for more details.');
 
       if (isInvalidKey) {
-        console.error('\n[RevenueCat] ❌ ERROR: Placeholder API key detected in configuration!');
-        console.error('[RevenueCat] ❌ Current value:', apiKey);
-        console.error('[RevenueCat] ❌ Please update your .env file with real RevenueCat API keys.');
-        console.error('[RevenueCat] ❌ Get your API keys from: https://app.revenuecat.com/dashboard/[your-project]/settings/api-keys');
+        console.error('[RevenueCat] ERROR: Placeholder API key detected in configuration!');
+        console.error('[RevenueCat] Current value:', apiKey);
+        console.error('[RevenueCat] Please update your .env file with real RevenueCat API keys.');
+        console.error('[RevenueCat] Get your API keys from: https://app.revenuecat.com/dashboard/[your-project]/settings/api-keys');
       }
 
-      console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-      console.log('║           ❌ REVENUECAT INITIALIZATION FAILED                   ║');
-      console.log('╚═══════════════════════════════════════════════════════════════╝\n');
-
       // Don't throw error - allow app to continue with fallback pricing
-      console.warn('[RevenueCat] ⚠️  The app will use fallback pricing');
+      console.warn('[RevenueCat] The app will use fallback pricing');
       return;
     }
 
     Purchases.configure({ apiKey });
 
-    console.log('\n[RevenueCat] ✅ Configuration successful!');
-    console.log('[RevenueCat] 📦 SDK Version:', (Purchases as any).VERSION || 'unknown');
-    console.log('[RevenueCat] 🌐 Environment:', __DEV__ ? 'SANDBOX (Development)' : 'PRODUCTION');
-
     // Test the connection by trying to get offerings (async test, fire and forget)
     testRevenueCatConnection().then(testResult => {
       if (testResult.success) {
-        console.log('\n[RevenueCat] ✅ CONNECTION TEST PASSED');
-        console.log('[RevenueCat] 📦 Available Offerings:', testResult.offeringsCount);
-        if (testResult.packages.length > 0) {
-          console.log('[RevenueCat] 📦 Available Packages:');
-          testResult.packages.forEach((pkg, idx) => {
-            console.log(`[RevenueCat]   ${idx + 1}. ${pkg.identifier} - ${pkg.title} (${pkg.price})`);
-          });
-        } else {
-          console.warn('[RevenueCat] ⚠️  WARNING: No packages found in current offering');
-          console.warn('[RevenueCat] ⚠️  Make sure you have added packages to your offering in RevenueCat dashboard');
+        if (testResult.packages.length === 0) {
+          console.warn('[RevenueCat] WARNING: No packages found in current offering');
+          console.warn('[RevenueCat] Make sure you have added packages to your offering in RevenueCat dashboard');
         }
       } else {
-        console.error('\n[RevenueCat] ❌ CONNECTION TEST FAILED');
-        console.error('[RevenueCat] ❌ Error:', testResult.error);
-        console.warn('[RevenueCat] ⚠️  The app will use fallback pricing');
+        console.error('[RevenueCat] CONNECTION TEST FAILED:', testResult.error);
+        console.warn('[RevenueCat] The app will use fallback pricing');
       }
-      console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-      console.log('║           ✅ REVENUECAT INITIALIZATION COMPLETE                 ║');
-      console.log('╚═══════════════════════════════════════════════════════════════╝\n');
     }).catch(err => {
-      console.error('[RevenueCat] ❌ Connection test error:', err);
+      console.error('[RevenueCat] Connection test error:', err);
     });
 
   } catch (error) {
     console.error('\n[RevenueCat] ❌ Failed to initialize:', error);
     console.error('[RevenueCat] ❌ Error details:', error instanceof Error ? error.message : String(error));
-    console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-    console.log('║           ❌ REVENUECAT INITIALIZATION FAILED                   ║');
-    console.log('╚═══════════════════════════════════════════════════════════════╝\n');
   }
 }
 
@@ -221,10 +185,8 @@ export async function identifyUser(
   userAttributes?: { email?: string; name?: string }
 ): Promise<CustomerInfo> {
   try {
-    console.log('[RevenueCat] 🔐 Identifying user:', userId);
     const { customerInfo } = await Purchases.logIn(userId);
 
-    console.log('[RevenueCat] ✅ User successfully identified in RevenueCat');
 
     // Set user attributes for better RevenueCat dashboard experience
     if (userAttributes?.email || userAttributes?.name) {
@@ -255,17 +217,11 @@ export async function identifyUser(
         }
 
         await Purchases.setAttributes(attributes);
-        console.log('[RevenueCat] ✅ User attributes set successfully:');
-        console.log('[RevenueCat]    Email:', userAttributes.email ? '***' + userAttributes.email.slice(-8) : 'not set');
-        console.log('[RevenueCat]    Name:', userAttributes.name || 'not set');
-        console.log('[RevenueCat]    AppsFlyer ID:', appsFlyerId || 'not available');
-        console.log('[RevenueCat] 📊 Dashboard will now show subscriber name and email instead of just ID');
       } catch (attrError) {
         console.warn('[RevenueCat] Failed to set user attributes:', attrError);
         // Continue even if attributes fail - the user is still identified
       }
     } else {
-      console.log('[RevenueCat] ℹ️  No user attributes provided (name/email)');
     }
 
     return customerInfo;
@@ -282,7 +238,6 @@ export async function identifyUser(
 export async function logOutRevenueCat(): Promise<void> {
   try {
     await Purchases.logOut();
-    console.log('[RevenueCat] User logged out');
   } catch (error) {
     console.error('[RevenueCat] Failed to log out:', error);
   }
@@ -311,11 +266,7 @@ export async function updateUserAttributes(
     }
 
     if (Object.keys(attributes).length > 0) {
-      console.log('[RevenueCat] 🔄 Updating user attributes...');
       await Purchases.setAttributes(attributes);
-      console.log('[RevenueCat] ✅ User attributes updated successfully:');
-      console.log('[RevenueCat]    Email:', userAttributes.email ? '***' + userAttributes.email.slice(-8) : 'not changed');
-      console.log('[RevenueCat]    Name:', userAttributes.name || 'not changed');
     }
   } catch (error) {
     console.error('[RevenueCat] ❌ Failed to update user attributes:', error);
@@ -367,17 +318,6 @@ export async function getOfferings(): Promise<Offerings | null> {
       console.warn('[RevenueCat] Make sure you have created products in App Store Connect/Google Play Console and configured offerings in RevenueCat dashboard');
       return null;
     }
-
-    console.log('[RevenueCat] Successfully loaded offerings:', {
-      current: offerings.current.identifier,
-      packagesCount: offerings.current.availablePackages.length,
-      packages: offerings.current.availablePackages.map(p => ({
-        identifier: p.identifier,
-        productIdentifier: p.product.identifier,
-        title: p.product.title,
-        price: p.product.priceString,
-      })),
-    });
 
     return offerings;
   } catch (error) {
@@ -449,7 +389,6 @@ export async function purchasePackage(
         }).catch(error => {
           console.warn('[RevenueCat] AppsFlyer subscription event failed:', error);
         });
-        console.log('[RevenueCat] Subscription event sent to AppsFlyer');
       } else {
         // Log one-time purchase to AppsFlyer
         appsFlyerService.logPurchase({
@@ -461,7 +400,6 @@ export async function purchasePackage(
         }).catch(error => {
           console.warn('[RevenueCat] AppsFlyer purchase event failed:', error);
         });
-        console.log('[RevenueCat] Purchase event sent to AppsFlyer');
       }
     }
 

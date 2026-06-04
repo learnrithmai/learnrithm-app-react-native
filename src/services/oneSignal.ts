@@ -29,19 +29,10 @@ type OneSignalLegacyApi = {
 const OneSignal = OneSignalSDK as typeof OneSignalSDK & OneSignalLegacyApi;
 
 // Enhanced module detection
-console.log('[OneSignal] Debug - Module object:', OneSignal);
-console.log('[OneSignal] Debug - Available methods:', Object.getOwnPropertyNames(OneSignal).filter(key => typeof OneSignal[key] === 'function'));
-
 // Check which OneSignal API version is available
 const isNewAPI = typeof OneSignal.initialize === 'function';
 const isOldAPI = typeof OneSignal.setAppId === 'function';
 const isModuleAvailable = isNewAPI || isOldAPI;
-
-console.log('[OneSignal] SDK Version Detection:', {
-  isNewAPI,
-  isOldAPI,
-  isModuleAvailable,
-});
 
 /**
  * Initialize OneSignal SDK
@@ -56,19 +47,11 @@ export async function initializeOneSignal(): Promise<void> {
       return;
     }
 
-    console.log('[OneSignal] Initializing with App ID:', appId);
-
     // Use modern API if available
     if (isNewAPI) {
-      console.log('[OneSignal] Using modern OneSignal API');
       OneSignal.initialize(appId);
-
-      console.log('[OneSignal] ✅ Modern API initialized');
     } else if (isOldAPI) {
-      console.log('[OneSignal] Using legacy OneSignal API');
       OneSignal.setAppId(appId);
-
-      console.log('[OneSignal] ✅ Legacy API initialized');
     } else {
       console.warn('[OneSignal] No supported API found - native module may not be linked');
       return;
@@ -77,12 +60,10 @@ export async function initializeOneSignal(): Promise<void> {
     // Configure notification opened handler
     if (typeof OneSignal.Notifications?.addEventListener === 'function') {
       OneSignal.Notifications.addEventListener('click', (event: any) => {
-        console.log('[OneSignal] Notification opened:', event);
         handleNotificationOpened(event);
       });
     } else if (typeof OneSignal.setNotificationOpenedHandler === 'function') {
       OneSignal.setNotificationOpenedHandler((event: any) => {
-        console.log('[OneSignal] Notification opened:', event);
         handleNotificationOpened(event);
       });
     }
@@ -90,13 +71,11 @@ export async function initializeOneSignal(): Promise<void> {
     // Configure notification received handler (foreground)
     if (typeof OneSignal.Notifications?.addEventListener === 'function') {
       OneSignal.Notifications.addEventListener('foregroundWillDisplay', (event: any) => {
-        console.log('[OneSignal] Notification received in foreground:', event);
         // Allow notification to show in foreground
         event.complete();
       });
     } else if (typeof OneSignal.setNotificationWillShowInForegroundHandler === 'function') {
       OneSignal.setNotificationWillShowInForegroundHandler((event: any) => {
-        console.log('[OneSignal] Notification received in foreground:', event);
         // Allow notification to show in foreground
         event.complete(event.notification);
       });
@@ -117,19 +96,8 @@ export async function initializeOneSignal(): Promise<void> {
             pushToken,
             subscribed,
           };
-
-          console.log('[OneSignal] Modern Device State:', {
-            playerId,
-            pushToken: pushToken ? '***HIDDEN***' : 'not set',
-            subscribed,
-          });
         } else if (typeof OneSignal.getDeviceState === 'function') {
           deviceState = await OneSignal.getDeviceState();
-          console.log('[OneSignal] Legacy Device State:', {
-            playerId: deviceState?.userId,
-            pushToken: deviceState?.pushToken ? '***HIDDEN***' : 'not set',
-            isSubscribed: deviceState?.isSubscribed,
-          });
         }
 
         if (!deviceState) {
@@ -139,8 +107,6 @@ export async function initializeOneSignal(): Promise<void> {
         console.warn('[OneSignal] Could not get device state:', error);
       }
     }, 1000);
-
-    console.log('[OneSignal] ✅ Initialization complete');
   } catch (error) {
     console.error('[OneSignal] ❌ Initialization failed:', error);
   }
@@ -155,8 +121,6 @@ export async function requestNotificationPermission(): Promise<{
   playerId?: string;
 }> {
   try {
-    console.log('[OneSignal] Requesting notification permission...');
-
     let deviceState: any = null;
     let granted = false;
     let playerId: string | undefined;
@@ -166,7 +130,6 @@ export async function requestNotificationPermission(): Promise<{
       granted = await OneSignal.Notifications.requestPermission(true);
       playerId = (await OneSignal.User.getOnesignalId?.()) ?? undefined;
       deviceState = { playerId };
-      console.log('[OneSignal] ✅ Modern API permission granted');
     }
     // Legacy API
     else if (typeof OneSignal.promptForPushNotificationsWithUserResponse === 'function') {
@@ -174,16 +137,13 @@ export async function requestNotificationPermission(): Promise<{
       deviceState = await OneSignal.getDeviceState?.();
       granted = accepted;
       playerId = deviceState?.userId;
-      console.log('[OneSignal] ✅ Legacy API permission granted');
     }
 
     if (granted && (playerId || deviceState)) {
       const resolvedPlayerId =
         playerId || deviceState?.playerId || deviceState?.id || deviceState?.userId || undefined;
-      console.log('[OneSignal] Player ID:', resolvedPlayerId);
       return { granted: true, playerId: resolvedPlayerId };
     } else {
-      console.log('[OneSignal] ❌ Permission denied');
       return { granted: false };
     }
   } catch (error) {
@@ -201,17 +161,13 @@ export async function requestNotificationPermission(): Promise<{
  */
 export async function setExternalUserId(userId: string): Promise<void> {
   try {
-    console.log('[OneSignal] Setting External User ID:', userId);
-
     // Modern API
     if (typeof OneSignal.login === 'function') {
       await OneSignal.login(userId);
-      console.log('[OneSignal] ✅ Modern API External User ID set');
     }
     // Legacy API
     else if (typeof OneSignal.setExternalUserId === 'function') {
       await OneSignal.setExternalUserId(userId);
-      console.log('[OneSignal] ✅ Legacy API External User ID set');
     }
 
     // Sync Player ID to backend
@@ -227,17 +183,13 @@ export async function setExternalUserId(userId: string): Promise<void> {
  */
 export async function removeExternalUserId(): Promise<void> {
   try {
-    console.log('[OneSignal] Removing External User ID...');
-
     // Modern API
     if (typeof OneSignal.logout === 'function') {
       await OneSignal.logout();
-      console.log('[OneSignal] ✅ Modern API External User ID removed');
     }
     // Legacy API
     else if (typeof OneSignal.removeExternalUserId === 'function') {
       await OneSignal.removeExternalUserId();
-      console.log('[OneSignal] ✅ Legacy API External User ID removed');
     }
   } catch (error) {
     console.error('[OneSignal] Error removing External User ID:', error);
@@ -276,16 +228,12 @@ async function syncPlayerIdToBackend(): Promise<void> {
   try {
     const playerId = await getPlayerId();
     if (!playerId) {
-      console.log('[OneSignal] No Player ID available for sync');
       return;
     }
-
-    console.log('[OneSignal] Syncing Player ID to backend:', playerId);
 
     // Get user token from storage
     const accessToken = await getAccessToken();
     if (!accessToken) {
-      console.log('[OneSignal] No access token available, skipping sync');
       return;
     }
 
@@ -301,10 +249,8 @@ async function syncPlayerIdToBackend(): Promise<void> {
       }),
     });
 
-    if (response.ok) {
-      console.log('[OneSignal] ✅ Player ID synced to backend');
-    } else {
-      console.error('[OneSignal] ❌ Failed to sync Player ID:', await response.text());
+    if (!response.ok) {
+      console.error('[OneSignal] Failed to sync Player ID:', await response.text());
     }
   } catch (error) {
     console.error('[OneSignal] Error syncing Player ID to backend:', error);
@@ -340,8 +286,6 @@ function handleNotificationOpened(event: any): void {
     const { notification } = event;
     const data = notification.additionalData as Record<string, string>;
 
-    console.log('[OneSignal] Opening notification:', data);
-
     // Import router dynamically to avoid circular dependencies
     import('expo-router').then(({ router }) => {
       switch (data?.type) {
@@ -369,7 +313,6 @@ function handleNotificationOpened(event: any): void {
           break;
 
         default:
-          console.log('[OneSignal] Unknown notification type:', data?.type);
           // Default to dashboard
           router.push('/dashboard');
       }
@@ -411,12 +354,10 @@ export async function disableNotifications(): Promise<void> {
     // Modern API
     if (typeof OneSignal.User?.pushSubscription?.optOut === 'function') {
       await OneSignal.User.pushSubscription.optOut();
-      console.log('[OneSignal] Modern API Notifications disabled');
     }
     // Legacy API
     else if (typeof OneSignal.disablePush === 'function') {
       await OneSignal.disablePush();
-      console.log('[OneSignal] Legacy API Notifications disabled');
     }
   } catch (error) {
     console.error('[OneSignal] Error disabling notifications:', error);
@@ -431,12 +372,10 @@ export async function enableNotifications(): Promise<void> {
     // Modern API
     if (typeof OneSignal.User?.pushSubscription?.optIn === 'function') {
       await OneSignal.User.pushSubscription.optIn();
-      console.log('[OneSignal] Modern API Notifications enabled');
     }
     // Legacy API
     else if (typeof OneSignal.enablePush === 'function') {
       await OneSignal.enablePush();
-      console.log('[OneSignal] Legacy API Notifications enabled');
     }
   } catch (error) {
     console.error('[OneSignal] Error enabling notifications:', error);

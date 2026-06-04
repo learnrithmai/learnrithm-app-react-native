@@ -69,7 +69,6 @@ export default function OAuthNameCollection() {
 
   // Check if we have route params
   useEffect(() => {
-    console.log('[OAuth Name Collection] Params:', params);
     setSource((params.source as 'apple' | 'google') || 'google');
     if (params.name && params.name !== 'Student') {
       setName(params.name as string);
@@ -139,7 +138,7 @@ export default function OAuthNameCollection() {
             )}
           </View>
           <Text style={styles.title}>
-            What's your name?
+            What&apos;s your name?
           </Text>
           <Text style={styles.subtitle}>
             Your {gamifiedData.subject || 'course'} journey is about to begin

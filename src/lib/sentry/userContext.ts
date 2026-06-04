@@ -47,7 +47,6 @@ export const identifyUser = (user: SentryUser): void => {
       },
     });
 
-    console.log('[Sentry] User identified:', user.id);
   } catch (error) {
     console.error('[Sentry] Error identifying user:', error);
   }
@@ -87,7 +86,6 @@ export const updateSubscriptionContext = (subscriptionData: {
       },
     });
 
-    console.log('[Sentry] Subscription context updated:', subscriptionData.isPro ? 'PRO' : 'FREE');
   } catch (error) {
     console.error('[Sentry] Error updating subscription context:', error);
   }
@@ -113,7 +111,6 @@ export const clearUser = (): void => {
       },
     });
 
-    console.log('[Sentry] User cleared');
   } catch (error) {
     console.error('[Sentry] Error clearing user:', error);
   }
@@ -140,7 +137,6 @@ export const setDeviceContext = (deviceInfo: {
       timestamp: new Date().toISOString(),
     });
 
-    console.log('[Sentry] Device context set');
   } catch (error) {
     console.error('[Sentry] Error setting device context:', error);
   }

@@ -51,13 +51,6 @@ export async function logPurchaseEvent({
         quantity: 1,
       }],
     });
-
-    console.log('[Firebase Analytics] ✅ Purchase event logged:', {
-      transactionId,
-      amount,
-      currency,
-      itemName,
-    });
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log purchase:', error);
     // Don't throw - Firebase failures shouldn't block user experience
@@ -73,7 +66,6 @@ export async function logPurchaseEvent({
 export async function logAppOpen(): Promise<void> {
   try {
     await analytics().logAppOpen();
-    console.log('[Firebase Analytics] ✅ App open event logged');
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log app open:', error);
   }
@@ -89,7 +81,6 @@ export async function logRegistrationEvent(): Promise<void> {
     await analytics().logSignUp({
       method: 'app', // Can be 'app', 'email', 'google', 'apple', etc.
     });
-    console.log('[Firebase Analytics] ✅ Registration event logged');
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log registration:', error);
   }
@@ -104,7 +95,6 @@ export async function logRegistrationEvent(): Promise<void> {
 export async function logCustomEvent({ name, properties }: AdEvent): Promise<void> {
   try {
     await analytics().logEvent(name, properties);
-    console.log('[Firebase Analytics] ✅ Custom event logged:', { name, properties });
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log custom event:', error);
   }
@@ -121,7 +111,6 @@ export async function logCustomEvent({ name, properties }: AdEvent): Promise<voi
 export async function setUserId(userId: string): Promise<void> {
   try {
     await analytics().setUserId(userId);
-    console.log('[Firebase Analytics] ✅ User ID set:', userId);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to set user ID:', error);
   }
@@ -135,7 +124,6 @@ export async function setUserId(userId: string): Promise<void> {
 export async function setUserProperties(properties: Record<string, string>): Promise<void> {
   try {
     await analytics().setUserProperties(properties);
-    console.log('[Firebase Analytics] ✅ User properties set:', properties);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to set user properties:', error);
   }

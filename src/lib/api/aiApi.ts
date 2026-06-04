@@ -60,13 +60,11 @@ aiApiInstance.interceptors.response.use(
 export const aiApi = {
   // Generate course using AI
   generateCourse: async (data: any, retries = 3): Promise<AICourseGenerationResponse> => {
-    console.log('AI API: generateCourse called with data:', data);
     let lastError: any;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const response = await aiApiInstance.post('/ai/generate-course', data);
-        console.log(`AI API: generateCourse attempt ${attempt + 1} response:`, response.data);
         return response.data;
       } catch (error) {
         lastError = error;
@@ -76,7 +74,6 @@ export const aiApi = {
 
         if (attempt < retries && shouldRetry(appError, attempt)) {
           const delay = getRetryDelay(attempt);
-          console.log(`Retrying in ${delay}ms...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         } else {
           throw new Error(appError.message);
@@ -101,9 +98,7 @@ export const aiApi = {
   // Check job status
   getJobStatus: async (jobId: string): Promise<JobStatus> => {
     try {
-      console.log(`AI API: getJobStatus called for jobId:`, jobId);
       const response = await aiApiInstance.get(`/ai/jobs/${jobId}`);
-      console.log(`AI API: getJobStatus response:`, JSON.stringify(response.data, null, 2));
 
       // Check if response has the expected structure
       if (!response.data) {
@@ -111,7 +106,7 @@ export const aiApi = {
       }
 
       // Log the structure to help debugging
-      console.log('Job status structure:', {
+      console.log('Job status response:', {
         id: response.data.id,
         status: response.data.status,
         hasProgress: !!response.data.progress,
@@ -130,9 +125,7 @@ export const aiApi = {
   // Get generated course result
   getCourseResult: async (jobId: string): Promise<GeneratedCourse> => {
     try {
-      console.log(`AI API: getCourseResult called for jobId:`, jobId);
       const response = await aiApiInstance.get(`/ai/jobs/${jobId}/result`);
-      console.log(`AI API: getCourseResult response:`, JSON.stringify(response.data, null, 2));
 
       if (!response.data) {
         throw new Error('Empty response from course result API');

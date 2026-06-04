@@ -25,17 +25,14 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
     const controller = new JobPollingController();
 
     const pollJob = async () => {
-      console.log('Starting to poll job:', jobId);
       try {
         const result = await pollJobStatus(jobId, {
           interval: 2000,
           maxAttempts: 150,
           onProgress: (progressValue) => {
-            console.log('Progress update:', progressValue);
             setProgress(progressValue);
           },
           onStatusChange: (newStatus) => {
-            console.log('Status change:', newStatus);
             setStatus(getStatusMessage(newStatus));
           },
           onError: (error) => {
@@ -43,28 +40,19 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
           }
         });
 
-        console.log('PollJob result:', result);
-
         if (result.success && result.jobStatus) {
-          console.log('Job completed successfully, fetching course result for jobId:', jobId);
-          console.log('Job status details:', result.jobStatus);
-
           // Check if result is already included in job status
           if (result.jobStatus.result) {
-            console.log('Course result found in job status:', result.jobStatus.result);
             onComplete(result.jobStatus.result);
           } else {
             // Fetch the actual course result from separate endpoint
-            console.log('Fetching course result from endpoint...');
             try {
               const courseResult = await aiApi.getCourseResult(jobId);
-              console.log('Course result fetched:', courseResult);
               onComplete(courseResult);
             } catch (fetchError) {
               console.error('Error fetching course result:', fetchError);
               // Try to use any available result data
               if (result.jobStatus) {
-                console.log('Using job status data as fallback');
                 onComplete(result.jobStatus as any);
               } else {
                 onError(fetchError as Error);
@@ -72,7 +60,6 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
             }
           }
         } else if (result.error) {
-          console.log('Job failed with error:', result.error);
           onError(result.error);
         }
       } catch (error) {
@@ -84,7 +71,6 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
     pollJob();
 
     return () => {
-      console.log('Cleaning up polling for job:', jobId);
       controller.stop();
     };
   }, [jobId, onComplete, onError]);

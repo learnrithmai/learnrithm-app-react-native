@@ -128,7 +128,6 @@ export const showAuthAlert = (error: any, Alert: any) => {
           onPress: () => {
             // Navigate to login screen
             // This would typically use router.push('/login')
-            console.log('Navigate to login');
           },
         },
       ]

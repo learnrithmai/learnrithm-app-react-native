@@ -178,7 +178,6 @@ export default function AuthChoiceScreen() {
 
       // Handle specific error codes
       if (error.code === 'ERR_CANCELED') {
-        console.log('Apple sign-in cancelled');
         // Don't show alert for cancelled - user intentionally cancelled
       } else if (error.code === 'ERR_REQUEST_NOT_HANDLED') {
         Alert.alert(
@@ -326,7 +325,6 @@ export default function AuthChoiceScreen() {
 
       if (error.code && knownErrors.includes(error.code)) {
         if (error.code === 'SIGN_IN_CANCELLED') {
-          console.log('Google sign-in cancelled');
         } else if (error.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
           Alert.alert(
             'Google Play Services Not Available',

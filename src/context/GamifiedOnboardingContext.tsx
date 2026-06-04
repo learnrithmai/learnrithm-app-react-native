@@ -97,7 +97,6 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
         const savedDataString = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_DATA);
         if (savedDataString) {
           const savedData = JSON.parse(savedDataString);
-          console.log('[GamifiedOnboarding] Loading saved data:', savedData);
           setData(savedData);
         }
       } catch (error) {
