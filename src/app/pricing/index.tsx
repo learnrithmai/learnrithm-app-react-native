@@ -35,7 +35,7 @@ export default function Pricing() {
       router.dismiss();
     } catch (error) {
       // Fallback to navigating to dashboard if dismiss fails
-      router.replace('/(tabs)');
+      router.replace('/dashboard');
     }
   };
 
@@ -46,7 +46,7 @@ export default function Pricing() {
     try {
       router.dismiss();
     } catch (error) {
-      router.replace('/(tabs)');
+      router.replace('/dashboard');
     }
   };
 
@@ -73,7 +73,7 @@ export default function Pricing() {
             try {
               router.dismiss();
             } catch (error) {
-              router.push('/(tabs)');
+              router.push('/dashboard');
             }
           }
         }

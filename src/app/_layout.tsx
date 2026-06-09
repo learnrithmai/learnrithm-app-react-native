@@ -113,7 +113,19 @@ export default function RootLayout() {
                       options={{ headerShown: false }}
                     />
                     <Stack.Screen
-                      name="(tabs)"
+                      name="dashboard"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="courses"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="profile"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="settings"
                       options={{ headerShown: false }}
                     />
                     <Stack.Screen
@@ -121,21 +133,6 @@ export default function RootLayout() {
                       options={{
                         title: 'Pricing',
                         presentation: 'modal',
-                      }}
-                    />
-                    {/* Development/Test Screens - Only accessible in development */}
-                    <Stack.Screen
-                      name="test-notifications"
-                      options={{
-                        title: 'Notification Tests',
-                        headerShown: true,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="auth-test"
-                      options={{
-                        title: 'Auth Tests',
-                        headerShown: true,
                       }}
                     />
                   </Stack>
