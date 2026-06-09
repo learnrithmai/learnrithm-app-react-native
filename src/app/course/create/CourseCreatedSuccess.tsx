@@ -77,7 +77,7 @@ export default function CourseCreatedSuccess() {
       error.message || 'Failed to generate course content. Please try again.',
       [
         { text: 'Try Again', onPress: () => router.back() },
-        { text: 'Cancel', onPress: () => router.push('/(tabs)') }
+        { text: 'Cancel', onPress: () => router.push('/dashboard') }
       ]
     );
   };
