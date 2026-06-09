@@ -1,8 +1,9 @@
 {
   "name": "learnrithm-app",
+  "slug": "learnrithm",
   "version": "1.0.0",
+  "scheme": "learnrithm",
   "plugins": [
-    "plugins/withKotlinFix.js",
     [
       "onesignal-expo-plugin",
       {
@@ -14,6 +15,24 @@
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
+    [
+      "@sentry/react-native/expo",
+      {
+        "url": "https://sentry.io/",
+        "project": "react-native",
+        "organization": "learnrithm-ai"
+      }
+    ],
+    [
+      "expo-build-properties",
+      {
+        "ios": {
+          "useFrameworks": "static",
+          "forceStaticLinking": ["RNFBApp", "RNFBAnalytics"],
+          "appDelegateLanguage": "objc"
+        }
+      }
+    ],
     [
       "react-native-appsflyer",
       {
@@ -27,12 +46,10 @@
       }
     ],
     "@react-native-firebase/app",
-    "@react-native-firebase/analytics"
+    "./plugins/withKotlinFix.js"
   ],
-  "scheme": "learnrithm",
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "deploymentTarget": "17.0",
     "config": {
       "usesNonExemptEncryption": false
     },
@@ -63,51 +80,16 @@
     }
   },
   "android": {
+    "package": "com.learnrithm.learnrithmai",
     "permissions": [
       "android.permission.RECORD_AUDIO"
     ],
-    "package": "com.learnrithm.learnrithmai",
     "googleServicesFile": "./google-services.json"
   },
   "extra": {
     "router": {},
     "eas": {
       "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
-    }
-  },
-  "expo": {
-    "plugins": [
-      [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://sentry.io/",
-          "project": "react-native",
-          "organization": "learnrithm-ai"
-        }
-      ],
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "useFrameworks": "static",
-            "forceStaticLinking": ["RNFBApp", "RNFBAnalytics"]
-          }
-        }
-      ]
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
-      }
-    },
-    "ios": {
-      "bundleIdentifier": "com.learnrithm.learnrithmai",
-      "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
-    },
-    "android": {
-      "package": "com.learnrithm.learnrithmai"
     }
   }
 }

@@ -3,8 +3,9 @@ const { withProjectBuildGradle } = require('@expo/config-plugins');
 /**
  * This plugin fixes Kotlin version conflicts in Android builds for Expo SDK 54.
  * It forces the use of Kotlin 1.9.22 to match the Gradle plugin expectations.
+ * Only applies to Android platform.
  */
-module.exports = function withKotlinFix(config) {
+const withKotlinFix = (config) => {
   return withProjectBuildGradle(config, (newConfig) => {
     if (typeof newConfig.modResults === 'string') {
       const gradle = newConfig.modResults;
@@ -51,3 +52,5 @@ configurations.all {
     return newConfig;
   });
 };
+
+module.exports = withKotlinFix;
