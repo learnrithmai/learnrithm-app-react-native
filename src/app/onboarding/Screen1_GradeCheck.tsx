@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -28,7 +29,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
-import { GRADE_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
+import {
+  GRADE_OPTIONS,
+  SCREEN_XP_VALUES,
+  SCREEN_PROGRESS,
+  ONBOARDING_COPY,
+} from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
@@ -97,14 +103,34 @@ export default function Screen1_GradeCheck() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* XP Bar */}
-        <View style={styles.xpBarContainer}>
-          <XPBar progress={SCREEN_PROGRESS[1]} xpEarned={SCREEN_XP_VALUES[1]} />
-          {showXPFloat && (
-            <Animated.View style={[styles.xpFloat, xpFloatStyle]}>
-              <Text style={styles.xpFloatText}>+{SCREEN_XP_VALUES[1]} XP</Text>
-            </Animated.View>
-          )}
+        {/* Top Header Row with Back Button and XP Bar */}
+        <View style={styles.topHeaderTitle}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            activeOpacity={0.6}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="chevron-back"
+              size={24}
+              color={Colors.text.primary}
+            />
+          </TouchableOpacity>
+          <View style={styles.xpBarContainer}>
+            <XPBar
+              progress={SCREEN_PROGRESS[1]}
+              xpEarned={SCREEN_XP_VALUES[1]}
+            />
+            {showXPFloat && (
+              <Animated.View style={[styles.xpFloat, xpFloatStyle]}>
+                <Text style={styles.xpFloatText}>
+                  +{SCREEN_XP_VALUES[1]} XP
+                </Text>
+              </Animated.View>
+            )}
+          </View>
         </View>
 
         {/* Rithm Placeholder */}
@@ -147,7 +173,9 @@ export default function Screen1_GradeCheck() {
                   <View style={styles.optionTextContainer}>
                     <Text style={styles.optionLabel}>{option.label}</Text>
                     {option.sublabel && (
-                      <Text style={styles.optionSublabel}>{option.sublabel}</Text>
+                      <Text style={styles.optionSublabel}>
+                        {option.sublabel}
+                      </Text>
                     )}
                   </View>
                 </View>
@@ -173,8 +201,19 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
-  xpBarContainer: {
+  topHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: Spacing.xl,
+  },
+  backButton: {
+    padding: Spacing.xs,
+    marginRight: Spacing.sm,
+    marginLeft: -Spacing.xs,
+  },
+  xpBarContainer: {
+    flex: 1,
+    paddingTop: 10,
   },
   xpFloat: {
     position: 'absolute',
