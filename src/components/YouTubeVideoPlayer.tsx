@@ -8,9 +8,9 @@
  * - Fullscreen support
  */
 
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import YoutubeIframe from 'react-native-youtube-iframe';
+import YoutubeIframe, { PLAYER_STATES } from 'react-native-youtube-iframe';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/styles/theme';
 
@@ -37,6 +37,7 @@ export default function YouTubeVideoPlayer({
 
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
+  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const togglePlay = () => {
     if (!playerRef.current) return;
@@ -49,11 +50,52 @@ export default function YouTubeVideoPlayer({
     setPlaying(!playing);
   };
 
-  const handleProgress = (data: { playbackRate: number, playedSeconds: number, playableDuration: number, isPlaying: boolean }) => {
-    setProgress(data.playedSeconds);
-    setDuration(data.playableDuration);
-    setPlaying(data.isPlaying);
-    onProgress?.(data.playedSeconds);
+  const handleStateChange = (state: PLAYER_STATES) => {
+    switch (state) {
+      case PLAYER_STATES.PLAYING:
+        setPlaying(true);
+        setLoading(false);
+        startProgressTracking();
+        break;
+      case PLAYER_STATES.PAUSED:
+        setPlaying(false);
+        stopProgressTracking();
+        break;
+      case PLAYER_STATES.ENDED:
+        setPlaying(false);
+        setProgress(0);
+        stopProgressTracking();
+        break;
+      case PLAYER_STATES.BUFFERING:
+        setLoading(true);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const startProgressTracking = () => {
+    stopProgressTracking();
+    progressIntervalRef.current = setInterval(async () => {
+      if (playerRef.current) {
+        try {
+          const currentTime = await playerRef.current.getCurrentTime();
+          const totalDuration = await playerRef.current.getDuration();
+          setProgress(currentTime);
+          setDuration(totalDuration);
+          onProgress?.(currentTime);
+        } catch (error) {
+          // Ignore errors during progress tracking
+        }
+      }
+    }, 1000);
+  };
+
+  const stopProgressTracking = () => {
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+      progressIntervalRef.current = null;
+    }
   };
 
   const handleReady = () => {
@@ -74,7 +116,8 @@ export default function YouTubeVideoPlayer({
 
   useEffect(() => {
     return () => {
-      // Cleanup: pause video when component unmounts
+      // Cleanup: pause video and stop progress tracking when component unmounts
+      stopProgressTracking();
       if (playerRef.current) {
         playerRef.current.pauseVideo();
       }
@@ -103,26 +146,16 @@ export default function YouTubeVideoPlayer({
       <YoutubeIframe
         ref={playerRef}
         videoId={videoId}
-        style={styles.player}
+        height={200}
+        webViewStyle={styles.player}
         onReady={handleReady}
-        onChangeState={handleProgress}
+        onChangeState={handleStateChange}
         onError={handleError}
         webViewProps={{
-          android: {
-            forceFullAndroidOpaque: false,
           allowsFullscreenVideo: false,
-            allowsInlineVideoPreview: false,
-            mediaPlaybackRequiresUserAction: false,
-            allowsPictureInPicture: false,
-            saveControlsRequested: false,
-          },
-          ios: {
-            playerParams: {
-              playsinline: 1,
-              controls: 1,
-              modestbranding: 2,
-            },
-          },
+          allowsInlineMediaPlayback: true,
+          mediaPlaybackRequiresUserAction: false,
+          javaScriptEnabled: true,
         }}
       />
     </View>
