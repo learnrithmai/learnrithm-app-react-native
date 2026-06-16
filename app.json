@@ -1,6 +1,6 @@
 {
   "name": "learnrithm-app",
-  "slug": "learnrithm",
+  "slug": "learnrithm-app",
   "version": "1.0.0",
   "scheme": "learnrithm",
   "plugins": [
@@ -28,7 +28,10 @@
       {
         "ios": {
           "useFrameworks": "static",
-          "forceStaticLinking": ["RNFBApp", "RNFBAnalytics"],
+          "forceStaticLinking": [
+            "RNFBApp",
+            "RNFBAnalytics"
+          ],
           "appDelegateLanguage": "objc"
         }
       }
@@ -91,5 +94,6 @@
     "eas": {
       "projectId": "80231561-6d77-4148-9437-dcdf43e12515"
     }
-  }
+  },
+  "owner": "learnrithmai"
 }
