@@ -300,29 +300,34 @@ export default function QuizCreation() {
           // Upload document and extract text
           const uploadResponse = await quizApi.uploadDocument(file);
 
-          // Create quiz from extracted content
-          const quizResponse = await quizApi.createSession({
-            title: `Quiz from ${fileName}`,
-            topic: topicName,
-            subtopics: [],
-            difficulty: 'medium',
+          // Generate quiz from extracted content
+          const quizResponse = await quizApi.generateQuiz({
+            topic: uploadResponse.extractedText || topicName,
             numberOfQuestions: numQuestions,
-            questions: uploadResponse.questions || [],
-            timeLimit: null,
-            allowMultipleAttempts: false,
-            showAnswersAfter: true
+            difficulty: 'medium',
+            educationLevel: 'undergraduate',
+            language: 'english',
+            subtopics: []
           });
+
+          // Generate unique quiz ID and store questions
+          const quizId = `pdf-${Date.now()}`;
+          await AsyncStorage.setItem(`solo-quiz-${quizId}`, JSON.stringify({
+            questions: quizResponse.questions || quizResponse,
+            title: `Quiz from ${fileName}`,
+            createdAt: new Date().toISOString()
+          }));
 
           // XP reward system removed
 
           Alert.alert(
             'Quiz Created Successfully!',
-            `Created quiz with ${quizResponse.sessionCode} from ${fileName}`,
+            `Generated ${quizResponse.questions?.length || numQuestions} questions from ${fileName}`,
             [
               {
                 text: 'Start Quiz',
                 onPress: () => {
-                  router.push(`/quiz/${quizResponse.sessionCode}?questionCount=${questionCount}`);
+                  router.push(`/quiz/${quizId}?questionCount=${quizResponse.questions?.length || numQuestions}&mode=solo`);
                   setShowPDFUploadSheet(false);
                 },
               },

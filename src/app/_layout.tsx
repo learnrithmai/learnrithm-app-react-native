@@ -19,6 +19,7 @@ import { GamificationProvider } from '@/context/GamificationContext';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { initializeOneSignal } from '@/services/oneSignal';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
+import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -107,6 +108,7 @@ export default function RootLayout() {
             <GamifiedOnboardingProvider>
               <CourseCreationProvider>
                 <GamificationProvider>
+                  <NotificationPermissionWrapper />
                   <Stack screenOptions={{ headerShown: false }}>
                     <Stack.Screen
                       name="index"

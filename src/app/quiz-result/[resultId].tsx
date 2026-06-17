@@ -562,8 +562,9 @@ const styles = StyleSheet.create({
   },
   answerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: Spacing.sm,
+    flexWrap: 'wrap',
   },
   answerLabel: {
     fontSize: 13,
@@ -574,19 +575,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.text.primary,
     fontWeight: '500',
+    flex: 1,
+    flexWrap: 'wrap',
   },
   answerValueIncorrect: {
     color: '#EF4444',
   },
   correctAnswerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: Spacing.sm,
+    flexWrap: 'wrap',
   },
   answerValueCorrect: {
     fontSize: 14,
     color: '#10B981',
     fontWeight: '600',
+    flex: 1,
+    flexWrap: 'wrap',
   },
   explanationContainer: {
     backgroundColor: Colors.background.primary,
