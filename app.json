@@ -5,13 +5,6 @@
   "scheme": "learnrithm",
   "icon": "./icon.jpg",
   "plugins": [
-    [
-      "onesignal-expo-plugin",
-      {
-        "mode": "development",
-        "appGroupName": "group.com.learnrithm.learnrithmai.onesignal"
-      }
-    ],
     "expo-router",
     "expo-image-picker",
     "expo-video",
@@ -78,10 +71,7 @@
       "com.apple.developer.applesignin": [
         "Default"
       ],
-      "aps-environment": "development",
-      "com.apple.security.application-groups": [
-        "group.com.learnrithm.learnrithmai.onesignal"
-      ]
+      "aps-environment": "development"
     }
   },
   "android": {

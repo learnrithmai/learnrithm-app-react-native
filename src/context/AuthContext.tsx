@@ -15,10 +15,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
 import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
 import { getUserUsage } from '@/lib/api/client';
-import {
-  setExternalUserId,
-  removeExternalUserId,
-} from '@/services/oneSignal';
 import { markSignupShown } from '@/services/notificationPermissionManager';
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
 import { identifyUser as identifySentryUser, updateSubscriptionContext, clearUser as clearSentryUser } from '../lib/sentry/userContext';
@@ -311,13 +307,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] Sentry identification failed:', err);
       }
 
-      // Set OneSignal External User ID for push notifications
-      try {
-        await setExternalUserId(response.user.id);
-      } catch (err) {
-        // Non-fatal — don't block login if OneSignal fails
-        console.warn('[Auth] OneSignal identification failed:', err);
-      }
 
       // Refresh subscription status after login
       await refreshSubscriptionStatus();
@@ -440,12 +429,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] Sentry user clearing failed:', err);
       }
 
-      // Remove OneSignal External User ID
-      try {
-        await removeExternalUserId();
-      } catch (err) {
-        console.warn('[Auth] OneSignal logout failed:', err);
-      }
 
       await authService.logout();
 
