@@ -71,13 +71,13 @@ export async function initializeOneSignal(): Promise<void> {
     // Configure notification received handler (foreground)
     if (typeof OneSignal.Notifications?.addEventListener === 'function') {
       OneSignal.Notifications.addEventListener('foregroundWillDisplay', (event: any) => {
-        // Allow notification to show in foreground
-        event.complete();
+        // Notification will show automatically in React Native
+        // No need to call event.complete() like in web
       });
     } else if (typeof OneSignal.setNotificationWillShowInForegroundHandler === 'function') {
       OneSignal.setNotificationWillShowInForegroundHandler((event: any) => {
-        // Allow notification to show in foreground
-        event.complete(event.notification);
+        // Notification will show automatically in React Native
+        // No need to call event.complete() like in web
       });
     }
 
