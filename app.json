@@ -6,6 +6,7 @@
   "icon": "./icon.jpg",
   "plugins": [
     "expo-router",
+    "expo-notifications",
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
