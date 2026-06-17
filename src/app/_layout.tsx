@@ -13,13 +13,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
 import { initializeRevenueCat } from '@/services/revenuecat';
-import { initializeOneSignal } from '@/services/oneSignal';
+import { useExpoNotifications } from '@/hooks/useExpoNotifications';
+import { registerExpoToken } from '@/services/notificationService';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
 import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -28,6 +30,38 @@ import { useSentryNavigationTracking } from '../hooks/useSentryNavigationTrackin
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
+
+// Expo Notifications initialization wrapper
+function ExpoNotificationsInitializer() {
+  const { user, isAuthenticated } = useAuth();
+  const { initialize, requestPermissions } = useExpoNotifications();
+
+  useEffect(() => {
+    if (Constants.appOwnership !== 'expo') {
+      const setupNotifications = async () => {
+        const cleanup = await initialize();
+
+        // Request permissions if user is authenticated
+        if (isAuthenticated && user?.id) {
+          const result = await requestPermissions();
+          if (result.granted && result.token) {
+            await registerExpoToken(result.token, user.id);
+          }
+        } else if (!isAuthenticated) {
+          // Handle logout - clear local token storage
+          await AsyncStorage.removeItem('expo_token');
+          await AsyncStorage.removeItem('pending_token_upload');
+        }
+
+        return cleanup;
+      };
+
+      setupNotifications();
+    }
+  }, [isAuthenticated, user?.id]);
+
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -82,9 +116,6 @@ export default function RootLayout() {
 
       // Initialize RevenueCat for subscription management
       initializeRevenueCat();
-
-      // Initialize OneSignal for push notifications
-      initializeOneSignal();
     }
   }, []);
 
@@ -104,6 +135,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SentryErrorBoundary>
         <AuthProvider>
+          <ExpoNotificationsInitializer />
           <OnboardingProvider>
             <GamifiedOnboardingProvider>
               <CourseCreationProvider>
