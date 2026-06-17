@@ -3,6 +3,7 @@
   "slug": "learnrithm-app",
   "version": "1.0.0",
   "scheme": "learnrithm",
+  "icon": "./icon.jpg",
   "plugins": [
     [
       "onesignal-expo-plugin",
@@ -53,6 +54,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
+    "icon": "./icon.jpg",
     "config": {
       "usesNonExemptEncryption": false
     },
@@ -87,7 +89,12 @@
     "permissions": [
       "android.permission.RECORD_AUDIO"
     ],
-    "googleServicesFile": "./google-services.json"
+    "googleServicesFile": "./google-services.json",
+    "icon": "./icon.jpg",
+    "adaptiveIcon": {
+      "foregroundImage": "./icon.jpg",
+      "backgroundColor": "#FFFFFF"
+    }
   },
   "extra": {
     "router": {},

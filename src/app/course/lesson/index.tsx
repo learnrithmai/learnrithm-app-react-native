@@ -57,7 +57,7 @@ export default function CourseLessonScreen() {
                     lessons: (section.subtopics || []).map((sub: any, subIndex: number) => ({
                       id: `lesson-${index}-${subIndex}`,
                       title: sub.title || `Lesson ${subIndex + 1}`,
-                      description: sub.theory || '',
+                      description: '',
                       videoUrl: sub.youtube ? `https://www.youtube.com/embed/${sub.youtube}` : '',
                       youtubeVideoId: sub.youtube || '',
                       duration: '',
@@ -406,7 +406,9 @@ export default function CourseLessonScreen() {
         {/* Lesson Content */}
         <View style={styles.contentContainer}>
           <Text style={styles.lessonTitle}>{lesson.title}</Text>
-          <Text style={styles.lessonDescription}>{lesson.description}</Text>
+          {lesson.description && (
+            <Text style={styles.lessonDescription}>{lesson.description}</Text>
+          )}
 
           <View style={styles.contentSection}>
             <MarkdownMathErrorBoundary>
