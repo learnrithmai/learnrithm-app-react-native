@@ -8,7 +8,18 @@
  * You must use a development build: `eas build --profile development`
  */
 
-import analytics from '@react-native-firebase/analytics';
+import { getAnalytics } from '@react-native-firebase/analytics';
+import {
+  logPurchase as fbLogPurchase,
+  logAppOpen as fbLogAppOpen,
+  logSignUp as fbLogSignUp,
+  logEvent as fbLogEvent,
+  setUserId as fbSetUserId,
+  setUserProperties as fbSetUserProperties,
+  getAppInstanceId as fbGetAppInstanceId,
+} from '@react-native-firebase/analytics';
+
+const analyticsInstance = getAnalytics();
 
 // Types
 interface PurchaseEvent {
@@ -40,7 +51,7 @@ export async function logPurchaseEvent({
   itemId = 'pro_subscription'
 }: PurchaseEvent): Promise<void> {
   try {
-    await analytics().logPurchase({
+    await fbLogPurchase(analyticsInstance, {
       transaction_id: transactionId,
       value: amount,
       currency,
@@ -65,7 +76,7 @@ export async function logPurchaseEvent({
  */
 export async function logAppOpen(): Promise<void> {
   try {
-    await analytics().logAppOpen();
+    await fbLogAppOpen(analyticsInstance);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log app open:', error);
   }
@@ -78,7 +89,7 @@ export async function logAppOpen(): Promise<void> {
  */
 export async function logRegistrationEvent(): Promise<void> {
   try {
-    await analytics().logSignUp({
+    await fbLogSignUp(analyticsInstance, {
       method: 'app', // Can be 'app', 'email', 'google', 'apple', etc.
     });
   } catch (error) {
@@ -94,7 +105,7 @@ export async function logRegistrationEvent(): Promise<void> {
  */
 export async function logCustomEvent({ name, properties }: AdEvent): Promise<void> {
   try {
-    await analytics().logEvent(name, properties);
+    await fbLogEvent(analyticsInstance, name, properties);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to log custom event:', error);
   }
@@ -110,7 +121,7 @@ export async function logCustomEvent({ name, properties }: AdEvent): Promise<voi
  */
 export async function setUserId(userId: string): Promise<void> {
   try {
-    await analytics().setUserId(userId);
+    await fbSetUserId(analyticsInstance, userId);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to set user ID:', error);
   }
@@ -123,7 +134,7 @@ export async function setUserId(userId: string): Promise<void> {
  */
 export async function setUserProperties(properties: Record<string, string>): Promise<void> {
   try {
-    await analytics().setUserProperties(properties);
+    await fbSetUserProperties(analyticsInstance, properties);
   } catch (error) {
     console.error('[Firebase Analytics] ❌ Failed to set user properties:', error);
   }
@@ -138,7 +149,7 @@ export async function setUserProperties(properties: Record<string, string>): Pro
 export async function isAnalyticsAvailable(): Promise<boolean> {
   try {
     // Simple check - try to get app instance ID
-    const appId = await analytics().getAppInstanceId();
+    const appId = await fbGetAppInstanceId(analyticsInstance);
     return !!appId;
   } catch (error) {
     console.warn('[Firebase Analytics] Not available:', error);

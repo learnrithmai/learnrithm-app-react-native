@@ -11,9 +11,20 @@
  * - Error handling and logging
  */
 
-import analytics from '@react-native-firebase/analytics';
+import { getAnalytics } from '@react-native-firebase/analytics';
+import {
+  setUserId as fbSetUserId,
+  setUserProperty as fbSetUserProperty,
+  logEvent as fbLogEvent,
+  logSignUp as fbLogSignUp,
+  logScreenView as fbLogScreenView,
+  logPurchase as fbLogPurchase,
+} from '@react-native-firebase/analytics';
 import { ANALYTICS_EVENTS, ANALYTICS_PARAMS, PARAM_VALUES } from '../constants/analyticsEvents';
 import { appsFlyerService } from './appsflyer';
+
+// Shared analytics instance (modular API)
+const analyticsInstance = getAnalytics();
 
 // User identification interface
 interface UserTraits {
@@ -28,18 +39,18 @@ interface UserTraits {
  */
 export const identifyUser = async (userId: string, traits?: UserTraits): Promise<void> => {
   try {
-    await analytics().setUserId(userId);
+    await fbSetUserId(analyticsInstance, userId);
 
     if (traits) {
       // Set user properties
       if (traits.plan) {
-        await analytics().setUserProperty(ANALYTICS_PARAMS.USER_PLAN, traits.plan);
+        await fbSetUserProperty(analyticsInstance, ANALYTICS_PARAMS.USER_PLAN, traits.plan);
       }
 
       // Set any additional custom properties
       for (const [key, value] of Object.entries(traits)) {
         if (key !== 'plan' && value !== undefined) {
-          await analytics().setUserProperty(key, String(value));
+          await fbSetUserProperty(analyticsInstance, key, String(value));
         }
       }
     }
@@ -56,7 +67,7 @@ export const identifyUser = async (userId: string, traits?: UserTraits): Promise
  */
 export const resetUser = async (): Promise<void> => {
   try {
-    await analytics().setUserId(null);
+    await fbSetUserId(analyticsInstance, null);
   } catch (error) {
     console.error('[Analytics] Failed to reset user:', error);
     // Silently fail to not break app functionality
@@ -73,7 +84,7 @@ export const logEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   try {
-    await analytics().logEvent(eventName, params);
+    await fbLogEvent(analyticsInstance, eventName, params);
   } catch (error) {
     console.error(`[Analytics] Failed to log event ${eventName}:`, error);
     // Silently fail to not break app functionality
@@ -88,7 +99,7 @@ export const logEvent = async (
 export const logRegistrationEvent = async (userId: string, method: string = 'email'): Promise<void> => {
   try {
     // Firebase Analytics
-    await analytics().logSignUp({
+    await fbLogSignUp(analyticsInstance, {
       method,
     });
 
@@ -107,7 +118,7 @@ export const logRegistrationEvent = async (userId: string, method: string = 'ema
 export const logLessonCompleted = async (lessonId: string, lessonName: string): Promise<void> => {
   try {
     // Firebase Analytics
-    await analytics().logEvent('lesson_completed', {
+    await fbLogEvent(analyticsInstance, 'lesson_completed', {
       lesson_id: lessonId,
       lesson_name: lessonName,
       timestamp: Date.now(),
@@ -136,7 +147,7 @@ export const logSubscriptionStarted = async (params: {
     const { userId, planType, amount, currency, isTrial } = params;
 
     // Firebase Analytics
-    await analytics().logEvent('subscription_started', {
+    await fbLogEvent(analyticsInstance, 'subscription_started', {
       plan_type: planType,
       value: amount,
       currency,
@@ -170,7 +181,7 @@ export const logTutorialCompleted = async (params: {
     const { tutorialId, success, content = 'onboarding' } = params;
 
     // Firebase Analytics
-    await analytics().logEvent('tutorial_completed', {
+    await fbLogEvent(analyticsInstance, 'tutorial_completed', {
       tutorial_id: tutorialId,
       success,
       content,
@@ -197,7 +208,7 @@ export const logTutorialCompleted = async (params: {
 export const logCompleteExercise = async (courseName: string, exerciseName: string): Promise<void> => {
   try {
     // Firebase Analytics
-    await analytics().logEvent('exercise_completed', {
+    await fbLogEvent(analyticsInstance, 'exercise_completed', {
       course_name: courseName,
       exercise_name: exerciseName,
       timestamp: Date.now(),
@@ -222,7 +233,7 @@ export const logCompleteExercise = async (courseName: string, exerciseName: stri
 export const logCourseCompleted = async (courseName: string, completed: boolean): Promise<void> => {
   try {
     // Firebase Analytics
-    await analytics().logEvent('course_completed', {
+    await fbLogEvent(analyticsInstance, 'course_completed', {
       course_name: courseName,
       completed,
       timestamp: Date.now(),
@@ -247,7 +258,7 @@ export const logCourseCompleted = async (courseName: string, completed: boolean)
 export const logCertificateIssued = async (courseName: string, received: boolean): Promise<void> => {
   try {
     // Firebase Analytics
-    await analytics().logEvent('certificate_issued', {
+    await fbLogEvent(analyticsInstance, 'certificate_issued', {
       course_name: courseName,
       received,
       timestamp: Date.now(),
@@ -279,7 +290,7 @@ export const logPurchaseEventAppsFlyer = async (params: {
     const { transactionId, amount, currency, productName, itemId } = params;
 
     // Firebase Analytics
-    await analytics().logPurchase({
+    await fbLogPurchase(analyticsInstance, {
       transaction_id: transactionId,
       value: amount,
       currency,
@@ -315,7 +326,7 @@ export const logScreenView = async (
   screenClass?: string
 ): Promise<void> => {
   try {
-    await analytics().logScreenView({
+    await fbLogScreenView(analyticsInstance, {
       screen_name: screenName,
       screen_class: screenClass || screenName,
     });

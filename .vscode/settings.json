@@ -1,0 +1,4 @@
+{
+  "expo.manifest.ignore": ["android.plugins"],
+  "typescript.tsserver.experimental.enableProjectDiagnostics": false
+}
