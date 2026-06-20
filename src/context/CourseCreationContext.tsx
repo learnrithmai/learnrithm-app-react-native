@@ -5,11 +5,12 @@
  * Follows the same patterns as OnboardingContext for consistency.
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { JobStatus, GeneratedCourse } from '../types/ai';
 import { aiApi } from '../lib/api/aiApi';
 import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
+import { sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
 // Safe hook to handle case where AuthProvider is not available
 const useAuthSafe = () => {
@@ -147,9 +148,9 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const reset = () => {
+  const reset = useCallback(() => {
     setState(initialState);
-  };
+  }, []); // Empty dependency array since initialState is constant
 
   const goToStep = (step: number) => {
     setState((prevState) => ({
@@ -176,6 +177,8 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
     try {
       // Check if user can generate a course
       if (!checkCourseGenerationLimit()) {
+        // Send limit reached notification
+        await sendLimitReachedNotification('course');
         setShowCourseLimitModal(true);
         throw new Error('Course limit reached');
       }

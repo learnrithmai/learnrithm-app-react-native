@@ -38,6 +38,7 @@ import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
+import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
 export default function QuizCreation() {
   const router = useRouter();
@@ -96,19 +97,34 @@ export default function QuizCreation() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    // Check for notification permission before creating quiz
+    // Check for notification permission status before creating quiz
     const dismissed = await AsyncStorage.getItem('@notification_permission_dismissed');
-    console.log('[QuizCreation] Permission dismissed status:', dismissed);
+    const permissionState = await AsyncStorage.getItem('@notification_permission_modal_state');
 
-    if (dismissed !== 'true') {
+    console.log('[QuizCreation] Permission dismissed status:', dismissed);
+    console.log('[QuizCreation] Permission state:', permissionState);
+
+    // Parse permission state if it exists
+    let permissionStatus = 'not_requested';
+    if (permissionState) {
+      try {
+        const state = JSON.parse(permissionState);
+        permissionStatus = state.status || 'not_requested';
+      } catch (error) {
+        console.log('[QuizCreation] Failed to parse permission state');
+      }
+    }
+
+    // Only show modal if permission hasn't been granted or dismissed
+    if (dismissed !== 'true' && permissionStatus !== 'granted' && permissionStatus !== 'dismissed') {
       // Show permission modal
-      console.log('[QuizCreation] ✅ Showing permission modal');
+      console.log('[QuizCreation] ✅ Showing permission modal (not granted yet)');
       setShowPermissionModal(true);
       return; // Wait for modal response
     }
 
-    // User already dismissed, proceed with quiz creation
-    console.log('[QuizCreation] Already dismissed, proceeding with quiz creation');
+    // User already granted or dismissed, proceed with quiz creation
+    console.log('[QuizCreation] Permission already handled, proceeding with quiz creation');
     createQuiz();
   };
 
@@ -119,6 +135,8 @@ export default function QuizCreation() {
       // Check if user can generate quiz questions
       const numQuestions = parseInt(questionCount) || 10;
       if (!checkQuizGenerationLimit(numQuestions)) {
+        // Send limit reached notification
+        await sendLimitReachedNotification('quiz');
         setShowQuizLimitModal(true);
         setIsLoading(false);
         return;
@@ -180,6 +198,9 @@ export default function QuizCreation() {
 
       // Refresh usage stats after successful generation
       await refreshUsageStats();
+
+      // Check and send usage limit warning notification
+      await checkAndSendUsageWarning(usageStats, 'quiz', numQuestions);
 
       // Navigate to solo quiz screen
       setTimeout(() => {

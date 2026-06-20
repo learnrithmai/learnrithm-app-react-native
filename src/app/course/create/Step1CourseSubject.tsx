@@ -47,7 +47,12 @@ export default function Step1CourseSubject() {
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.replace('/courses');
+    try {
+      router.back();
+    } catch (error) {
+      console.error('Navigation error:', error);
+      router.replace('/courses'); // Fallback to courses page
+    }
   };
 
   return (

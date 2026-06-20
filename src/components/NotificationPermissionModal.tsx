@@ -15,9 +15,12 @@ import {
   StyleSheet,
   Dimensions,
   Animated,
+  Linking,
+  Alert,
 } from 'react-native';
 import { Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +33,7 @@ interface NotificationPermissionModalProps {
   permissionStatus?: 'granted' | 'declined' | 'dismissed' | 'not_requested';
   firstActionType?: 'quiz' | 'course';
   firstActionId?: string;
+  isPermanentlyDenied?: boolean; // NEW: Track if permissions are permanently denied
 }
 
 export const NotificationPermissionModal: React.FC<NotificationPermissionModalProps> = ({
@@ -41,6 +45,7 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
   permissionStatus = 'not_requested',
   firstActionType,
   firstActionId,
+  isPermanentlyDenied = false,
 }) => {
   const [scaleAnim] = useState(new Animated.Value(0));
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -69,36 +74,50 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
     }
   }, [visible]);
 
+  const openAppSettings = async () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Open app settings on both iOS and Android
+      if (Platform.OS === 'ios') {
+        // iOS: Open app settings
+        await Linking.openURL('app-settings:');
+      } else {
+        // Android: Open app settings
+        await Linking.openSettings();
+      }
+    } catch (error) {
+      console.error('Failed to open settings:', error);
+      Alert.alert(
+        'Settings',
+        'Please go to Settings > Notifications > Learnrithm to enable notifications.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
   const getTitle = () => {
-    if (permissionStatus === 'declined') {
+    if (isPermanentlyDenied) {
+      return 'Notifications Blocked 🚫';
+    } else if (permissionStatus === 'declined') {
       return 'Enable Notifications?';
     } else if (permissionStatus === 'dismissed') {
       return 'Stay Connected! 🎯';
     }
 
-    // Contextual title based on first action type
-    if (firstActionType === 'quiz') {
-      return 'Quiz Complete! 🎉';
-    } else if (firstActionType === 'course') {
-      return 'Let\'s Learn! 📚';
-    }
-
+    // Generic title that works for both quiz and course contexts
     return 'Stay in the Loop 🔔';
   };
 
   const getSubtitle = () => {
-    if (permissionStatus === 'declined') {
+    if (isPermanentlyDenied) {
+      return 'You previously denied notifications. Tap below to open Settings, then enable notifications for Learnrithm!';
+    } else if (permissionStatus === 'declined') {
       return 'You previously declined notifications. Would you like to enable them now?';
     }
 
-    // Contextual messaging based on first action type
-    if (firstActionType === 'quiz') {
-      return 'Great job completing your first quiz! Enable notifications to stay updated on your quiz results and new learning opportunities.';
-    } else if (firstActionType === 'course') {
-      return 'Welcome to your first course! Enable notifications to track your progress and get reminders as you learn.';
-    }
-
-    return message;
+    // Generic messaging that works for both quiz and course contexts
+    return 'Get notified about your learning progress, quiz results, course updates, and important reminders!';
   };
 
   const handleEnable = () => {
@@ -143,92 +162,74 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
           {/* Benefits List */}
           {permissionStatus !== 'declined' && (
             <View style={styles.benefitsList}>
-              {firstActionType === 'quiz' ? (
-                <>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Quiz result notifications</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>New quiz alerts</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Learning streak reminders</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Progress milestones</Text>
-                  </View>
-                </>
-              ) : firstActionType === 'course' ? (
-                <>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Course progress updates</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Lesson completion alerts</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Learning reminders</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>New course recommendations</Text>
-                  </View>
-                </>
-              ) : (
-                <>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Course completion alerts</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Quiz result updates</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Streak reminders & milestones</Text>
-                  </View>
-                  <View style={styles.benefitItem}>
-                    <Text style={styles.benefitIcon}>✓</Text>
-                    <Text style={styles.benefitText}>Usage limit warnings</Text>
-                  </View>
-                </>
-              )}
+              <View style={styles.benefitItem}>
+                <Text style={styles.benefitIcon}>✓</Text>
+                <Text style={styles.benefitText}>Quiz results & scores</Text>
+              </View>
+              <View style={styles.benefitItem}>
+                <Text style={styles.benefitIcon}>✓</Text>
+                <Text style={styles.benefitText}>Course progress updates</Text>
+              </View>
+              <View style={styles.benefitItem}>
+                <Text style={styles.benefitIcon}>✓</Text>
+                <Text style={styles.benefitText}>Learning streak reminders</Text>
+              </View>
+              <View style={styles.benefitItem}>
+                <Text style={styles.benefitIcon}>✓</Text>
+                <Text style={styles.benefitText}>Usage limit alerts</Text>
+              </View>
             </View>
           )}
 
           {/* Action Buttons */}
-          <TouchableOpacity
-            style={styles.modalButton}
-            onPress={handleEnable}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.modalButtonText}>Enable Notifications</Text>
-          </TouchableOpacity>
+          {isPermanentlyDenied ? (
+            <>
+              {/* Permanently denied - show Open Settings button */}
+              <TouchableOpacity
+                style={[styles.modalButton, styles.settingsButton]}
+                onPress={openAppSettings}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalButtonText}>Open Settings ⚙️</Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.modalSecondaryButton}
-            onPress={handleDisable}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.modalSecondaryButtonText}>Not Now</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSecondaryButton}
+                onPress={handleDismiss}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalSecondaryButtonText}>Cancel</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {/* Normal permission request flow */}
+              <TouchableOpacity
+                style={styles.modalButton}
+                onPress={handleEnable}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalButtonText}>Enable Notifications</Text>
+              </TouchableOpacity>
 
-          {/* Skip for later */}
-          <TouchableOpacity
-            style={styles.modalSkipButton}
-            onPress={handleDismiss}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.modalSkipButtonText}>Skip for now</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSecondaryButton}
+                onPress={handleDisable}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalSecondaryButtonText}>Not Now</Text>
+              </TouchableOpacity>
+
+              {/* Skip for later */}
+              <TouchableOpacity
+                style={styles.modalSkipButton}
+                onPress={handleDismiss}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalSkipButtonText}>Skip for now</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </Animated.View>
       </Animated.View>
     </Modal>
@@ -320,6 +321,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 4,
+  },
+  settingsButton: {
+    backgroundColor: '#F59E0B', // Orange/amber color for Settings action
   },
   modalButtonText: {
     color: Colors.text.inverse,

@@ -21,7 +21,8 @@ import {
   Animated,
   ActivityIndicator,
   Alert,
- Platform, Share } from 'react-native';
+  Platform, Share
+} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,9 +106,91 @@ export default function QuizResultsScreen() {
         mode: isSoloMode ? 'solo' : 'group',
       });
       console.log('[QuizResults] Quiz completion tracked:', quizResults.quizId);
+
+      // Send quiz completion notification
+      sendQuizCompletionNotification(quizResults);
     } catch (error) {
       console.warn('[QuizResults] Failed to track quiz completion:', error);
       // Silently fail - don't break the app if analytics fails
+    }
+  };
+
+  const sendQuizCompletionNotification = async (quizResults: QuizResult) => {
+    try {
+      // Dynamic import to avoid issues when expo-notifications isn't available
+      const Notifications = require('expo-notifications');
+
+      // Check if notifications are available
+      if (!Notifications) {
+        console.log('[QuizResults] expo-notifications not available');
+        return;
+      }
+
+      // Check if user has granted permission
+      const permissions = await Notifications.getPermissionsAsync();
+      if (!permissions.granted) {
+        console.log('[QuizResults] Notification permissions not granted');
+        return;
+      }
+
+      // Calculate performance details
+      const totalQuestions = quizResults.correctAnswers + quizResults.incorrectAnswers;
+      const percentage = quizResults.percentage;
+
+      // Gen Z student-friendly slang and relatable messages
+      let performanceTitle = '';
+      let performanceMessage = '';
+
+      if (percentage >= 90) {
+        performanceTitle = 'You absolutely slayed! 🔥';
+        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - no cap, that's a W!`;
+      } else if (percentage >= 80) {
+        performanceTitle = 'You crushed it! 💅';
+        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - lowkey impressive!`;
+      } else if (percentage >= 70) {
+        performanceTitle = 'Solid work! ⚡';
+        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - keep that energy up!`;
+      } else if (percentage >= 50) {
+        performanceTitle = 'We move! 📈';
+        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - you got this, just practice a bit more!`;
+      } else {
+        performanceTitle = 'Be Better! 💪';
+        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - every L is a W!`;
+      }
+
+      // Time-based Gen Z slang
+      let timeMessage = '';
+      if (quizResults.timeTaken < 30) {
+        timeMessage = '! 💨';
+      } else if (quizResults.timeTaken < 60) {
+        timeMessage = 'Eazy peezy! 😎';
+      } else if (quizResults.timeTaken < 120) {
+        timeMessage = 'Vibes check: chill pace ✌️';
+      } else {
+        timeMessage = 'Took your time, no rush 🕐';
+      }
+
+      // Schedule the notification
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: performanceTitle,
+          body: `${performanceMessage} ${timeMessage}`,
+          data: {
+            type: 'quiz_completion',
+            quizId: quizResults.quizId,
+            score: quizResults.score,
+            percentage: quizResults.percentage,
+            totalQuestions: totalQuestions,
+          },
+          sound: 'default',
+        },
+        trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
+      });
+
+      console.log('[QuizResults] Quiz completion notification scheduled');
+    } catch (error) {
+      console.error('[QuizResults] Failed to send quiz notification:', error);
+      // Don't break the app if notification fails
     }
   };
 
@@ -290,326 +373,326 @@ export default function QuizResultsScreen() {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         {/* Header */}
         <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.push('/quiz')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="close" size={24} color={Colors.text.secondary} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.upgradeButton}
-          onPress={handleUpgradeToPro}
-          activeOpacity={0.9}
-        >
-          <View style={styles.upgradeButtonContent}>
-            <Ionicons name="diamond" size={14} color={Colors.secondary} />
-            <Text style={styles.upgradeButtonText}>Go Pro</Text>
-          </View>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Score Card */}
-        <View style={styles.scoreCard}>
-          {/* Circular Progress */}
-          <View style={styles.circularProgress}>
-            <Animated.Text style={[
-              styles.circularProgressText,
-              {
-                color: percentageAnimation.current.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [Colors.background.secondary, Colors.primary],
-                }),
-              },
-            ]}>
-              {results.percentage}%
-            </Animated.Text>
-          </View>
-
-          {/* Performance Message */}
-          <View style={styles.performanceSection}>
-            <Text style={styles.performanceMessage}>{getPerformanceMessage()}</Text>
-            <Text style={styles.pointsEarned}>+{results.totalPoints} points</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.push('/quiz')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="close" size={24} color={Colors.text.secondary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.upgradeButton}
+            onPress={handleUpgradeToPro}
+            activeOpacity={0.9}
+          >
+            <View style={styles.upgradeButtonContent}>
+              <Ionicons name="diamond" size={14} color={Colors.secondary} />
+              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
-        {/* Stats Grid */}
-        <View style={styles.statsGrid}>
-          <View style={styles.statCard}>
-            <Ionicons name="checkmark-circle" size={24} color={Colors.secondary} />
-            <Text style={styles.statValue}>{results.correctAnswers}</Text>
-            <Text style={styles.statLabel}>Correct</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Ionicons name="close-circle" size={24} color={Colors.warning} />
-            <Text style={styles.statValue}>{results.incorrectAnswers}</Text>
-            <Text style={styles.statLabel}>Incorrect</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Ionicons name="time" size={24} color={Colors.primary} />
-            <Text style={styles.statValue}>{Math.floor(results.timeTaken / 60)}m</Text>
-            <Text style={styles.statLabel}>Time</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Ionicons name="flame" size={24} color={Colors.warning} />
-            <Text style={styles.statValue}>{results.maxStreak}</Text>
-            <Text style={styles.statLabel}>Best Streak</Text>
-          </View>
-        </View>
-
-        {/* Level Progress */}
-        <View style={styles.levelProgressCard}>
-          <View style={styles.levelInfo}>
-            <Text style={styles.levelText}>Level {level}</Text>
-            <Text style={styles.levelPointsText}>{pointsToNextLevel} XP to Level {level + 1}</Text>
-          </View>
-
-          <View style={styles.progressBarContainer}>
-            <Animated.View
-              style={[
-                styles.progressBarFill,
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Score Card */}
+          <View style={styles.scoreCard}>
+            {/* Circular Progress */}
+            <View style={styles.circularProgress}>
+              <Animated.Text style={[
+                styles.circularProgressText,
                 {
-                  width: levelProgressAnimation.current.interpolate({
+                  color: percentageAnimation.current.interpolate({
                     inputRange: [0, 1],
-                    outputRange: ['0%', `${levelProgress}%`],
+                    outputRange: [Colors.background.secondary, Colors.primary],
                   }),
                 },
-              ]}
-            />
+              ]}>
+                {results.percentage}%
+              </Animated.Text>
+            </View>
+
+            {/* Performance Message */}
+            <View style={styles.performanceSection}>
+              <Text style={styles.performanceMessage}>{getPerformanceMessage()}</Text>
+              <Text style={styles.pointsEarned}>+{results.totalPoints} points</Text>
+            </View>
           </View>
-        </View>
 
-        {/* Tab Navigation */}
-        <View style={styles.tabNavigation}>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'overview' && styles.tabActive]}
-            onPress={() => setActiveTab('overview')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.tabText, activeTab === 'overview' && styles.tabTextActive]}>
-              {quizCopy.results.improvements}
-            </Text>
-          </TouchableOpacity>
+          {/* Stats Grid */}
+          <View style={styles.statsGrid}>
+            <View style={styles.statCard}>
+              <Ionicons name="checkmark-circle" size={24} color={Colors.secondary} />
+              <Text style={styles.statValue}>{results.correctAnswers}</Text>
+              <Text style={styles.statLabel}>Correct</Text>
+            </View>
 
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'review' && styles.tabActive]}
-            onPress={() => setActiveTab('review')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.tabText, activeTab === 'review' && styles.tabTextActive]}>
-              {results.skippedAnswers === 0
-                ? quizCopy.results.reviewIncorrect
-                : quizCopy.results.reviewAll}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            <View style={styles.statCard}>
+              <Ionicons name="close-circle" size={24} color={Colors.warning} />
+              <Text style={styles.statValue}>{results.incorrectAnswers}</Text>
+              <Text style={styles.statLabel}>Incorrect</Text>
+            </View>
 
-        {/* Tab Content */}
-        <View style={styles.tabContent}>
-          {activeTab === 'overview' ? (
-            <View style={styles.overviewContent}>
-              {isAnalyzing ? (
-                <View style={styles.analyzingContainer}>
-                  <ActivityIndicator size="large" color={Colors.primary} />
-                  <Text style={styles.analyzingText}>Analyzing your results...</Text>
-                </View>
-              ) : analysis ? (
-                <>
-                  <View style={styles.improvementSection}>
-                    <Text style={styles.sectionTitle}>{quizCopy.results.improvements}</Text>
-                    {analysis.weaknesses && analysis.weaknesses.length > 0 ? (
-                      analysis.weaknesses.map((weakness: string, index: number) => (
-                        <Text key={index} style={styles.sectionText}>• {weakness}</Text>
-                      ))
-                    ) : (
-                      <Text style={styles.sectionText}>
-                        Keep practicing! Focus on challenging areas to improve your score.
-                      </Text>
-                    )}
+            <View style={styles.statCard}>
+              <Ionicons name="time" size={24} color={Colors.primary} />
+              <Text style={styles.statValue}>{Math.floor(results.timeTaken / 60)}m</Text>
+              <Text style={styles.statLabel}>Time</Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <Ionicons name="flame" size={24} color={Colors.warning} />
+              <Text style={styles.statValue}>{results.maxStreak}</Text>
+              <Text style={styles.statLabel}>Best Streak</Text>
+            </View>
+          </View>
+
+          {/* Level Progress */}
+          <View style={styles.levelProgressCard}>
+            <View style={styles.levelInfo}>
+              <Text style={styles.levelText}>Level {level}</Text>
+              <Text style={styles.levelPointsText}>{pointsToNextLevel} XP to Level {level + 1}</Text>
+            </View>
+
+            <View style={styles.progressBarContainer}>
+              <Animated.View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width: levelProgressAnimation.current.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['0%', `${levelProgress}%`],
+                    }),
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          {/* Tab Navigation */}
+          <View style={styles.tabNavigation}>
+            <TouchableOpacity
+              style={[styles.tab, activeTab === 'overview' && styles.tabActive]}
+              onPress={() => setActiveTab('overview')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.tabText, activeTab === 'overview' && styles.tabTextActive]}>
+                {quizCopy.results.improvements}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.tab, activeTab === 'review' && styles.tabActive]}
+              onPress={() => setActiveTab('review')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.tabText, activeTab === 'review' && styles.tabTextActive]}>
+                {results.skippedAnswers === 0
+                  ? quizCopy.results.reviewIncorrect
+                  : quizCopy.results.reviewAll}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Tab Content */}
+          <View style={styles.tabContent}>
+            {activeTab === 'overview' ? (
+              <View style={styles.overviewContent}>
+                {isAnalyzing ? (
+                  <View style={styles.analyzingContainer}>
+                    <ActivityIndicator size="large" color={Colors.primary} />
+                    <Text style={styles.analyzingText}>Analyzing your results...</Text>
                   </View>
+                ) : analysis ? (
+                  <>
+                    <View style={styles.improvementSection}>
+                      <Text style={styles.sectionTitle}>{quizCopy.results.improvements}</Text>
+                      {analysis.weaknesses && analysis.weaknesses.length > 0 ? (
+                        analysis.weaknesses.map((weakness: string, index: number) => (
+                          <Text key={index} style={styles.sectionText}>• {weakness}</Text>
+                        ))
+                      ) : (
+                        <Text style={styles.sectionText}>
+                          Keep practicing! Focus on challenging areas to improve your score.
+                        </Text>
+                      )}
+                    </View>
 
-                  <View style={styles.strengthSection}>
-                    <Text style={styles.sectionTitle}>{quizCopy.results.strengths}</Text>
-                    {analysis.strengths && analysis.strengths.length > 0 ? (
-                      analysis.strengths.map((strength: string, index: number) => (
-                        <Text key={index} style={styles.sectionText}>• {strength}</Text>
-                      ))
-                    ) : (
-                      <Text style={styles.sectionText}>
-                        You showed great effort! Keep working on building your knowledge.
-                      </Text>
+                    <View style={styles.strengthSection}>
+                      <Text style={styles.sectionTitle}>{quizCopy.results.strengths}</Text>
+                      {analysis.strengths && analysis.strengths.length > 0 ? (
+                        analysis.strengths.map((strength: string, index: number) => (
+                          <Text key={index} style={styles.sectionText}>• {strength}</Text>
+                        ))
+                      ) : (
+                        <Text style={styles.sectionText}>
+                          You showed great effort! Keep working on building your knowledge.
+                        </Text>
+                      )}
+                    </View>
+
+                    {analysis.summary && (
+                      <View style={styles.summarySection}>
+                        <Text style={styles.sectionTitle}>Performance Summary</Text>
+                        <Text style={styles.sectionText}>{analysis.summary}</Text>
+                      </View>
                     )}
-                  </View>
 
-                  {analysis.summary && (
-                    <View style={styles.summarySection}>
-                      <Text style={styles.sectionTitle}>Performance Summary</Text>
-                      <Text style={styles.sectionText}>{analysis.summary}</Text>
-                    </View>
-                  )}
-
-                  {analysis.recommendations && analysis.recommendations.length > 0 && (
-                    <View style={styles.recommendationsSection}>
-                      <Text style={styles.sectionTitle}>Personalized Recommendations</Text>
-                      {analysis.recommendations.map((rec: string, index: number) => (
-                        <Text key={index} style={styles.sectionText}>• {rec}</Text>
-                      ))}
-                    </View>
-                  )}
-
-                  {analysis.suggestedTopics && analysis.suggestedTopics.length > 0 && (
-                    <View style={styles.topicsSection}>
-                      <Text style={styles.sectionTitle}>Suggested Study Topics</Text>
-                      <View style={styles.topicsContainer}>
-                        {analysis.suggestedTopics.map((topic: string, index: number) => (
-                          <View key={index} style={styles.topicChip}>
-                            <Text style={styles.topicChipText}>{topic}</Text>
-                          </View>
+                    {analysis.recommendations && analysis.recommendations.length > 0 && (
+                      <View style={styles.recommendationsSection}>
+                        <Text style={styles.sectionTitle}>Personalized Recommendations</Text>
+                        {analysis.recommendations.map((rec: string, index: number) => (
+                          <Text key={index} style={styles.sectionText}>• {rec}</Text>
                         ))}
                       </View>
-                    </View>
-                  )}
+                    )}
 
-                  {analysis.overallFeedback && (
-                    <View style={styles.feedbackSection}>
-                      <Text style={styles.sectionTitle}>Overall Feedback</Text>
-                      <Text style={styles.feedbackText}>{analysis.overallFeedback}</Text>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <View style={styles.noAnalysisContainer}>
-                  <Ionicons name="analytics-outline" size={48} color={Colors.text.tertiary} />
-                  <Text style={styles.noAnalysisText}>Personalized analysis unavailable</Text>
-                  <Text style={styles.noAnalysisSubtext}>
-                    Review your incorrect answers below and focus on areas where you struggled.
-                  </Text>
-                </View>
-              )}
-            </View>
-          ) : (
-            <View style={styles.reviewContent}>
-              <View style={styles.filterButtons}>
-                <TouchableOpacity
-                  style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
-                  onPress={() => setFilter('all')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.filterButtonText}>All Answers</Text>
-                </TouchableOpacity>
-
-                {results.incorrectAnswers > 0 && (
-                  <TouchableOpacity
-                    style={[styles.filterButton, filter === 'incorrect' && styles.filterButtonActive]}
-                    onPress={() => setFilter('incorrect')}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.filterButtonText}>Incorrect Only</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {results?.answers && results.answers.length > 0 ? (
-                <View style={styles.questionsReview}>
-                  {results.answers
-                    .filter(answer => filter === 'all' || !answer.isCorrect)
-                    .map((answer, index) => (
-                      <View key={index} style={styles.questionReviewItem}>
-                        <View style={[
-                          styles.questionReviewHeader,
-                          answer.isCorrect ? styles.questionReviewHeaderCorrect : styles.questionReviewHeaderIncorrect
-                        ]}>
-                          <Ionicons
-                            name={answer.isCorrect ? "checkmark-circle" : "close-circle"}
-                            size={20}
-                            color={answer.isCorrect ? Colors.secondary : Colors.warning}
-                          />
-                          <Text style={styles.questionNumber}>Question {index + 1}</Text>
-                        </View>
-                        <Text style={styles.reviewQuestionText}>{answer.question}</Text>
-                        <View style={styles.answerReview}>
-                          <View style={styles.answerRow}>
-                            <Text style={styles.answerLabel}>Your Answer:</Text>
-                            <Text style={[
-                              styles.answerValue,
-                              !answer.isCorrect && styles.answerValueIncorrect
-                            ]}>
-                              {answer.selectedAnswer || 'Not answered'}
-                            </Text>
-                          </View>
-                          {!answer.isCorrect && answer.correctAnswer && (
-                            <View style={styles.correctAnswerRow}>
-                              <Text style={styles.answerLabel}>Correct Answer:</Text>
-                              <Text style={styles.answerValueCorrect}>
-                                {answer.correctAnswer}
-                              </Text>
+                    {analysis.suggestedTopics && analysis.suggestedTopics.length > 0 && (
+                      <View style={styles.topicsSection}>
+                        <Text style={styles.sectionTitle}>Suggested Study Topics</Text>
+                        <View style={styles.topicsContainer}>
+                          {analysis.suggestedTopics.map((topic: string, index: number) => (
+                            <View key={index} style={styles.topicChip}>
+                              <Text style={styles.topicChipText}>{topic}</Text>
                             </View>
-                          )}
-                          {answer.explanation && (
-                            <View style={styles.explanationContainer}>
-                              <Text style={styles.explanationLabel}>Explanation:</Text>
-                              <Text style={styles.explanationText}>{answer.explanation}</Text>
-                            </View>
-                          )}
+                          ))}
                         </View>
                       </View>
-                    ))}
+                    )}
+
+                    {analysis.overallFeedback && (
+                      <View style={styles.feedbackSection}>
+                        <Text style={styles.sectionTitle}>Overall Feedback</Text>
+                        <Text style={styles.feedbackText}>{analysis.overallFeedback}</Text>
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <View style={styles.noAnalysisContainer}>
+                    <Ionicons name="analytics-outline" size={48} color={Colors.text.tertiary} />
+                    <Text style={styles.noAnalysisText}>Personalized analysis unavailable</Text>
+                    <Text style={styles.noAnalysisSubtext}>
+                      Review your incorrect answers below and focus on areas where you struggled.
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ) : (
+              <View style={styles.reviewContent}>
+                <View style={styles.filterButtons}>
+                  <TouchableOpacity
+                    style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+                    onPress={() => setFilter('all')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.filterButtonText}>All Answers</Text>
+                  </TouchableOpacity>
+
+                  {results.incorrectAnswers > 0 && (
+                    <TouchableOpacity
+                      style={[styles.filterButton, filter === 'incorrect' && styles.filterButtonActive]}
+                      onPress={() => setFilter('incorrect')}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.filterButtonText}>Incorrect Only</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
-              ) : (
-                <View style={styles.reviewPlaceholder}>
-                  <Ionicons name="list" size={48} color={Colors.text.tertiary} />
-                  <Text style={styles.reviewPlaceholderText}>No questions to review</Text>
-                </View>
-              )}
+
+                {results?.answers && results.answers.length > 0 ? (
+                  <View style={styles.questionsReview}>
+                    {results.answers
+                      .filter(answer => filter === 'all' || !answer.isCorrect)
+                      .map((answer, index) => (
+                        <View key={index} style={styles.questionReviewItem}>
+                          <View style={[
+                            styles.questionReviewHeader,
+                            answer.isCorrect ? styles.questionReviewHeaderCorrect : styles.questionReviewHeaderIncorrect
+                          ]}>
+                            <Ionicons
+                              name={answer.isCorrect ? "checkmark-circle" : "close-circle"}
+                              size={20}
+                              color={answer.isCorrect ? Colors.secondary : Colors.warning}
+                            />
+                            <Text style={styles.questionNumber}>Question {index + 1}</Text>
+                          </View>
+                          <Text style={styles.reviewQuestionText}>{answer.question}</Text>
+                          <View style={styles.answerReview}>
+                            <View style={styles.answerRow}>
+                              <Text style={styles.answerLabel}>Your Answer:</Text>
+                              <Text style={[
+                                styles.answerValue,
+                                !answer.isCorrect && styles.answerValueIncorrect
+                              ]}>
+                                {answer.selectedAnswer || 'Not answered'}
+                              </Text>
+                            </View>
+                            {!answer.isCorrect && answer.correctAnswer && (
+                              <View style={styles.correctAnswerRow}>
+                                <Text style={styles.answerLabel}>Correct Answer:</Text>
+                                <Text style={styles.answerValueCorrect}>
+                                  {answer.correctAnswer}
+                                </Text>
+                              </View>
+                            )}
+                            {answer.explanation && (
+                              <View style={styles.explanationContainer}>
+                                <Text style={styles.explanationLabel}>Explanation:</Text>
+                                <Text style={styles.explanationText}>{answer.explanation}</Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                      ))}
+                  </View>
+                ) : (
+                  <View style={styles.reviewPlaceholder}>
+                    <Ionicons name="list" size={48} color={Colors.text.tertiary} />
+                    <Text style={styles.reviewPlaceholderText}>No questions to review</Text>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        </ScrollView>
+
+        {/* Action Buttons */}
+        <View style={[styles.actionButtons, { paddingBottom: insets.bottom + Spacing.md }]}>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={handleShare}
+            activeOpacity={0.8}
+          >
+            <View style={styles.buttonContent}>
+              <Ionicons name="share" size={18} color={Colors.background.secondary} />
+              <Text style={[styles.actionButtonText, styles.actionButtonTextPrimary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Share Results</Text>
             </View>
-          )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, styles.actionButtonSecondary]}
+            onPress={handleTryAgain}
+            activeOpacity={0.8}
+          >
+            <View style={styles.buttonContent}>
+              <Ionicons name="refresh" size={18} color={Colors.primary} />
+              <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Try Again</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, styles.actionButtonTertiary]}
+            onPress={handleCreateNew}
+            activeOpacity={0.8}
+          >
+            <View style={styles.buttonContent}>
+              <Ionicons name="add" size={18} color={Colors.primary} />
+              <Text style={[styles.actionButtonText, styles.actionButtonTextTertiary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>New Quiz</Text>
+            </View>
+          </TouchableOpacity>
         </View>
-      </ScrollView>
-
-      {/* Action Buttons */}
-      <View style={[styles.actionButtons, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={handleShare}
-          activeOpacity={0.8}
-        >
-          <View style={styles.buttonContent}>
-            <Ionicons name="share" size={18} color={Colors.background.secondary} />
-            <Text style={[styles.actionButtonText, styles.actionButtonTextPrimary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Share Results</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.actionButton, styles.actionButtonSecondary]}
-          onPress={handleTryAgain}
-          activeOpacity={0.8}
-        >
-          <View style={styles.buttonContent}>
-            <Ionicons name="refresh" size={18} color={Colors.primary} />
-            <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Try Again</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.actionButton, styles.actionButtonTertiary]}
-          onPress={handleCreateNew}
-          activeOpacity={0.8}
-        >
-          <View style={styles.buttonContent}>
-            <Ionicons name="add" size={18} color={Colors.primary} />
-            <Text style={[styles.actionButtonText, styles.actionButtonTextTertiary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>New Quiz</Text>
-          </View>
-        </TouchableOpacity>
       </View>
-    </View>
     </FirstActionTracker>
   );
 }

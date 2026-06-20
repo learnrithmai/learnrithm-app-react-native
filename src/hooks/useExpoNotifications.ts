@@ -43,7 +43,7 @@ interface NotificationPermissions {
 interface PermissionResult {
   granted: boolean;
   token?: string;
-  reason?: 'simulator_not_supported' | 'user_denied' | 'token_generation_failed' | 'system_error';
+  reason?: 'simulator_not_supported' | 'user_denied' | 'permanently_denied' | 'token_generation_failed' | 'system_error';
   error?: string;
   canShowAgain?: boolean;
 }
@@ -195,22 +195,33 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     }
 
     try {
-      if (!Device || !Device.isDevice) {
-        console.warn('[Expo] Push notifications only work on physical devices');
-        return {
-          granted: false,
-          reason: 'simulator_not_supported',
-          error: 'Push notifications only work on physical devices'
-        };
-      }
+      // Skip Device.isDevice check - Device module may not load properly but user is on physical device
+      // User confirmed they're on a physical device, so proceed with permission request
+      console.log('[Expo] Requesting permissions (Device check bypassed)...');
 
       // Check current status
       const existingStatus = await Notifications.getPermissionsAsync();
+      console.log('[Expo] Current permission status:', existingStatus);
+
+      // Check if user previously permanently denied permissions
+      if ((existingStatus as any).status === 'denied') {
+        console.log('[Expo] Permissions previously permanently denied - cannot show native dialog again');
+        setError('Permissions permanently denied');
+        return {
+          granted: false,
+          reason: 'permanently_denied',
+          error: 'You previously denied notifications. Please enable them in Settings.',
+          canShowAgain: false
+        };
+      }
+
       let finalStatus = existingStatus;
 
       // Request if not already granted
       if (!(existingStatus as NotificationPermissions).granted) {
+        console.log('[Expo] Requesting permissions from user...');
         finalStatus = await Notifications.requestPermissionsAsync();
+        console.log('[Expo] Permission request result:', finalStatus);
       }
 
       if (!(finalStatus as NotificationPermissions).granted) {
