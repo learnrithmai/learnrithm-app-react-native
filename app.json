@@ -6,7 +6,13 @@
   "icon": "./icon.jpg",
   "plugins": [
     "expo-router",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      {
+        "icon": "./icon.jpg",
+        "color": "#ffffff"
+      }
+    ],
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
@@ -73,6 +79,10 @@
         "Default"
       ],
       "aps-environment": "development"
+    },
+    "notifications": {
+      "iosDisplayInForeground": true,
+      "iosHideRemoteNotificationFeedback": true
     }
   },
   "android": {
