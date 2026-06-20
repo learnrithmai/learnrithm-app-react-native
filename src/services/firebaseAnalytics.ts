@@ -8,8 +8,7 @@
  * You must use a development build: `eas build --profile development`
  */
 
-import { getAnalytics } from '@react-native-firebase/analytics';
-import {
+import { getAnalytics ,
   logPurchase as fbLogPurchase,
   logAppOpen as fbLogAppOpen,
   logSignUp as fbLogSignUp,

@@ -1,23 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
-
-// Dynamic imports to handle Expo Go gracefully
-let Notifications: any = null;
-let Device: any = null;
-
-try {
-  Notifications = require('expo-notifications');
-} catch (error) {
-  console.log('[Expo] expo-notifications not available (running in Expo Go or web)');
-}
-
-try {
-  Device = require('expo-device');
-} catch (error) {
-  console.log('[Expo] expo-device not available (running in Expo Go or web)');
-}
 
 // TypeScript Interfaces
 interface NotificationPermissions {
@@ -66,8 +52,6 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Set up Android notification channels
    */
   const setupAndroidChannel = useCallback(async () => {
-    if (!Notifications) return; // Skip if expo-notifications not available
-
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'default',
@@ -82,8 +66,6 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Set up notification handlers
    */
   const setupEventListeners = useCallback(() => {
-    if (!Notifications) return () => {}; // Return empty cleanup if not available
-
     // Set foreground notification handler
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -146,11 +128,6 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Get current Expo token
    */
   const getExpoToken = useCallback(async (): Promise<string | null> => {
-    if (!Notifications) {
-      console.log('[Expo] expo-notifications not available');
-      return null;
-    }
-
     try {
       const projectId = Constants.expoConfig?.extra?.eas?.projectId;
 
@@ -171,17 +148,8 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Request notification permissions
    */
   const requestPermissions = useCallback(async (): Promise<PermissionResult> => {
-    if (!Notifications) {
-      console.log('[Expo] expo-notifications not available');
-      return {
-        granted: false,
-        reason: 'system_error',
-        error: 'expo-notifications not available in this environment'
-      };
-    }
-
     try {
-      if (!Device || !Device.isDevice) {
+      if (!Device.isDevice) {
         console.warn('[Expo] Push notifications only work on physical devices');
         return {
           granted: false,

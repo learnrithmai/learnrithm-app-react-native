@@ -37,6 +37,8 @@ import {
 import { QuizResult, QuizQuestion, getLevelFromPoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
+import { FirstActionTracker } from '@/components/FirstActionTracker';
+import { logQuizEvent } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -62,6 +64,7 @@ export default function QuizResultsScreen() {
 
   useEffect(() => {
     if (results) {
+      trackQuizCompletion(results);
       animateResults();
     }
   }, [results]);
@@ -87,6 +90,24 @@ export default function QuizResultsScreen() {
       }).start();
     } catch (error) {
       console.warn('Failed to start level progress animation:', error);
+    }
+  };
+
+  const trackQuizCompletion = (quizResults: QuizResult) => {
+    try {
+      logQuizEvent('QUIZ_COMPLETED', {
+        quiz_id: quizResults.quizId,
+        score: quizResults.score,
+        total_questions: quizResults.correctAnswers + quizResults.incorrectAnswers + quizResults.skippedAnswers,
+        percentage: quizResults.percentage,
+        time_taken_seconds: quizResults.timeTaken,
+        points_earned: quizResults.totalPoints,
+        mode: isSoloMode ? 'solo' : 'group',
+      });
+      console.log('[QuizResults] Quiz completion tracked:', quizResults.quizId);
+    } catch (error) {
+      console.warn('[QuizResults] Failed to track quiz completion:', error);
+      // Silently fail - don't break the app if analytics fails
     }
   };
 
@@ -258,9 +279,17 @@ export default function QuizResultsScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
+    <FirstActionTracker
+      actionType="quiz"
+      actionId={typeof quizId === 'string' ? quizId : String(quizId)}
+      triggerWhen={!!results}
+      onSuccess={() => {
+        console.log('[QuizResults] First quiz completion tracked');
+      }}
+    >
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        {/* Header */}
+        <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.push('/quiz')}
@@ -581,6 +610,7 @@ export default function QuizResultsScreen() {
         </TouchableOpacity>
       </View>
     </View>
+    </FirstActionTracker>
   );
 }
 

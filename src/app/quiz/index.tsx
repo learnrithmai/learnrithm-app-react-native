@@ -36,11 +36,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
+import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
+import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 
 export default function QuizCreation() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { usageStats, refreshUsageStats, isPro } = useAuth();
+  const { requestPermissions } = useExpoNotifications();
 
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState('10');
@@ -53,6 +56,7 @@ export default function QuizCreation() {
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
   const [showQuizLimitModal, setShowQuizLimitModal] = useState(false);
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
 
   const checkQuizGenerationLimit = (requestedQuestions: number): boolean => {
     if (isPro) return true;
@@ -84,12 +88,31 @@ export default function QuizCreation() {
   };
 
   const handleCreateQuiz = async () => {
+    console.log('[QuizCreation] === PERMISSION CHECK ===');
     if (!topic.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    // Check for notification permission before creating quiz
+    const dismissed = await AsyncStorage.getItem('@notification_permission_dismissed');
+    console.log('[QuizCreation] Permission dismissed status:', dismissed);
+
+    if (dismissed !== 'true') {
+      // Show permission modal
+      console.log('[QuizCreation] ✅ Showing permission modal');
+      setShowPermissionModal(true);
+      return; // Wait for modal response
+    }
+
+    // User already dismissed, proceed with quiz creation
+    console.log('[QuizCreation] Already dismissed, proceeding with quiz creation');
+    createQuiz();
+  };
+
+  const createQuiz = async () => {
     setIsLoading(true);
 
     try {
@@ -196,6 +219,47 @@ export default function QuizCreation() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handlePermissionGranted = async () => {
+    console.log('[QuizCreation] === PERMISSION CHECK START ===');
+    setShowPermissionModal(false);
+
+    // Request native system permissions
+    try {
+      console.log('[QuizCreation] Calling requestPermissions...');
+      const result = await requestPermissions();
+      console.log('[QuizCreation] requestPermissions result:', JSON.stringify(result));
+
+      if (result.granted) {
+        console.log('[QuizCreation] ✅ Native permissions granted');
+      } else {
+        console.log('[QuizCreation] ❌ Native permissions declined');
+        console.log('[QuizCreation] Reason:', result.reason);
+        console.log('[QuizCreation] Error:', result.error);
+        if (result.canShowAgain) {
+          console.log('[QuizCreation] Can show permission dialog again:', result.canShowAgain);
+        }
+      }
+    } catch (error) {
+      console.error('[QuizCreation] ❌ Permission request error:', error);
+    }
+
+    // Proceed with quiz creation
+    console.log('[QuizCreation] Proceeding with quiz creation...');
+    createQuiz();
+  };
+
+  const handlePermissionDeclined = () => {
+    setShowPermissionModal(false);
+    // User declined, but still allow quiz creation
+    createQuiz();
+  };
+
+  const handlePermissionDismissed = () => {
+    setShowPermissionModal(false);
+    // User dismissed, still allow quiz creation
+    createQuiz();
   };
 
   const handleExamPrep = () => {
@@ -779,6 +843,14 @@ export default function QuizCreation() {
           onDismiss={() => setShowQuizLimitModal(false)}
         />
       )}
+
+      <NotificationPermissionModal
+        visible={showPermissionModal}
+        onEnable={handlePermissionGranted}
+        onDisable={handlePermissionDeclined}
+        onDismiss={handlePermissionDismissed}
+        firstActionType="quiz"
+      />
     </KeyboardAvoidingView>
   );
 }
