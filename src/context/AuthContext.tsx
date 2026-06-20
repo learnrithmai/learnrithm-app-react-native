@@ -15,7 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
 import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
 import { getUserUsage } from '@/lib/api/client';
-import { markSignupShown } from '@/services/notificationPermissionManager';
+import { markSignupShown, clearFirstActionCompletion } from '@/services/notificationPermissionManager';
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
 import { identifyUser as identifySentryUser, updateSubscriptionContext, clearUser as clearSentryUser } from '../lib/sentry/userContext';
 import { appsFlyerService } from '@/services/appsflyer';
@@ -313,6 +313,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       // Refresh usage stats after login
       await refreshUsageStats();
+
+      // Navigate to dashboard on successful login
+      router.replace('/dashboard');
     } catch (error: any) {
       const errorMessage = error.message || 'Login failed. Please try again.';
       setAuthError(errorMessage);
@@ -429,8 +432,14 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] Sentry user clearing failed:', err);
       }
 
-
       await authService.logout();
+
+      // Clear notification permission first action data
+      try {
+        await clearFirstActionCompletion();
+      } catch (err) {
+        console.warn('[Auth] Failed to clear first action completion:', err);
+      }
 
       setUser(null);
       setIsAuthenticated(false);
