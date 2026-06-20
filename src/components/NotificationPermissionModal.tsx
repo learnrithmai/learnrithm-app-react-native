@@ -28,6 +28,8 @@ interface NotificationPermissionModalProps {
   onDismiss: () => void;
   message?: string;
   permissionStatus?: 'granted' | 'declined' | 'dismissed' | 'not_requested';
+  firstActionType?: 'quiz' | 'course';
+  firstActionId?: string;
 }
 
 export const NotificationPermissionModal: React.FC<NotificationPermissionModalProps> = ({
@@ -37,6 +39,8 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
   onDismiss,
   message = 'Stay in the loop with notifications about your courses, quizzes, and learning progress!',
   permissionStatus = 'not_requested',
+  firstActionType,
+  firstActionId,
 }) => {
   const [scaleAnim] = useState(new Animated.Value(0));
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -71,6 +75,14 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
     } else if (permissionStatus === 'dismissed') {
       return 'Stay Connected! 🎯';
     }
+
+    // Contextual title based on first action type
+    if (firstActionType === 'quiz') {
+      return 'Quiz Complete! 🎉';
+    } else if (firstActionType === 'course') {
+      return 'Let\'s Learn! 📚';
+    }
+
     return 'Stay in the Loop 🔔';
   };
 
@@ -78,6 +90,14 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
     if (permissionStatus === 'declined') {
       return 'You previously declined notifications. Would you like to enable them now?';
     }
+
+    // Contextual messaging based on first action type
+    if (firstActionType === 'quiz') {
+      return 'Great job completing your first quiz! Enable notifications to stay updated on your quiz results and new learning opportunities.';
+    } else if (firstActionType === 'course') {
+      return 'Welcome to your first course! Enable notifications to track your progress and get reminders as you learn.';
+    }
+
     return message;
   };
 
@@ -123,22 +143,64 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
           {/* Benefits List */}
           {permissionStatus !== 'declined' && (
             <View style={styles.benefitsList}>
-              <View style={styles.benefitItem}>
-                <Text style={styles.benefitIcon}>✓</Text>
-                <Text style={styles.benefitText}>Course completion alerts</Text>
-              </View>
-              <View style={styles.benefitItem}>
-                <Text style={styles.benefitIcon}>✓</Text>
-                <Text style={styles.benefitText}>Quiz result updates</Text>
-              </View>
-              <View style={styles.benefitItem}>
-                <Text style={styles.benefitIcon}>✓</Text>
-                <Text style={styles.benefitText}>Streak reminders & milestones</Text>
-              </View>
-              <View style={styles.benefitItem}>
-                <Text style={styles.benefitIcon}>✓</Text>
-                <Text style={styles.benefitText}>Usage limit warnings</Text>
-              </View>
+              {firstActionType === 'quiz' ? (
+                <>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Quiz result notifications</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>New quiz alerts</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Learning streak reminders</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Progress milestones</Text>
+                  </View>
+                </>
+              ) : firstActionType === 'course' ? (
+                <>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Course progress updates</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Lesson completion alerts</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Learning reminders</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>New course recommendations</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Course completion alerts</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Quiz result updates</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Streak reminders & milestones</Text>
+                  </View>
+                  <View style={styles.benefitItem}>
+                    <Text style={styles.benefitIcon}>✓</Text>
+                    <Text style={styles.benefitText}>Usage limit warnings</Text>
+                  </View>
+                </>
+              )}
             </View>
           )}
 

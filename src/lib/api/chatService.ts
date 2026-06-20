@@ -222,16 +222,16 @@ export const chatService = {
   }> {
     try {
       const token = await this.getStoredToken();
-      
+
       // Create FormData for React Native
       const formData = new FormData();
-      formData.append('file', {
+      formData.append('document', {
         uri: fileUri,
         name: fileName,
         type: mimeType,
       } as any);
 
-      const apiResponse = await apiClient.post('/upload/extract', formData, {
+      const apiResponse = await apiClient.post('/quiz/upload-document', formData, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'multipart/form-data',

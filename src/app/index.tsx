@@ -34,15 +34,6 @@ export default function Root() {
       </View>
     );
   }
-
-  // Decision logic for navigation routing
-  if (!isAuthenticated) {
-    // User is not authenticated - show auth flow (WelcomeScreen with "Get Started" button)
-    return <Redirect href="/auth/WelcomeScreen" />;
-  }
-
-  // User is authenticated - show dashboard
-  return <Redirect href="/dashboard" />;
 }
 
 const styles = StyleSheet.create({

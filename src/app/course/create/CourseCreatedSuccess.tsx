@@ -7,6 +7,7 @@ import { aiApi } from '../../../lib/api/aiApi';
 import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
+import { FirstActionTracker } from '@/components/FirstActionTracker';
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
@@ -19,6 +20,22 @@ export default function CourseCreatedSuccess() {
   const [jobId, setJobId] = useState<string | null>(null); // Store jobId in component state
   const [isInitializing, setIsInitializing] = useState(false); // Prevent duplicate initialization
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
+
+  const trackCourseCreation = async (courseId: string, courseData: GeneratedCourse) => {
+    try {
+      // Track course creation with detailed parameters
+      await logCourseEvent('COURSE_GENERATION_COMPLETED', {
+        [ANALYTICS_PARAMS.COURSE_ID]: courseId,
+        [ANALYTICS_PARAMS.COURSE_SUBJECT]: courseData?.metadata?.courseName || state.courseSubject,
+        [ANALYTICS_PARAMS.LESSON_COUNT]: courseData?.topics?.length || 0,
+        education_level: courseData?.metadata?.educationLevel || state.educationLevel,
+        difficulty_level: courseData?.metadata?.difficulty || state.difficultyLevel,
+        is_first_action: true,
+      });
+    } catch (error) {
+      console.warn('[CourseCreatedSuccess] Failed to track course creation analytics:', error);
+    }
+  };
 
   const handleAIGenerationComplete = async (result: GeneratedCourse) => {
     try {
@@ -39,12 +56,9 @@ export default function CourseCreatedSuccess() {
       // Create the course in the database with AI-generated content
       const courseId = await createCourseWithAIContent(result);
 
-      // Log course generation completed event
+      // Track course creation with detailed parameters
       if (courseId) {
-        await logCourseEvent('COURSE_GENERATION_COMPLETED', {
-          [ANALYTICS_PARAMS.COURSE_ID]: courseId,
-          [ANALYTICS_PARAMS.LESSON_COUNT]: transformedResult.topics?.length || 0,
-        });
+        await trackCourseCreation(courseId, transformedResult);
       }
 
       // Navigate to course details using the actual course ID
@@ -292,15 +306,24 @@ export default function CourseCreatedSuccess() {
     const topicsCount = generatedCourse.topics?.length || 0;
 
     return (
-      <View style={styles.successContainer}>
-        <Text style={styles.successTitle}>Course Created Successfully!</Text>
-        <Text style={styles.successMessage}>
-          Your AI-generated course &quot;{courseName}&quot; is ready.
-        </Text>
-        <Text style={styles.topicCount}>
-          {topicsCount} topics generated
-        </Text>
-      </View>
+      <FirstActionTracker
+        actionType="course"
+        actionId={createdCourseId || undefined}
+        triggerWhen={!!createdCourseId}
+        onSuccess={() => {
+          console.log('[CourseCreatedSuccess] First course creation tracked');
+        }}
+      >
+        <View style={styles.successContainer}>
+          <Text style={styles.successTitle}>Course Created Successfully!</Text>
+          <Text style={styles.successMessage}>
+            Your AI-generated course &quot;{courseName}&quot; is ready.
+          </Text>
+          <Text style={styles.topicCount}>
+            {topicsCount} topics generated
+          </Text>
+        </View>
+      </FirstActionTracker>
     );
   }
 

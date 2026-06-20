@@ -27,6 +27,11 @@ export interface PermissionData {
   requestCount: number;
   userResponse: PermissionStatus;
   lastDeclinedTime: number;
+  // NEW: First Action Trigger fields
+  firstActionCompleted?: boolean;
+  firstActionType?: 'quiz' | 'course';
+  firstActionTimestamp?: number;
+  firstActionId?: string; // quizId or courseId
 }
 
 // Default permission data
@@ -37,6 +42,11 @@ const DEFAULT_PERMISSION_DATA: PermissionData = {
   requestCount: 0,
   userResponse: 'not_requested',
   lastDeclinedTime: 0,
+  // NEW: First action fields with safe defaults
+  firstActionCompleted: false,
+  firstActionType: undefined,
+  firstActionTimestamp: undefined,
+  firstActionId: undefined,
 };
 
 /**
@@ -76,6 +86,11 @@ export async function shouldShowPermissionRequest(): Promise<boolean> {
 
   // If user already granted, don't show again
   if (data.userResponse === 'granted') {
+    return false;
+  }
+
+  // NEW: Require first action completion before showing
+  if (!data.firstActionCompleted) {
     return false;
   }
 
@@ -183,6 +198,56 @@ export async function resetPermissionData(): Promise<void> {
     await AsyncStorage.removeItem(PERMISSION_STORAGE_KEY);
   } catch (error) {
     console.error('[PermissionManager] Failed to reset permission data:', error);
+  }
+}
+
+/**
+ * Mark first action as completed (quiz or course)
+ * This enables the "after first success" permission strategy
+ */
+export async function markFirstActionCompleted(
+  actionType: 'quiz' | 'course',
+  actionId?: string
+): Promise<void> {
+  try {
+    const currentData = await loadPermissionData();
+
+    // Idempotent check
+    if (currentData.firstActionCompleted) {
+      console.log('[PermissionManager] First action already marked as completed');
+      return;
+    }
+
+    await savePermissionData({
+      ...currentData,
+      firstActionCompleted: true,
+      firstActionType: actionType,
+      firstActionTimestamp: Date.now(),
+      firstActionId: actionId
+    });
+
+    console.log(`[PermissionManager] First action marked: ${actionType}${actionId ? ` (${actionId})` : ''}`);
+  } catch (error) {
+    console.error('[PermissionManager] Failed to mark first action completed:', error);
+  }
+}
+
+/**
+ * Clear first action completion flag (for logout or testing)
+ */
+export async function clearFirstActionCompletion(): Promise<void> {
+  try {
+    const currentData = await loadPermissionData();
+    await savePermissionData({
+      ...currentData,
+      firstActionCompleted: false,
+      firstActionType: undefined,
+      firstActionTimestamp: undefined,
+      firstActionId: undefined,
+    });
+    console.log('[PermissionManager] First action completion cleared');
+  } catch (error) {
+    console.error('[PermissionManager] Failed to clear first action completion:', error);
   }
 }
 

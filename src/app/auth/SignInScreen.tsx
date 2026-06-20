@@ -275,6 +275,9 @@ export default function SignInScreen() {
         });
         return;
       }
+
+      // Name is valid, navigate to dashboard
+      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Google sign-in error:', error);
 
@@ -422,6 +425,9 @@ export default function SignInScreen() {
         });
         return;
       }
+
+      // Name is valid, navigate to dashboard
+      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Apple sign-in error:', error);
 

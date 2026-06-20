@@ -7,9 +7,13 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { Platform } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadPermissionData, shouldShowPermissionRequest, PermissionData } from '@/services/notificationPermissionManager';
+import { useAuth } from '@/context/AuthContext';
 
 const PERMISSION_MODAL_STORAGE_KEY = '@notification_permission_modal_state';
 const PERMISSION_DISMISSED_KEY = '@notification_permission_dismissed';
@@ -20,14 +24,38 @@ export function NotificationPermissionWrapper() {
     token,
     error,
   } = useExpoNotifications();
+  const { isAuthenticated, user } = useAuth();
 
   const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const [isShowingModal, setIsShowingModal] = useState(false);
+  const [showModalTimeout, setShowModalTimeout] = useState<NodeJS.Timeout | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<'granted' | 'declined' | 'dismissed' | 'not_requested'>('not_requested');
   const [permissionMessage] = useState('Stay in the loop with notifications about your courses, quizzes, and learning progress!');
+  const [permissionData, setPermissionData] = useState<PermissionData>({
+    firstActionCompleted: false,
+    firstActionType: undefined,
+    firstActionTimestamp: undefined,
+    firstActionId: undefined,
+    showOnStartup: true,
+    showAfterSignup: true,
+    lastRequestTime: 0,
+    requestCount: 0,
+    userResponse: 'not_requested',
+    lastDeclinedTime: 0,
+  });
 
-  useEffect(() => {
+  useFocusEffect(() => {
+    // Check for first action completion each time screen comes into focus
     checkPermissionStatus();
-  }, []);
+    checkFirstActionCompleted();
+
+    // Cleanup timeout on blur
+    return () => {
+      if (showModalTimeout) {
+        clearTimeout(showModalTimeout);
+      }
+    };
+  });
 
   useEffect(() => {
     if (token) {
@@ -43,6 +71,35 @@ export function NotificationPermissionWrapper() {
       setPermissionStatus('declined');
     }
   }, [error]);
+
+  useEffect(() => {
+    if (isAuthenticated && user?.id) {
+      checkPermissionStatus();
+      checkFirstActionCompleted();
+    }
+  }, [isAuthenticated, user?.id]);
+
+  // Multi-user protection: Clear first action data on logout
+  useEffect(() => {
+    const cleanup = async () => {
+      if (!isAuthenticated) {
+        // Clear local permission-related storage
+        await AsyncStorage.removeItem('expo_token');
+        await AsyncStorage.removeItem('pending_token_upload');
+
+        // Also clear first action completion to prevent cross-user leakage
+        try {
+          const { clearFirstActionCompletion } = await import('@/services/notificationPermissionManager');
+          await clearFirstActionCompletion();
+          console.log('[NotificationWrapper] Cleared first action data on logout');
+        } catch (error) {
+          console.error('[NotificationWrapper] Failed to clear first action:', error);
+        }
+      }
+    };
+
+    cleanup();
+  }, [isAuthenticated]);
 
   const checkPermissionStatus = async () => {
     try {
@@ -62,6 +119,51 @@ export function NotificationPermissionWrapper() {
     }
   };
 
+  const checkFirstActionCompleted = async () => {
+    try {
+      // Clear any existing timeout first to prevent duplicate modal displays
+      if (showModalTimeout) {
+        clearTimeout(showModalTimeout);
+        setShowModalTimeout(null);
+      }
+
+      // Guard against duplicate modal displays
+      if (isShowingModal) {
+        console.log('[NotificationWrapper] Modal already showing, skipping duplicate display');
+        return;
+      }
+
+      // Check both permission data and first action status
+      const [data, shouldShow] = await Promise.all([
+        loadPermissionData(),
+        shouldShowPermissionRequest()
+      ]);
+
+      setPermissionData(data); // STORE PERMISSION DATA
+
+      // Show modal if first action completed AND timing logic allows
+      if (data.firstActionCompleted && shouldShow) {
+        // Also check for dismissed state
+        const dismissed = await AsyncStorage.getItem(PERMISSION_DISMISSED_KEY);
+        if (dismissed !== 'true') {
+          // Platform-specific delay for better UX
+          // iOS: immediate (0ms), Android: 500ms delay for smoother transition
+          const showDelay = Platform.OS === 'ios' ? 0 : 500;
+
+          const timeout = setTimeout(() => {
+            setShowPermissionModal(true);
+            setIsShowingModal(false); // Reset flag after modal shows
+            console.log('[NotificationWrapper] Showing permission modal after first action with platform-specific delay:', showDelay, 'ms');
+          }, showDelay);
+
+          setShowModalTimeout(timeout);
+        }
+      }
+    } catch (error) {
+      console.error('[NotificationWrapper] Failed to check first action:', error);
+    }
+  };
+
   const handlePermissionGranted = async () => {
     const result = await requestPermissions();
     if (result.granted && result.token) {
@@ -73,12 +175,14 @@ export function NotificationPermissionWrapper() {
       await AsyncStorage.setItem(PERMISSION_MODAL_STORAGE_KEY, JSON.stringify({ status: 'declined' }));
     }
     setShowPermissionModal(false);
+    setIsShowingModal(false); // Reset flag
   };
 
   const handlePermissionDeclined = async () => {
     console.log('[Expo] Permission declined by user');
     setPermissionStatus('declined');
     setShowPermissionModal(false);
+    setIsShowingModal(false); // Reset flag
     await AsyncStorage.setItem(PERMISSION_MODAL_STORAGE_KEY, JSON.stringify({ status: 'declined' }));
   };
 
@@ -86,6 +190,7 @@ export function NotificationPermissionWrapper() {
     console.log('[Expo] Permission modal dismissed');
     setPermissionStatus('dismissed');
     setShowPermissionModal(false);
+    setIsShowingModal(false); // Reset flag
     await AsyncStorage.setItem(PERMISSION_DISMISSED_KEY, 'true');
   };
 
@@ -97,6 +202,8 @@ export function NotificationPermissionWrapper() {
       onDismiss={handlePermissionDismissed}
       message={permissionMessage}
       permissionStatus={permissionStatus}
+      firstActionType={permissionData.firstActionType}
+      firstActionId={permissionData.firstActionId}
     />
   );
 }

@@ -11,8 +11,7 @@
  * - Error handling and logging
  */
 
-import { getAnalytics } from '@react-native-firebase/analytics';
-import {
+import { getAnalytics ,
   setUserId as fbSetUserId,
   setUserProperty as fbSetUserProperty,
   logEvent as fbLogEvent,
