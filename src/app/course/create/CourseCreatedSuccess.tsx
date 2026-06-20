@@ -8,11 +8,14 @@ import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../.
 import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
+import { useAuth } from '@/context/AuthContext';
+import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { state } = useCourseCreation();
+  const { usageStats } = useAuth();
 
   const [showProgress, setShowProgress] = useState(true);
   const [generatedCourse, setGeneratedCourse] = useState<GeneratedCourse | null>(null);
@@ -32,8 +35,73 @@ export default function CourseCreatedSuccess() {
         difficulty_level: courseData?.metadata?.difficulty || state.difficultyLevel,
         is_first_action: true,
       });
+
+      // Send course creation notification
+      await sendCourseCreationNotification(courseId, courseData);
     } catch (error) {
       console.warn('[CourseCreatedSuccess] Failed to track course creation analytics:', error);
+    }
+  };
+
+  const sendCourseCreationNotification = async (courseId: string, courseData: GeneratedCourse) => {
+    try {
+      // Dynamic import to avoid issues when expo-notifications isn't available
+      const Notifications = require('expo-notifications');
+
+      // Check if notifications are available
+      if (!Notifications) {
+        console.log('[CourseCreatedSuccess] expo-notifications not available');
+        return;
+      }
+
+      // Check if user has granted permission
+      const permissions = await Notifications.getPermissionsAsync();
+      if (!permissions.granted) {
+        console.log('[CourseCreatedSuccess] Notification permissions not granted');
+        return;
+      }
+
+      // Get course details for personalized message
+      const courseName = courseData?.metadata?.courseName || state.courseSubject || 'Your Course';
+      const topicCount = courseData?.topics?.length || 0;
+      const difficultyLevel = courseData?.metadata?.difficulty || state.difficultyLevel || 'Intermediate';
+
+      // Student-friendly encouragement based on difficulty
+      let encouragementMessage = '';
+      switch(difficultyLevel.toLowerCase()) {
+        case 'beginner':
+          encouragementMessage = 'Perf starting point! Let\'s gooo! 🌱';
+          break;
+        case 'intermediate':
+          encouragementMessage = 'Solid choice! Level up time! 📚';
+          break;
+        case 'advanced':
+          encouragementMessage = 'Boss level! You ready for this! 🚀';
+          break;
+        default:
+          encouragementMessage = 'Let\'s get it! Your learning journey starts now! 💫';
+      }
+
+      // Schedule the notification
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `Course unlocked! 🔓`,
+          body: `${courseName} • ${topicCount} topics loaded • ${encouragementMessage}`,
+          data: {
+            type: 'course_creation',
+            courseId: courseId,
+            courseName: courseName,
+            topicCount: topicCount,
+          },
+          sound: 'default',
+        },
+        trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
+      });
+
+      console.log('[CourseCreatedSuccess] Course creation notification scheduled');
+    } catch (error) {
+      console.error('[CourseCreatedSuccess] Failed to send course notification:', error);
+      // Don't break the app if notification fails
     }
   };
 
@@ -60,6 +128,9 @@ export default function CourseCreatedSuccess() {
       if (courseId) {
         await trackCourseCreation(courseId, transformedResult);
       }
+
+      // Check and send usage limit warning notification for course creation
+      await checkAndSendUsageWarning(usageStats, 'course');
 
       // Navigate to course details using the actual course ID
       if (courseId) {

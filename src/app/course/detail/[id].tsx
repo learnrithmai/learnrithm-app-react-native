@@ -365,7 +365,14 @@ export default function CourseDetailScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.replace('/courses')}
+          onPress={() => {
+            try {
+              router.back();
+            } catch (error) {
+              console.error('Navigation error:', error);
+              router.replace('/courses'); // Fallback to courses page
+            }
+          }}
           activeOpacity={0.7}
         >
           <Ionicons name="chevron-back" size={24} color={Colors.primary} />

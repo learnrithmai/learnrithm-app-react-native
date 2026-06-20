@@ -40,6 +40,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
+import oauthService from '@/lib/api/oauthService';
 import Constants from 'expo-constants';
 
 export default function Settings() {
@@ -107,6 +108,50 @@ export default function Settings() {
     } else {
       Alert.alert('Error', 'App Store URL not configured');
     }
+  };
+
+  const handleLinkGoogleAccount = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const result = await oauthService.linkGoogleAccount();
+      if (result.error) {
+        Alert.alert('Error', result.error);
+      } else {
+        Alert.alert('Success', 'Google account linked successfully');
+        // Refresh user data
+        await authService.fetchUserData();
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to link Google account');
+    }
+  };
+
+  const handleUnlinkGoogleAccount = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    Alert.alert(
+      'Unlink Google Account',
+      'Are you sure you want to unlink your Google account? You will need to use your password to sign in.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unlink',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (!user?.id) {
+                Alert.alert('Error', 'User ID not found');
+                return;
+              }
+              await oauthService.unlinkGoogleAccount(user.id);
+              Alert.alert('Success', 'Google account unlinked successfully');
+              await authService.fetchUserData();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to unlink Google account');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleDeleteAccount = () => {
@@ -444,6 +489,28 @@ export default function Settings() {
             'Notifications',
             'Enabled',
             () => Alert.alert('Notifications', 'Push notifications for new courses and quizzes are enabled.')
+          )}
+        </View>
+
+        {/* Linked Accounts Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Linked Accounts</Text>
+          {user?.method === 'google' ? (
+            renderSettingItem(
+              'logo-google',
+              'Unlink Google Account',
+              'Remove Google Sign-In',
+              handleUnlinkGoogleAccount,
+              false
+            )
+          ) : (
+            renderSettingItem(
+              'logo-google',
+              'Link Google Account',
+              'Add Google Sign-In',
+              handleLinkGoogleAccount,
+              false
+            )
           )}
         </View>
 

@@ -50,7 +50,14 @@
       }
     ],
     "@react-native-firebase/app",
-    "./plugins/withKotlinFix.js"
+    "./plugins/withKotlinFix.js",
+    [
+      "@react-native-google-signin/google-signin",
+      {
+        "androidClient_id": "290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com",
+        "iosClient_id": "290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com"
+      }
+    ]
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
