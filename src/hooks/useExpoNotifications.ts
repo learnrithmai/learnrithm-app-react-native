@@ -3,22 +3,34 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 
-// Dynamic imports to handle module loading gracefully
+// Import expo modules with better error handling
 let Notifications: any = null;
 let Device: any = null;
 
+// Try to load modules at module load time
 try {
-  Notifications = require('expo-notifications');
-  console.log('[Expo] ✅ expo-notifications loaded');
+  // Use Expo's module loader
+  const expoNotifications = require('expo-notifications');
+  if (expoNotifications && typeof expoNotifications.getPermissionsAsync === 'function') {
+    Notifications = expoNotifications;
+    console.log('[Expo] ✅ expo-notifications loaded successfully');
+  } else {
+    console.log('[Expo] ❌ expo-notifications loaded but invalid');
+  }
 } catch (error) {
-  console.log('[Expo] ❌ expo-notifications not available:', error);
+  console.log('[Expo] ❌ expo-notifications not available:', error?.message || error);
 }
 
 try {
-  Device = require('expo-device');
-  console.log('[Expo] ✅ expo-device loaded');
+  const expoDevice = require('expo-device');
+  if (expoDevice && expoDevice.isDevice !== undefined) {
+    Device = expoDevice;
+    console.log('[Expo] ✅ expo-device loaded successfully');
+  } else {
+    console.log('[Expo] ❌ expo-device loaded but invalid');
+  }
 } catch (error) {
-  console.log('[Expo] ❌ expo-device not available:', error);
+  console.log('[Expo] ❌ expo-device not available:', error?.message || error);
 }
 
 // TypeScript Interfaces

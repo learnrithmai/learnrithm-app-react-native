@@ -88,7 +88,9 @@
   "android": {
     "package": "com.learnrithm.learnrithmai",
     "permissions": [
-      "android.permission.RECORD_AUDIO"
+      "android.permission.RECORD_AUDIO",
+      "android.permission.POST_NOTIFICATIONS",
+      "android.permission.RECEIVE_BOOT_COMPLETED"
     ],
     "googleServicesFile": "./google-services.json",
     "icon": "./icon.jpg",
