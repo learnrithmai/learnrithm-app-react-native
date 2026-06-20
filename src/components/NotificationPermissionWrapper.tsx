@@ -31,6 +31,7 @@ export function NotificationPermissionWrapper() {
   const [showModalTimeout, setShowModalTimeout] = useState<NodeJS.Timeout | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<'granted' | 'declined' | 'dismissed' | 'not_requested'>('not_requested');
   const [permissionMessage] = useState('Stay in the loop with notifications about your courses, quizzes, and learning progress!');
+  const [isPermanentlyDenied, setIsPermanentlyDenied] = useState(false);
   const [permissionData, setPermissionData] = useState<PermissionData>({
     firstActionCompleted: false,
     firstActionType: undefined,
@@ -148,11 +149,11 @@ export function NotificationPermissionWrapper() {
         setPermissionData(data);
       }
 
-      // Show modal if first action completed AND timing logic allows
-      if (data.firstActionCompleted && shouldShow) {
+      // Show modal if first action completed AND timing logic allows AND not already granted
+      if (data.firstActionCompleted && shouldShow && permissionStatus !== 'granted') {
         // Also check for dismissed state
         const dismissed = await AsyncStorage.getItem(PERMISSION_DISMISSED_KEY);
-        if (dismissed !== 'true') {
+        if (dismissed !== 'true' && permissionStatus !== 'dismissed') {
           // Platform-specific delay for better UX
           // iOS: immediate (0ms), Android: 500ms delay for smoother transition
           const showDelay = Platform.OS === 'ios' ? 0 : 500;
@@ -177,12 +178,22 @@ export function NotificationPermissionWrapper() {
       // Token will be registered automatically via auth state in _layout.tsx
       console.log('[Expo] Permission granted, token:', result.token);
       await AsyncStorage.setItem(PERMISSION_MODAL_STORAGE_KEY, JSON.stringify({ status: 'granted' }));
+      setShowPermissionModal(false);
+      setIsShowingModal(false); // Reset flag
+      setIsPermanentlyDenied(false);
+    } else if (result.reason === 'permanently_denied') {
+      // Permissions were permanently denied, show special modal
+      console.log('[Expo] Permissions permanently denied');
+      setIsPermanentlyDenied(true);
+      await AsyncStorage.setItem(PERMISSION_MODAL_STORAGE_KEY, JSON.stringify({ status: 'declined' }));
+      // Keep modal open with special UI
     } else {
       setPermissionStatus('declined');
       await AsyncStorage.setItem(PERMISSION_MODAL_STORAGE_KEY, JSON.stringify({ status: 'declined' }));
+      setShowPermissionModal(false);
+      setIsShowingModal(false); // Reset flag
+      setIsPermanentlyDenied(false);
     }
-    setShowPermissionModal(false);
-    setIsShowingModal(false); // Reset flag
   };
 
   const handlePermissionDeclined = async () => {
@@ -211,6 +222,7 @@ export function NotificationPermissionWrapper() {
       permissionStatus={permissionStatus}
       firstActionType={permissionData.firstActionType}
       firstActionId={permissionData.firstActionId}
+      isPermanentlyDenied={isPermanentlyDenied}
     />
   );
 }

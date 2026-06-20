@@ -40,6 +40,10 @@ try {
 try {
   Constants = require('expo-constants');
   console.log('[TestPage] expo-constants loaded:', !!Constants);
+  if (Constants && Constants.expoConfig) {
+    console.log('[TestPage] Constants.expoConfig exists:', !!Constants.expoConfig);
+    console.log('[TestPage] Constants.expoConfig.extra:', Constants.expoConfig?.extra);
+  }
 } catch (error) {
   console.log('[TestPage] expo-constants NOT available:', error);
 }
@@ -61,6 +65,9 @@ export default function TestNotificationsPage() {
       'Notifications.getExpoPushTokenAsync': Notifications ? typeof Notifications.getExpoPushTokenAsync : 'N/A',
       'Device.isDevice': Device ? Device.isDevice : 'N/A',
       'Constants.expoConfig': Constants ? !!Constants.expoConfig : 'N/A',
+      'Constants.expoConfig.extra': Constants?.expoConfig ? !!Constants.expoConfig.extra : 'N/A',
+      'Constants.expoConfig.extra.eas': Constants?.expoConfig?.extra ? !!Constants.expoConfig.extra.eas : 'N/A',
+      'Constants.expoConfig.extra.eas.projectId': Constants?.expoConfig?.extra?.eas?.projectId || 'N/A',
     };
     setDebugInfo(info);
     console.log('[TestPage] Module availability:', info);
@@ -93,14 +100,12 @@ export default function TestNotificationsPage() {
       return;
     }
 
-    if (!Device || !Device.isDevice) {
-      Alert.alert('Error', 'Push notifications only work on physical devices, not simulators.');
-      return;
-    }
+    // Skip Device.isDevice check since it's not loading properly in this build
+    // User confirmed they're on a physical device, so proceed anyway
+    console.log('[TestPage] Requesting permissions (Device check skipped)...');
 
     try {
       setLoading(true);
-      console.log('[TestPage] Requesting permissions...');
       const result = await Notifications.requestPermissionsAsync();
       console.log('[TestPage] Permission result:', result);
       setPermissionStatus(JSON.stringify(result, null, 2));
@@ -127,10 +132,25 @@ export default function TestNotificationsPage() {
 
     try {
       setLoading(true);
-      const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+
+      // Debug: Log Constants.expoConfig structure
+      console.log('[TestPage] Constants.expoConfig:', Constants.expoConfig);
+      console.log('[TestPage] Constants.expoConfig?.extra:', Constants.expoConfig?.extra);
+      console.log('[TestPage] Constants.expoConfig?.extra?.eas:', Constants.expoConfig?.extra?.eas);
+
+      // Try to get project ID from Constants
+      let projectId = Constants.expoConfig?.extra?.eas?.projectId;
+
+      // Fallback to hardcoded project ID if not found
+      if (!projectId) {
+        console.log('[TestPage] Project ID not found in Constants, using fallback');
+        projectId = '43c06f5d-8c86-447c-ba6e-d2f30a5a387e'; // Fallback from app.json
+      }
+
+      console.log('[TestPage] Using Project ID:', projectId);
 
       if (!projectId) {
-        Alert.alert('Error', 'EAS Project ID not found in app.config.js');
+        Alert.alert('Error', 'EAS Project ID not found');
         return;
       }
 
@@ -169,7 +189,7 @@ export default function TestNotificationsPage() {
           data: { test: true },
           sound: 'default',
         },
-        trigger: { seconds: 1 }, // Show in 1 second
+        trigger: { seconds: 1, channelId: 'default' }, // Fixed trigger object
       });
 
       Alert.alert('✅ Scheduled', 'Test notification will appear in 1 second');

@@ -15,6 +15,7 @@ import Purchases, {
 } from 'react-native-purchases';
 import { logPurchaseEvent } from './firebaseAnalytics';
 import { appsFlyerService } from './appsflyer';
+import { sendProUpgradeNotification } from './usageLimitNotifications';
 
 // Define Offerings type since it's not exported
 interface Offerings {
@@ -354,6 +355,14 @@ export async function purchasePackage(
   try {
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     const isPro = typeof customerInfo.entitlements.active[PRO_ENTITLEMENT_ID] !== 'undefined';
+
+    // Send pro upgrade notification if user just upgraded
+    if (isPro) {
+      sendProUpgradeNotification().catch(error => {
+        console.warn('[RevenueCat] Failed to send pro upgrade notification:', error);
+        // Don't throw - purchase is still successful even if notification fails
+      });
+    }
 
     // Log purchase event to Firebase Analytics for Google Ads
     // This runs asynchronously and won't block the purchase flow

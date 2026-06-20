@@ -2,10 +2,11 @@
  * OAuth Authentication Service
  *
  * Handles all OAuth authentication operations with the backend API.
- * Supports Google and Apple Sign-In flows.
+ * Supports native Google Sign-In and Apple Sign-In flows.
  */
 
 import apiClient from './client';
+import { signInWithGoogle, GoogleSignInResult } from '../../services/googleSignInService';
 
 // OAuth token interface
 export interface OAuthTokens {
@@ -57,27 +58,23 @@ export interface OAuthResponse {
  */
 export const oauthService = {
   /**
-   * Get Google OAuth authorization URL
+   * Sign in with native Google Sign-In
+   * Replaces web-based OAuth flow
    */
-  async getGoogleAuthUrl(state?: string): Promise<{ authUrl: string }> {
+  async signInWithGoogleNative(): Promise<OAuthResponse> {
     try {
-      const response = await apiClient.get('/oauth/google/url', {
-        params: { state },
-      });
-      return response.data;
-    } catch (error: any) {
-      console.error('Get Google auth URL error:', error);
-      throw new Error(error.response?.data?.error || 'Failed to get Google auth URL');
-    }
-  },
+      // Sign in with native Google Sign-In
+      const googleResult: GoogleSignInResult = await signInWithGoogle();
 
-  /**
-   * Handle Google OAuth callback
-   */
-  async handleGoogleCallback(code: string): Promise<OAuthResponse> {
-    try {
-      const response = await apiClient.get('/oauth/google/callback', {
-        params: { code },
+      if (!googleResult.success || !googleResult.idToken) {
+        return {
+          error: googleResult.error || 'Google Sign-In failed',
+        } as OAuthResponse;
+      }
+
+      // Send Google ID token to backend for verification
+      const response = await apiClient.post('/auth/google-native', {
+        idToken: googleResult.idToken,
       });
 
       const data = response.data;
@@ -90,8 +87,66 @@ export const oauthService = {
 
       return data;
     } catch (error: any) {
-      console.error('Google callback error:', error);
-      throw new Error(error.response?.data?.error || 'Google authentication failed');
+      console.error('Google native Sign-In error:', error);
+
+      if (error.response?.status === 409) {
+        // Account linking scenario
+        return {
+          error: 'Account with this email already exists. Please link your Google account.',
+          requiresAccountLinking: true,
+          existingEmail: error.response.data?.existingEmail || 'Unknown',
+        } as OAuthResponse;
+      } else if (error.response?.status === 401) {
+        return { error: 'Invalid Google ID token. Please try again.' } as OAuthResponse;
+      } else if (error.code === 'NETWORK_ERROR' || !error.response) {
+        return { error: 'Network error. Please check your connection and try again.' } as OAuthResponse;
+      } else {
+        return { error: error.response?.data?.error || 'Google Sign-In failed. Please try again.' } as OAuthResponse;
+      }
+    }
+  },
+
+  /**
+   * Link Google account to existing user
+   */
+  async linkGoogleAccount(): Promise<OAuthResponse> {
+    try {
+      // Sign in with native Google Sign-In
+      const googleResult: GoogleSignInResult = await signInWithGoogle();
+
+      if (!googleResult.success || !googleResult.idToken) {
+        return {
+          error: googleResult.error || 'Google Sign-In failed',
+        } as OAuthResponse;
+      }
+
+      // Send Google ID token to backend for linking
+      const response = await apiClient.post('/auth/link-google', {
+        idToken: googleResult.idToken,
+      });
+
+      return response.data;
+    } catch (error: any) {
+      console.error('Link Google account error:', error);
+
+      if (error.response?.status === 409) {
+        return { error: 'Google account is already linked to another account.' } as OAuthResponse;
+      } else {
+        return { error: error.response?.data?.error || 'Failed to link Google account.' } as OAuthResponse;
+      }
+    }
+  },
+
+  /**
+   * Unlink Google account from user account
+   */
+  async unlinkGoogleAccount(userId: string): Promise<{ success: boolean; message: string; user: any }> {
+    try {
+      const response = await apiClient.post('/auth/unlink-google', { userId });
+      return response.data;
+    } catch (error: any) {
+      console.error('Unlink Google account error:', error);
+      throw new Error(error.response?.data?.error || 'Failed to unlink Google account');
     }
   },
 
