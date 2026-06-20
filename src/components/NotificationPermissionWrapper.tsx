@@ -104,7 +104,7 @@ export function NotificationPermissionWrapper() {
   const checkPermissionStatus = async () => {
     try {
       const dismissed = await AsyncStorage.getItem(PERMISSION_DISMISSED_KEY);
-      if (dismissed === 'true') {
+      if (dismissed === 'true' && permissionStatus !== 'dismissed') {
         setPermissionStatus('dismissed');
         return;
       }
@@ -112,7 +112,10 @@ export function NotificationPermissionWrapper() {
       const savedState = await AsyncStorage.getItem(PERMISSION_MODAL_STORAGE_KEY);
       if (savedState) {
         const state = JSON.parse(savedState);
-        setPermissionStatus(state.status || 'not_requested');
+        const newStatus = state.status || 'not_requested';
+        if (newStatus !== permissionStatus) {
+          setPermissionStatus(newStatus);
+        }
       }
     } catch (error) {
       console.error('[Expo] Failed to check permission status:', error);
@@ -139,7 +142,11 @@ export function NotificationPermissionWrapper() {
         shouldShowPermissionRequest()
       ]);
 
-      setPermissionData(data); // STORE PERMISSION DATA
+      // Only update state if data actually changed (prevent infinite loop)
+      const dataChanged = JSON.stringify(data) !== JSON.stringify(permissionData);
+      if (dataChanged) {
+        setPermissionData(data);
+      }
 
       // Show modal if first action completed AND timing logic allows
       if (data.firstActionCompleted && shouldShow) {
