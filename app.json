@@ -54,8 +54,8 @@
     [
       "@react-native-google-signin/google-signin",
       {
-        "androidClient_id": "290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com",
-        "iosClient_id": "290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com"
+        "androidClient_id": "614116649956-kns8cu15pm9hndimvu0ahrqmvloom120.apps.googleusercontent.com",
+        "iosClient_id": "614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3.apps.googleusercontent.com"
       }
     ]
   ],
@@ -93,7 +93,7 @@
     }
   },
   "android": {
-    "package": "com.learnrithm.learnrithmai",
+    "package": "com.learnrithmai.learnrithmaiteacher",
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",
