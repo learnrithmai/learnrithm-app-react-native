@@ -19,7 +19,6 @@ export interface GoogleSignInResult {
 export interface GoogleSignInConfig {
   webClientId?: string;
   iosClientId?: string;
-  androidClientId?: string;
   offlineAccess?: boolean;
   hostedDomain?: string;
   forceCodeForRefreshToken?: boolean;
@@ -33,8 +32,9 @@ export async function configureGoogleSignIn(): Promise<void> {
   try {
     const config: GoogleSignInConfig = {
       webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-      iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-      androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+      ...(Platform.OS === 'ios' && {
+        iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+      }),
       offlineAccess: true, // Used for refresh token
       forceCodeForRefreshToken: true, // Required for refresh token
     };
