@@ -54,7 +54,6 @@
     [
       "@react-native-google-signin/google-signin",
       {
-        "androidClient_id": "614116649956-kns8cu15pm9hndimvu0ahrqmvloom120.apps.googleusercontent.com",
         "iosClient_id": "614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3.apps.googleusercontent.com",
         "iosUrlScheme": "com.googleusercontent.apps.614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3"
       }
@@ -71,8 +70,16 @@
     "infoPlist": {
       "CFBundleURLTypes": [
         {
+          "CFBundleTypeRole": "Editor",
+          "CFBundleURLName": "com.learnrithm.learnrithmai",
           "CFBundleURLSchemes": [
-            "learnrithm",
+            "learnrithm"
+          ]
+        },
+        {
+          "CFBundleTypeRole": "Editor",
+          "CFBundleURLName": "com.googleusercontent.apps.614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3",
+          "CFBundleURLSchemes": [
             "com.googleusercontent.apps.614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3"
           ]
         }
