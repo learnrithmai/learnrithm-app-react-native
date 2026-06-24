@@ -1,7 +1,15 @@
 // src/components/SentryErrorBoundary.tsx
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import * as Sentry from '@sentry/react-native';
+
+// Make Sentry import optional to prevent app crash if Sentry isn't configured
+let Sentry: any = null;
+try {
+  Sentry = require('@sentry/react-native');
+  console.log('[SentryErrorBoundary] Sentry loaded successfully');
+} catch (error) {
+  console.warn('[SentryErrorBoundary] Sentry not available:', error);
+}
 
 interface Props {
   children: ReactNode;
@@ -34,20 +42,28 @@ class SentryErrorBoundary extends Component<Props, State> {
     console.error('[SentryErrorBoundary] Caught error:', error);
     console.error('[SentryErrorBoundary] Error info:', errorInfo);
 
-    // Send to Sentry with enhanced context
-    Sentry.captureException(error, {
-      contexts: {
-        react: {
-          componentStack: errorInfo.componentStack,
-        },
-      },
-      tags: {
-        error_boundary: 'true',
-      },
-      extra: {
-        errorBoundary: 'SentryErrorBoundary',
-      },
-    });
+    // Send to Sentry with enhanced context (only if Sentry is available)
+    if (Sentry && Sentry.captureException) {
+      try {
+        Sentry.captureException(error, {
+          contexts: {
+            react: {
+              componentStack: errorInfo.componentStack,
+            },
+          },
+          tags: {
+            error_boundary: 'true',
+          },
+          extra: {
+            errorBoundary: 'SentryErrorBoundary',
+          },
+        });
+      } catch (sentryError) {
+        console.error('[SentryErrorBoundary] Failed to send to Sentry:', sentryError);
+      }
+    } else {
+      console.warn('[SentryErrorBoundary] Sentry not available, skipping error reporting');
+    }
 
     // Call optional error callback
     if (this.props.onError) {
