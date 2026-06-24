@@ -73,12 +73,11 @@ export const chatService = {
     try {
       const token = await this.getStoredToken();
 
-      console.log('[ChatService] Starting chat with token:', !!token);
-
-      // Use the non-streaming AI chat endpoint for React Native compatibility
-      const response = await apiClient.post('/ai/chat', {
+      // Use the chat completion endpoint with conversation memory
+      const response = await apiClient.post('/chat/completion', {
         messages: request.messages,
         mode: request.mode || 'study',
+        conversationId: request.conversationId,
       }, {
         timeout: 90000,
       });
@@ -87,17 +86,16 @@ export const chatService = {
       // The non-streaming endpoint returns the full response
       if (response.data) {
         const content = response.data.content || response.data.message || response.data.response || JSON.stringify(response.data);
-
-        console.log('[ChatService] Received response content length:', content.length);
+        const returnedConversationId = response.data.conversationId || request.conversationId || '';
 
         if (!content || content === '' || content === 'null' || content === 'undefined') {
           console.error('Content is empty or invalid');
           throw new Error('Received empty response from AI');
         }
-        
+
         // Simulate streaming by sending the full content at once
         onChunk(content);
-        onDone(content, request.conversationId || '');
+        onDone(content, returnedConversationId);
       } else {
         console.error('No response data, full response:', response);
         throw new Error('No response data received');
@@ -119,13 +117,13 @@ export const chatService = {
    */
   async getConversations(): Promise<Conversation[]> {
     try {
+      console.log('[ChatService] getConversations called');
       const response = await apiClient.get('/chat/conversations');
-
+      console.log('[ChatService] getConversations response:', response.data);
       return response.data;
     } catch (error: any) {
-      console.error('❌ [ChatService] Get conversations error:', error.message);
-      console.error('❌ [ChatService] Error response:', error.response?.data);
-      console.error('❌ [ChatService] Error status:', error.response?.status);
+      console.error('[ChatService] Get conversations error:', error.message);
+      console.error('[ChatService] Error details:', error.response?.data || error.response);
       throw error;
     }
   },

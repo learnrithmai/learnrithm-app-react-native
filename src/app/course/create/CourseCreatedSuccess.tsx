@@ -9,13 +9,13 @@ import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import { useAuth } from '@/context/AuthContext';
-import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
+import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { state } = useCourseCreation();
-  const { usageStats } = useAuth();
+  const { usageStats, isPro } = useAuth();
 
   const [showProgress, setShowProgress] = useState(true);
   const [generatedCourse, setGeneratedCourse] = useState<GeneratedCourse | null>(null);
@@ -23,6 +23,7 @@ export default function CourseCreatedSuccess() {
   const [jobId, setJobId] = useState<string | null>(null); // Store jobId in component state
   const [isInitializing, setIsInitializing] = useState(false); // Prevent duplicate initialization
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
+  const [initializationFailed, setInitializationFailed] = useState(false); // Prevent retries after errors
 
   const trackCourseCreation = async (courseId: string, courseData: GeneratedCourse) => {
     try {
@@ -271,6 +272,22 @@ export default function CourseCreatedSuccess() {
 
   const startAIGeneration = async () => {
     try {
+      // Check course generation limit BEFORE starting AI generation
+      if (!isPro && usageStats && usageStats.remainingCourses <= 0) {
+        // Send limit reached notification
+        await sendLimitReachedNotification('course');
+        // Show limit modal
+        Alert.alert(
+          'Course Limit Reached',
+          'You\'ve reached your free tier limit of 5 courses. Upgrade to Pro for unlimited courses!',
+          [
+            { text: 'Upgrade', onPress: () => router.push('/pricing') },
+            { text: 'Cancel', onPress: () => router.push('/dashboard') }
+          ]
+        );
+        throw new Error('Course limit reached');
+      }
+
       // Map frontend field names to backend expected field names
       const request: AICourseGenerationRequest = {
         courseName: state.courseSubject || 'My Course', // For topics API
@@ -324,8 +341,8 @@ export default function CourseCreatedSuccess() {
   // Start AI generation when component mounts
   useEffect(() => {
 
-    // Prevent duplicate initialization
-    if (isInitializing || jobId) {
+    // Prevent duplicate initialization and retry after errors
+    if (isInitializing || jobId || initializationFailed) {
       return;
     }
 
@@ -343,6 +360,7 @@ export default function CourseCreatedSuccess() {
         }
       } catch (error) {
         console.error('AI generation initialization failed:', error);
+        setInitializationFailed(true); // Prevent retries
         handleAIGenerationError(error as Error);
       } finally {
         setIsInitializing(false);
@@ -357,7 +375,7 @@ export default function CourseCreatedSuccess() {
         aiApi.cancelJob(jobId).catch(console.error);
       }
     };
-  }, [isInitializing, jobId]);
+  }, [isInitializing, jobId, initializationFailed]);
 
   if (error) {
     return (

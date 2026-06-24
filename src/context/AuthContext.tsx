@@ -496,13 +496,18 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       if (response.ok) {
         const backendData = await response.json();
 
-        // Update user data in context and storage
+        // Use backend data directly instead of merging with potentially null user state
+        // This ensures complete user data is set during OAuth login
         const updatedUser: any = {
-          ...user,
-          ...backendData, // Merge with fresh data from backend
+          ...(user || {}), // Only merge if user exists, otherwise start fresh
+          ...backendData, // Always use fresh data from backend
         };
 
         setUser(updatedUser);
+
+        // Store in AsyncStorage for persistence
+        await AsyncStorage.setItem('auth_user_data', JSON.stringify(updatedUser));
+
         // Set authenticated state when we successfully fetch user data
         setIsAuthenticated(true);
       } else {
@@ -531,6 +536,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       // Refresh usage stats after login
       await refreshUsageStats();
+
+      // Small delay to ensure state propagation before navigation
+      await new Promise(resolve => setTimeout(resolve, 100));
     } catch (error: any) {
       console.error('OAuth login error:', error);
       setAuthError(error.message || 'Login failed');

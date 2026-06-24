@@ -148,11 +148,20 @@ const sendUsageLimitNotification = async (config: LimitNotificationConfig): Prom
       return;
     }
 
-    // Check if user has granted permission
+    // Check if user has granted permission - if not, try to request it
     const permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted) {
-      console.log('[UsageLimitNotifications] Notification permissions not granted');
-      return;
+      console.log('[UsageLimitNotifications] Notification permissions not granted, requesting...');
+
+      // Try to request permissions
+      const { status: newStatus } = await Notifications.requestPermissionsAsync();
+
+      if (newStatus !== 'granted') {
+        console.log('[UsageLimitNotifications] Notification permissions denied');
+        // Store that we should show the permission modal next time
+        await AsyncStorage.setItem('@show_notification_permission_modal', 'true');
+        return;
+      }
     }
 
     const { title, body } = generateGenZMessage(config);
@@ -263,11 +272,18 @@ export const sendProUpgradeNotification = async (): Promise<void> => {
       return;
     }
 
-    // Check if user has granted permission
+    // Check if user has granted permission - if not, try to request it
     const permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted) {
-      console.log('[ProUpgradeNotification] Notification permissions not granted');
-      return;
+      console.log('[ProUpgradeNotification] Notification permissions not granted, requesting...');
+
+      // Try to request permissions
+      const { status: newStatus } = await Notifications.requestPermissionsAsync();
+
+      if (newStatus !== 'granted') {
+        console.log('[ProUpgradeNotification] Notification permissions denied');
+        return;
+      }
     }
 
     // Array of celebratory Gen Z messages
@@ -336,11 +352,20 @@ export const sendLimitReachedNotification = async (type: 'quiz' | 'course'): Pro
       return;
     }
 
-    // Check if user has granted permission
+    // Check if user has granted permission - if not, try to request it
     const permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted) {
-      console.log('[LimitReachedNotification] Notification permissions not granted');
-      return;
+      console.log('[LimitReachedNotification] Notification permissions not granted, requesting...');
+
+      // Try to request permissions
+      const { status: newStatus } = await Notifications.requestPermissionsAsync();
+
+      if (newStatus !== 'granted') {
+        console.log('[LimitReachedNotification] Notification permissions denied');
+        // Store that we should show the permission modal next time
+        await AsyncStorage.setItem('@show_notification_permission_modal', 'true');
+        return;
+      }
     }
 
     let message: { title: string; body: string };

@@ -10,7 +10,7 @@
  * - Horizontal scrolling for recent activity
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import {
   FlatList,
   Dimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Logo from '@/components/Logo';
 import { Spacing, Colors } from '@/styles/theme';
@@ -52,90 +52,115 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   // Fetch real quiz results and courses from database
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+
+      console.log('Dashboard: Fetching data...');
+
+      // Fetch all data in parallel using optimized dashboard endpoints
+      const [progressResponse, coursesResponse, quizResponse] = await Promise.all([
+        quizApi.getProgress(),
+        quizApi.listDashboardCourses(10),
+        quizApi.getDashboardResults(10)
+      ]);
+
+      console.log('Dashboard: API responses:', {
+        progress: progressResponse,
+        courses: coursesResponse,
+        quizzes: quizResponse
+      });
+
+      if (progressResponse && progressResponse.success && progressResponse.progress) {
+        setStats({
+          coursesGenerated: progressResponse.progress.coursesGenerated,
+          quizzesGenerated: progressResponse.progress.quizzesGenerated,
+          averageScore: progressResponse.progress.averageScore,
+        });
+        console.log('Dashboard: Stats updated:', progressResponse.progress);
+      }
+
+      if (coursesResponse && coursesResponse.success && Array.isArray(coursesResponse.courses)) {
+        console.log('Dashboard: Courses data:', coursesResponse.courses);
+
+        // Transform backend course data to match dashboard format
+        const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
+          // Calculate number of lessons from course content
+          let lessonCount = 0;
+          if (course.content) {
+            try {
+              const content = typeof course.content === 'string' ? JSON.parse(course.content) : course.content;
+              if (content.sections && Array.isArray(content.sections)) {
+                lessonCount = content.sections.reduce((sum: number, section: any) => {
+                  return sum + (section.subtopics ? section.subtopics.length : 0);
+                }, 0);
+              }
+            } catch (err) {
+              console.error('Dashboard: Error parsing course content:', err);
+            }
+          }
+
+          // Format date
+          const createdAt = course.updatedAt || course.createdAt;
+          const dateStr = createdAt ? new Date(createdAt).toLocaleDateString() : 'Recently';
+
+          return {
+            id: course.id,
+            title: course.title || course.mainTopic || 'Course',
+            lessons: lessonCount || 0,
+            createdAt: dateStr,
+            progress: course.progress || 0,
+            completed: course.completed || false,
+          };
+        });
+
+        setRecentCourses(transformedCourses);
+        console.log('Dashboard: Transformed courses:', transformedCourses);
+      }
+
+      if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
+        console.log('Dashboard: Quiz results data:', quizResponse.quizResults);
+
+        // Transform backend data to match dashboard format
+        const transformedQuizzes = quizResponse.quizResults.map((result: any, index: number) => {
+          return {
+            id: result.id || index + 1,
+            title: result.topic || result.title || 'Quiz',
+            score: result.score || 0,
+            questions: result.totalQuestions || result.numberOfQuestions || 0,
+            createdAt: result.createdAt || 'Recently',
+          };
+        });
+
+        setRecentQuizzes(transformedQuizzes);
+        console.log('Dashboard: Transformed quizzes:', transformedQuizzes);
+      }
+    } catch (error) {
+      console.error('Dashboard: Error fetching data:', error);
+      // Keep default values as fallback
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Initial data fetch when auth state changes
   useEffect(() => {
     if (isAuthLoading || !isAuthenticated) {
       return;
     }
 
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-
-        // Fetch all data in parallel using optimized dashboard endpoints
-        const [progressResponse, coursesResponse, quizResponse] = await Promise.all([
-          quizApi.getProgress(),
-          quizApi.listDashboardCourses(10),
-          quizApi.getDashboardResults(10)
-        ]);
-
-        if (progressResponse && progressResponse.success && progressResponse.progress) {
-          setStats({
-            coursesGenerated: progressResponse.progress.coursesGenerated,
-            quizzesGenerated: progressResponse.progress.quizzesGenerated,
-            averageScore: progressResponse.progress.averageScore,
-          });
-        }
-
-        if (coursesResponse && coursesResponse.success && Array.isArray(coursesResponse.courses)) {
-
-          // Transform backend course data to match dashboard format
-          const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
-            // Calculate number of lessons from course content
-            let lessonCount = 0;
-            if (course.content) {
-              try {
-                const content = typeof course.content === 'string' ? JSON.parse(course.content) : course.content;
-                if (content.sections && Array.isArray(content.sections)) {
-                  lessonCount = content.sections.reduce((sum: number, section: any) => {
-                    return sum + (section.subtopics ? section.subtopics.length : 0);
-                  }, 0);
-                }
-              } catch (err) {
-                console.error('Dashboard: Error parsing course content:', err);
-              }
-            }
-
-            // Format date
-            const createdAt = course.updatedAt || course.createdAt;
-            const dateStr = createdAt ? new Date(createdAt).toLocaleDateString() : 'Recently';
-
-            return {
-              id: course.id,
-              title: course.title || course.mainTopic || 'Course',
-              lessons: lessonCount || 0,
-              createdAt: dateStr,
-              progress: course.progress || 0,
-              completed: course.completed || false,
-            };
-          });
-
-          setRecentCourses(transformedCourses);
-        }
-
-        if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
-          // Transform backend data to match dashboard format
-          const transformedQuizzes = quizResponse.quizResults.map((result: any, index: number) => {
-            return {
-              id: result.id || index + 1,
-              title: result.topic || result.title || 'Quiz',
-              score: result.score || 0,
-              questions: result.totalQuestions || result.numberOfQuestions || 0,
-              createdAt: result.createdAt || 'Recently',
-            };
-          });
-
-          setRecentQuizzes(transformedQuizzes);
-        }
-      } catch (error) {
-        console.error('Dashboard: Error fetching data:', error);
-        // Keep default values as fallback
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
   }, [isAuthLoading, isAuthenticated]);
+
+  // Auto-refresh when screen comes into focus (e.g., after login)
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthLoading && isAuthenticated) {
+        console.log('Dashboard: Screen focused, refreshing data...');
+        fetchData();
+      }
+    }, [isAuthLoading, isAuthenticated])
+  );
 
   if (isAuthLoading) {
     return (

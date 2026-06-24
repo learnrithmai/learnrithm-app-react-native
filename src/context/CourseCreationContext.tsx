@@ -6,6 +6,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { JobStatus, GeneratedCourse } from '../types/ai';
 import { aiApi } from '../lib/api/aiApi';
 import { useAuth } from '@/context/AuthContext';
@@ -121,6 +122,7 @@ const CourseCreationContext = createContext<CourseCreationContextType | undefine
 export function CourseCreationProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CourseCreationState>(initialState);
   const [showCourseLimitModal, setShowCourseLimitModal] = useState(false);
+  const [limitModalShownRecently, setLimitModalShownRecently] = useState(false);
   const { usageStats, refreshUsageStats, isPro } = useAuthSafe();
 
   const checkCourseGenerationLimit = (): boolean => {
@@ -177,8 +179,23 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
     try {
       // Check if user can generate a course
       if (!checkCourseGenerationLimit()) {
+        // Check if we've shown the limit modal recently (within last 5 minutes)
+        const lastShown = await AsyncStorage.getItem('@course_limit_modal_last_shown');
+        const now = Date.now();
+        const FIVE_MINUTES = 5 * 60 * 1000;
+
+        if (lastShown && (now - parseInt(lastShown)) < FIVE_MINUTES) {
+          // Modal was shown recently, don't show it again
+          console.log('[CourseCreation] Limit modal shown recently, skipping');
+          throw new Error('Course limit reached');
+        }
+
         // Send limit reached notification
         await sendLimitReachedNotification('course');
+
+        // Store when we showed the modal
+        await AsyncStorage.setItem('@course_limit_modal_last_shown', now.toString());
+
         setShowCourseLimitModal(true);
         throw new Error('Course limit reached');
       }
