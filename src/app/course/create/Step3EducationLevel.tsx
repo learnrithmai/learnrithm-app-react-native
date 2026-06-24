@@ -104,7 +104,7 @@ export default function Step3EducationLevel() {
                 activeOpacity={0.8}
               >
                 <View style={styles.cardContent}>
-                  <Text style={styles.icon}>{level.icon}</Text>
+                  <Ionicons name={level.icon} size={32} color={subjectColor} />
                   <Text style={styles.label}>{level.label}</Text>
                   <Text style={styles.description}>{level.description}</Text>
                 </View>

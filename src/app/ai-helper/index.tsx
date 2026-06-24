@@ -39,6 +39,8 @@ import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useConversations } from '@/context/ConversationContext';
 
 // Chat Session Types
 type ChatMode = 'study' | 'homework';
@@ -84,9 +86,14 @@ export default function AIHelper() {
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
-  const [isLoadingConversations, setIsLoadingConversations] = useState(false);
+
+  // Use global conversation context for instant loading
+  const {
+    conversations,
+    isLoadingConversations,
+    refreshConversations,
+  } = useConversations();
 
   // Refs
   const flatListRef = useRef<FlatList>(null);
@@ -95,11 +102,28 @@ export default function AIHelper() {
   // Filter chat sessions based on search
   const filteredSessions = conversations.filter((session) => {
     const title = session.title || 'New Conversation';
-    const cleanSearchQuery = searchQuery.trim(); // Remove any surrounding whitespace
+    const cleanSearchQuery = searchQuery.trim();
     const cleanTitle = title.trim();
-    const matches = cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
-    return matches;
+    return cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
   });
+
+  console.log('[AI Helper] Conversation state:', {
+    totalConversations: conversations.length,
+    isLoadingConversations,
+    filteredCount: filteredSessions.length,
+    conversations: conversations.map(c => ({ id: c.id, title: c.title, messageCount: c.messageCount }))
+  });
+
+  // Add manual refresh button for debugging
+  const handleManualRefresh = async () => {
+    console.log('[AI Helper] Manual refresh triggered');
+    try {
+      const convs = await chatService.getConversations();
+      console.log('[AI Helper] Manual refresh result:', convs);
+    } catch (error) {
+      console.error('[AI Helper] Manual refresh error:', error);
+    }
+  };
 
   useEffect(() => {
     // Scroll to bottom when messages change
@@ -109,9 +133,6 @@ export default function AIHelper() {
   }, [messages]);
 
   useEffect(() => {
-    // Load conversations on mount
-    loadConversations();
-
     // Add keyboard listeners - use different events for iOS vs Android
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -140,40 +161,12 @@ export default function AIHelper() {
     };
   }, []);
 
-  // Ensure search query is reset when history modal opens
+  // Refresh conversations when history modal opens
   useEffect(() => {
     if (showHistory) {
-      setSearchQuery('');
+      refreshConversations();
     }
-  }, [showHistory]);
-
-  const loadConversations = async () => {
-    try {
-
-      // Check if user is authenticated first
-      const authenticated = await isAuthenticated();
-      if (!authenticated) {
-        console.warn('⚠️  [AI Helper] User not authenticated');
-        showAuthAlert({ response: { status: 401 } }, Alert);
-        return;
-      }
-
-      setIsLoadingConversations(true);
-      const convs = await chatService.getConversations();
-
-      // Debug: Log first few conversations to see their structure
-      if (convs.length > 0) {
-      }
-
-      setConversations(convs);
-      setIsLoadingConversations(false);
-    } catch (error) {
-      console.error('❌ [AI Helper] Failed to load conversations:', error);
-      const message = handleAuthError(error);
-      Alert.alert('Error', message);
-      setIsLoadingConversations(false);
-    }
-  };
+  }, [showHistory, refreshConversations]);
 
   const handleSend = async () => {
     if (isTyping) {
@@ -214,7 +207,6 @@ export default function AIHelper() {
           }
         }
       } catch (error) {
-        console.error('File upload error:', error);
         Alert.alert('Error', 'Failed to process file. Please try again.');
         setIsTyping(false);
         return;
@@ -288,7 +280,7 @@ export default function AIHelper() {
         setIsTyping(false);
         setCurrentConversationId(conversationId);
         // Reload conversations to update list
-        loadConversations();
+        refreshConversations();
       },
       (error) => {
         // Handle error
@@ -342,7 +334,6 @@ export default function AIHelper() {
         );
       }
     } catch (error) {
-      console.error('Error picking file:', error);
       Alert.alert(
         'Error',
         'Failed to select file. Please try again.',
@@ -391,7 +382,6 @@ export default function AIHelper() {
 
       setMessages(frontendMessages);
     } catch (error) {
-      console.error('❌ [AI Helper] Failed to load conversation:', error);
       Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
     }
   };
@@ -412,7 +402,7 @@ export default function AIHelper() {
           onPress: async () => {
             try {
               await chatService.deleteConversation(conversationId);
-              await loadConversations();
+              await refreshConversations();
               
               // If we deleted the current conversation, clear it
               if (currentConversationId === conversationId) {
@@ -422,7 +412,6 @@ export default function AIHelper() {
               
               Alert.alert('Success', 'Chat deleted');
             } catch (error) {
-              console.error('Failed to delete conversation:', error);
               Alert.alert('Error', 'Failed to delete chat');
             }
           },
@@ -507,42 +496,37 @@ export default function AIHelper() {
     return (
       <TouchableOpacity
         key={session.id}
-        style={styles.chatSessionCard}
+        style={styles.conversationCard}
         onPress={() => handleOpenSession(session.id)}
         activeOpacity={0.7}
       >
-        <View style={styles.chatSessionContent}>
-          <View style={[
-            styles.modeIcon,
-            { backgroundColor: Colors.primary }
-          ]}>
-            <Ionicons
-              name="book"
-              size={20}
-              color="#FFFFFF"
-            />
+        <View style={styles.conversationCardLeft}>
+          <View style={styles.conversationIcon}>
+            <Ionicons name="chatbubble" size={22} color="#FFFFFF" />
           </View>
-
-          <View style={styles.chatSessionInfo}>
-            <Text style={styles.chatSessionTitle} numberOfLines={1}>
+          <View style={styles.conversationInfo}>
+            <Text style={styles.conversationTitle} numberOfLines={2}>
               {session.title || 'New Conversation'}
             </Text>
-            <Text style={styles.chatSessionMeta}>
-              {session.messageCount || 0} messages • {getTimeAgo(session.createdAt || new Date().toISOString())}
-            </Text>
+            <View style={styles.conversationMeta}>
+              <Text style={styles.messageCount}>
+                {session.messageCount || 0} {session.messageCount === 1 ? 'message' : 'messages'}
+              </Text>
+              <Text style={styles.metaSeparator}>•</Text>
+              <Text style={styles.timeAgo}>{getTimeAgo(session.createdAt)}</Text>
+            </View>
           </View>
-
-          <TouchableOpacity
-            style={styles.deleteChatButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              handleDeleteSession(session.id);
-            }}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="trash" size={16} color={Colors.text.tertiary} />
-          </TouchableOpacity>
         </View>
+        <TouchableOpacity
+          style={styles.deleteButton}
+          onPress={(e) => {
+            e.stopPropagation();
+            handleDeleteSession(session.id);
+          }}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="trash-outline" size={20} color={Colors.text.tertiary} />
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -579,7 +563,7 @@ export default function AIHelper() {
             style={styles.historyButton}
             onPress={() => {
               setSearchQuery(''); // Ensure search query is cleared
-              loadConversations(); // Reload conversations when opening history
+              refreshConversations(); // Reload conversations when opening history
               setShowHistory(true);
             }}
             activeOpacity={0.6}
@@ -730,32 +714,39 @@ export default function AIHelper() {
                   <Text style={styles.newChatButtonText}>Start New Chat</Text>
                 </TouchableOpacity>
 
+                {/* DEBUG: Manual refresh button */}
+                <TouchableOpacity
+                  style={[styles.newChatButtonBig, { backgroundColor: '#FF6B6B' }]}
+                  onPress={handleManualRefresh}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="refresh" size={24} color="#FFFFFF" />
+                  <Text style={styles.newChatButtonText}>Debug: Refresh Conversations</Text>
+                </TouchableOpacity>
+
                 {/* Chat List */}
                 <ScrollView
                   style={styles.chatList}
                   showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
                 >
                   {isLoadingConversations ? (
-                    <View style={styles.emptyHistory}>
-                      <Ionicons name="hourglass-outline" size={64} color={Colors.text.tertiary} />
-                      <Text style={styles.emptyHistoryText}>Loading chats...</Text>
+                    <View style={styles.loadingContainer}>
+                      <ActivityIndicator size="large" color={Colors.primary} />
+                      <Text style={styles.loadingText}>Loading conversations...</Text>
                     </View>
                   ) : filteredSessions.length === 0 ? (
                     <View style={styles.emptyHistory}>
-                      <Ionicons name="chatbubbles-outline" size={64} color={Colors.text.tertiary} />
-                      <Text style={styles.emptyHistoryText}>No chats found</Text>
-                      <Text style={styles.emptyHistorySubtext}>
-                        {searchQuery ? 'Try a different search term' : 'Start a new chat to begin!'}
-                      </Text>
-                      <Text style={styles.debugInfo}>
-                        DEBUG: {conversations.length} total conversations, {filteredSessions.length} filtered
+                      <View style={styles.emptyIconContainer}>
+                        <Ionicons name="chatbubbles-outline" size={80} color={Colors.text.tertiary} />
+                      </View>
+                      <Text style={styles.emptyTitle}>No conversations yet</Text>
+                      <Text style={styles.emptySubtitle}>
+                        {searchQuery ? 'Try a different search term' : 'Start your first chat!'}
                       </Text>
                     </View>
                   ) : (
-                    <View style={styles.chatListContainer}>
-                      {(() => {
-                        return null;
-                      })()}
+                    <View style={styles.conversationList}>
                       {filteredSessions.map(renderChatSession)}
                     </View>
                   )}
@@ -1144,7 +1135,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: Spacing.md,
-    maxHeight: '80%',
+    maxHeight: '85%',
   },
   historyHeader: {
     flexDirection: 'row',
@@ -1210,80 +1201,123 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.lg,
   },
-  chatListContainer: {
-    gap: Spacing.md,
-  },
-  chatSessionCard: {
+  // Conversation Card Styles
+  conversationCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.background.primary,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
+    marginBottom: Spacing.sm,
     borderWidth: 1,
     borderColor: Colors.ui.border,
+    ...Shadows.small,
   },
-  chatSessionContent: {
-    flex: 1,
+  conversationCardLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    gap: Spacing.md,
   },
-  modeIcon: {
+  conversationIcon: {
     width: 48,
     height: 48,
     borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: Spacing.md,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  chatSessionInfo: {
+  conversationInfo: {
     flex: 1,
+    gap: Spacing.xs,
   },
-  chatSessionTitle: {
+  conversationTitle: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
-    marginBottom: Spacing.xs,
+    lineHeight: 22,
   },
-  chatSessionLastMessage: {
+  conversationMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  messageCount: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     color: Colors.text.secondary,
-    marginBottom: Spacing.xs,
   },
-  chatSessionMeta: {
+  metaSeparator: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,
     color: Colors.text.tertiary,
   },
-  deleteChatButton: {
-    padding: Spacing.sm,
+  timeAgo: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.tertiary,
   },
-  emptyHistory: {
+  deleteButton: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.background.secondary,
     alignItems: 'center',
-    paddingVertical: Spacing.xxl,
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
   },
-  emptyHistoryText: {
+  conversationList: {
+    gap: Spacing.sm,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xxl,
+    gap: Spacing.md,
+  },
+  loadingText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginTop: Spacing.md,
+  },
+  emptyIconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: BorderRadius.xl,
+    backgroundColor: Colors.background.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.lg,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    borderStyle: 'dashed',
+  },
+  emptyTitle: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 20,
     color: Colors.text.primary,
-    marginTop: Spacing.lg,
     marginBottom: Spacing.xs,
   },
-  emptyHistorySubtext: {
+  emptySubtitle: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',
-    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
   },
-  debugInfo: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 10,
-    color: Colors.text.tertiary,
-    textAlign: 'center',
-    marginTop: Spacing.md,
-    opacity: 0.7,
+  emptyHistory: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
   },
   fileUploadModal: {
     backgroundColor: Colors.background.secondary,

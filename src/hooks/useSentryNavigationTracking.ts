@@ -1,7 +1,15 @@
 // src/hooks/useSentryNavigationTracking.ts
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'expo-router';
-import * as Sentry from '@sentry/react-native';
+
+// Make Sentry import optional
+let Sentry: any = null;
+try {
+  Sentry = require('@sentry/react-native');
+  console.log('[SentryNavigation] Sentry loaded successfully');
+} catch (error) {
+  console.warn('[SentryNavigation] Sentry not available:', error?.message || error);
+}
 
 /**
  * Hook to automatically track navigation with Sentry
@@ -12,6 +20,11 @@ export const useSentryNavigationTracking = (): void => {
   const previousPathname = useRef<string | null>(null);
 
   useEffect(() => {
+    // Skip if Sentry is not available
+    if (!Sentry) {
+      return;
+    }
+
     // Skip initial mount (avoid logging the first screen twice)
     if (previousPathname.current === null) {
       previousPathname.current = pathname;
@@ -20,32 +33,40 @@ export const useSentryNavigationTracking = (): void => {
 
     // Only log when pathname actually changes
     if (pathname !== previousPathname.current) {
-      // Convert pathname to readable screen name
-      const screenName = pathnameToScreenName(pathname);
+      try {
+        // Convert pathname to readable screen name
+        const screenName = pathnameToScreenName(pathname);
 
-      // Add breadcrumb
-      Sentry.addBreadcrumb({
-        category: 'navigation',
-        message: `Navigated from ${previousPathname.current || 'app start'} to ${screenName}`,
-        level: 'info',
-        data: {
-          from: previousPathname.current || 'app start',
-          to: pathname,
-          screenName: screenName,
-          timestamp: new Date().toISOString(),
-        },
-      });
+        // Add breadcrumb
+        if (Sentry.addBreadcrumb) {
+          Sentry.addBreadcrumb({
+            category: 'navigation',
+            message: `Navigated from ${previousPathname.current || 'app start'} to ${screenName}`,
+            level: 'info',
+            data: {
+              from: previousPathname.current || 'app start',
+              to: pathname,
+              screenName: screenName,
+              timestamp: new Date().toISOString(),
+            },
+          });
+        }
 
-      // Set navigation context
-      Sentry.setContext('navigation', {
-        currentRoute: pathname,
-        currentScreen: screenName,
-        previousRoute: previousPathname.current,
-        timestamp: new Date().toISOString(),
-      });
+        // Set navigation context
+        if (Sentry.setContext) {
+          Sentry.setContext('navigation', {
+            currentRoute: pathname,
+            currentScreen: screenName,
+            previousRoute: previousPathname.current,
+            timestamp: new Date().toISOString(),
+          });
+        }
 
-      // Update previous pathname
-      previousPathname.current = pathname;
+        // Update previous pathname
+        previousPathname.current = pathname;
+      } catch (error) {
+        console.warn('[SentryNavigation] Error tracking navigation:', error);
+      }
     }
   }, [pathname]);
 };
@@ -78,22 +99,35 @@ const pathnameToScreenName = (pathname: string): string => {
  */
 export const useManualNavigationTracking = (screenName: string, fromScreen?: string): void => {
   useEffect(() => {
-    Sentry.addBreadcrumb({
-      category: 'navigation',
-      message: `Navigated from ${fromScreen || 'unknown'} to ${screenName}`,
-      level: 'info',
-      data: {
-        to: screenName,
-        from: fromScreen || 'unknown',
-        manual: true,
-        timestamp: new Date().toISOString(),
-      },
-    });
+    // Skip if Sentry is not available
+    if (!Sentry) {
+      return;
+    }
 
-    Sentry.setContext('navigation', {
-      currentScreen: screenName,
-      previousScreen: fromScreen,
-      timestamp: new Date().toISOString(),
-    });
+    try {
+      if (Sentry.addBreadcrumb) {
+        Sentry.addBreadcrumb({
+          category: 'navigation',
+          message: `Navigated from ${fromScreen || 'unknown'} to ${screenName}`,
+          level: 'info',
+          data: {
+            to: screenName,
+            from: fromScreen || 'unknown',
+            manual: true,
+            timestamp: new Date().toISOString(),
+          },
+        });
+      }
+
+      if (Sentry.setContext) {
+        Sentry.setContext('navigation', {
+          currentScreen: screenName,
+          previousScreen: fromScreen,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    } catch (error) {
+      console.warn('[SentryNavigation] Error in manual tracking:', error);
+    }
   }, [screenName, fromScreen]);
 };

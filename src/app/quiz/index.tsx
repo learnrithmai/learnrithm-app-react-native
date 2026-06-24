@@ -57,6 +57,7 @@ export default function QuizCreation() {
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
   const [showQuizLimitModal, setShowQuizLimitModal] = useState(false);
+  const [limitModalShownRecently, setLimitModalShownRecently] = useState(false);
   const [showPermissionModal, setShowPermissionModal] = useState(false);
 
   const checkQuizGenerationLimit = (requestedQuestions: number): boolean => {
@@ -135,8 +136,24 @@ export default function QuizCreation() {
       // Check if user can generate quiz questions
       const numQuestions = parseInt(questionCount) || 10;
       if (!checkQuizGenerationLimit(numQuestions)) {
+        // Check if we've shown the limit modal recently (within last 5 minutes)
+        const lastShown = await AsyncStorage.getItem('@quiz_limit_modal_last_shown');
+        const now = Date.now();
+        const FIVE_MINUTES = 5 * 60 * 1000;
+
+        if (lastShown && (now - parseInt(lastShown)) < FIVE_MINUTES) {
+          // Modal was shown recently, don't show it again
+          console.log('[QuizCreation] Limit modal shown recently, skipping');
+          setIsLoading(false);
+          return;
+        }
+
         // Send limit reached notification
         await sendLimitReachedNotification('quiz');
+
+        // Store when we showed the modal
+        await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
+
         setShowQuizLimitModal(true);
         setIsLoading(false);
         return;
@@ -372,7 +389,18 @@ export default function QuizCreation() {
         // Check if user can generate quiz questions from PDF
         const numQuestions = parseInt(questionCount) || 10;
         if (!checkQuizGenerationLimit(numQuestions)) {
-          setShowQuizLimitModal(true);
+          // Check if we've shown the limit modal recently (within last 5 minutes)
+          const lastShown = await AsyncStorage.getItem('@quiz_limit_modal_last_shown');
+          const now = Date.now();
+          const FIVE_MINUTES = 5 * 60 * 1000;
+
+          if (!lastShown || (now - parseInt(lastShown)) >= FIVE_MINUTES) {
+            // Only send notification and show modal if we haven't shown it recently
+            await sendLimitReachedNotification('quiz');
+            await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
+            setShowQuizLimitModal(true);
+          }
+
           setSelectedFile(null);
           setShowPDFUploadSheet(false);
           setIsUploadingPDF(false);

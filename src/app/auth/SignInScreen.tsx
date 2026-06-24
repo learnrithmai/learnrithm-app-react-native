@@ -20,6 +20,7 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,26 +53,38 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
 
   // Handle string case
   if (typeof fullName === 'string') {
-    const trimmed = fullName.trim();
-    return trimmed.length > 0 ? trimmed : null;
+    try {
+      const trimmed = fullName.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    } catch (error) {
+      console.warn('[SignInScreen] Error processing string name:', error);
+      return null;
+    }
   }
 
-  // Handle object case
-  const parts = [
-    fullName.namePrefix,
-    fullName.givenName,
-    fullName.middleName,
-    fullName.familyName,
-    fullName.nameSuffix,
-  ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
+  // Handle object case - add safety check
+  if (typeof fullName === 'object' && fullName !== null) {
+    try {
+      const parts = [
+        fullName.namePrefix,
+        fullName.givenName,
+        fullName.middleName,
+        fullName.familyName,
+        fullName.nameSuffix,
+      ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
 
-  if (parts.length > 0) {
-    return parts.join(' ');
-  }
+      if (parts.length > 0) {
+        return parts.join(' ');
+      }
 
-  // Fallback to nickname
-  if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
-    return fullName.nickname.trim();
+      // Fallback to nickname
+      if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
+        return fullName.nickname.trim();
+      }
+    } catch (error) {
+      console.warn('[SignInScreen] Error processing object name:', error);
+      return null;
+    }
   }
 
   return null;
@@ -88,6 +101,8 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -151,6 +166,7 @@ export default function SignInScreen() {
   const handleGoogleSignIn = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setIsGoogleLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {
@@ -241,12 +257,15 @@ export default function SignInScreen() {
       } catch (signOutError) {
         console.error('Error signing out from Google:', signOutError);
       }
+    } finally {
+      setIsGoogleLoading(false);
     }
   };
 
   const handleAppleSignIn = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setIsAppleLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {
@@ -377,6 +396,8 @@ export default function SignInScreen() {
           [{ text: 'OK' }]
         );
       }
+    } finally {
+      setIsAppleLoading(false);
     }
   };
 
@@ -505,35 +526,59 @@ export default function SignInScreen() {
           {/* Apple - Only show on iOS */}
           {Platform.OS === 'ios' && (
             <TouchableOpacity
-              style={styles.buttonApple}
+              style={[styles.buttonApple, isAppleLoading && styles.buttonDisabled]}
               onPress={handleAppleSignIn}
               activeOpacity={0.8}
               accessibilityLabel={copy.social.apple}
+              disabled={isAppleLoading}
             >
-              <Ionicons
-                name="logo-apple"
-                size={20}
-                color={Colors.background.secondary}
-                style={styles.iconLeft}
-              />
-              <Text style={styles.buttonAppleText}>{copy.social.apple}</Text>
+              {isAppleLoading ? (
+                <>
+                  <ActivityIndicator size="small" color={Colors.background.secondary} />
+                  <Text style={[styles.buttonAppleText, styles.loadingButtonText]}>
+                    Signing in...
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons
+                    name="logo-apple"
+                    size={20}
+                    color={Colors.background.secondary}
+                    style={styles.iconLeft}
+                  />
+                  <Text style={styles.buttonAppleText}>{copy.social.apple}</Text>
+                </>
+              )}
             </TouchableOpacity>
           )}
 
           {/* Google */}
           <TouchableOpacity
-            style={styles.buttonGoogle}
+            style={[styles.buttonGoogle, isGoogleLoading && styles.buttonDisabled]}
             onPress={handleGoogleSignIn}
             activeOpacity={0.8}
             accessibilityLabel={copy.social.google}
+            disabled={isGoogleLoading}
           >
-            <Ionicons
-              name="logo-google"
-              size={20}
-              color={Colors.text.primary}
-              style={styles.iconLeft}
-            />
-            <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
+            {isGoogleLoading ? (
+              <>
+                <ActivityIndicator size="small" color={Colors.primary} />
+                <Text style={[styles.buttonGoogleText, styles.loadingButtonText]}>
+                  Signing in...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Ionicons
+                  name="logo-google"
+                  size={20}
+                  color={Colors.text.primary}
+                  style={styles.iconLeft}
+                />
+                <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
+              </>
+            )}
           </TouchableOpacity>
         </Animated.View>
 
@@ -840,5 +885,9 @@ const styles = StyleSheet.create({
 
   buttonDisabled: {
     opacity: 0.5,
+  },
+
+  loadingButtonText: {
+    marginLeft: 8,
   },
 });

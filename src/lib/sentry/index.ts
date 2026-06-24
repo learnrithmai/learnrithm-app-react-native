@@ -1,13 +1,23 @@
 // src/lib/sentry/index.ts
-import * as Sentry from "@sentry/react-native";
-import Constants from 'expo-constants';
+// Make Sentry imports optional to prevent app crash
+let Sentry: any = null;
+let ReactSentryIntegrations: any = null;
 
-// Import the additional integrations from @sentry/react
-import {
-  inboundFiltersIntegration,
-  functionToStringIntegration,
-  breadcrumbsIntegration,
-} from '@sentry/react';
+try {
+  Sentry = require("@sentry/react-native");
+  console.log('[Sentry] @sentry/react-native loaded successfully');
+} catch (error) {
+  console.warn('[Sentry] Failed to load @sentry/react-native:', error?.message || error);
+}
+
+try {
+  ReactSentryIntegrations = require('@sentry/react');
+  console.log('[Sentry] @sentry/react integrations loaded successfully');
+} catch (error) {
+  console.warn('[Sentry] Failed to load @sentry/react:', error?.message || error);
+}
+
+import Constants from 'expo-constants';
 
 // Get configuration from environment
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -28,90 +38,127 @@ const REPLAY_ERROR_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_REPLA
  * Call this as early as possible in the app lifecycle
  */
 export const initializeSentry = () => {
+  // Check if Sentry is available
+  if (!Sentry) {
+    console.warn('[Sentry] Sentry not available, skipping initialization');
+    return;
+  }
+
   if (!SENTRY_DSN) {
     console.warn('[Sentry] No DSN provided, Sentry will not be initialized');
     return;
   }
 
-  Sentry.init({
-    dsn: SENTRY_DSN,
-    environment: SENTRY_ENVIRONMENT,
-    release: SENTRY_RELEASE,
-    debug: SENTRY_DEBUG,
+  try {
+    // Prepare integrations array safely
+    const integrations: any[] = [];
 
-    // Adds more context data to events (IP address, cookies, user, etc.)
-    sendDefaultPii: true,
+    // Add mobile replay integration if available
+    if (Sentry.mobileReplayIntegration) {
+      integrations.push(
+        Sentry.mobileReplayIntegration({
+          maskAllText: false,
+        })
+      );
+    }
 
-    // Enable Logs
-    enableLogs: true,
+    // Add feedback integration if available
+    if (Sentry.feedbackIntegration) {
+      integrations.push(
+        Sentry.feedbackIntegration({
+          colorScheme: "system",
+          formTitle: "Report an Issue",
+          submitButtonLabel: "Send Report",
+          messagePlaceholder: "Describe what happened...",
+        })
+      );
+    }
 
-    // Performance Monitoring
-    tracesSampleRate: TRACES_SAMPLE_RATE,
-
-    // Session Replay
-    replaysSessionSampleRate: REPLAY_SESSION_SAMPLE_RATE,
-    replaysOnErrorSampleRate: REPLAY_ERROR_SAMPLE_RATE,
-
-    // Profiling
-    profilesSampleRate: PROFILES_SAMPLE_RATE,
-
-    // Integrations
-    integrations: [
-      // Mobile replay integration
-      Sentry.mobileReplayIntegration({
-        // For pre-launch testing, don't mask
-        // Enable masking in production for privacy
-        maskAllText: false,
-      }),
-      // Feedback widget integration
-      Sentry.feedbackIntegration({
-        // Customization options
-        colorScheme: "system",
-        formTitle: "Report an Issue",
-        submitButtonLabel: "Send Report",
-        messagePlaceholder: "Describe what happened...",
-      }),
-      // Standard integrations
-      inboundFiltersIntegration(),
-      functionToStringIntegration(),
-      breadcrumbsIntegration({
-        console: SENTRY_ENVIRONMENT === 'development',
-      }),
-    ],
-
-    // Breadcrumb filtering
-    beforeBreadcrumb: (breadcrumb) => {
-      // Filter console breadcrumbs in development to reduce noise
-      if (SENTRY_ENVIRONMENT === 'development' && breadcrumb.category === 'console') {
-        return null;
+    // Add standard integrations if available
+    if (ReactSentryIntegrations) {
+      try {
+        if (ReactSentryIntegrations.inboundFiltersIntegration) {
+          integrations.push(ReactSentryIntegrations.inboundFiltersIntegration());
+        }
+        if (ReactSentryIntegrations.functionToStringIntegration) {
+          integrations.push(ReactSentryIntegrations.functionToStringIntegration());
+        }
+        if (ReactSentryIntegrations.breadcrumbsIntegration) {
+          integrations.push(
+            ReactSentryIntegrations.breadcrumbsIntegration({
+              console: SENTRY_ENVIRONMENT === 'development',
+            })
+          );
+        }
+      } catch (integError) {
+        console.warn('[Sentry] Error adding standard integrations:', integError);
       }
-      return breadcrumb;
-    },
+    }
 
-    // Initial scope with platform context
-    initialScope: {
-      tags: {
-        platform: 'react-native',
-        framework: 'expo',
-        'expo.version': Constants.expoVersion,
-        'expo.sdk': Constants.expoVersion?.split('.')[0], // Major version
+    Sentry.init({
+      dsn: SENTRY_DSN,
+      environment: SENTRY_ENVIRONMENT,
+      release: SENTRY_RELEASE,
+      debug: SENTRY_DEBUG,
+
+      // Adds more context data to events (IP address, cookies, user, etc.)
+      sendDefaultPii: true,
+
+      // Enable Logs
+      enableLogs: true,
+
+      // Performance Monitoring
+      tracesSampleRate: TRACES_SAMPLE_RATE,
+
+      // Session Replay
+      replaysSessionSampleRate: REPLAY_SESSION_SAMPLE_RATE,
+      replaysOnErrorSampleRate: REPLAY_ERROR_SAMPLE_RATE,
+
+      // Profiling
+      profilesSampleRate: PROFILES_SAMPLE_RATE,
+
+      // Integrations
+      integrations: integrations,
+
+      // Breadcrumb filtering
+      beforeBreadcrumb: (breadcrumb: any) => {
+        // Filter console breadcrumbs in development to reduce noise
+        if (SENTRY_ENVIRONMENT === 'development' && breadcrumb.category === 'console') {
+          return null;
+        }
+        return breadcrumb;
       },
-    },
 
-    // Error filtering and tag setting
-    beforeSend: (event) => {
-      // Log in development for verification
-      if (SENTRY_ENVIRONMENT === 'development' && event.exception) {
-      }
-      // Set environment as a tag
-      event.tags = event.tags || {};
-      event.tags.environment = SENTRY_ENVIRONMENT;
-      return event;
-    },
+      // Initial scope with platform context
+      initialScope: {
+        tags: {
+          platform: 'react-native',
+          framework: 'expo',
+          'expo.version': Constants.expoVersion,
+          'expo.sdk': Constants.expoVersion?.split('.')[0], // Major version
+        },
+      },
 
-    // Attach stacktrace to messages
-    attachStacktrace: true,
-  });
+      // Error filtering and tag setting
+      beforeSend: (event: any) => {
+        // Log in development for verification
+        if (SENTRY_ENVIRONMENT === 'development' && event.exception) {
+          console.log('[Sentry] Sending error to Sentry:', event);
+        }
+        // Set environment as a tag
+        event.tags = event.tags || {};
+        event.tags.environment = SENTRY_ENVIRONMENT;
+        return event;
+      },
+
+      // Attach stacktrace to messages
+      attachStacktrace: true,
+    });
+
+    console.log('[Sentry] Initialized successfully');
+  } catch (error) {
+    console.error('[Sentry] Failed to initialize:', error);
+  }
 
 };
 
