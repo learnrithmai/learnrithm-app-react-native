@@ -6,9 +6,16 @@
  * - Warm educational color palette with sharp accents
  * - Unexpected layouts with generous spacing
  * - Micro-animations for delightful interactions
+ *
+ * Responsive Design Support:
+ * - Adaptive sizing for different screen sizes
+ * - Orientation-aware layouts
+ * - Breakpoint-based styling
  */
 
 import { StyleSheet, Dimensions, Platform } from 'react-native';
+import type { ResponsiveState } from '@/hooks/useResponsive';
+import { scaleFont, scaleHorizontal, scaleVertical, getAdaptiveSpacing } from '@/hooks/useResponsive';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -140,6 +147,149 @@ export const Shadows = {
   md: 'medium' as any,
   lg: 'large' as any,
   sm: 'small' as any,
+};
+
+// ============================================================================
+// RESPONSIVE THEME UTILITIES
+// ============================================================================
+
+/**
+ * Create responsive typography styles
+ */
+export const createResponsiveTypography = (responsive: ResponsiveState) => {
+  const { screenWidth, breakpoint } = responsive;
+
+  return {
+    display: {
+      fontFamily: Platform.select({
+        ios: 'PlayfairDisplay_700Bold',
+        android: 'PlayfairDisplay_700Bold',
+      }),
+      fontSize: scaleFont(Typography.display.fontSize.hero, screenWidth),
+      lineHeight: scaleFont(Typography.display.fontSize.hero, screenWidth) * 1.2,
+      letterSpacing: -0.5,
+      color: Colors.text.primary,
+    },
+    title: {
+      fontFamily: Platform.select({
+        ios: 'PlayfairDisplay_700Bold',
+        android: 'PlayfairDisplay_700Bold',
+      }),
+      fontSize: scaleFont(Typography.display.fontSize.title, screenWidth),
+      lineHeight: scaleFont(Typography.display.fontSize.title, screenWidth) * 1.2,
+      letterSpacing: -0.3,
+      color: Colors.text.primary,
+      fontWeight: '700',
+    },
+    subtitle: {
+      ...Typography.body,
+      fontSize: scaleFont(Typography.display.fontSize.subtitle, screenWidth),
+      color: Colors.text.secondary,
+      lineHeight: scaleFont(Typography.display.fontSize.subtitle, screenWidth) * 1.5,
+    },
+    body: {
+      ...Typography.body,
+      fontSize: scaleFont(Typography.body.fontSize.regular, screenWidth),
+      lineHeight: scaleFont(Typography.body.fontSize.regular, screenWidth) * 1.5,
+      color: Colors.text.primary,
+    },
+    small: {
+      ...Typography.body,
+      fontSize: scaleFont(Typography.body.fontSize.small, screenWidth),
+      lineHeight: scaleFont(Typography.body.fontSize.small, screenWidth) * 1.5,
+      color: Colors.text.secondary,
+    },
+  };
+};
+
+/**
+ * Create responsive spacing scale
+ */
+export const createResponsiveSpacing = (responsive: ResponsiveState) => {
+  const { screenWidth, breakpoint } = responsive;
+
+  return {
+    xs: scaleHorizontal(Spacing.xs, screenWidth),
+    sm: scaleHorizontal(Spacing.sm, screenWidth),
+    md: scaleHorizontal(Spacing.md, screenWidth),
+    lg: scaleHorizontal(Spacing.lg, screenWidth),
+    xl: scaleHorizontal(Spacing.xl, screenWidth),
+    xxl: scaleHorizontal(Spacing.xxl, screenWidth),
+    xxxl: scaleHorizontal(Spacing.xxxl, screenWidth),
+  };
+};
+
+/**
+ * Create responsive button styles
+ */
+export const createResponsiveButtonStyles = (responsive: ResponsiveState) => {
+  const { screenWidth, isSmallPhone, isTablet } = responsive;
+  const spacing = createResponsiveSpacing(responsive);
+
+  const minHeightScale = isSmallPhone ? 0.9 : isTablet ? 1.1 : 1;
+  const paddingScale = isSmallPhone ? 0.9 : isTablet ? 1.2 : 1;
+
+  return {
+    primary: {
+      backgroundColor: Colors.primary,
+      borderRadius: BorderRadius.pill,
+      paddingVertical: spacing.md * paddingScale,
+      paddingHorizontal: spacing.xl * paddingScale,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 56 * minHeightScale,
+      ...Shadows.medium,
+    },
+    secondary: {
+      backgroundColor: Colors.background.secondary,
+      borderRadius: BorderRadius.pill,
+      paddingVertical: spacing.md * paddingScale,
+      paddingHorizontal: spacing.xl * paddingScale,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 56 * minHeightScale,
+      borderWidth: 2,
+      borderColor: Colors.primary,
+      ...Shadows.small,
+    },
+  };
+};
+
+/**
+ * Create responsive container styles
+ */
+export const createResponsiveContainer = (
+  responsive: ResponsiveState,
+  options: {
+    horizontalPadding?: number;
+    verticalPadding?: number;
+    maxWidth?: number;
+  } = {}
+) => {
+  const { screenWidth, isTablet, breakpoint } = responsive;
+  const spacing = createResponsiveSpacing(responsive);
+
+  const {
+    horizontalPadding = spacing.lg,
+    verticalPadding = spacing.lg,
+    maxWidth = 1200,
+  } = options;
+
+  if (isTablet || breakpoint === 'lg' || breakpoint === 'xl') {
+    return {
+      paddingHorizontal: horizontalPadding,
+      paddingVertical: verticalPadding,
+      maxWidth,
+      width: '100%',
+      alignSelf: 'center',
+    };
+  }
+
+  return {
+    paddingHorizontal: horizontalPadding,
+    paddingVertical: verticalPadding,
+    width: '100%',
+  };
 };
 
 // Stylesheet

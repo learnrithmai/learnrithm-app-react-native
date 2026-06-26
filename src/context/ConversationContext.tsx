@@ -39,11 +39,9 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
    * Uses smart caching to avoid unnecessary API calls
    */
   const refreshConversations = useCallback(async (forceRefresh = false) => {
-    console.log('[ConversationContext] refreshConversations called', { forceRefresh, lastFetched });
-
     // Check if we should use cached data
     if (!forceRefresh && lastFetched && Date.now() - lastFetched < CACHE_DURATION) {
-      console.log('[ConversationContext] Using cached conversations (refreshed < 5 min ago)');
+      console.log('[ConversationContext] Using cached conversations');
       return;
     }
 
@@ -53,10 +51,9 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
       console.log('[ConversationContext] Refreshing conversations...');
 
       const convs = await chatService.getConversations();
-      console.log('[ConversationContext] API returned', convs.length, 'conversations:', convs);
       setConversations(convs);
       setLastFetched(Date.now());
-      console.log('[ConversationContext] State updated with', convs.length, 'conversations');
+      console.log('[ConversationContext] Loaded', convs.length, 'conversations');
     } catch (error: any) {
       console.error('[ConversationContext] Failed to refresh conversations:', error);
       setConversationsError(error.message || 'Failed to load conversations');

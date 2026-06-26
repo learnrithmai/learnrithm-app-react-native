@@ -12,11 +12,35 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
+import { performanceMonitoringService } from '../../services/performanceMonitoring';
+import { apiRetryService } from '../../services/apiRetryService';
+import { offlineRequestQueue } from '../../services/offlineRequestQueue';
+import {
+  NextStepResponse,
+  TopicCompletionResponse,
+  QuizGenerationResponse,
+  ComprehensiveQuizGenerationResponse,
+  DocumentUploadResponse,
+  QuizResultsResponse,
+  SaveQuizResultResponse,
+  SaveQuizResultRequest,
+  PersonalizedCourseResponse,
+  ProgressiveCourseResponse,
+  QuizAnalysisResponse,
+  QuizAnalysisRequest,
+  CourseTopicsResponse,
+  CourseQuizResultsResponse,
+  GenerateQuizRequest,
+  GenerateQuizResponse,
+  GeneratePersonalizedCourseRequest,
+  GenerateProgressiveCourseRequest,
+} from '../../types/quizApi';
 
 // Extended type for request config with metadata
 interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
   metadata?: {
     startTime?: number;
+    performanceMetricId?: string;
   };
 }
 
@@ -147,7 +171,7 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // Request interceptor - add auth token
+  // Request interceptor - add auth token and start performance tracking
   client.interceptors.request.use(
     async (config: ExtendedAxiosRequestConfig) => {
       try {
@@ -156,6 +180,23 @@ const createApiClient = (): AxiosInstance => {
           ...config.metadata,
           startTime: Date.now(),
         };
+
+        // Start performance monitoring for this API call
+        const method = config.method?.toUpperCase() || 'GET';
+        const url = config.url || 'unknown';
+        const endpoint = `${method} ${url}`;
+
+        const performanceMetricId = performanceMonitoringService.startPerformanceMetric(
+          endpoint,
+          'api',
+          {
+            method,
+            url,
+            hasAuth: !!config.headers.Authorization,
+          }
+        );
+
+        config.metadata.performanceMetricId = performanceMetricId;
 
         // Skip token for auth endpoints
         if (config.url?.includes('/auth/')) {
@@ -198,12 +239,22 @@ const createApiClient = (): AxiosInstance => {
     }
   );
 
-  // Response interceptor - handle auth errors and Sentry tracking
+  // Response interceptor - handle auth errors, Sentry tracking, and performance monitoring
   client.interceptors.response.use(
     (response) => {
       const extendedConfig = response.config as ExtendedAxiosRequestConfig;
       const startTime = extendedConfig.metadata?.startTime;
       const duration = startTime ? Date.now() - startTime : 0;
+      const performanceMetricId = extendedConfig.metadata?.performanceMetricId;
+
+      // End performance monitoring for successful response
+      if (performanceMetricId) {
+        performanceMonitoringService.endPerformanceMetric(performanceMetricId, {
+          status: response.status,
+          success: true,
+          responseSize: JSON.stringify(response.data)?.length || 0,
+        });
+      }
 
       // Add success breadcrumb
       Sentry.addBreadcrumb({
@@ -224,6 +275,16 @@ const createApiClient = (): AxiosInstance => {
       const extendedConfig = error.config as ExtendedAxiosRequestConfig | undefined;
       const startTime = extendedConfig?.metadata?.startTime;
       const duration = startTime ? Date.now() - startTime : 0;
+      const performanceMetricId = extendedConfig?.metadata?.performanceMetricId;
+
+      // End performance monitoring for error response
+      if (performanceMetricId) {
+        performanceMonitoringService.endPerformanceMetric(performanceMetricId, {
+          status: error.response?.status || 0,
+          success: false,
+          error: error.message,
+        });
+      }
 
       if (error.response) {
         // Server responded with error status
@@ -232,8 +293,8 @@ const createApiClient = (): AxiosInstance => {
 
         switch (status) {
           case 400:
-            // Bad Request - often due to validation errors, log but don't be too noisy
-            console.warn('Bad Request:', data?.error || error.message);
+            // Bad Request - often due to validation errors
+            console.warn('Bad Request:', data?.error || 'Please check your input and try again.');
             break;
           case 401:
             // Check if this is an AI service error (don't logout for AI API issues)
@@ -242,9 +303,9 @@ const createApiClient = (): AxiosInstance => {
 
             if (isAIError) {
               // Don't logout for AI service errors - let the caller handle it
-              console.error('AI Service Error:', data?.error || 'AI service authentication failed');
+              console.error('AI Service Error:', data?.error || 'AI service temporarily unavailable. Please try again.');
             } else {
-              console.error('Unauthorized:', data?.error || 'Authentication required');
+              console.error('Session Expired:', data?.error || 'Please log in again to continue.');
               // Clear auth data and force logout
               try {
                 await AsyncStorage.multiRemove([
@@ -263,19 +324,19 @@ const createApiClient = (): AxiosInstance => {
             }
             break;
           case 403:
-            console.warn('Forbidden:', data?.error || 'Access denied');
+            console.warn('Access Denied:', data?.error || 'You don\'t have permission to access this resource.');
             break;
           case 404:
-            console.warn('Not Found:', data?.error || 'Resource not found');
+            console.warn('Not Found:', data?.error || 'The requested resource was not found. It may have been moved or deleted.');
             break;
           case 409:
-            console.warn('Conflict:', data?.error || 'Resource conflict');
+            console.warn('Conflict:', data?.error || 'This action conflicts with existing data. Please refresh and try again.');
             break;
           case 410:
-            console.warn('Gone:', data?.error || 'Resource no longer available');
+            console.warn('No Longer Available:', data?.error || 'This resource is no longer available. It may have been removed.');
             break;
           default:
-            console.warn('API Error:', data?.error || error.message);
+            console.warn('API Error:', data?.error || 'Something went wrong. Please try again.');
         }
 
         // Capture HTTP errors in Sentry
@@ -297,14 +358,14 @@ const createApiClient = (): AxiosInstance => {
         });
       } else if (error.request) {
         // Request made but no response
-        console.error('Network Error:', 'No response from server');
+        console.error('Network Error:', 'Unable to reach the server. Please check your internet connection and try again.');
 
         Sentry.captureException(error, {
           contexts: {
             http: {
               url: error.config?.url,
               method: error.config?.method,
-              error: 'No response from server',
+              error: 'Unable to reach the server. Please check your internet connection.',
               duration: duration,
             },
           },
@@ -315,12 +376,12 @@ const createApiClient = (): AxiosInstance => {
         });
       } else {
         // Error in request setup
-        console.error('Request Error:', error.message);
+        console.error('Request Error:', 'There was a problem setting up your request. Please try again.');
 
         Sentry.captureException(error, {
           contexts: {
             http: {
-              error: error.message,
+              error: 'Problem setting up request',
               duration: duration,
             },
           },
@@ -346,8 +407,16 @@ export const quizApi = {
    * Get all quiz sessions for the current user
    */
   getSessions: async (): Promise<{ success: boolean; sessions: QuizSession[] }> => {
-    const response = await apiClient.get('/quiz/sessions');
-    return response.data;
+    try {
+      const response = await apiClient.get('/quiz/sessions');
+      return {
+        success: response.data?.success ?? true,
+        sessions: Array.isArray(response.data?.sessions) ? response.data.sessions : []
+      };
+    } catch (error) {
+      console.error('Error getting quiz sessions:', error);
+      return { success: false, sessions: [] };
+    }
   },
 
   /**
@@ -359,13 +428,23 @@ export const quizApi = {
     joinLink: string;
     sessionId: string;
   }> => {
-    // Filter out null/undefined values to avoid backend validation errors
-    const cleanData = Object.fromEntries(
-      Object.entries(data).filter(([_, value]) => value !== null && value !== undefined)
-    );
+    try {
+      // Filter out null/undefined values to avoid backend validation errors
+      const cleanData = Object.fromEntries(
+        Object.entries(data).filter(([_, value]) => value !== null && value !== undefined)
+      );
 
-    const response = await apiClient.post('/quiz/sessions', cleanData);
-    return response.data;
+      const response = await apiClient.post('/quiz/sessions', cleanData);
+      return {
+        success: response.data?.success ?? true,
+        sessionCode: response.data?.sessionCode ?? '',
+        joinLink: response.data?.joinLink ?? '',
+        sessionId: response.data?.sessionId ?? ''
+      };
+    } catch (error) {
+      console.error('Error creating quiz session:', error);
+      throw error;
+    }
   },
 
   /**
@@ -375,8 +454,29 @@ export const quizApi = {
     success: boolean;
     metadata: QuizMetadata;
   }> => {
-    const response = await apiClient.get(`/quiz/join/${sessionCode}`);
-    return response.data;
+    try {
+      const response = await apiClient.get(`/quiz/join/${sessionCode}`);
+      return {
+        success: response.data?.success ?? true,
+        metadata: {
+          title: response.data?.metadata?.title ?? 'Untitled Quiz',
+          topic: response.data?.metadata?.topic ?? 'General',
+          subtopics: Array.isArray(response.data?.metadata?.subtopics) ? response.data.metadata.subtopics : [],
+          difficulty: response.data?.metadata?.difficulty ?? 'medium',
+          numberOfQuestions: response.data?.metadata?.numberOfQuestions ?? 0,
+          timeLimit: response.data?.metadata?.timeLimit ?? null,
+          allowMultipleAttempts: response.data?.metadata?.allowMultipleAttempts ?? true,
+          showAnswersAfter: response.data?.metadata?.showAnswersAfter ?? true,
+          isActive: response.data?.metadata?.isActive ?? true,
+          creatorEmail: response.data?.metadata?.creatorEmail ?? '',
+          createdAt: response.data?.metadata?.createdAt ?? new Date().toISOString(),
+          expiresAt: response.data?.metadata?.expiresAt ?? null
+        }
+      };
+    } catch (error) {
+      console.error('Error joining quiz session:', error);
+      throw error;
+    }
   },
 
   /**
@@ -394,8 +494,33 @@ export const quizApi = {
       numberOfQuestions: number;
     };
   }> => {
-    const response = await apiClient.post(`/quiz/session/${sessionCode}/start`);
-    return response.data;
+    const retryResult = await apiRetryService.executeWithRetry(
+      () => apiClient.post(`/quiz/session/${sessionCode}/start`),
+      {
+        operation: 'startSession',
+        url: `/quiz/session/${sessionCode}/start`,
+        method: 'POST',
+        priority: 'high',
+      }
+    );
+
+    if (!retryResult.success) {
+      // If offline, queue the request
+      if (!retryResult.circuitBreakerTripped) {
+        await offlineRequestQueue.enqueue({
+          url: `/quiz/session/${sessionCode}/start`,
+          method: 'POST',
+          priority: 'high',
+          category: 'quiz_submit',
+          data: {},
+          maxAttempts: 3,
+        });
+      }
+
+      throw retryResult.error || new Error('Failed to start quiz session');
+    }
+
+    return retryResult.data;
   },
 
   /**
@@ -405,16 +530,43 @@ export const quizApi = {
     success: boolean;
     result: QuizSubmitResult;
   }> => {
-    const response = await apiClient.post(`/quiz/session/${sessionCode}/submit`, data);
-    return response.data;
+    try {
+      const response = await apiClient.post(`/quiz/session/${sessionCode}/submit`, data);
+      return {
+        success: response.data?.success ?? true,
+        result: {
+          id: response.data?.result?.id ?? '',
+          score: response.data?.result?.score ?? 0,
+          total: response.data?.result?.total ?? 0,
+          accuracy: response.data?.result?.accuracy ?? 0,
+          timeSpent: response.data?.result?.timeSpent ?? null
+        }
+      };
+    } catch (error) {
+      console.error('Error submitting quiz session:', error);
+      throw error;
+    }
   },
 
   /**
    * Get leaderboard for a session (creator only)
    */
   getLeaderboard: async (sessionCode: string): Promise<LeaderboardResponse> => {
-    const response = await apiClient.get(`/quiz/session/${sessionCode}/leaderboard`);
-    return response.data;
+    try {
+      const response = await apiClient.get(`/quiz/session/${sessionCode}/leaderboard`);
+      return {
+        title: response.data?.title ?? 'Quiz Leaderboard',
+        isActive: response.data?.isActive ?? true,
+        rows: Array.isArray(response.data?.rows) ? response.data.rows : []
+      };
+    } catch (error) {
+      console.error('Error getting quiz leaderboard:', error);
+      return {
+        title: 'Quiz Leaderboard',
+        isActive: false,
+        rows: []
+      };
+    }
   },
 
   /**
@@ -440,7 +592,11 @@ export const quizApi = {
   /**
    * Upload document and extract text for quiz generation
    */
-  uploadDocument: async (file: any): Promise<any> => {
+  uploadDocument: async (file: {
+    uri: string;
+    name: string;
+    mimeType?: string;
+  }): Promise<DocumentUploadResponse> => {
     const formData = new FormData();
     formData.append('document', {
       uri: file.uri,
@@ -459,7 +615,7 @@ export const quizApi = {
   /**
    * Get quiz results for current user
    */
-  getResults: async (): Promise<any> => {
+  getResults: async (): Promise<QuizResultsResponse> => {
     const response = await apiClient.get('/quiz/results');
     return response.data;
   },
@@ -467,14 +623,7 @@ export const quizApi = {
   /**
    * Save quiz result (solo quiz)
    */
-  saveResult: async (data: {
-    topic: string;
-    score: number;
-    totalQuestions: number;
-    timeSpent?: number;
-    questions: any[];
-    analysis?: any;
-  }): Promise<any> => {
+  saveResult: async (data: SaveQuizResultRequest): Promise<SaveQuizResultResponse> => {
     const response = await apiClient.post('/quiz/save-result', data);
     return response.data;
   },
@@ -482,14 +631,7 @@ export const quizApi = {
   /**
    * Generate quiz questions using AI
    */
-  generateQuiz: async (data: {
-    topic: string;
-    numberOfQuestions: number;
-    difficulty?: string;
-    educationLevel?: string;
-    language?: string;
-    subtopics?: string[];
-  }): Promise<any> => {
+  generateQuiz: async (data: GenerateQuizRequest): Promise<GenerateQuizResponse> => {
     const response = await apiClient.post('/ai/generate-quiz', data);
     return response.data;
   },
@@ -497,12 +639,7 @@ export const quizApi = {
   /**
    * Generate personalized course from quiz results
    */
-  generatePersonalizedCourse: async (data: {
-    quizResultId?: string;
-    topic: string;
-    failedQuestions: any[];
-    educationLevel?: string;
-  }): Promise<any> => {
+  generatePersonalizedCourse: async (data: GeneratePersonalizedCourseRequest): Promise<PersonalizedCourseResponse> => {
     const response = await apiClient.post('/quiz/generate-personalized-course', data);
     return response.data;
   },
@@ -510,11 +647,7 @@ export const quizApi = {
   /**
    * Generate progressive course mid-quiz
    */
-  generateProgressiveCourse: async (data: {
-    topic: string;
-    failedQuestions: any[];
-    educationLevel?: string;
-  }): Promise<any> => {
+  generateProgressiveCourse: async (data: GenerateProgressiveCourseRequest): Promise<ProgressiveCourseResponse> => {
     const response = await apiClient.post('/quiz/generate-progressive-course', data);
     return response.data;
   },
@@ -522,17 +655,7 @@ export const quizApi = {
   /**
    * Analyze quiz results with AI
    */
-  analyzeQuizResults: async (data: {
-    topic: string;
-    score: number;
-    totalQuestions: number;
-    answeredQuestions: {
-      question: string;
-      userAnswer: string;
-      correctAnswer: string;
-      isCorrect: boolean;
-    }[];
-  }): Promise<any> => {
+  analyzeQuizResults: async (data: QuizAnalysisRequest): Promise<QuizAnalysisResponse> => {
     const response = await apiClient.post('/ai/analyze-quiz-results', data);
     return response;
   },
@@ -683,6 +806,62 @@ export const quizApi = {
     }[];
   }> => {
     const response = await apiClient.get(`/quiz/dashboard?limit=${limit}`);
+    return response.data;
+  },
+
+  /**
+   * Get next step in learning flow for a topic
+   */
+  getNextStep: async (topicId: string): Promise<NextStepResponse> => {
+    const response = await apiClient.get(`/api/v2/topic/${topicId}/next-step`);
+    return response.data;
+  },
+
+  /**
+   * Mark a topic as completed
+   */
+  completeTopic: async (topicId: string): Promise<TopicCompletionResponse> => {
+    const response = await apiClient.post(`/api/v2/topic/${topicId}/complete`);
+    return response.data;
+  },
+
+  /**
+   * Get all topics for a course
+   */
+  getCourseTopics: async (courseIdentifier: string): Promise<CourseTopicsResponse> => {
+    const response = await apiClient.get(`/api/v2/course/${courseIdentifier}/topics`);
+    return response.data;
+  },
+
+  /**
+   * Get quiz results for a specific course
+   */
+  getCourseQuizResults: async (courseId: string): Promise<CourseQuizResultsResponse> => {
+    const response = await apiClient.get(`/api/v2/user/course/${courseId}/quiz-results`);
+    return response.data;
+  },
+
+  /**
+   * Generate a quiz for a specific topic
+   */
+  generateTopicQuiz: async (topicId: string): Promise<QuizGenerationResponse> => {
+    const response = await apiClient.post('/api/v2/quiz/generate', {
+      quizType: 'topic',
+      topicId: topicId,
+      topicsCovered: []
+    });
+    return response.data;
+  },
+
+  /**
+   * Generate a comprehensive quiz covering multiple topics
+   */
+  generateComprehensiveQuiz: async (topicIds: string[]): Promise<ComprehensiveQuizGenerationResponse> => {
+    const response = await apiClient.post('/api/v2/quiz/generate', {
+      quizType: 'comprehensive',
+      topicId: null,
+      topicsCovered: topicIds
+    });
     return response.data;
   },
 };

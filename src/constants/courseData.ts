@@ -4,6 +4,12 @@
  * Comprehensive mock course data for Coursera-style course pages.
  */
 
+// Quiz status types for quiz-interleaved flow
+export type QuizStatus = 'pending' | 'in_progress' | 'completed' | 'passed' | 'failed';
+
+// Navigation step types
+export type NavigationStep = 'lesson' | 'quiz' | 'completion';
+
 export interface Instructor {
   id: string;
   name: string;
@@ -47,6 +53,21 @@ export interface Quiz {
   duration: string;
 }
 
+// Navigation context types for quiz-interleaved flow
+export interface NavigationContext {
+  canGoBack?: boolean;
+  backTopicId?: string;
+  backLessonId?: string;
+  backCourseId?: string;
+  isFinalQuiz?: boolean;
+}
+
+export interface NextStepNavigation {
+  nextStep: NavigationStep;
+  targetId?: string; // ID of the next lesson/quiz
+  navigationContext?: NavigationContext;
+}
+
 export interface Lesson {
   id: string;
   title: string;
@@ -58,6 +79,14 @@ export interface Lesson {
   relatedResources: { title: string; url: string }[];
   completed: boolean;
   quiz?: Quiz;
+  // Quiz-interleaved flow fields
+  quizRequired?: boolean;
+  quizStatus?: QuizStatus;
+  quizPending?: boolean;
+  quizScore?: number;
+  // Navigation context for quiz flow
+  nextStep?: NavigationStep;
+  navigationContext?: NavigationContext;
 }
 
 export interface Module {
