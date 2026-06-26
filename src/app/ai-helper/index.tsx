@@ -107,23 +107,16 @@ export default function AIHelper() {
     return cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
   });
 
-  console.log('[AI Helper] Conversation state:', {
-    totalConversations: conversations.length,
+  console.log('[AI Helper] Conversation render state:', {
+    conversationsArray: Array.isArray(conversations),
+    conversationsLength: conversations.length,
     isLoadingConversations,
-    filteredCount: filteredSessions.length,
-    conversations: conversations.map(c => ({ id: c.id, title: c.title, messageCount: c.messageCount }))
+    filteredSessionsLength: filteredSessions.length,
+    searchQuery,
+    showModal: showHistory,
+    'All conversation data': JSON.stringify(conversations),
+    'Filtered conversation data': JSON.stringify(filteredSessions)
   });
-
-  // Add manual refresh button for debugging
-  const handleManualRefresh = async () => {
-    console.log('[AI Helper] Manual refresh triggered');
-    try {
-      const convs = await chatService.getConversations();
-      console.log('[AI Helper] Manual refresh result:', convs);
-    } catch (error) {
-      console.error('[AI Helper] Manual refresh error:', error);
-    }
-  };
 
   useEffect(() => {
     // Scroll to bottom when messages change
@@ -493,6 +486,7 @@ export default function AIHelper() {
   };
 
   const renderChatSession = (session: Conversation) => {
+    console.log('[AI Helper] Rendering conversation card:', session.id, session.title);
     return (
       <TouchableOpacity
         key={session.id}
@@ -510,10 +504,8 @@ export default function AIHelper() {
             </Text>
             <View style={styles.conversationMeta}>
               <Text style={styles.messageCount}>
-                {session.messageCount || 0} {session.messageCount === 1 ? 'message' : 'messages'}
+                {getTimeAgo(session.createdAt)}
               </Text>
-              <Text style={styles.metaSeparator}>•</Text>
-              <Text style={styles.timeAgo}>{getTimeAgo(session.createdAt)}</Text>
             </View>
           </View>
         </View>
@@ -714,22 +706,17 @@ export default function AIHelper() {
                   <Text style={styles.newChatButtonText}>Start New Chat</Text>
                 </TouchableOpacity>
 
-                {/* DEBUG: Manual refresh button */}
-                <TouchableOpacity
-                  style={[styles.newChatButtonBig, { backgroundColor: '#FF6B6B' }]}
-                  onPress={handleManualRefresh}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="refresh" size={24} color="#FFFFFF" />
-                  <Text style={styles.newChatButtonText}>Debug: Refresh Conversations</Text>
-                </TouchableOpacity>
-
                 {/* Chat List */}
                 <ScrollView
                   style={styles.chatList}
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
                 >
+                  {console.log('[AI Helper] Conditional rendering check:', {
+                    isLoadingConversations,
+                    filteredLength: filteredSessions.length,
+                    condition: isLoadingConversations ? 'LOADING' : filteredSessions.length === 0 ? 'EMPTY' : 'RENDER'
+                  })}
                   {isLoadingConversations ? (
                     <View style={styles.loadingContainer}>
                       <ActivityIndicator size="large" color={Colors.primary} />
@@ -747,6 +734,7 @@ export default function AIHelper() {
                     </View>
                   ) : (
                     <View style={styles.conversationList}>
+                      {console.log('[AI Helper] About to render conversations:', filteredSessions.length)}
                       {filteredSessions.map(renderChatSession)}
                     </View>
                   )}

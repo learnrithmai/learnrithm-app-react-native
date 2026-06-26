@@ -36,6 +36,18 @@ import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
 import type { QuizSession, LeaderboardResponse } from '@/lib/api/client';
+import {
+  validateQuizCode,
+  validateTopic,
+  validateQuestionCount,
+  sanitizeInput,
+  formatTopic,
+  formatQuizCode,
+  ValidationState,
+  createValidationState,
+  updateValidationState,
+} from '@/utils/inputValidation';
+import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 
 const { width: SCREEN_WIDTH } = { width: 393, height: 852 } as { width: number, height: number };
 
@@ -48,6 +60,15 @@ export default function GroupQuiz() {
   const [joinCode, setJoinCode] = useState('');
   const [createTopic, setCreateTopic] = useState('');
   const [questionCount, setQuestionCount] = useState('10');
+
+  // Validation states
+  const [joinCodeValidation, setJoinCodeValidation] = useState<ValidationState>(createValidationState());
+  const [createTopicValidation, setCreateTopicValidation] = useState<ValidationState>(createValidationState());
+  const [questionCountValidation, setQuestionCountValidation] = useState<ValidationState>(createValidationState());
+  const [isJoinCodeFocused, setIsJoinCodeFocused] = useState(false);
+  const [isCreateTopicFocused, setIsCreateTopicFocused] = useState(false);
+  const [isQuestionCountFocused, setIsQuestionCountFocused] = useState(false);
+
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<any>(null);
@@ -167,9 +188,66 @@ export default function GroupQuiz() {
     return createdQuizzes.find(q => q.sessionCode === code);
   };
 
+  // Validation handlers
+  const handleJoinCodeChange = (text: string) => {
+    const formatted = formatQuizCode(text);
+    setJoinCode(formatted);
+
+    const validation = validateQuizCode(formatted);
+    setJoinCodeValidation(updateValidationState(joinCodeValidation, validation, true));
+  };
+
+  const handleJoinCodeBlur = () => {
+    setIsJoinCodeFocused(false);
+    if (joinCode.trim()) {
+      const validation = validateQuizCode(joinCode);
+      setJoinCodeValidation(updateValidationState(joinCodeValidation, validation, true));
+    }
+  };
+
+  const handleCreateTopicChange = (text: string) => {
+    const sanitized = sanitizeInput(text);
+    setCreateTopic(sanitized);
+
+    const validation = validateTopic(sanitized);
+    setCreateTopicValidation(updateValidationState(createTopicValidation, validation, true));
+  };
+
+  const handleCreateTopicBlur = () => {
+    setIsCreateTopicFocused(false);
+    if (createTopic.trim()) {
+      const formatted = formatTopic(createTopic);
+      setCreateTopic(formatted);
+      const validation = validateTopic(formatted);
+      setCreateTopicValidation(updateValidationState(createTopicValidation, validation, true));
+    }
+  };
+
+  const handleQuestionCountChange = (text: string) => {
+    setQuestionCount(text);
+
+    const validation = validateQuestionCount(text);
+    setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
+  };
+
+  const handleQuestionCountBlur = () => {
+    setIsQuestionCountFocused(false);
+    const num = parseInt(questionCount) || 10;
+    const clampedNum = Math.min(Math.max(num, 1), 100);
+    setQuestionCount(clampedNum.toString());
+
+    const validation = validateQuestionCount(clampedNum.toString());
+    setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
+  };
+
   const handleJoinQuiz = async () => {
-    if (!joinCode.trim()) {
+    // Validate join code
+    const validation = validateQuizCode(joinCode);
+    setJoinCodeValidation(updateValidationState(joinCodeValidation, validation, true));
+
+    if (!validation.isValid) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Invalid Code', validation.error || 'Please enter a valid 6-character quiz code.');
       return;
     }
 
@@ -219,8 +297,19 @@ export default function GroupQuiz() {
   };
 
   const handleCreateLiveQuiz = async () => {
-    if (!createTopic.trim()) {
+    // Validate all inputs
+    const topicValidationResult = validateTopic(createTopic);
+    const questionCountValidationResult = validateQuestionCount(questionCount);
+
+    setCreateTopicValidation(updateValidationState(createTopicValidation, topicValidationResult, true));
+    setQuestionCountValidation(updateValidationState(questionCountValidation, questionCountValidationResult, true));
+
+    if (!topicValidationResult.isValid || !questionCountValidationResult.isValid) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Validation Error',
+        'Please fix the errors before creating your live quiz.'
+      );
       return;
     }
 
@@ -633,24 +722,44 @@ export default function GroupQuiz() {
             </View>
 
             <View style={styles.codeInputWrapper}>
-              <TextInput
-                style={styles.codeInput}
-                placeholder="Enter code"
-                placeholderTextColor={Colors.text.tertiary}
-                value={joinCode}
-                onChangeText={setJoinCode}
-                autoCapitalize="characters"
-                maxLength={6}
-                textAlign="center"
-                autoFocus
+              <InputWrapper
+                isValid={joinCodeValidation.isValid && !joinCodeValidation.error}
+                error={joinCodeValidation.error}
+                warning={joinCodeValidation.warning}
+                isFocused={isJoinCodeFocused}
+              >
+                <TextInput
+                  style={styles.codeInput}
+                  placeholder="Enter code"
+                  placeholderTextColor={Colors.text.tertiary}
+                  value={joinCode}
+                  onChangeText={handleJoinCodeChange}
+                  onFocus={() => setIsJoinCodeFocused(true)}
+                  onBlur={handleJoinCodeBlur}
+                  autoCapitalize="characters"
+                  maxLength={6}
+                  textAlign="center"
+                  autoFocus
+                  accessible={true}
+                  accessibilityLabel="Quiz code input"
+                  accessibilityState={{ invalid: !joinCodeValidation.isValid }}
+                />
+              </InputWrapper>
+              <ValidationFeedback
+                isValid={joinCodeValidation.isValid}
+                error={joinCodeValidation.error}
+                warning={joinCodeValidation.warning}
+                testID="join-code-validation"
               />
             </View>
 
             <TouchableOpacity
-              style={[styles.joinButton, (!joinCode || joinCode.length !== 6) && styles.joinButtonDisabled]}
+              style={[styles.joinButton, (!joinCodeValidation.isValid || joinCodeValidation.error) && styles.joinButtonDisabled]}
               onPress={handleJoinQuiz}
-              disabled={!joinCode || joinCode.length !== 6 || isJoining}
+              disabled={!joinCodeValidation.isValid || joinCodeValidation.error || isJoining}
               activeOpacity={0.8}
+              accessibilityLabel="Join quiz button"
+              accessibilityState={{ disabled: !joinCodeValidation.isValid || joinCodeValidation.error || isJoining }}
             >
               {isJoining ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -665,7 +774,7 @@ export default function GroupQuiz() {
             <View style={styles.infoCard}>
               <Ionicons name="information-circle" size={20} color={Colors.text.secondary} />
               <Text style={styles.infoText}>
-                Make sure you have the correct code. Codes are case-sensitive.
+                Make sure you have the correct code. Codes are case-insensitive.
               </Text>
             </View>
           </ScrollView>
@@ -708,27 +817,53 @@ export default function GroupQuiz() {
             </View>
 
             <View style={styles.inputSection}>
-              <Text style={styles.inputLabel}>Topic</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="search" size={20} color={Colors.text.tertiary} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter a topic..."
-                  placeholderTextColor={Colors.text.tertiary}
-                  value={createTopic}
-                  onChangeText={setCreateTopic}
-                  autoCapitalize="words"
-                />
-                {createTopic.length > 0 && (
-                  <TouchableOpacity
-                    style={styles.clearButton}
-                    onPress={() => setCreateTopic('')}
-                    activeOpacity={0.6}
-                  >
-                    <Ionicons name="close-circle" size={20} color={Colors.text.tertiary} />
-                  </TouchableOpacity>
-                )}
-              </View>
+              <Text style={styles.inputLabel}>
+                Topic
+                {createTopicValidation.isDirty && <ValidationIcon isValid={createTopicValidation.isValid} error={createTopicValidation.error} warning={createTopicValidation.warning} size={16} />}
+              </Text>
+              <InputWrapper
+                isValid={createTopicValidation.isValid && !createTopicValidation.error}
+                error={createTopicValidation.error}
+                warning={createTopicValidation.warning}
+                isFocused={isCreateTopicFocused}
+              >
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="search" size={20} color={Colors.text.tertiary} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter a topic..."
+                    placeholderTextColor={Colors.text.tertiary}
+                    value={createTopic}
+                    onChangeText={handleCreateTopicChange}
+                    onFocus={() => setIsCreateTopicFocused(true)}
+                    onBlur={handleCreateTopicBlur}
+                    autoCapitalize="words"
+                    maxLength={200}
+                    accessible={true}
+                    accessibilityLabel="Quiz topic input"
+                    accessibilityState={{ invalid: !createTopicValidation.isValid }}
+                  />
+                  {createTopic.length > 0 && (
+                    <TouchableOpacity
+                      style={styles.clearButton}
+                      onPress={() => {
+                        setCreateTopic('');
+                        setCreateTopicValidation(createValidationState());
+                      }}
+                      activeOpacity={0.6}
+                      accessibilityLabel="Clear topic"
+                    >
+                      <Ionicons name="close-circle" size={20} color={Colors.text.tertiary} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </InputWrapper>
+              <ValidationFeedback
+                isValid={createTopicValidation.isValid}
+                error={createTopicValidation.error}
+                warning={createTopicValidation.warning}
+                testID="create-topic-validation"
+              />
             </View>
 
             <View style={styles.quickOptions}>
@@ -789,7 +924,10 @@ export default function GroupQuiz() {
             )}
 
             <View style={styles.questionCountSection}>
-              <Text style={styles.questionCountLabel}>Number of Questions</Text>
+              <Text style={styles.questionCountLabel}>
+                Number of Questions
+                {questionCountValidation.isDirty && <ValidationIcon isValid={questionCountValidation.isValid} error={questionCountValidation.error} warning={questionCountValidation.warning} size={16} />}
+              </Text>
               <View style={styles.counterWrapper}>
                 <TouchableOpacity
                   style={styles.counterButton}
@@ -797,46 +935,71 @@ export default function GroupQuiz() {
                     const count = parseInt(questionCount) || 10;
                     if (count > 1) {
                       setQuestionCount((count - 10).toString());
+                      const validation = validateQuestionCount((count - 10).toString());
+                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
                     }
                   }}
                   activeOpacity={0.7}
+                  accessibilityLabel="Decrease question count"
                 >
                   <Ionicons name="remove" size={20} color={Colors.primary} />
                 </TouchableOpacity>
-                <TextInput
-                  style={styles.counterInput}
-                  value={questionCount}
-                  onChangeText={(text) => {
-                    const num = parseInt(text) || 1;
-                    if (num >= 1 && num <= 100) {
-                      setQuestionCount(text);
-                    }
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  textAlign="center"
-                />
+                <InputWrapper
+                  isValid={questionCountValidation.isValid && !questionCountValidation.error}
+                  error={questionCountValidation.error}
+                  warning={questionCountValidation.warning}
+                  isFocused={isQuestionCountFocused}
+                  contentStyle={styles.counterInputWrapper}
+                >
+                  <TextInput
+                    style={styles.counterInput}
+                    value={questionCount}
+                    onChangeText={handleQuestionCountChange}
+                    onFocus={() => setIsQuestionCountFocused(true)}
+                    onBlur={handleQuestionCountBlur}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                    textAlign="center"
+                    accessible={true}
+                    accessibilityLabel="Question count input"
+                    accessibilityState={{ invalid: !questionCountValidation.isValid }}
+                  />
+                </InputWrapper>
                 <TouchableOpacity
                   style={styles.counterButton}
                   onPress={() => {
                     const count = parseInt(questionCount) || 10;
                     if (count < 100) {
                       setQuestionCount((count + 10).toString());
+                      const validation = validateQuestionCount((count + 10).toString());
+                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
                     }
                   }}
                   activeOpacity={0.7}
+                  accessibilityLabel="Increase question count"
                 >
                   <Ionicons name="add" size={20} color={Colors.primary} />
                 </TouchableOpacity>
               </View>
               <Text style={styles.counterHint}>Range: 1-100 questions</Text>
+              <ValidationFeedback
+                isValid={questionCountValidation.isValid}
+                error={questionCountValidation.error}
+                warning={questionCountValidation.warning}
+                testID="question-count-validation"
+              />
             </View>
 
             <TouchableOpacity
-              style={[styles.createButton, (!createTopic.trim() && !selectedExam && !selectedFile) && styles.createButtonDisabled]}
+              style={[
+                styles.createButton,
+                ((!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile) && styles.createButtonDisabled
+              ]}
               onPress={handleCreateLiveQuiz}
-              disabled={!createTopic.trim() && !selectedExam && !selectedFile || isCreating}
+              disabled={(!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile || isCreating}
               activeOpacity={0.8}
+              accessibilityLabel="Create live quiz button"
+              accessibilityState={{ disabled: ((!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile) || isCreating }}
             >
               {isCreating ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1255,6 +1418,10 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     textAlign: 'center',
     backgroundColor: Colors.background.secondary,
+  },
+  counterInputWrapper: {
+    flex: 1,
+    height: 56,
   },
   counterHint: {
     fontFamily: 'DMSans_400Regular',

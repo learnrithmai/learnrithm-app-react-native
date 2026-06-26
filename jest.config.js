@@ -1,6 +1,6 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 module.exports = {
-  preset: 'ts-jest/presets/js-with-ts',
+  preset: 'ts-jest',
   testEnvironment: 'jsdom',
   transform: {
     '^.+\\.(ts|tsx)$': [
@@ -14,10 +14,16 @@ module.exports = {
         },
       },
     ],
+    '^.+\\.(js|jsx)$': [
+      'babel-jest',
+      {
+        presets: ['babel-preset-expo'],
+      },
+    ],
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   testMatch: ['**/__tests__/**/*.test.ts', '**/__tests__/**/*.test.tsx', '**/e2e/**/*.e2e.ts'],
-  testPathIgnorePatterns: ['/node_modules/', '/dist/'],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/.worktrees/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',
@@ -26,11 +32,10 @@ module.exports = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '\\.(jpg|jpeg|png|gif|svg)$': '<rootDir>/test-utils/fileMock.js',
-    '^react-native$': '<rootDir>/node_modules/react-native',
   },
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testTimeout: 10000,
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(-[a-z]+)?|@expo(-[a-z]+)?|react-navigation|@react-navigation|react-native-maps|@unimodules|expo-modules-core|expo-device|expo-notifications)/',
+    'node_modules/(?!(@expo/vector-icons|@expo|react-native|expo-asset|expo-constants|expo-font|expo-image|expo-modules-core|expo-splash-screen|expo-status-bar|react-native-reanimated|react-native-safe-area-context|react-native-screens|react-native-web|react-native)/)',
   ],
 };

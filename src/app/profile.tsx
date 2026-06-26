@@ -18,7 +18,6 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
-  Image,
   Linking,
   TextInput,
 } from 'react-native';
@@ -31,6 +30,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import authService from '@/lib/api/authService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CachedAvatar from '@/components/CachedAvatar';
 
 export default function Profile() {
   const router = useRouter();
@@ -377,13 +377,13 @@ export default function Profile() {
         {/* Profile Picture */}
         <View style={styles.profilePictureSection}>
           <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
-            {profileImage ? (
-              <Image source={{ uri: profileImage }} style={styles.profilePicture} />
-            ) : (
-              <View style={styles.profilePicture}>
-                <Ionicons name="person" size={48} color={Colors.text.tertiary} />
-              </View>
-            )}
+            <CachedAvatar
+              uri={profileImage}
+              size={100}
+              showPlaceholder={true}
+              lazyLoad={false}
+              accessibilityLabel="Your profile picture"
+            />
           </TouchableOpacity>
 
           <View style={styles.pictureActions}>

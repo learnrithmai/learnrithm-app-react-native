@@ -1,0 +1,21 @@
+[auth]
+token=[REDACTED]==_humRabjQcfuEAKJeD5HGFhwnjBXxFfzQEqzflJfwk0Q
+
+[defaults]
+org=learnrithm-ai
+project=react-native
+url=https://sentry.io/
+
+[defaults.release]
+# Auto-increment version for production builds
+# Use EAS build environment variables
+release=1.0.0
+
+[defaults.sourcemaps]
+# Source map configuration
+rewrite=true
+detect-ant-manifest=false
+
+[defaults.logs]
+# Log configuration
+log-level=info

@@ -17,6 +17,14 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ConversationProvider } from '@/context/ConversationContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
+import { BadgeProvider } from '@/context/BadgeContext';
+import { QuizFlowProvider } from '@/context/QuizFlowContext';
+import { QuizNavigationProvider } from '@/contexts/QuizNavigationContext';
+import { QuizProgressProvider } from '@/context/QuizProgressContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import { QuizThemeProvider } from '@/contexts/QuizThemeContext';
+import { NetworkProvider } from '@/context/NetworkContext';
+import { KeyboardNavigationProvider } from '@/context/KeyboardNavigationContext';
 import ConversationsInitializer from '@/components/ConversationsInitializer';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
@@ -24,6 +32,7 @@ import { registerExpoToken } from '@/services/notificationService';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
 import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { initializeQuizNotificationManager } from '@/services/quizNotificationManager';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -42,6 +51,14 @@ function ExpoNotificationsInitializer() {
     if (Constants.appOwnership !== 'expo') {
       const setupNotifications = async () => {
         const cleanup = await initialize();
+
+        // Initialize quiz notification manager
+        try {
+          await initializeQuizNotificationManager();
+          console.log('[AppLayout] Quiz notification manager initialized');
+        } catch (error) {
+          console.error('[AppLayout] Failed to initialize quiz notification manager:', error);
+        }
 
         // Request permissions if user is authenticated
         if (isAuthenticated && user?.id) {
@@ -136,50 +153,67 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SentryErrorBoundary>
-        <AuthProvider>
-          <ConversationProvider>
-            <ExpoNotificationsInitializer />
-            <ConversationsInitializer />
-            <OnboardingProvider>
-              <GamifiedOnboardingProvider>
-                <CourseCreationProvider>
-                  <GamificationProvider>
-                    <NotificationPermissionWrapper />
-                    <Stack screenOptions={{ headerShown: false }}>
-                      <Stack.Screen
-                        name="index"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="dashboard"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="courses"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="profile"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="settings"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="pricing"
-                        options={{
-                          title: 'Pricing',
-                          presentation: 'modal',
-                        }}
-                      />
-                    </Stack>
-                  </GamificationProvider>
-                </CourseCreationProvider>
-              </GamifiedOnboardingProvider>
-            </OnboardingProvider>
-          </ConversationProvider>
-        </AuthProvider>
+        <NetworkProvider enableOfflineMode={true} updateInterval={5000}>
+          <LanguageProvider>
+            <KeyboardNavigationProvider enabled={true}>
+              <AuthProvider>
+                <ConversationProvider>
+                  <ExpoNotificationsInitializer />
+                  <ConversationsInitializer />
+                  <OnboardingProvider>
+                  <GamifiedOnboardingProvider>
+                    <CourseCreationProvider>
+                      <GamificationProvider>
+                        <BadgeProvider>
+                          <QuizFlowProvider>
+                            <QuizNavigationProvider>
+                              <QuizProgressProvider>
+                                <QuizThemeProvider>
+                                  <NotificationPermissionWrapper>
+                                    <Stack screenOptions={{ headerShown: false }}>
+                                      <Stack.Screen
+                                        name="index"
+                                        options={{ headerShown: false }}
+                                      />
+                                      <Stack.Screen
+                                        name="dashboard"
+                                        options={{ headerShown: false }}
+                                      />
+                                      <Stack.Screen
+                                        name="courses"
+                                        options={{ headerShown: false }}
+                                      />
+                                      <Stack.Screen
+                                        name="profile"
+                                        options={{ headerShown: false }}
+                                      />
+                                      <Stack.Screen
+                                        name="settings"
+                                        options={{ headerShown: false }}
+                                      />
+                                      <Stack.Screen
+                                        name="pricing"
+                                        options={{
+                                          title: 'Pricing',
+                                          presentation: 'modal',
+                                        }}
+                                      />
+                                    </Stack>
+                                  </NotificationPermissionWrapper>
+                                </QuizThemeProvider>
+                              </QuizProgressProvider>
+                            </QuizNavigationProvider>
+                          </QuizFlowProvider>
+                        </BadgeProvider>
+                      </GamificationProvider>
+                  </CourseCreationProvider>
+                </GamifiedOnboardingProvider>
+              </OnboardingProvider>
+              </ConversationProvider>
+            </AuthProvider>
+          </KeyboardNavigationProvider>
+        </LanguageProvider>
+      </NetworkProvider>
       </SentryErrorBoundary>
       <StatusBar style="auto" />
     </SafeAreaProvider>

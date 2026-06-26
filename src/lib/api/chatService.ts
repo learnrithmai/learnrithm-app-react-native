@@ -18,7 +18,7 @@ export interface Conversation {
   title: string;
   createdAt: string;
   updatedAt: string;
-  messageCount: number;
+  messageCount?: number; // Optional - backend optimization removed this
 }
 
 export interface Message {
@@ -117,13 +117,10 @@ export const chatService = {
    */
   async getConversations(): Promise<Conversation[]> {
     try {
-      console.log('[ChatService] getConversations called');
       const response = await apiClient.get('/chat/conversations');
-      console.log('[ChatService] getConversations response:', response.data);
       return response.data;
     } catch (error: any) {
       console.error('[ChatService] Get conversations error:', error.message);
-      console.error('[ChatService] Error details:', error.response?.data || error.response);
       throw error;
     }
   },

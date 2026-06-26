@@ -1,0 +1,3168 @@
+{
+  "source": {
+    "totalFiles": 555,
+    "totalLines": 224234,
+    "byExtension": {
+      ".ts": 290,
+      ".tsx": 265
+    },
+    "largestFiles": [
+      {
+        "path": "/src/app/quiz/[quizId].tsx",
+        "lines": 2736,
+        "size": 90812
+      },
+      {
+        "path": "/src/components/QuizStatisticsDashboard.tsx",
+        "lines": 2018,
+        "size": 59137
+      },
+      {
+        "path": "/src/i18n/i18n.config.ts",
+        "lines": 1854,
+        "size": 81670
+      },
+      {
+        "path": "/src/app/quiz/index.tsx",
+        "lines": 1566,
+        "size": 52552
+      },
+      {
+        "path": "/src/app/ai-helper/index.tsx",
+        "lines": 1435,
+        "size": 42695
+      },
+      {
+        "path": "/src/app/bookmark-collections.tsx",
+        "lines": 1388,
+        "size": 43610
+      },
+      {
+        "path": "/src/components/QuizResultDisplay.tsx",
+        "lines": 1290,
+        "size": 38442
+      },
+      {
+        "path": "/src/app/settings.tsx",
+        "lines": 1279,
+        "size": 37258
+      },
+      {
+        "path": "/src/monitoring/monitoringDashboard.ts",
+        "lines": 1249,
+        "size": 39911
+      },
+      {
+        "path": "/src/__tests__/quizSmokeTests.test.ts",
+        "lines": 1229,
+        "size": 35530
+      },
+      {
+        "path": "/src/context/QuizFlowContext.tsx",
+        "lines": 1213,
+        "size": 38755
+      },
+      {
+        "path": "/src/components/QuizAnalytics.tsx",
+        "lines": 1180,
+        "size": 33994
+      },
+      {
+        "path": "/src/context/QuizProgressContext.tsx",
+        "lines": 1170,
+        "size": 38534
+      },
+      {
+        "path": "/src/utils/bookmarkExport.ts",
+        "lines": 1129,
+        "size": 31023
+      },
+      {
+        "path": "/src/monitoring/quizAlerts.ts",
+        "lines": 1097,
+        "size": 32670
+      },
+      {
+        "path": "/src/app/bookmarks/[id].tsx",
+        "lines": 1079,
+        "size": 31534
+      },
+      {
+        "path": "/src/monitoring/quizMetrics.ts",
+        "lines": 1077,
+        "size": 29032
+      },
+      {
+        "path": "/src/app/profile.tsx",
+        "lines": 1033,
+        "size": 30260
+      },
+      {
+        "path": "/src/monitoring/healthCheckService.ts",
+        "lines": 1028,
+        "size": 29524
+      },
+      {
+        "path": "/src/components/NotificationPreferencesSettings.tsx",
+        "lines": 1026,
+        "size": 34060
+      },
+      {
+        "path": "/src/app/assignments/[assignmentId].tsx",
+        "lines": 1022,
+        "size": 31462
+      },
+      {
+        "path": "/src/utils/quizFlowUtils.ts",
+        "lines": 1015,
+        "size": 29262
+      },
+      {
+        "path": "/src/utils/export/quizResultExportUtils.ts",
+        "lines": 1006,
+        "size": 26775
+      },
+      {
+        "path": "/src/services/oneSignalIntegration.ts",
+        "lines": 988,
+        "size": 31052
+      },
+      {
+        "path": "/src/app/quiz-result/[resultId].tsx",
+        "lines": 965,
+        "size": 29671
+      },
+      {
+        "path": "/src/components/QuizGamificationPanel.tsx",
+        "lines": 964,
+        "size": 30193
+      },
+      {
+        "path": "/src/monitoring/productionAlerts.ts",
+        "lines": 961,
+        "size": 28566
+      },
+      {
+        "path": "/src/lib/api/client.ts",
+        "lines": 915,
+        "size": 25013
+      },
+      {
+        "path": "/src/utils/accessibility/quizAccessibility.ts",
+        "lines": 905,
+        "size": 21740
+      },
+      {
+        "path": "/src/app/auth/SignInScreen.tsx",
+        "lines": 894,
+        "size": 25211
+      },
+      {
+        "path": "/src/utils/__tests__/practiceModeUtils.test.ts",
+        "lines": 893,
+        "size": 24997
+      },
+      {
+        "path": "/src/monitoring/productionMetrics.ts",
+        "lines": 886,
+        "size": 24859
+      },
+      {
+        "path": "/src/services/quizAnalyticsService.ts",
+        "lines": 883,
+        "size": 28340
+      },
+      {
+        "path": "/src/utils/accessibility/quizAccessibilityTestingEnhanced.ts",
+        "lines": 856,
+        "size": 29382
+      },
+      {
+        "path": "/src/integration/__tests__/quizAnalyticsIntegration.test.ts",
+        "lines": 847,
+        "size": 29062
+      },
+      {
+        "path": "/src/hooks/__tests__/useEnhancedQuizProgressPersistence.test.ts",
+        "lines": 836,
+        "size": 27999
+      },
+      {
+        "path": "/src/services/__tests__/quizAnalyticsService.test.ts",
+        "lines": 832,
+        "size": 28563
+      },
+      {
+        "path": "/src/components/quiz/AnimatedQuizComponents.tsx",
+        "lines": 829,
+        "size": 20364
+      },
+      {
+        "path": "/src/contexts/QuizNavigationContext.tsx",
+        "lines": 827,
+        "size": 25251
+      },
+      {
+        "path": "/src/components/QuizModal.tsx",
+        "lines": 826,
+        "size": 23717
+      },
+      {
+        "path": "/src/components/CourseProgressIndicator.tsx",
+        "lines": 815,
+        "size": 22810
+      },
+      {
+        "path": "/src/utils/analyticsCalculator.ts",
+        "lines": 811,
+        "size": 26407
+      },
+      {
+        "path": "/src/integration/__tests__/quizStreakFlowIntegration.test.tsx",
+        "lines": 808,
+        "size": 26554
+      },
+      {
+        "path": "/src/components/quiz/BookmarkExportModal.tsx",
+        "lines": 805,
+        "size": 24857
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizComponents.tsx",
+        "lines": 802,
+        "size": 17876
+      },
+      {
+        "path": "/src/components/QuizLeaderboard.tsx",
+        "lines": 800,
+        "size": 22530
+      },
+      {
+        "path": "/src/hooks/useEnhancedQuizProgressPersistence.ts",
+        "lines": 799,
+        "size": 25465
+      },
+      {
+        "path": "/src/components/quiz/QuizLoadingComponents.tsx",
+        "lines": 781,
+        "size": 19477
+      },
+      {
+        "path": "/src/utils/quizAccessibility.ts",
+        "lines": 781,
+        "size": 19911
+      },
+      {
+        "path": "/src/app/ai-helper/[chatId].tsx",
+        "lines": 763,
+        "size": 21439
+      },
+      {
+        "path": "/src/store/__tests__/quizPracticeReducer.test.ts",
+        "lines": 762,
+        "size": 21160
+      },
+      {
+        "path": "/src/utils/animations/quizAnimations.ts",
+        "lines": 760,
+        "size": 18001
+      },
+      {
+        "path": "/src/monitoring/__tests__/quizMonitoring.test.ts",
+        "lines": 753,
+        "size": 28226
+      },
+      {
+        "path": "/src/services/__tests__/quizNotificationService.test.ts",
+        "lines": 752,
+        "size": 22834
+      },
+      {
+        "path": "/src/utils/quizShuffle.ts",
+        "lines": 742,
+        "size": 22111
+      },
+      {
+        "path": "/src/store/quizReducers.ts",
+        "lines": 741,
+        "size": 20252
+      },
+      {
+        "path": "/src/components/QuestionExplanationModal.tsx",
+        "lines": 728,
+        "size": 21661
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizResumePrompts.test.ts",
+        "lines": 726,
+        "size": 22210
+      },
+      {
+        "path": "/src/services/quizNotificationService.ts",
+        "lines": 725,
+        "size": 20878
+      },
+      {
+        "path": "/src/components/quiz/QuizPerformanceAnalyticsExample.tsx",
+        "lines": 721,
+        "size": 21294
+      },
+      {
+        "path": "/src/services/__tests__/quizBookmarkStorage.test.ts",
+        "lines": 714,
+        "size": 23508
+      },
+      {
+        "path": "/src/services/offlineRequestQueue.ts",
+        "lines": 713,
+        "size": 19673
+      },
+      {
+        "path": "/src/components/quiz/StreakFreezeButton.tsx",
+        "lines": 709,
+        "size": 19455
+      },
+      {
+        "path": "/src/app/onboarding/Screen9_Signup.tsx",
+        "lines": 702,
+        "size": 20945
+      },
+      {
+        "path": "/src/components/quiz/QuizShuffleControls.tsx",
+        "lines": 694,
+        "size": 22781
+      },
+      {
+        "path": "/src/utils/__tests__/quizFlowIntegration.test.ts",
+        "lines": 692,
+        "size": 22747
+      },
+      {
+        "path": "/src/services/progressTracking.ts",
+        "lines": 682,
+        "size": 19594
+      },
+      {
+        "path": "/src/app/dashboard.tsx",
+        "lines": 681,
+        "size": 20247
+      },
+      {
+        "path": "/src/services/quizBookmarkStorage.ts",
+        "lines": 672,
+        "size": 17001
+      },
+      {
+        "path": "/src/utils/quizAccessibilityEnhanced.ts",
+        "lines": 670,
+        "size": 17718
+      },
+      {
+        "path": "/src/components/QuizReview.tsx",
+        "lines": 668,
+        "size": 19502
+      },
+      {
+        "path": "/src/services/quizOfflineStorage.ts",
+        "lines": 662,
+        "size": 19231
+      },
+      {
+        "path": "/src/store/quizPracticeReducer.ts",
+        "lines": 661,
+        "size": 17093
+      },
+      {
+        "path": "/src/utils/quizBookmarkUtils.ts",
+        "lines": 661,
+        "size": 19066
+      },
+      {
+        "path": "/src/utils/__tests__/streakTrackerUtils.test.ts",
+        "lines": 660,
+        "size": 21216
+      },
+      {
+        "path": "/src/constants/courseData.ts",
+        "lines": 658,
+        "size": 20873
+      },
+      {
+        "path": "/src/utils/accessibility/quizAccessibilityTesting.ts",
+        "lines": 656,
+        "size": 19463
+      },
+      {
+        "path": "/src/components/__tests__/QuizLeaderboard.friends.test.tsx",
+        "lines": 649,
+        "size": 17720
+      },
+      {
+        "path": "/src/services/__tests__/quizOfflineStorage.test.ts",
+        "lines": 646,
+        "size": 20058
+      },
+      {
+        "path": "/src/utils/offlineManager.ts",
+        "lines": 642,
+        "size": 20912
+      },
+      {
+        "path": "/src/hooks/useKeyboardNavigation.ts",
+        "lines": 639,
+        "size": 17825
+      },
+      {
+        "path": "/src/services/__tests__/streakTracker.test.ts",
+        "lines": 638,
+        "size": 24111
+      },
+      {
+        "path": "/src/components/__tests__/QuizLeaderboard.test.tsx",
+        "lines": 637,
+        "size": 16069
+      },
+      {
+        "path": "/src/hooks/__tests__/useKeyboardNavigation.test.ts",
+        "lines": 637,
+        "size": 15864
+      },
+      {
+        "path": "/src/components/PerformanceInsights.tsx",
+        "lines": 632,
+        "size": 17797
+      },
+      {
+        "path": "/src/services/quizGamificationService.ts",
+        "lines": 631,
+        "size": 18730
+      },
+      {
+        "path": "/src/components/QuizErrorBoundary.tsx",
+        "lines": 629,
+        "size": 17483
+      },
+      {
+        "path": "/src/utils/__tests__/quizGamification.test.ts",
+        "lines": 629,
+        "size": 18296
+      },
+      {
+        "path": "/src/context/__tests__/QuizFlowContext.navigation.test.tsx",
+        "lines": 626,
+        "size": 18060
+      },
+      {
+        "path": "/src/components/__tests__/CourseProgressIndicator.test.tsx",
+        "lines": 625,
+        "size": 17883
+      },
+      {
+        "path": "/src/context/AuthContext.tsx",
+        "lines": 625,
+        "size": 19913
+      },
+      {
+        "path": "/src/components/__tests__/QuizLeaderboard.timefilter.test.tsx",
+        "lines": 621,
+        "size": 17158
+      },
+      {
+        "path": "/src/services/quizEventNotificationIntegration.ts",
+        "lines": 621,
+        "size": 17177
+      },
+      {
+        "path": "/src/components/LevelUpCelebrationModal.tsx",
+        "lines": 618,
+        "size": 17088
+      },
+      {
+        "path": "/src/app/auth/AuthChoiceScreen.tsx",
+        "lines": 616,
+        "size": 18139
+      },
+      {
+        "path": "/src/utils/security/securityAudit.ts",
+        "lines": 614,
+        "size": 16926
+      },
+      {
+        "path": "/src/app/assignments/index.tsx",
+        "lines": 613,
+        "size": 18390
+      },
+      {
+        "path": "/src/components/__tests__/QuizStatisticsDashboard.test.tsx",
+        "lines": 613,
+        "size": 18225
+      },
+      {
+        "path": "/src/app/test-notification-scenarios.tsx",
+        "lines": 610,
+        "size": 18995
+      },
+      {
+        "path": "/src/utils/analyticsAccuracyTesting.ts",
+        "lines": 609,
+        "size": 19015
+      },
+      {
+        "path": "/src/components/__tests__/QuizReview.test.tsx",
+        "lines": 607,
+        "size": 18506
+      },
+      {
+        "path": "/src/components/__tests__/QuizLeaderboard.pagination.test.tsx",
+        "lines": 600,
+        "size": 16973
+      },
+      {
+        "path": "/src/services/quizNotificationManager.ts",
+        "lines": 600,
+        "size": 17588
+      },
+      {
+        "path": "/src/utils/__tests__/quizBookmarkUtils.test.ts",
+        "lines": 598,
+        "size": 19202
+      },
+      {
+        "path": "/src/components/quiz/QuizStreakTracker.tsx",
+        "lines": 597,
+        "size": 16068
+      },
+      {
+        "path": "/src/store/streakReducers.ts",
+        "lines": 590,
+        "size": 16341
+      },
+      {
+        "path": "/src/services/dailyChallengeNotificationService.ts",
+        "lines": 588,
+        "size": 17376
+      },
+      {
+        "path": "/src/services/streakStorage.ts",
+        "lines": 581,
+        "size": 15884
+      },
+      {
+        "path": "/src/hooks/usePredictiveQuizPersistence.ts",
+        "lines": 578,
+        "size": 18612
+      },
+      {
+        "path": "/src/utils/practiceModeUtils.ts",
+        "lines": 578,
+        "size": 16089
+      },
+      {
+        "path": "/src/utils/__tests__/quizThemeValidation.test.ts",
+        "lines": 575,
+        "size": 18352
+      },
+      {
+        "path": "/src/utils/animations/transitionAnimations.ts",
+        "lines": 571,
+        "size": 14837
+      },
+      {
+        "path": "/src/components/HapticSettings.tsx",
+        "lines": 570,
+        "size": 18340
+      },
+      {
+        "path": "/src/integration/__tests__/quizExportIntegration.test.tsx",
+        "lines": 569,
+        "size": 16854
+      },
+      {
+        "path": "/src/store/quizActions.ts",
+        "lines": 568,
+        "size": 15222
+      },
+      {
+        "path": "/src/utils/quizGamification.ts",
+        "lines": 564,
+        "size": 15478
+      },
+      {
+        "path": "/src/components/QuizResultImageGenerator.tsx",
+        "lines": 563,
+        "size": 15025
+      },
+      {
+        "path": "/src/components/__tests__/QuizModal.navigation.test.tsx",
+        "lines": 563,
+        "size": 16454
+      },
+      {
+        "path": "/src/hooks/__tests__/useStreakTracker.test.ts",
+        "lines": 559,
+        "size": 20696
+      },
+      {
+        "path": "/src/monitoring/monitoringIntegration.ts",
+        "lines": 557,
+        "size": 13955
+      },
+      {
+        "path": "/src/components/__tests__/QuizCompletionAnimations.test.tsx",
+        "lines": 556,
+        "size": 14699
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizNotifications.test.ts",
+        "lines": 556,
+        "size": 16493
+      },
+      {
+        "path": "/src/components/AIConsentModal.tsx",
+        "lines": 555,
+        "size": 16750
+      },
+      {
+        "path": "/src/integration/quizPersistenceScenarios.ts",
+        "lines": 555,
+        "size": 18421
+      },
+      {
+        "path": "/src/utils/quizErrorHandler.ts",
+        "lines": 554,
+        "size": 16662
+      },
+      {
+        "path": "/src/components/__tests__/QuizTimer.persistence.test.tsx",
+        "lines": 552,
+        "size": 15652
+      },
+      {
+        "path": "/src/components/OfflineStatusIndicator.tsx",
+        "lines": 550,
+        "size": 13187
+      },
+      {
+        "path": "/src/services/__tests__/quizShuffleService.test.ts",
+        "lines": 550,
+        "size": 15738
+      },
+      {
+        "path": "/src/components/quiz/StreakFreezeActivationModal.tsx",
+        "lines": 546,
+        "size": 14814
+      },
+      {
+        "path": "/src/components/quiz/BookmarkedQuestionsScreen.tsx",
+        "lines": 544,
+        "size": 16005
+      },
+      {
+        "path": "/src/components/__tests__/StreakFreezeButton.test.tsx",
+        "lines": 543,
+        "size": 13504
+      },
+      {
+        "path": "/src/components/quiz/QuizThemePicker.tsx",
+        "lines": 542,
+        "size": 14323
+      },
+      {
+        "path": "/src/hooks/useQuizErrorHandling.ts",
+        "lines": 540,
+        "size": 13936
+      },
+      {
+        "path": "/src/hooks/useQuizPerformanceAnalytics.ts",
+        "lines": 539,
+        "size": 16969
+      },
+      {
+        "path": "/src/components/QuizExportActions.tsx",
+        "lines": 536,
+        "size": 15034
+      },
+      {
+        "path": "/src/utils/security/inputSanitizer.ts",
+        "lines": 536,
+        "size": 13879
+      },
+      {
+        "path": "/src/components/QuizTimer.tsx",
+        "lines": 534,
+        "size": 16239
+      },
+      {
+        "path": "/src/utils/bookmarkExporter.ts",
+        "lines": 533,
+        "size": 12848
+      },
+      {
+        "path": "/src/utils/security/apiSecurity.ts",
+        "lines": 529,
+        "size": 14057
+      },
+      {
+        "path": "/src/examples/AnalyticsDemo.tsx",
+        "lines": 525,
+        "size": 14124
+      },
+      {
+        "path": "/src/components/DifficultyExplanationModal.tsx",
+        "lines": 524,
+        "size": 16073
+      },
+      {
+        "path": "/src/utils/quizShuffleVerification.ts",
+        "lines": 522,
+        "size": 14693
+      },
+      {
+        "path": "/src/integration/quizStreakFlowIntegration.tsx",
+        "lines": 519,
+        "size": 16720
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizAnimations.test.ts",
+        "lines": 513,
+        "size": 15547
+      },
+      {
+        "path": "/src/integration/__tests__/quizLeaderboardResultsIntegration.test.tsx",
+        "lines": 513,
+        "size": 16627
+      },
+      {
+        "path": "/src/utils/__tests__/quizAccessibilityEnhanced.test.ts",
+        "lines": 512,
+        "size": 15920
+      },
+      {
+        "path": "/src/utils/__tests__/analyticsCalculator.test.ts",
+        "lines": 511,
+        "size": 16683
+      },
+      {
+        "path": "/src/components/NotificationPreferencesScreen.tsx",
+        "lines": 509,
+        "size": 16483
+      },
+      {
+        "path": "/src/styles/theme.ts",
+        "lines": 509,
+        "size": 12161
+      },
+      {
+        "path": "/src/services/revenuecat.ts",
+        "lines": 504,
+        "size": 17907
+      },
+      {
+        "path": "/src/utils/performanceOptimizer.ts",
+        "lines": 504,
+        "size": 14030
+      },
+      {
+        "path": "/src/components/QuizShareButton.tsx",
+        "lines": 503,
+        "size": 13777
+      },
+      {
+        "path": "/src/components/quiz/QuizVibrationControls.tsx",
+        "lines": 502,
+        "size": 16692
+      },
+      {
+        "path": "/src/utils/quizStatisticsAggregator.test.ts",
+        "lines": 501,
+        "size": 18618
+      },
+      {
+        "path": "/src/services/__tests__/dailyChallengeNotificationService.test.ts",
+        "lines": 500,
+        "size": 16065
+      },
+      {
+        "path": "/src/integration/__tests__/quizPersistenceIntegration.test.ts",
+        "lines": 498,
+        "size": 16034
+      },
+      {
+        "path": "/src/components/AchievementUnlockModal.tsx",
+        "lines": 494,
+        "size": 13467
+      },
+      {
+        "path": "/src/hooks/useBookmarks.ts",
+        "lines": 494,
+        "size": 14736
+      },
+      {
+        "path": "/src/hooks/__tests__/useConfetti.test.ts",
+        "lines": 493,
+        "size": 13010
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizShuffle.test.ts",
+        "lines": 492,
+        "size": 14059
+      },
+      {
+        "path": "/src/components/quiz/QuizScreenFreezeIntegration.tsx",
+        "lines": 491,
+        "size": 15048
+      },
+      {
+        "path": "/src/store/__tests__/quizRetry.test.ts",
+        "lines": 489,
+        "size": 14285
+      },
+      {
+        "path": "/src/utils/__tests__/quizShuffle.test.ts",
+        "lines": 488,
+        "size": 16235
+      },
+      {
+        "path": "/src/utils/__tests__/bookmarkExport.test.ts",
+        "lines": 478,
+        "size": 14937
+      },
+      {
+        "path": "/src/utils/i18n/quizFormatters.ts",
+        "lines": 474,
+        "size": 13060
+      },
+      {
+        "path": "/src/utils/quizSharingUtils.ts",
+        "lines": 473,
+        "size": 12346
+      },
+      {
+        "path": "/src/components/quiz/StreakFreezeActiveIndicator.tsx",
+        "lines": 472,
+        "size": 11619
+      },
+      {
+        "path": "/src/utils/quizSoundScenarios.test.ts",
+        "lines": 472,
+        "size": 14709
+      },
+      {
+        "path": "/src/components/PerformanceMonitor.tsx",
+        "lines": 465,
+        "size": 14279
+      },
+      {
+        "path": "/src/context/KeyboardNavigationContext.tsx",
+        "lines": 465,
+        "size": 13407
+      },
+      {
+        "path": "/src/services/__tests__/appsflyer.test.ts",
+        "lines": 465,
+        "size": 14908
+      },
+      {
+        "path": "/src/constants/quizThemePresets.ts",
+        "lines": 462,
+        "size": 9622
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizProgressPersistence.test.ts",
+        "lines": 462,
+        "size": 13732
+      },
+      {
+        "path": "/src/components/__tests__/QuizExportActions.test.tsx",
+        "lines": 460,
+        "size": 13915
+      },
+      {
+        "path": "/src/services/apiRetryService.ts",
+        "lines": 459,
+        "size": 12610
+      },
+      {
+        "path": "/src/utils/quizSkipValidation.ts",
+        "lines": 458,
+        "size": 13250
+      },
+      {
+        "path": "/src/components/QuizMultiLanguageExample.tsx",
+        "lines": 457,
+        "size": 12137
+      },
+      {
+        "path": "/src/utils/streakTrackerUtils.ts",
+        "lines": 455,
+        "size": 12368
+      },
+      {
+        "path": "/src/utils/security/cheatDetection.ts",
+        "lines": 452,
+        "size": 12234
+      },
+      {
+        "path": "/src/components/CourseCompletionModal.tsx",
+        "lines": 451,
+        "size": 13475
+      },
+      {
+        "path": "/src/hooks/useQuizResumePrompts.ts",
+        "lines": 449,
+        "size": 14473
+      },
+      {
+        "path": "/src/integration/__tests__/quizVibrationIntegration.test.ts",
+        "lines": 449,
+        "size": 13412
+      },
+      {
+        "path": "/src/hooks/__tests__/useHapticFeedback.test.ts",
+        "lines": 448,
+        "size": 12965
+      },
+      {
+        "path": "/src/services/reminderScheduler.ts",
+        "lines": 448,
+        "size": 12836
+      },
+      {
+        "path": "/src/store/bookmarkReducers.ts",
+        "lines": 446,
+        "size": 13274
+      },
+      {
+        "path": "/src/utils/__tests__/performanceOptimizer.test.ts",
+        "lines": 442,
+        "size": 14963
+      },
+      {
+        "path": "/src/components/QuizErrorModal.tsx",
+        "lines": 441,
+        "size": 11626
+      },
+      {
+        "path": "/src/components/__tests__/QuizShareButton.test.tsx",
+        "lines": 440,
+        "size": 12727
+      },
+      {
+        "path": "/src/hooks/useQuizPersistenceIntegration.tsx",
+        "lines": 440,
+        "size": 13119
+      },
+      {
+        "path": "/src/lib/storage/storageCore.ts",
+        "lines": 440,
+        "size": 12400
+      },
+      {
+        "path": "/src/components/KeyboardNavigableQuiz.tsx",
+        "lines": 436,
+        "size": 12150
+      },
+      {
+        "path": "/src/components/KeyboardShortcutsModal.tsx",
+        "lines": 436,
+        "size": 11049
+      },
+      {
+        "path": "/src/components/__tests__/QuizAnalytics.test.tsx",
+        "lines": 436,
+        "size": 12347
+      },
+      {
+        "path": "/src/services/cheatDetectionService.ts",
+        "lines": 436,
+        "size": 11709
+      },
+      {
+        "path": "/src/lib/api/leaderboardApi.ts",
+        "lines": 435,
+        "size": 11222
+      },
+      {
+        "path": "/src/utils/security/dataEncryption.ts",
+        "lines": 434,
+        "size": 10603
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizStreakFlow.test.ts",
+        "lines": 431,
+        "size": 13752
+      },
+      {
+        "path": "/src/integration/__tests__/statisticsAccuracy.test.tsx",
+        "lines": 430,
+        "size": 12164
+      },
+      {
+        "path": "/src/utils/__tests__/quizAccessibility.test.ts",
+        "lines": 427,
+        "size": 12592
+      },
+      {
+        "path": "/src/utils/__tests__/quizVibrationManager.test.ts",
+        "lines": 427,
+        "size": 12851
+      },
+      {
+        "path": "/src/app/auth/OnboardingSuccessScreen.tsx",
+        "lines": 425,
+        "size": 11313
+      },
+      {
+        "path": "/src/components/FocusableWrapper.tsx",
+        "lines": 423,
+        "size": 10716
+      },
+      {
+        "path": "/src/examples/QuizNotificationExample.tsx",
+        "lines": 423,
+        "size": 12170
+      },
+      {
+        "path": "/src/utils/__tests__/quizShuffle.enhanced.test.ts",
+        "lines": 423,
+        "size": 13531
+      },
+      {
+        "path": "/src/integration/__tests__/quizHintIntegration.test.tsx",
+        "lines": 422,
+        "size": 12995
+      },
+      {
+        "path": "/src/utils/cheatDetection.ts",
+        "lines": 422,
+        "size": 10639
+      },
+      {
+        "path": "/src/app/auth/ForgotPasswordScreen.tsx",
+        "lines": 420,
+        "size": 10864
+      },
+      {
+        "path": "/src/lib/api/authService.tsx",
+        "lines": 420,
+        "size": 12417
+      },
+      {
+        "path": "/src/components/__tests__/QuizTimer.test.tsx",
+        "lines": 417,
+        "size": 11433
+      },
+      {
+        "path": "/src/utils/quizValidation.ts",
+        "lines": 416,
+        "size": 13152
+      },
+      {
+        "path": "/src/services/analytics.ts",
+        "lines": 415,
+        "size": 11140
+      },
+      {
+        "path": "/src/utils/__tests__/offlineManager.test.ts",
+        "lines": 414,
+        "size": 12852
+      },
+      {
+        "path": "/src/components/__tests__/QuestionExplanationModal.test.tsx",
+        "lines": 413,
+        "size": 12688
+      },
+      {
+        "path": "/src/components/__tests__/QuizResultImageGenerator.test.tsx",
+        "lines": 412,
+        "size": 11095
+      },
+      {
+        "path": "/src/utils/__tests__/hapticHelpers.test.ts",
+        "lines": 412,
+        "size": 13338
+      },
+      {
+        "path": "/src/types/quizGamification.ts",
+        "lines": 409,
+        "size": 10131
+      },
+      {
+        "path": "/src/services/usageLimitNotifications.ts",
+        "lines": 407,
+        "size": 13617
+      },
+      {
+        "path": "/src/utils/responsiveStyles.ts",
+        "lines": 404,
+        "size": 10743
+      },
+      {
+        "path": "/src/app/onboarding/Screen11_Reviews.tsx",
+        "lines": 402,
+        "size": 10654
+      },
+      {
+        "path": "/src/services/appsflyer.ts",
+        "lines": 401,
+        "size": 10741
+      },
+      {
+        "path": "/src/utils/quizVibrationManager.ts",
+        "lines": 400,
+        "size": 10164
+      },
+      {
+        "path": "/src/app/onboarding/Screen5_ProductDemo.tsx",
+        "lines": 399,
+        "size": 11426
+      },
+      {
+        "path": "/src/components/__tests__/PerformanceInsights.test.tsx",
+        "lines": 399,
+        "size": 10730
+      },
+      {
+        "path": "/src/components/quiz/QuizStreakIntegration.tsx",
+        "lines": 399,
+        "size": 11664
+      },
+      {
+        "path": "/src/components/QuizCard.tsx",
+        "lines": 396,
+        "size": 9920
+      },
+      {
+        "path": "/src/hooks/useQuizStreakFlow.ts",
+        "lines": 396,
+        "size": 12124
+      },
+      {
+        "path": "/src/store/quizStore.ts",
+        "lines": 395,
+        "size": 11421
+      },
+      {
+        "path": "/src/integration/__tests__/i18nIntegration.test.tsx",
+        "lines": 394,
+        "size": 13044
+      },
+      {
+        "path": "/src/types/quizStatistics.ts",
+        "lines": 394,
+        "size": 9891
+      },
+      {
+        "path": "/src/services/__tests__/notificationPreferencesService.test.ts",
+        "lines": 393,
+        "size": 11619
+      },
+      {
+        "path": "/src/utils/quizXP.ts",
+        "lines": 390,
+        "size": 10353
+      },
+      {
+        "path": "/src/components/BadgeNotificationList.tsx",
+        "lines": 389,
+        "size": 10890
+      },
+      {
+        "path": "/src/app/test-network.tsx",
+        "lines": 388,
+        "size": 11885
+      },
+      {
+        "path": "/src/services/badgeNotificationService.ts",
+        "lines": 388,
+        "size": 11118
+      },
+      {
+        "path": "/src/components/DifficultyBadge.tsx",
+        "lines": 387,
+        "size": 8728
+      },
+      {
+        "path": "/src/hooks/useStreakTracker.ts",
+        "lines": 384,
+        "size": 12219
+      },
+      {
+        "path": "/src/services/__tests__/notificationTapHandler.test.ts",
+        "lines": 384,
+        "size": 9311
+      },
+      {
+        "path": "/src/store/bookmarkActions.ts",
+        "lines": 384,
+        "size": 9659
+      },
+      {
+        "path": "/src/components/QuizSoundControls.tsx",
+        "lines": 383,
+        "size": 12878
+      },
+      {
+        "path": "/src/utils/__tests__/quizHints.test.ts",
+        "lines": 383,
+        "size": 10475
+      },
+      {
+        "path": "/src/utils/__tests__/quizSkipValidation.test.ts",
+        "lines": 383,
+        "size": 11497
+      },
+      {
+        "path": "/src/components/QuizResumeModal.tsx",
+        "lines": 382,
+        "size": 10537
+      },
+      {
+        "path": "/src/utils/__tests__/quizSoundManager.test.ts",
+        "lines": 382,
+        "size": 12545
+      },
+      {
+        "path": "/src/components/CourseProgressDisplay.tsx",
+        "lines": 381,
+        "size": 10080
+      },
+      {
+        "path": "/src/contexts/__tests__/QuizThemeContext.test.tsx",
+        "lines": 381,
+        "size": 11388
+      },
+      {
+        "path": "/src/types/__tests__/quiz.test.ts",
+        "lines": 381,
+        "size": 11274
+      },
+      {
+        "path": "/src/components/BadgeNotificationExample.tsx",
+        "lines": 380,
+        "size": 10879
+      },
+      {
+        "path": "/src/components/__tests__/AccessibleQuizComponents.test.tsx",
+        "lines": 380,
+        "size": 9704
+      },
+      {
+        "path": "/src/context/__tests__/LanguageContext.test.tsx",
+        "lines": 380,
+        "size": 11787
+      },
+      {
+        "path": "/src/components/DifficultyProgress.tsx",
+        "lines": 379,
+        "size": 9795
+      },
+      {
+        "path": "/src/components/__tests__/ShuffleToggle.test.tsx",
+        "lines": 379,
+        "size": 11108
+      },
+      {
+        "path": "/src/components/quiz/QuizThemeComponents.tsx",
+        "lines": 379,
+        "size": 9638
+      },
+      {
+        "path": "/src/hooks/useBookmarkExport.ts",
+        "lines": 379,
+        "size": 8955
+      },
+      {
+        "path": "/src/integration/__tests__/difficultyIndicatorsIntegration.test.tsx",
+        "lines": 379,
+        "size": 10716
+      },
+      {
+        "path": "/src/services/__tests__/badgeNotificationService.test.ts",
+        "lines": 379,
+        "size": 11671
+      },
+      {
+        "path": "/src/utils/quizSoundManager.ts",
+        "lines": 379,
+        "size": 10093
+      },
+      {
+        "path": "/src/app/test-notifications.tsx",
+        "lines": 378,
+        "size": 12341
+      },
+      {
+        "path": "/src/utils/quizThemeValidation.ts",
+        "lines": 377,
+        "size": 11635
+      },
+      {
+        "path": "/src/components/TopicNavigation.tsx",
+        "lines": 376,
+        "size": 9889
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizAccessibility.basic.test.ts",
+        "lines": 376,
+        "size": 10663
+      },
+      {
+        "path": "/src/components/__tests__/QuizTimer.enhanced.test.tsx",
+        "lines": 375,
+        "size": 11152
+      },
+      {
+        "path": "/src/components/__tests__/QuizRetry.test.tsx",
+        "lines": 373,
+        "size": 9131
+      },
+      {
+        "path": "/src/hooks/useHapticFeedback.ts",
+        "lines": 373,
+        "size": 10107
+      },
+      {
+        "path": "/src/utils/__tests__/cheatDetection.test.ts",
+        "lines": 373,
+        "size": 10005
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizTheme.test.tsx",
+        "lines": 372,
+        "size": 10827
+      },
+      {
+        "path": "/src/components/TooltipIntegrationExamples.tsx",
+        "lines": 371,
+        "size": 10425
+      },
+      {
+        "path": "/src/hooks/useQuizProgressPersistence.ts",
+        "lines": 370,
+        "size": 11052
+      },
+      {
+        "path": "/src/integration/__tests__/leaderboardScenarios.test.ts",
+        "lines": 368,
+        "size": 12836
+      },
+      {
+        "path": "/src/components/__tests__/DifficultyExplanationModal.test.tsx",
+        "lines": 367,
+        "size": 11601
+      },
+      {
+        "path": "/src/types/quizApi.ts",
+        "lines": 365,
+        "size": 7688
+      },
+      {
+        "path": "/src/utils/security/rateLimiter.ts",
+        "lines": 364,
+        "size": 9652
+      },
+      {
+        "path": "/src/components/quiz/QuizExportButton.tsx",
+        "lines": 363,
+        "size": 9149
+      },
+      {
+        "path": "/src/examples/HapticIntegrationExample.tsx",
+        "lines": 361,
+        "size": 10198
+      },
+      {
+        "path": "/src/types/leaderboard.types.ts",
+        "lines": 361,
+        "size": 9455
+      },
+      {
+        "path": "/src/components/settings/BookmarkBackupRestore.tsx",
+        "lines": 360,
+        "size": 10013
+      },
+      {
+        "path": "/src/components/NotificationPermissionModal.tsx",
+        "lines": 359,
+        "size": 9968
+      },
+      {
+        "path": "/src/components/QuizAnalyticsIntegration.tsx",
+        "lines": 359,
+        "size": 10044
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizExample.tsx",
+        "lines": 359,
+        "size": 10638
+      },
+      {
+        "path": "/src/components/quiz/QuizPerformanceTracker.tsx",
+        "lines": 358,
+        "size": 10025
+      },
+      {
+        "path": "/src/utils/quizAnalyticsStorage.ts",
+        "lines": 358,
+        "size": 9969
+      },
+      {
+        "path": "/src/app/onboarding/Screen6_GoalSetting.tsx",
+        "lines": 357,
+        "size": 9965
+      },
+      {
+        "path": "/src/integration/QuizGamificationIntegration.test.tsx",
+        "lines": 357,
+        "size": 10572
+      },
+      {
+        "path": "/src/utils/networkTesting.ts",
+        "lines": 357,
+        "size": 9197
+      },
+      {
+        "path": "/src/components/QuizRetry.tsx",
+        "lines": 356,
+        "size": 10245
+      },
+      {
+        "path": "/src/services/__tests__/quizThemeStorage.test.ts",
+        "lines": 356,
+        "size": 10765
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizRetry.test.ts",
+        "lines": 353,
+        "size": 11691
+      },
+      {
+        "path": "/src/utils/inputValidation.ts",
+        "lines": 351,
+        "size": 8568
+      },
+      {
+        "path": "/src/app/auth/OAuthNameCollection.tsx",
+        "lines": 349,
+        "size": 9468
+      },
+      {
+        "path": "/src/components/PracticeFeedback.tsx",
+        "lines": 349,
+        "size": 9138
+      },
+      {
+        "path": "/src/components/Tooltip.tsx",
+        "lines": 349,
+        "size": 8503
+      },
+      {
+        "path": "/src/components/NotificationPermissionPrompt.tsx",
+        "lines": 345,
+        "size": 9207
+      },
+      {
+        "path": "/src/components/__tests__/PracticeModeToggle.test.tsx",
+        "lines": 345,
+        "size": 9552
+      },
+      {
+        "path": "/src/components/__tests__/QuizThemeComponents.test.tsx",
+        "lines": 345,
+        "size": 10225
+      },
+      {
+        "path": "/src/constants/onboarding.ts",
+        "lines": 345,
+        "size": 7605
+      },
+      {
+        "path": "/src/utils/__tests__/quizAnalyticsStorage.test.ts",
+        "lines": 345,
+        "size": 11060
+      },
+      {
+        "path": "/src/app/onboarding/Screen8_NameInput.tsx",
+        "lines": 344,
+        "size": 9453
+      },
+      {
+        "path": "/src/hooks/useResponsive.ts",
+        "lines": 343,
+        "size": 9414
+      },
+      {
+        "path": "/src/components/__tests__/Tooltip.test.tsx",
+        "lines": 342,
+        "size": 8785
+      },
+      {
+        "path": "/src/app/auth/WelcomeScreen.tsx",
+        "lines": 341,
+        "size": 8183
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizButtonEnhanced.tsx",
+        "lines": 340,
+        "size": 8735
+      },
+      {
+        "path": "/src/components/QuizHint.tsx",
+        "lines": 337,
+        "size": 9444
+      },
+      {
+        "path": "/src/services/quizShuffleService.ts",
+        "lines": 336,
+        "size": 9561
+      },
+      {
+        "path": "/src/components/FinalQuizTrigger.tsx",
+        "lines": 335,
+        "size": 9422
+      },
+      {
+        "path": "/src/components/TooltipExample.tsx",
+        "lines": 334,
+        "size": 9357
+      },
+      {
+        "path": "/src/hooks/__tests__/useBadgeNotifications.test.ts",
+        "lines": 334,
+        "size": 10187
+      },
+      {
+        "path": "/src/services/performanceMonitoring.ts",
+        "lines": 332,
+        "size": 8485
+      },
+      {
+        "path": "/src/hooks/useQuizAnimations.ts",
+        "lines": 329,
+        "size": 8512
+      },
+      {
+        "path": "/src/components/MarkdownMathRenderer.tsx",
+        "lines": 328,
+        "size": 8208
+      },
+      {
+        "path": "/src/components/ResponsiveContainer.tsx",
+        "lines": 328,
+        "size": 8423
+      },
+      {
+        "path": "/src/components/CheatWarningModal.tsx",
+        "lines": 326,
+        "size": 8582
+      },
+      {
+        "path": "/src/utils/__tests__/difficultyUtils.test.ts",
+        "lines": 324,
+        "size": 10342
+      },
+      {
+        "path": "/src/utils/hapticHelpers.ts",
+        "lines": 324,
+        "size": 8511
+      },
+      {
+        "path": "/src/store/streakActions.ts",
+        "lines": 323,
+        "size": 9011
+      },
+      {
+        "path": "/src/constants/quizData.ts",
+        "lines": 321,
+        "size": 8402
+      },
+      {
+        "path": "/src/types/analytics.types.ts",
+        "lines": 320,
+        "size": 8679
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizAccessibility.test.ts",
+        "lines": 319,
+        "size": 10251
+      },
+      {
+        "path": "/src/hooks/useQuizNotifications.ts",
+        "lines": 319,
+        "size": 8888
+      },
+      {
+        "path": "/src/examples/quizShuffleExample.tsx",
+        "lines": 318,
+        "size": 8615
+      },
+      {
+        "path": "/src/constants/courseCreationOptions.ts",
+        "lines": 317,
+        "size": 8042
+      },
+      {
+        "path": "/src/hooks/useExpoNotifications.ts",
+        "lines": 315,
+        "size": 9298
+      },
+      {
+        "path": "/src/components/BookmarkCollectionsExample.tsx",
+        "lines": 311,
+        "size": 8977
+      },
+      {
+        "path": "/src/services/quizNotificationIntegration.ts",
+        "lines": 310,
+        "size": 9002
+      },
+      {
+        "path": "/src/contexts/QuizThemeContext.tsx",
+        "lines": 308,
+        "size": 9040
+      },
+      {
+        "path": "/src/services/quizProgressStorage.ts",
+        "lines": 308,
+        "size": 8654
+      },
+      {
+        "path": "/src/utils/__tests__/quizSharingUtils.test.ts",
+        "lines": 308,
+        "size": 10051
+      },
+      {
+        "path": "/src/components/__tests__/PracticeFeedback.test.tsx",
+        "lines": 305,
+        "size": 9123
+      },
+      {
+        "path": "/src/hooks/useApiPerformance.ts",
+        "lines": 305,
+        "size": 7461
+      },
+      {
+        "path": "/src/context/CourseCreationContext.tsx",
+        "lines": 304,
+        "size": 8025
+      },
+      {
+        "path": "/src/lib/api/oauthService.tsx",
+        "lines": 304,
+        "size": 9241
+      },
+      {
+        "path": "/src/components/TopicBreadcrumb.tsx",
+        "lines": 302,
+        "size": 7784
+      },
+      {
+        "path": "/src/hooks/useQuizShuffle.ts",
+        "lines": 302,
+        "size": 7872
+      },
+      {
+        "path": "/src/utils/quizAutoSaveManager.ts",
+        "lines": 302,
+        "size": 8472
+      },
+      {
+        "path": "/src/services/notificationPreferencesService.ts",
+        "lines": 301,
+        "size": 7891
+      },
+      {
+        "path": "/src/app/onboarding/Screen13_FOMO.tsx",
+        "lines": 300,
+        "size": 8425
+      },
+      {
+        "path": "/src/app/onboarding/Screen1_GradeCheck.tsx",
+        "lines": 299,
+        "size": 8090
+      },
+      {
+        "path": "/src/components/__tests__/difficultyVisualTest.tsx",
+        "lines": 299,
+        "size": 8577
+      },
+      {
+        "path": "/src/services/__tests__/cheatDetectionStorage.test.ts",
+        "lines": 297,
+        "size": 9613
+      },
+      {
+        "path": "/src/utils/__tests__/difficultyBadgeTestUtils.ts",
+        "lines": 297,
+        "size": 7794
+      },
+      {
+        "path": "/src/app/onboarding/Screen4_PainPoints.tsx",
+        "lines": 296,
+        "size": 8443
+      },
+      {
+        "path": "/src/components/__tests__/QuizSkeletonComponents.test.tsx",
+        "lines": 296,
+        "size": 10350
+      },
+      {
+        "path": "/src/components/AppleSignInButton.tsx",
+        "lines": 294,
+        "size": 7618
+      },
+      {
+        "path": "/src/components/quiz/StreakFreezeIntegration.tsx",
+        "lines": 290,
+        "size": 9024
+      },
+      {
+        "path": "/src/components/QuizNotificationManager.tsx",
+        "lines": 288,
+        "size": 7199
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizAnswerEnhanced.tsx",
+        "lines": 286,
+        "size": 7253
+      },
+      {
+        "path": "/src/services/__tests__/quizProgressStorage.test.ts",
+        "lines": 286,
+        "size": 9179
+      },
+      {
+        "path": "/src/components/__tests__/QuizHint.test.tsx",
+        "lines": 285,
+        "size": 7564
+      },
+      {
+        "path": "/src/app/onboarding/Screen2_StudyLevel.tsx",
+        "lines": 284,
+        "size": 7607
+      },
+      {
+        "path": "/src/components/__tests__/QuizLoadingScreen.test.tsx",
+        "lines": 284,
+        "size": 8551
+      },
+      {
+        "path": "/src/services/__tests__/googleSignInService.spec.ts",
+        "lines": 283,
+        "size": 8610
+      },
+      {
+        "path": "/src/services/cheatDetectionStorage.ts",
+        "lines": 283,
+        "size": 7821
+      },
+      {
+        "path": "/src/app/onboarding/Screen7_SocialProof.tsx",
+        "lines": 282,
+        "size": 7555
+      },
+      {
+        "path": "/src/app/onboarding/Screen3_SubjectInput.tsx",
+        "lines": 280,
+        "size": 7888
+      },
+      {
+        "path": "/src/components/KeyboardNavigableContainer.tsx",
+        "lines": 280,
+        "size": 7225
+      },
+      {
+        "path": "/src/components/__tests__/QuizCard.test.tsx",
+        "lines": 278,
+        "size": 8108
+      },
+      {
+        "path": "/src/lib/api/appleSignInService.tsx",
+        "lines": 278,
+        "size": 9496
+      },
+      {
+        "path": "/src/components/__tests__/DifficultyBadge.test.tsx",
+        "lines": 276,
+        "size": 7664
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizHints.test.ts",
+        "lines": 273,
+        "size": 7308
+      },
+      {
+        "path": "/src/utils/soundIntegrationTest.ts",
+        "lines": 272,
+        "size": 8678
+      },
+      {
+        "path": "/src/components/NetworkStatusIndicator.tsx",
+        "lines": 271,
+        "size": 7136
+      },
+      {
+        "path": "/src/types/quizStreak.ts",
+        "lines": 271,
+        "size": 7198
+      },
+      {
+        "path": "/src/hooks/__tests__/quizNavigationIntegration.test.ts",
+        "lines": 270,
+        "size": 8347
+      },
+      {
+        "path": "/src/services/notificationPermissionManager.ts",
+        "lines": 269,
+        "size": 7756
+      },
+      {
+        "path": "/src/components/__tests__/QuizNotificationManager.test.tsx",
+        "lines": 266,
+        "size": 7668
+      },
+      {
+        "path": "/src/hooks/useQuizAccessibility.ts",
+        "lines": 266,
+        "size": 7484
+      },
+      {
+        "path": "/src/types/quizPractice.ts",
+        "lines": 265,
+        "size": 7627
+      },
+      {
+        "path": "/src/components/PracticeModeWrapper.tsx",
+        "lines": 264,
+        "size": 6928
+      },
+      {
+        "path": "/src/components/QuizScoreCelebration.tsx",
+        "lines": 263,
+        "size": 6666
+      },
+      {
+        "path": "/src/utils/difficultyUtils.ts",
+        "lines": 263,
+        "size": 7523
+      },
+      {
+        "path": "/src/i18n/__tests__/i18n.test.ts",
+        "lines": 262,
+        "size": 9249
+      },
+      {
+        "path": "/src/services/quizThemeStorage.ts",
+        "lines": 261,
+        "size": 7010
+      },
+      {
+        "path": "/src/lib/api/chatService.ts",
+        "lines": 259,
+        "size": 7157
+      },
+      {
+        "path": "/src/components/QuizSuccessAnimation.tsx",
+        "lines": 254,
+        "size": 6079
+      },
+      {
+        "path": "/src/components/ShuffleToggle.tsx",
+        "lines": 254,
+        "size": 6608
+      },
+      {
+        "path": "/src/utils/__tests__/quizSettingsStorage.test.ts",
+        "lines": 254,
+        "size": 7125
+      },
+      {
+        "path": "/src/components/QuizCheatDetection.tsx",
+        "lines": 253,
+        "size": 6772
+      },
+      {
+        "path": "/src/hooks/useOfflineMode.ts",
+        "lines": 253,
+        "size": 6868
+      },
+      {
+        "path": "/src/components/HapticCard.tsx",
+        "lines": 250,
+        "size": 5936
+      },
+      {
+        "path": "/src/constants/theme.ts",
+        "lines": 248,
+        "size": 7165
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizNavigationContext.test.ts",
+        "lines": 248,
+        "size": 7426
+      },
+      {
+        "path": "/src/components/GamificationDisplay.tsx",
+        "lines": 246,
+        "size": 6729
+      },
+      {
+        "path": "/src/hooks/useConfetti.ts",
+        "lines": 244,
+        "size": 6055
+      },
+      {
+        "path": "/src/components/PracticeModeToggle.tsx",
+        "lines": 242,
+        "size": 5847
+      },
+      {
+        "path": "/src/app/onboarding/Screen10_CourseReady.tsx",
+        "lines": 241,
+        "size": 6489
+      },
+      {
+        "path": "/src/hooks/__tests__/useTooltip.test.ts",
+        "lines": 241,
+        "size": 5972
+      },
+      {
+        "path": "/src/hooks/useQuizNotificationIntegration.ts",
+        "lines": 238,
+        "size": 6736
+      },
+      {
+        "path": "/src/components/__tests__/LanguageSwitcher.test.tsx",
+        "lines": 237,
+        "size": 7430
+      },
+      {
+        "path": "/src/utils/__tests__/networkTesting.test.ts",
+        "lines": 237,
+        "size": 6709
+      },
+      {
+        "path": "/src/components/LanguageSwitcher.tsx",
+        "lines": 236,
+        "size": 7062
+      },
+      {
+        "path": "/src/components/InputValidation.tsx",
+        "lines": 235,
+        "size": 4922
+      },
+      {
+        "path": "/src/types/quizBookmarks.ts",
+        "lines": 235,
+        "size": 6507
+      },
+      {
+        "path": "/src/utils/__tests__/inputValidation.test.ts",
+        "lines": 235,
+        "size": 7832
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizTimerEnhanced.tsx",
+        "lines": 230,
+        "size": 6294
+      },
+      {
+        "path": "/src/utils/security/securityConfig.ts",
+        "lines": 230,
+        "size": 5956
+      },
+      {
+        "path": "/src/components/NotificationPermissionWrapper.tsx",
+        "lines": 228,
+        "size": 8583
+      },
+      {
+        "path": "/src/components/__tests__/DifficultyProgress.test.tsx",
+        "lines": 227,
+        "size": 6761
+      },
+      {
+        "path": "/src/hooks/useBookmarkCollections.ts",
+        "lines": 227,
+        "size": 7245
+      },
+      {
+        "path": "/src/utils/bundleOptimization.ts",
+        "lines": 226,
+        "size": 6045
+      },
+      {
+        "path": "/src/hooks/useSoundPreferences.ts",
+        "lines": 223,
+        "size": 6121
+      },
+      {
+        "path": "/src/constants/__tests__/quizThemePresets.test.ts",
+        "lines": 222,
+        "size": 7686
+      },
+      {
+        "path": "/src/app/_layout.tsx",
+        "lines": 221,
+        "size": 8950
+      },
+      {
+        "path": "/src/hooks/useNetworkStatus.ts",
+        "lines": 221,
+        "size": 6600
+      },
+      {
+        "path": "/src/components/QuizCompletionAnimations.tsx",
+        "lines": 219,
+        "size": 5991
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizFeedbackEnhanced.tsx",
+        "lines": 219,
+        "size": 5397
+      },
+      {
+        "path": "/src/hooks/useTooltip.ts",
+        "lines": 219,
+        "size": 5971
+      },
+      {
+        "path": "/src/app/quiz/optimized-quiz-example.tsx",
+        "lines": 218,
+        "size": 6335
+      },
+      {
+        "path": "/src/types/__tests__/quizTheme.test.ts",
+        "lines": 218,
+        "size": 6103
+      },
+      {
+        "path": "/src/utils/animations/quizAnimationPatch.tsx",
+        "lines": 217,
+        "size": 6152
+      },
+      {
+        "path": "/src/components/QuizGamificationBar.tsx",
+        "lines": 216,
+        "size": 5573
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizQuestionEnhanced.tsx",
+        "lines": 213,
+        "size": 5213
+      },
+      {
+        "path": "/src/services/__tests__/notificationService.test.ts",
+        "lines": 213,
+        "size": 7033
+      },
+      {
+        "path": "/src/components/AIGenerationProgress.tsx",
+        "lines": 212,
+        "size": 5533
+      },
+      {
+        "path": "/src/components/AccessibleQuizAnswer.tsx",
+        "lines": 212,
+        "size": 4931
+      },
+      {
+        "path": "/src/utils/quizHints.ts",
+        "lines": 212,
+        "size": 5927
+      },
+      {
+        "path": "/src/components/OfflineBanner.tsx",
+        "lines": 209,
+        "size": 5282
+      },
+      {
+        "path": "/src/hooks/useProgressTracking.ts",
+        "lines": 209,
+        "size": 5823
+      },
+      {
+        "path": "/src/components/quiz/AccessibleQuizScreen.tsx",
+        "lines": 208,
+        "size": 5431
+      },
+      {
+        "path": "/src/utils/__tests__/quizSkipValidation.basic.test.ts",
+        "lines": 208,
+        "size": 5431
+      },
+      {
+        "path": "/src/components/YouTubeVideoPlayer.tsx",
+        "lines": 206,
+        "size": 5180
+      },
+      {
+        "path": "/src/context/GamificationContext.tsx",
+        "lines": 206,
+        "size": 5347
+      },
+      {
+        "path": "/src/components/OnboardingCard.tsx",
+        "lines": 205,
+        "size": 4754
+      },
+      {
+        "path": "/src/services/googleSignInService.ts",
+        "lines": 205,
+        "size": 5047
+      },
+      {
+        "path": "/src/components/__tests__/QuizResumeModal.test.tsx",
+        "lines": 200,
+        "size": 5527
+      },
+      {
+        "path": "/src/hooks/useQuizBookmarks.ts",
+        "lines": 199,
+        "size": 5450
+      },
+      {
+        "path": "/src/hooks/useQuizTheme.ts",
+        "lines": 197,
+        "size": 5704
+      },
+      {
+        "path": "/src/components/HapticButton.tsx",
+        "lines": 196,
+        "size": 4983
+      },
+      {
+        "path": "/src/components/QuizLoadingScreen.tsx",
+        "lines": 196,
+        "size": 5193
+      },
+      {
+        "path": "/src/components/__tests__/FirstActionTracker.test.tsx",
+        "lines": 196,
+        "size": 5230
+      },
+      {
+        "path": "/src/hooks/useTooltipAnimation.ts",
+        "lines": 196,
+        "size": 5079
+      },
+      {
+        "path": "/src/services/firebaseAnalytics.production.ts",
+        "lines": 196,
+        "size": 4963
+      },
+      {
+        "path": "/src/hooks/useRenderPerformance.tsx",
+        "lines": 195,
+        "size": 5041
+      },
+      {
+        "path": "/src/hooks/__tests__/useQuizSoundEffects.test.ts",
+        "lines": 194,
+        "size": 5676
+      },
+      {
+        "path": "/src/hooks/useQuizCheatDetection.ts",
+        "lines": 194,
+        "size": 4862
+      },
+      {
+        "path": "/src/hooks/useNetworkQualityMonitor.ts",
+        "lines": 193,
+        "size": 5670
+      },
+      {
+        "path": "/src/hooks/useQuizVibration.ts",
+        "lines": 193,
+        "size": 5169
+      },
+      {
+        "path": "/src/lib/utils/authUtils.ts",
+        "lines": 192,
+        "size": 4884
+      },
+      {
+        "path": "/src/services/notificationService.ts",
+        "lines": 192,
+        "size": 5313
+      },
+      {
+        "path": "/src/context/GamifiedOnboardingContext.tsx",
+        "lines": 190,
+        "size": 5086
+      },
+      {
+        "path": "/src/services/att.ts",
+        "lines": 190,
+        "size": 5098
+      },
+      {
+        "path": "/src/components/__tests__/QuizSoundControls.test.tsx",
+        "lines": 188,
+        "size": 6115
+      },
+      {
+        "path": "/src/services/__tests__/quizProgressStorage.remainingTime.test.ts",
+        "lines": 188,
+        "size": 6723
+      },
+      {
+        "path": "/src/constants/quizCopy.ts",
+        "lines": 187,
+        "size": 5090
+      },
+      {
+        "path": "/src/components/__tests__/LevelUpCelebrationModal.test.tsx",
+        "lines": 186,
+        "size": 4372
+      },
+      {
+        "path": "/src/context/NetworkContext.tsx",
+        "lines": 185,
+        "size": 5209
+      },
+      {
+        "path": "/src/components/BadgeIcon.tsx",
+        "lines": 184,
+        "size": 4058
+      },
+      {
+        "path": "/src/types/quiz.ts",
+        "lines": 183,
+        "size": 4557
+      },
+      {
+        "path": "/src/components/ProBadge.tsx",
+        "lines": 182,
+        "size": 3923
+      },
+      {
+        "path": "/src/components/__tests__/QuizLeaderboard.integration.test.tsx",
+        "lines": 182,
+        "size": 4502
+      },
+      {
+        "path": "/src/hooks/__tests__/useExpoNotifications.test.ts",
+        "lines": 180,
+        "size": 5349
+      },
+      {
+        "path": "/src/hooks/useBadgeNotifications.ts",
+        "lines": 179,
+        "size": 4998
+      },
+      {
+        "path": "/src/hooks/usePracticeMode.ts",
+        "lines": 178,
+        "size": 5408
+      },
+      {
+        "path": "/src/hooks/useQuizLeaderboard.ts",
+        "lines": 177,
+        "size": 5703
+      },
+      {
+        "path": "/src/lib/sentry/index.ts",
+        "lines": 176,
+        "size": 5638
+      },
+      {
+        "path": "/src/components/LimitReachedModal.tsx",
+        "lines": 175,
+        "size": 4572
+      },
+      {
+        "path": "/src/hooks/__tests__/useTooltipAnimation.test.ts",
+        "lines": 170,
+        "size": 4690
+      },
+      {
+        "path": "/src/components/__tests__/AchievementUnlockModal.test.tsx",
+        "lines": 168,
+        "size": 4245
+      },
+      {
+        "path": "/src/app/courses.tsx",
+        "lines": 167,
+        "size": 8005
+      },
+      {
+        "path": "/src/app/quiz/statistics.tsx",
+        "lines": 165,
+        "size": 4543
+      },
+      {
+        "path": "/src/constants/analyticsEvents.ts",
+        "lines": 165,
+        "size": 4730
+      },
+      {
+        "path": "/src/components/SentryErrorBoundary.tsx",
+        "lines": 164,
+        "size": 3962
+      },
+      {
+        "path": "/src/types/bookmarkExport.ts",
+        "lines": 163,
+        "size": 3990
+      },
+      {
+        "path": "/src/lib/api/aiApi.ts",
+        "lines": 162,
+        "size": 4828
+      },
+      {
+        "path": "/src/components/AccessibleQuizControls.tsx",
+        "lines": 161,
+        "size": 3458
+      },
+      {
+        "path": "/src/components/AnimatedProgressBar.tsx",
+        "lines": 160,
+        "size": 3760
+      },
+      {
+        "path": "/src/components/FirstActionTracker.tsx",
+        "lines": 160,
+        "size": 4422
+      },
+      {
+        "path": "/src/services/firebaseAnalytics.ts",
+        "lines": 157,
+        "size": 4264
+      },
+      {
+        "path": "/src/types/chat.types.ts",
+        "lines": 154,
+        "size": 2985
+      },
+      {
+        "path": "/src/context/LanguageContext.tsx",
+        "lines": 152,
+        "size": 4280
+      },
+      {
+        "path": "/src/context/OnboardingContext.tsx",
+        "lines": 152,
+        "size": 3459
+      },
+      {
+        "path": "/src/lib/sentry/production.config.ts",
+        "lines": 152,
+        "size": 4254
+      },
+      {
+        "path": "/src/hooks/__tests__/useNetworkStatus.test.ts",
+        "lines": 151,
+        "size": 3962
+      },
+      {
+        "path": "/src/store/quizActionTypes.ts",
+        "lines": 151,
+        "size": 7026
+      },
+      {
+        "path": "/src/types/quizTheme.ts",
+        "lines": 150,
+        "size": 3334
+      },
+      {
+        "path": "/src/components/AccessibleQuizTimer.tsx",
+        "lines": 149,
+        "size": 3656
+      },
+      {
+        "path": "/src/hooks/useQuizRetry.ts",
+        "lines": 148,
+        "size": 4411
+      },
+      {
+        "path": "/src/constants/copy.ts",
+        "lines": 147,
+        "size": 4282
+      },
+      {
+        "path": "/src/constants/countries.ts",
+        "lines": 146,
+        "size": 9396
+      },
+      {
+        "path": "/src/lib/sentry/userContext.ts",
+        "lines": 143,
+        "size": 3797
+      },
+      {
+        "path": "/src/lib/theme.ts",
+        "lines": 143,
+        "size": 3665
+      },
+      {
+        "path": "/src/components/NetworkAwareButton.tsx",
+        "lines": 142,
+        "size": 3815
+      },
+      {
+        "path": "/src/components/quiz/QuizShuffleIntegration.tsx",
+        "lines": 140,
+        "size": 4055
+      },
+      {
+        "path": "/src/components/__tests__/CheatWarningModal.test.tsx",
+        "lines": 139,
+        "size": 3537
+      },
+      {
+        "path": "/src/lib/utils/authHelper.ts",
+        "lines": 138,
+        "size": 3269
+      },
+      {
+        "path": "/src/utils/jobPolling.ts",
+        "lines": 137,
+        "size": 3502
+      },
+      {
+        "path": "/src/components/QuizConfetti.tsx",
+        "lines": 136,
+        "size": 3066
+      },
+      {
+        "path": "/src/types/quizNotifications.ts",
+        "lines": 135,
+        "size": 2919
+      },
+      {
+        "path": "/src/hooks/useSentryNavigationTracking.ts",
+        "lines": 133,
+        "size": 3824
+      },
+      {
+        "path": "/src/hooks/useQuizGamification.ts",
+        "lines": 132,
+        "size": 3802
+      },
+      {
+        "path": "/src/types/cheatDetection.ts",
+        "lines": 132,
+        "size": 3394
+      },
+      {
+        "path": "/src/hooks/useQuizNavigationContext.ts",
+        "lines": 129,
+        "size": 3500
+      },
+      {
+        "path": "/src/types/quizSharing.ts",
+        "lines": 128,
+        "size": 3397
+      },
+      {
+        "path": "/src/components/CopyableCodeBlock.tsx",
+        "lines": 126,
+        "size": 3233
+      },
+      {
+        "path": "/src/components/AccessibleQuizQuestion.tsx",
+        "lines": 125,
+        "size": 2894
+      },
+      {
+        "path": "/src/types/quizResultExport.ts",
+        "lines": 123,
+        "size": 2604
+      },
+      {
+        "path": "/src/hooks/useQuizHints.ts",
+        "lines": 122,
+        "size": 3826
+      },
+      {
+        "path": "/src/components/SoundToggle.tsx",
+        "lines": 119,
+        "size": 2924
+      },
+      {
+        "path": "/src/hooks/useQuizSoundEffects.ts",
+        "lines": 119,
+        "size": 2517
+      },
+      {
+        "path": "/src/lib/utils/appleSecureStore.ts",
+        "lines": 119,
+        "size": 3475
+      },
+      {
+        "path": "/src/components/__tests__/QuizGamificationBar.test.tsx",
+        "lines": 118,
+        "size": 3226
+      },
+      {
+        "path": "/src/context/SoundSettingsContext.tsx",
+        "lines": 117,
+        "size": 3388
+      },
+      {
+        "path": "/src/services/notificationTapHandler.ts",
+        "lines": 116,
+        "size": 3354
+      },
+      {
+        "path": "/src/types/collection.ts",
+        "lines": 114,
+        "size": 3009
+      },
+      {
+        "path": "/src/app/onboarding/Screen12_Paywall.tsx",
+        "lines": 110,
+        "size": 3234
+      },
+      {
+        "path": "/src/app/onboarding/_layout.tsx",
+        "lines": 108,
+        "size": 3069
+      },
+      {
+        "path": "/src/context/ConversationContext.tsx",
+        "lines": 108,
+        "size": 3428
+      },
+      {
+        "path": "/src/hooks/useProtectedRoute.tsx",
+        "lines": 108,
+        "size": 2834
+      },
+      {
+        "path": "/src/utils/quizSettingsStorage.ts",
+        "lines": 105,
+        "size": 2932
+      },
+      {
+        "path": "/src/components/QuizSkeletonLoader.tsx",
+        "lines": 104,
+        "size": 2546
+      },
+      {
+        "path": "/src/types/hapticFeedback.ts",
+        "lines": 104,
+        "size": 2120
+      },
+      {
+        "path": "/src/app/pricing/index.tsx",
+        "lines": 101,
+        "size": 2867
+      },
+      {
+        "path": "/src/components/Logo.tsx",
+        "lines": 101,
+        "size": 2233
+      },
+      {
+        "path": "/src/components/quiz/QuizBookmarkButton.tsx",
+        "lines": 101,
+        "size": 2587
+      },
+      {
+        "path": "/src/app/auth/_layout.tsx",
+        "lines": 96,
+        "size": 2811
+      },
+      {
+        "path": "/src/components/GeometricIcon.tsx",
+        "lines": 96,
+        "size": 2266
+      },
+      {
+        "path": "/src/components/QuizQuestionSkeleton.tsx",
+        "lines": 96,
+        "size": 2430
+      },
+      {
+        "path": "/src/components/XPBar.tsx",
+        "lines": 95,
+        "size": 2087
+      },
+      {
+        "path": "/src/components/MarkdownMathErrorBoundary.tsx",
+        "lines": 93,
+        "size": 2685
+      },
+      {
+        "path": "/src/store/streakActionTypes.ts",
+        "lines": 90,
+        "size": 3882
+      },
+      {
+        "path": "/src/components/QuizProgressSkeleton.tsx",
+        "lines": 87,
+        "size": 2025
+      },
+      {
+        "path": "/src/types/tooltip.ts",
+        "lines": 87,
+        "size": 1995
+      },
+      {
+        "path": "/src/utils/mathParser.ts",
+        "lines": 86,
+        "size": 2113
+      },
+      {
+        "path": "/src/hooks/useAnalyticsTracking.ts",
+        "lines": 84,
+        "size": 2448
+      },
+      {
+        "path": "/src/components/ShimmerEffect.tsx",
+        "lines": 83,
+        "size": 1782
+      },
+      {
+        "path": "/src/utils/security/index.ts",
+        "lines": 82,
+        "size": 2352
+      },
+      {
+        "path": "/src/types/quizHints.ts",
+        "lines": 81,
+        "size": 1949
+      },
+      {
+        "path": "/src/utils/errorHandler.ts",
+        "lines": 81,
+        "size": 2141
+      },
+      {
+        "path": "/src/components/__tests__/difficultyIntegration.test.tsx",
+        "lines": 77,
+        "size": 2079
+      },
+      {
+        "path": "/src/constants/courseCopy.ts",
+        "lines": 77,
+        "size": 2182
+      },
+      {
+        "path": "/src/test-utils/testHelpers.ts",
+        "lines": 76,
+        "size": 1481
+      },
+      {
+        "path": "/src/store/bookmarkActionTypes.ts",
+        "lines": 73,
+        "size": 3651
+      },
+      {
+        "path": "/src/constants/onboardingOptions.ts",
+        "lines": 70,
+        "size": 1519
+      },
+      {
+        "path": "/src/components/QuizAnswerSkeleton.tsx",
+        "lines": 68,
+        "size": 1563
+      },
+      {
+        "path": "/src/types/ai.ts",
+        "lines": 68,
+        "size": 1345
+      },
+      {
+        "path": "/src/components/TooltipAnchor.tsx",
+        "lines": 67,
+        "size": 1516
+      },
+      {
+        "path": "/src/lib/utils/dateUtils.ts",
+        "lines": 62,
+        "size": 1687
+      },
+      {
+        "path": "/src/constants/chat.ts",
+        "lines": 61,
+        "size": 1532
+      },
+      {
+        "path": "/src/types/quizSoundEffects.ts",
+        "lines": 58,
+        "size": 1178
+      },
+      {
+        "path": "/src/components/MathExpression.tsx",
+        "lines": 55,
+        "size": 1360
+      },
+      {
+        "path": "/src/components/TooltipProvider.tsx",
+        "lines": 50,
+        "size": 1439
+      },
+      {
+        "path": "/src/types/react-native-test.d.ts",
+        "lines": 50,
+        "size": 1458
+      },
+      {
+        "path": "/src/context/BadgeContext.tsx",
+        "lines": 49,
+        "size": 1148
+      },
+      {
+        "path": "/src/types/quizVibration.ts",
+        "lines": 48,
+        "size": 1393
+      },
+      {
+        "path": "/src/app/index.tsx",
+        "lines": 46,
+        "size": 1340
+      },
+      {
+        "path": "/src/hooks/useKeyboard.ts",
+        "lines": 36,
+        "size": 848
+      },
+      {
+        "path": "/src/app/ai-helper/_layout.tsx",
+        "lines": 33,
+        "size": 628
+      },
+      {
+        "path": "/src/app/assignments/_layout.tsx",
+        "lines": 33,
+        "size": 649
+      },
+      {
+        "path": "/src/components/ConversationsInitializer.tsx",
+        "lines": 33,
+        "size": 1132
+      },
+      {
+        "path": "/src/app/pricing/_layout.tsx",
+        "lines": 28,
+        "size": 683
+      },
+      {
+        "path": "/src/hooks/use-color-scheme.web.ts",
+        "lines": 22,
+        "size": 480
+      },
+      {
+        "path": "/src/hooks/use-theme-color.ts",
+        "lines": 22,
+        "size": 542
+      },
+      {
+        "path": "/src/app/auth/index.tsx",
+        "lines": 16,
+        "size": 423
+      },
+      {
+        "path": "/src/app/quiz/_layout.tsx",
+        "lines": 16,
+        "size": 353
+      },
+      {
+        "path": "/src/components/SkeletonComponents.ts",
+        "lines": 16,
+        "size": 583
+      },
+      {
+        "path": "/src/components/__tests__/AccessibleQuizComponents.basic.test.tsx",
+        "lines": 14,
+        "size": 285
+      },
+      {
+        "path": "/src/hooks/use-color-scheme.ts",
+        "lines": 2,
+        "size": 47
+      },
+      {
+        "path": "/src/types/markdown-it.d.ts",
+        "lines": 2,
+        "size": 30
+      }
+    ],
+    "componentCount": 208,
+    "testCount": 138
+  },
+  "largeFiles": [
+    {
+      "path": "/src/app/quiz/[quizId].tsx",
+      "size": 90812
+    },
+    {
+      "path": "/src/i18n/i18n.config.ts",
+      "size": 81670
+    },
+    {
+      "path": "/src/app/course/lesson/index.tsx",
+      "size": 73801
+    },
+    {
+      "path": "/src/app/quiz/group/index.tsx",
+      "size": 63279
+    },
+    {
+      "path": "/src/components/QuizStatisticsDashboard.tsx",
+      "size": 59137
+    },
+    {
+      "path": "/src/app/quiz/index.tsx",
+      "size": 52552
+    },
+    {
+      "path": "/src/app/quiz/[quizId]/results.tsx",
+      "size": 51861
+    }
+  ],
+  "dependencies": {
+    "total": 67,
+    "devTotal": 17,
+    "heavy": [
+      {
+        "name": "@expo-google-fonts/dm-sans",
+        "version": "^0.4.2"
+      },
+      {
+        "name": "@expo-google-fonts/playfair-display",
+        "version": "^0.4.1"
+      },
+      {
+        "name": "@expo/vector-icons",
+        "version": "^15.0.3"
+      },
+      {
+        "name": "@react-native-async-storage/async-storage",
+        "version": "^2.2.0"
+      },
+      {
+        "name": "@react-native-community/netinfo",
+        "version": "^12.0.1"
+      },
+      {
+        "name": "@react-native-firebase/analytics",
+        "version": "^24.1.0"
+      },
+      {
+        "name": "@react-native-firebase/app",
+        "version": "^24.1.0"
+      },
+      {
+        "name": "@react-native-google-signin/google-signin",
+        "version": "^16.1.2"
+      },
+      {
+        "name": "@sentry/react-native",
+        "version": "~7.2.0"
+      },
+      {
+        "name": "expo",
+        "version": "~54.0.35"
+      },
+      {
+        "name": "expo-apple-authentication",
+        "version": "~8.0.8"
+      },
+      {
+        "name": "expo-av",
+        "version": "~16.0.8"
+      },
+      {
+        "name": "expo-blur",
+        "version": "~15.0.8"
+      },
+      {
+        "name": "expo-build-properties",
+        "version": "~1.0.10"
+      },
+      {
+        "name": "expo-clipboard",
+        "version": "~8.0.8"
+      },
+      {
+        "name": "expo-constants",
+        "version": "~18.0.13"
+      },
+      {
+        "name": "expo-dev-client",
+        "version": "~6.0.21"
+      },
+      {
+        "name": "expo-device",
+        "version": "~8.0.10"
+      },
+      {
+        "name": "expo-document-picker",
+        "version": "~14.0.8"
+      },
+      {
+        "name": "expo-file-system",
+        "version": "~19.0.21"
+      },
+      {
+        "name": "expo-font",
+        "version": "~14.0.11"
+      },
+      {
+        "name": "expo-haptics",
+        "version": "~15.0.8"
+      },
+      {
+        "name": "expo-image",
+        "version": "~3.0.11"
+      },
+      {
+        "name": "expo-image-picker",
+        "version": "~17.0.10"
+      },
+      {
+        "name": "expo-insights",
+        "version": "~0.10.8"
+      },
+      {
+        "name": "expo-linear-gradient",
+        "version": "~15.0.8"
+      },
+      {
+        "name": "expo-linking",
+        "version": "~8.0.12"
+      },
+      {
+        "name": "expo-localization",
+        "version": "^56.0.6"
+      },
+      {
+        "name": "expo-media-library",
+        "version": "~17.0.2"
+      },
+      {
+        "name": "expo-notifications",
+        "version": "~0.32.17"
+      },
+      {
+        "name": "expo-print",
+        "version": "^12.8.1"
+      },
+      {
+        "name": "expo-router",
+        "version": "~6.0.24"
+      },
+      {
+        "name": "expo-secure-store",
+        "version": "~15.0.8"
+      },
+      {
+        "name": "expo-sharing",
+        "version": "^56.0.18"
+      },
+      {
+        "name": "expo-splash-screen",
+        "version": "~31.0.13"
+      },
+      {
+        "name": "expo-status-bar",
+        "version": "~3.0.9"
+      },
+      {
+        "name": "expo-symbols",
+        "version": "~1.0.8"
+      },
+      {
+        "name": "expo-system-ui",
+        "version": "~6.0.9"
+      },
+      {
+        "name": "expo-tracking-transparency",
+        "version": "~6.0.8"
+      },
+      {
+        "name": "expo-video",
+        "version": "~3.0.16"
+      },
+      {
+        "name": "expo-web-browser",
+        "version": "~15.0.10"
+      },
+      {
+        "name": "lucide-react-native",
+        "version": "^1.7.0"
+      },
+      {
+        "name": "markdown-it",
+        "version": "^14.1.1"
+      },
+      {
+        "name": "react-native",
+        "version": "0.81.5"
+      },
+      {
+        "name": "react-native-appsflyer",
+        "version": "^6.18.0"
+      },
+      {
+        "name": "react-native-gesture-handler",
+        "version": "~2.28.0"
+      },
+      {
+        "name": "react-native-katex",
+        "version": "^1.3.0"
+      },
+      {
+        "name": "react-native-markdown-display",
+        "version": "^7.0.2"
+      },
+      {
+        "name": "react-native-purchases",
+        "version": "^10.1.0"
+      },
+      {
+        "name": "react-native-purchases-ui",
+        "version": "^10.1.0"
+      },
+      {
+        "name": "react-native-reanimated",
+        "version": "~4.1.1"
+      },
+      {
+        "name": "react-native-safe-area-context",
+        "version": "~5.6.0"
+      },
+      {
+        "name": "react-native-screens",
+        "version": "4.16.0"
+      },
+      {
+        "name": "react-native-svg",
+        "version": "15.12.1"
+      },
+      {
+        "name": "react-native-web",
+        "version": "~0.21.0"
+      },
+      {
+        "name": "react-native-webview",
+        "version": "13.15.0"
+      },
+      {
+        "name": "react-native-worklets",
+        "version": "0.5.1"
+      },
+      {
+        "name": "react-native-youtube-iframe",
+        "version": "^2.4.1"
+      }
+    ]
+  },
+  "bundle": {
+    "quizComponents": 34,
+    "services": 51,
+    "utils": 93,
+    "contexts": 18,
+    "hooks": 74,
+    "types": 27
+  },
+  "optimization": {
+    "codeSplitting": 4813.2,
+    "treeShaking": 33638.85,
+    "lazyLoading": 6417.600000000001,
+    "total": 44869.649999999994
+  },
+  "recommendations": [
+    {
+      "priority": "HIGH",
+      "category": "Code Splitting",
+      "description": "Split 23 large files (>1000 lines) into smaller modules",
+      "impact": "High",
+      "effort": "Medium",
+      "files": [
+        "/src/app/quiz/[quizId].tsx (2736 lines)",
+        "/src/components/QuizStatisticsDashboard.tsx (2018 lines)",
+        "/src/i18n/i18n.config.ts (1854 lines)",
+        "/src/app/quiz/index.tsx (1566 lines)",
+        "/src/app/ai-helper/index.tsx (1435 lines)"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "category": "Component Optimization",
+      "description": "Implement React.memo and useMemo for expensive components",
+      "impact": "Medium",
+      "effort": "Low"
+    },
+    {
+      "priority": "HIGH",
+      "category": "Lazy Loading",
+      "description": "Implement dynamic imports for quiz components",
+      "impact": "High",
+      "effort": "Low"
+    },
+    {
+      "priority": "MEDIUM",
+      "category": "Dependency Optimization",
+      "description": "Review and optimize heavy dependencies",
+      "impact": "Medium",
+      "effort": "Medium",
+      "packages": [
+        "@expo-google-fonts/dm-sans",
+        "@expo-google-fonts/playfair-display",
+        "@expo/vector-icons",
+        "@react-native-async-storage/async-storage",
+        "@react-native-community/netinfo",
+        "@react-native-firebase/analytics",
+        "@react-native-firebase/app",
+        "@react-native-google-signin/google-signin",
+        "@sentry/react-native",
+        "expo",
+        "expo-apple-authentication",
+        "expo-av",
+        "expo-blur",
+        "expo-build-properties",
+        "expo-clipboard",
+        "expo-constants",
+        "expo-dev-client",
+        "expo-device",
+        "expo-document-picker",
+        "expo-file-system",
+        "expo-font",
+        "expo-haptics",
+        "expo-image",
+        "expo-image-picker",
+        "expo-insights",
+        "expo-linear-gradient",
+        "expo-linking",
+        "expo-localization",
+        "expo-media-library",
+        "expo-notifications",
+        "expo-print",
+        "expo-router",
+        "expo-secure-store",
+        "expo-sharing",
+        "expo-splash-screen",
+        "expo-status-bar",
+        "expo-symbols",
+        "expo-system-ui",
+        "expo-tracking-transparency",
+        "expo-video",
+        "expo-web-browser",
+        "lucide-react-native",
+        "markdown-it",
+        "react-native",
+        "react-native-appsflyer",
+        "react-native-gesture-handler",
+        "react-native-katex",
+        "react-native-markdown-display",
+        "react-native-purchases",
+        "react-native-purchases-ui",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-svg",
+        "react-native-web",
+        "react-native-webview",
+        "react-native-worklets",
+        "react-native-youtube-iframe"
+      ]
+    }
+  ]
+}

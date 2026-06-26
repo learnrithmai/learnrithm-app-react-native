@@ -42,12 +42,22 @@ import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import Constants from 'expo-constants';
+import ShuffleToggle from '@/components/ShuffleToggle';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { QuizSoundControls } from '@/components/QuizSoundControls';
+import { NotificationPreferencesSettings } from '@/components/NotificationPreferencesSettings';
 
 export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
   const { logout, user } = useAuth();
+
+  // Sound controls modal
+  const [showSoundSettings, setShowSoundSettings] = useState(false);
+
+  // Notification preferences modal
+  const [showNotificationPreferences, setShowNotificationPreferences] = useState(false);
 
   // Delete account confirmation states
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -484,11 +494,39 @@ export default function Settings() {
         {/* Learning Preferences Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Learning</Text>
+          <ShuffleToggle />
+
+          {/* Language Switcher */}
+          <View style={styles.languageItem}>
+            <View style={styles.settingIcon}>
+              <Ionicons name="language" size={22} color={Colors.text.secondary} />
+            </View>
+            <View style={styles.settingContent}>
+              <Text style={styles.settingTitle}>Language</Text>
+              <Text style={styles.settingSubtitle}>Choose your preferred language</Text>
+            </View>
+            <LanguageSwitcher />
+          </View>
+
+          {/* Sound Settings */}
+          {renderSettingItem(
+            'musical-notes-outline',
+            'Sound Effects',
+            'Customize quiz sounds',
+            () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowSoundSettings(true);
+            }
+          )}
+
           {renderSettingItem(
             'notifications-outline',
             'Notifications',
-            'Enabled',
-            () => Alert.alert('Notifications', 'Push notifications for new courses and quizzes are enabled.')
+            'Manage preferences',
+            () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowNotificationPreferences(true);
+            }
           )}
         </View>
 
@@ -628,6 +666,40 @@ export default function Settings() {
         {/* Extra padding for tab bar */}
         <View style={styles.tabSpacer} />
       </ScrollView>
+
+      {/* Sound Settings Modal */}
+      <Modal
+        visible={showSoundSettings}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setShowSoundSettings(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.soundSettingsModal}>
+            <QuizSoundControls
+              visible={showSoundSettings}
+              onClose={() => {
+                setShowSoundSettings(false);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }}
+              onSettingsChange={(settings) => {
+                console.log('Sound settings changed:', settings);
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Notification Preferences Modal */}
+      <NotificationPreferencesSettings
+        visible={showNotificationPreferences}
+        onClose={() => {
+          setShowNotificationPreferences(false);
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+      />
 
       {/* Delete Account Modal */}
       <Modal
@@ -814,6 +886,17 @@ const styles = StyleSheet.create({
 
   settingItemDestructive: {
     borderColor: '#FECACA',
+  },
+
+  languageItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
   },
 
   settingIcon: {
@@ -1182,5 +1265,14 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
     marginTop: Spacing.xs,
     textAlign: 'center',
+  },
+
+  // Sound Settings Modal
+  soundSettingsModal: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: 'hidden',
   },
 });
