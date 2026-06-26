@@ -13,12 +13,17 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
+import { QuizShareButton } from '@/components/QuizShareButton';
+import { QuestionExplanationModal } from '@/components/QuestionExplanationModal';
+import QuizLeaderboard from '@/components/QuizLeaderboard';
+import { useQuizLeaderboard } from '@/hooks/useQuizLeaderboard';
 
 interface QuizResultDetail {
   id: string;
@@ -50,6 +55,26 @@ export default function QuizResultDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
+  const [selectedQuestion, setSelectedQuestion] = useState<any>(null);
+  const [showExplanationModal, setShowExplanationModal] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+
+  // Leaderboard functionality
+  const {
+    leaderboard,
+    currentTimeRange,
+    loading: leaderboardLoading,
+    error: leaderboardError,
+    fetchLeaderboard,
+    fetchScoreComparison,
+    handleTimeRangeChange,
+    retry: retryLeaderboard,
+  } = useQuizLeaderboard({
+    quizId: resultId,
+    initialTimeRange: 'all',
+    autoFetch: true,
+    useMockData: __DEV__,
+  });
 
   useEffect(() => {
     const fetchQuizResult = async () => {
@@ -99,13 +124,73 @@ export default function QuizResultDetailsScreen() {
       return date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
-        year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
       });
     } catch {
       return dateString;
     }
+  };
+
+  const handleViewExplanation = (question: any) => {
+    setSelectedQuestion(question);
+    setShowExplanationModal(true);
+  };
+
+  const handleCloseExplanation = () => {
+    setShowExplanationModal(false);
+    setSelectedQuestion(null);
+  };
+
+  const getUserRankingHighlight = () => {
+    if (!leaderboard?.currentUserPosition) return null;
+
+    const { currentUserPosition } = leaderboard;
+    const { rank, percentile, score, accuracy } = currentUserPosition;
+
+    // Determine ranking category
+    let rankCategory = 'bronze';
+    let rankMessage = 'Keep practicing!';
+    let rankColor = '#CD7F32'; // bronze
+
+    if (rank <= 3) {
+      rankCategory = 'gold';
+      rankMessage = 'Excellent! Top performer!';
+      rankColor = '#FFD700'; // gold
+    } else if (rank <= 10) {
+      rankCategory = 'silver';
+      rankMessage = 'Great job! Top 10!';
+      rankColor = '#C0C0C0'; // silver
+    } else if (percentile >= 75) {
+      rankCategory = 'silver';
+      rankMessage = 'Top 25% performer!';
+      rankColor = '#C0C0C0'; // silver
+    } else if (percentile >= 50) {
+      rankCategory = 'bronze';
+      rankMessage = 'Above average!';
+      rankColor = '#CD7F32'; // bronze
+    }
+
+    return {
+      rank,
+      percentile,
+      score,
+      accuracy,
+      rankCategory,
+      rankMessage,
+      rankColor,
+    };
+  };
+
+  const handleOpenLeaderboard = () => {
+    setShowLeaderboard(true);
+    if (!leaderboard) {
+      fetchLeaderboard();
+    }
+  };
+
+  const handleViewFullLeaderboard = () => {
+    router.push(`/quiz-leaderboard/${resultId}`);
   };
 
   if (loading) {
@@ -182,6 +267,64 @@ export default function QuizResultDetailsScreen() {
             <Text style={styles.statLabel}>Incorrect</Text>
           </View>
         </View>
+
+        {/* Leaderboard Ranking Highlight */}
+        {leaderboardLoading ? (
+          <View style={styles.leaderboardHighlight}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+            <Text style={styles.leaderboardLoadingText}>Loading rankings...</Text>
+          </View>
+        ) : leaderboardError ? (
+          <View style={styles.leaderboardHighlight}>
+            <Ionicons name="alert-circle-outline" size={20} color={Colors.error} />
+            <Text style={styles.leaderboardErrorText}>Ranking unavailable</Text>
+            <TouchableOpacity onPress={retryLeaderboard} style={styles.retryLink}>
+              <Text style={styles.retryLinkText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : leaderboard?.currentUserPosition ? (
+          <TouchableOpacity
+            style={styles.leaderboardHighlight}
+            onPress={handleOpenLeaderboard}
+            activeOpacity={0.8}
+          >
+            <View style={styles.leaderboardHighlightHeader}>
+              <View style={styles.leaderboardHighlightLeft}>
+                <Ionicons name="trophy" size={24} color={Colors.primary} />
+                <View style={styles.leaderboardTitle}>
+                  <Text style={styles.leaderboardTitleText}>Your Ranking</Text>
+                  {getUserRankingHighlight() && (
+                    <Text style={[styles.leaderboardMessage, { color: getUserRankingHighlight()!.rankColor }]}>
+                      {getUserRankingHighlight()!.rankMessage}
+                    </Text>
+                  )}
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+            </View>
+
+            {getUserRankingHighlight() && (
+              <View style={styles.leaderboardStats}>
+                <View style={styles.leaderboardStat}>
+                  <Text style={[styles.leaderboardStatValue, { color: getUserRankingHighlight()!.rankColor }]}>
+                    #{getUserRankingHighlight()!.rank}
+                  </Text>
+                  <Text style={styles.leaderboardStatLabel}>Rank</Text>
+                </View>
+                <View style={styles.leaderboardStatDivider} />
+                <View style={styles.leaderboardStat}>
+                  <Text style={styles.leaderboardStatValue}>{getUserRankingHighlight()!.percentile}%</Text>
+                  <Text style={styles.leaderboardStatLabel}>Percentile</Text>
+                </View>
+                <View style={styles.leaderboardStatDivider} />
+                <View style={styles.leaderboardStat}>
+                  <Text style={styles.leaderboardStatValue}>{leaderboard.totalParticipants}</Text>
+                  <Text style={styles.leaderboardStatLabel}>Participants</Text>
+                </View>
+              </View>
+            )}
+          </TouchableOpacity>
+        ) : null}
 
         {/* Subtopics */}
         {quizResult.subtopics && quizResult.subtopics.length > 0 && (
@@ -332,6 +475,72 @@ export default function QuizResultDetailsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Action Buttons */}
+      <View style={[styles.actionButtonsContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
+        {/* Leaderboard Button */}
+        <TouchableOpacity
+          style={[styles.leaderboardButton, leaderboard?.currentUserPosition && styles.leaderboardButtonWithData]}
+          onPress={handleOpenLeaderboard}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="trophy" size={20} color={Colors.primary} />
+          <View style={styles.leaderbuttonContent}>
+            <Text style={styles.leaderboardButtonText}>View Leaderboard</Text>
+            {leaderboard?.currentUserPosition && (
+              <Text style={styles.leaderbuttonSubtext}>
+                You're #{leaderboard.currentUserPosition.rank}
+              </Text>
+            )}
+          </View>
+        </TouchableOpacity>
+
+        {/* Share Button */}
+        <View style={styles.shareButtonWrapper}>
+          <QuizShareButton
+            shareData={{
+              quizTitle: quizResult?.topic || 'Quiz Results',
+              score: quizResult?.score || 0,
+              totalQuestions: quizResult?.totalQuestions || 0,
+              percentage: quizResult?.accuracy || 0,
+              timeTaken: quizResult?.timeSpent || 0,
+              completedAt: quizResult?.createdAt || '',
+              topics: quizResult?.subtopics,
+              analysis: quizResult?.analysis ? {
+                strengths: quizResult.analysis.bestTopics,
+                improvements: quizResult.analysis.needsImprovement,
+              suggestions: quizResult.analysis.aiSuggestions
+            } : undefined,
+            resultUrl: `https://learnrithm.com/quiz/results/${quizResult?.id}`,
+            appUrl: 'https://learnrithm.com'
+          }}
+          title="Share Results"
+          variant="primary"
+          style={styles.shareButton}
+        />
+        </View>
+      </View>
+
+      {/* Leaderboard Modal */}
+      <Modal
+        visible={showLeaderboard}
+        animationType="slide"
+        onRequestClose={() => setShowLeaderboard(false)}
+      >
+        <QuizLeaderboard
+          quizId={resultId}
+          leaderboard={leaderboard}
+          loading={leaderboardLoading}
+          error={leaderboardError}
+          currentTimeRange={currentTimeRange}
+          onTimeRangeChange={handleTimeRangeChange}
+          onRetry={retryLeaderboard}
+          onClose={() => setShowLeaderboard(false)}
+          showScoreComparison={true}
+          maxEntries={20}
+          highlightCurrentUser={true}
+        />
+      </Modal>
     </View>
   );
 }
@@ -619,6 +828,134 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.ui.border,
+  },
+  actionButtonsContainer: {
+    padding: Spacing.md,
+    backgroundColor: Colors.background.primary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  leaderboardButton: {
+    flex: 1,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+  leaderboardButtonWithData: {
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
+  },
+  leaderboardButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.primary,
+  },
+  leaderbuttonContent: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  leaderbuttonSubtext: {
+    fontSize: 11,
+    color: Colors.text.secondary,
+    marginTop: 2,
+  },
+  leaderboardHighlight: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+  leaderboardHighlightHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  leaderboardHighlightLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    flex: 1,
+  },
+  leaderboardTitle: {
+    flexDirection: 'column',
+  },
+  leaderboardTitleText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.text.primary,
+  },
+  leaderboardMessage: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  leaderboardStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+  },
+  leaderboardStat: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  leaderboardStatValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  leaderboardStatLabel: {
+    fontSize: 12,
+    color: Colors.text.secondary,
+    marginTop: 4,
+  },
+  leaderboardStatDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: Colors.ui.divider,
+  },
+  leaderboardLoadingText: {
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginLeft: Spacing.md,
+  },
+  leaderboardErrorText: {
+    fontSize: 14,
+    color: Colors.error,
+    marginLeft: Spacing.md,
+  },
+  retryLink: {
+    marginLeft: Spacing.md,
+  },
+  retryLinkText: {
+    fontSize: 14,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  shareButtonWrapper: {
+    flex: 1,
+  },
+  shareButtonContainer: {
+    padding: Spacing.md,
+    backgroundColor: Colors.background.primary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+  },
+  shareButton: {
+    width: '100%',
   },
   reviewPlaceholderText: {
     fontSize: 14,

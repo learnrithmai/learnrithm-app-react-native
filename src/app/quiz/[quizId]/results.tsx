@@ -10,7 +10,7 @@
  * - Actions (Share, Try Again, Create New)
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,6 @@ import {
   Animated,
   ActivityIndicator,
   Alert,
-  Platform, Share
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,16 +29,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
   Colors,
-  Typography,
   Spacing,
   BorderRadius,
-  Shadows,
 } from '@/styles/theme';
-import { QuizResult, QuizQuestion, getLevelFromPoints } from '@/constants/quizData';
+import { QuizResult, getLevelFromPoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
+import { QuizRetry } from '@/components/QuizRetry';
+import { QuizShareButton } from '@/components/QuizShareButton';
+import { QuizReview } from '@/components/QuizReview';
+import { QuizExportActions } from '@/components/QuizExportActions';
 import { logQuizEvent } from '@/services/analytics';
+import { useQuizRetry } from '@/hooks/useQuizRetry';
+import QuizLeaderboard from '@/components/QuizLeaderboard';
+import { useQuizLeaderboard } from '@/hooks/useQuizLeaderboard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -50,10 +54,40 @@ export default function QuizResultsScreen() {
   const isSoloMode = mode === 'solo';
 
   const [results, setResults] = useState<QuizResult | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'review'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'review' | 'leaderboard'>('overview');
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
   const [analysis, setAnalysis] = useState<any>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+
+  // Retry functionality
+  const {
+    handleRetry,
+    isRetryAvailable,
+    currentRetries,
+    remainingRetries,
+    isRetryLimitReached,
+  } = useQuizRetry({
+    quizId: typeof quizId === 'string' ? quizId : String(quizId),
+    maxRetries: 3,
+  });
+
+  // Leaderboard functionality
+  const {
+    leaderboard,
+    currentTimeRange,
+    loading: leaderboardLoading,
+    error: leaderboardError,
+    fetchLeaderboard,
+    handleTimeRangeChange,
+    retry: retryLeaderboard,
+  } = useQuizLeaderboard({
+    quizId: typeof quizId === 'string' ? quizId : String(quizId),
+    initialTimeRange: 'all',
+    autoFetch: false, // We'll fetch manually when tab is opened
+    useMockData: __DEV__, // Use mock data in development
+  });
 
   // Animation values
   const percentageAnimation = useRef(new Animated.Value(0));
@@ -61,14 +95,21 @@ export default function QuizResultsScreen() {
 
   useEffect(() => {
     loadResults();
-  }, [quizId]);
+  }, [quizId, loadResults]);
 
   useEffect(() => {
     if (results) {
       trackQuizCompletion(results);
       animateResults();
     }
-  }, [results]);
+  }, [results, trackQuizCompletion]);
+
+  // Fetch leaderboard when leaderboard tab is opened
+  useEffect(() => {
+    if (activeTab === 'leaderboard' && !leaderboard && !leaderboardLoading) {
+      fetchLeaderboard();
+    }
+  }, [activeTab, leaderboard, leaderboardLoading, fetchLeaderboard]);
 
   const animateResults = () => {
     // Animate percentage
@@ -94,7 +135,7 @@ export default function QuizResultsScreen() {
     }
   };
 
-  const trackQuizCompletion = (quizResults: QuizResult) => {
+  const trackQuizCompletion = useCallback((quizResults: QuizResult) => {
     try {
       logQuizEvent('QUIZ_COMPLETED', {
         quiz_id: quizResults.quizId,
@@ -113,21 +154,30 @@ export default function QuizResultsScreen() {
       console.warn('[QuizResults] Failed to track quiz completion:', error);
       // Silently fail - don't break the app if analytics fails
     }
-  };
+  }, [isSoloMode]);
 
   const sendQuizCompletionNotification = async (quizResults: QuizResult) => {
     try {
       // Dynamic import to avoid issues when expo-notifications isn't available
-      const Notifications = require('expo-notifications');
-
-      // Check if notifications are available
-      if (!Notifications) {
+      let Notifications;
+      try {
+        Notifications = await import('expo-notifications');
+      } catch {
         console.log('[QuizResults] expo-notifications not available');
         return;
       }
 
+      // Check if notifications are available
+      if (!Notifications || !Notifications.default) {
+        console.log('[QuizResults] expo-notifications not available');
+        return;
+      }
+
+      // Use the default export
+      const notificationsModule = Notifications.default;
+
       // Check if user has granted permission
-      const permissions = await Notifications.getPermissionsAsync();
+      const permissions = await notificationsModule.getPermissionsAsync();
       if (!permissions.granted) {
         console.log('[QuizResults] Notification permissions not granted');
         return;
@@ -171,7 +221,7 @@ export default function QuizResultsScreen() {
       }
 
       // Schedule the notification
-      await Notifications.scheduleNotificationAsync({
+      await notificationsModule.scheduleNotificationAsync({
         content: {
           title: performanceTitle,
           body: `${performanceMessage} ${timeMessage}`,
@@ -194,7 +244,7 @@ export default function QuizResultsScreen() {
     }
   };
 
-  const loadResults = async () => {
+  const loadResults = useCallback(async () => {
     try {
       // Call the API to get quiz results
       const response = await quizApi.getResults();
@@ -267,63 +317,124 @@ export default function QuizResultsScreen() {
       );
       setResults(null);
     }
-  };
+  }, [quizId]);
 
-  const handleShare = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    const message = `I scored ${results?.percentage}% on my Learnrithm quiz!`;
+  const handleShare = async (platform: string) => {
     try {
-      await Share.share({
-        message,
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      // Log sharing analytics
+      await logQuizEvent('QUIZ_RESULT_SHARED', {
+        quiz_id: results?.quizId,
+        platform,
+        percentage: results?.percentage,
+        score: results?.score
       });
+
+      console.log(`[QuizResults] Shared result on ${platform}`);
     } catch (error) {
-      console.error('Error sharing:', error);
+      console.error('Error in share callback:', error);
     }
   };
 
-  const handleTryAgain = async () => {
+  const handleShareComplete = (result: { success: boolean; platform: string }) => {
+    if (result.success) {
+      console.log(`[QuizResults] Successfully shared on ${result.platform}`);
+    }
+  };
+
+  const handleShareError = (error: Error) => {
+    console.error('[QuizResults] Share error:', error);
+    Alert.alert('Share Failed', error.message);
+  };
+
+  // Generate share data from quiz results
+  const getShareData = () => {
+    if (!results) return null;
+
+    return {
+      quizTitle: results.title || 'Quiz Results',
+      score: results.score,
+      totalQuestions: results.correctAnswers + results.incorrectAnswers + results.skippedAnswers,
+      percentage: results.percentage,
+      timeTaken: results.timeTaken,
+      completedAt: results.completedAt,
+      accuracy: results.percentage,
+      resultUrl: `https://learnrithm.com/quiz/results/${results.quizId}`,
+      appUrl: 'https://learnrithm.com'
+    };
+  };
+
+  const handleTryAgain = async (retryOptions?: { mode?: 'standard' | 'review' | 'practice' }) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsRetrying(true);
 
-    if (isSoloMode) {
-      // For solo quizzes, try to reload from AsyncStorage first
-      try {
-        const quizData = await AsyncStorage.getItem(`solo-quiz-${quizId}`);
-        if (quizData) {
-          const parsedQuiz = JSON.parse(quizData);
+    try {
+      // Check if retry is available
+      if (!isRetryAvailable || isRetryLimitReached) {
+        Alert.alert(
+          'Retry Limit Reached',
+          `You have used all ${currentRetries} attempts for this quiz.`,
+          [{ text: 'OK' }]
+        );
+        setIsRetrying(false);
+        return;
+      }
 
-          // Reset the quiz by removing completed status and navigating back
-          await AsyncStorage.setItem(`solo-quiz-${quizId}`, JSON.stringify({
-            ...parsedQuiz,
-            completedAt: null, // Remove completion timestamp
-          }));
+      // Call the retry handler from useQuizRetry hook
+      await handleRetry(retryOptions);
 
-          // Navigate to the quiz
-          router.push(`/quiz/${quizId}?mode=solo`);
-        } else {
-          // Quiz data doesn't exist, offer to create new quiz with same topic
+      if (isSoloMode) {
+        // For solo quizzes, try to reload from AsyncStorage first
+        try {
+          const quizData = await AsyncStorage.getItem(`solo-quiz-${quizId}`);
+          if (quizData) {
+            const parsedQuiz = JSON.parse(quizData);
+
+            // Reset the quiz by removing completed status and navigating back
+            await AsyncStorage.setItem(`solo-quiz-${quizId}`, JSON.stringify({
+              ...parsedQuiz,
+              completedAt: null, // Remove completion timestamp
+            }));
+
+            // Navigate to the quiz with retry mode
+            const retryMode = retryOptions?.mode || 'standard';
+            router.push(`/quiz/${quizId}?mode=solo&retry=${retryMode}`);
+          } else {
+            // Quiz data doesn't exist, offer to create new quiz with same topic
+            Alert.alert(
+              'Quiz Not Available',
+              'The original quiz data is no longer available. Would you like to create a new quiz?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Create New', onPress: () => router.push('/quiz') }
+              ]
+            );
+          }
+        } catch (error) {
+          console.error('Failed to check quiz data:', error);
           Alert.alert(
-            'Quiz Not Available',
-            'The original quiz data is no longer available. Would you like to create a new quiz?',
+            'Error',
+            'Could not reload the quiz. Please create a new one.',
             [
-              { text: 'Cancel', style: 'cancel' },
               { text: 'Create New', onPress: () => router.push('/quiz') }
             ]
           );
         }
-      } catch (error) {
-        console.error('Failed to check quiz data:', error);
-        Alert.alert(
-          'Error',
-          'Could not reload the quiz. Please create a new one.',
-          [
-            { text: 'Create New', onPress: () => router.push('/quiz') }
-          ]
-        );
+      } else {
+        // For group quizzes, navigate back to the quiz
+        const retryMode = retryOptions?.mode || 'standard';
+        router.push(`/quiz/${quizId}?retry=${retryMode}`);
       }
-    } else {
-      // For group quizzes, navigate back to the quiz
-      router.push(`/quiz/${quizId}`);
+    } catch (error) {
+      console.error('Failed to retry quiz:', error);
+      Alert.alert(
+        'Error',
+        'Could not retry the quiz. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsRetrying(false);
     }
   };
 
@@ -335,6 +446,83 @@ export default function QuizResultsScreen() {
   const handleUpgradeToPro = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     router.push('/pricing');
+  };
+
+  // Export functionality
+  const [exportData, setExportData] = useState<any>(null);
+
+  useEffect(() => {
+    if (results) {
+      // Prepare export data when results are available
+      const preparedExportData = {
+        quizId: results.id || quizId,
+        quizTitle: results.title || 'Quiz',
+        quizType: results.quizType || 'topic',
+        topicName: results.topicName,
+        courseName: results.courseName || 'Course',
+        courseId: results.courseId || '',
+        score: results.score,
+        totalQuestions: results.totalQuestions,
+        accuracy: results.accuracy,
+        percentage: results.percentage,
+        timeSpent: results.timeTaken,
+        timeSpentFormatted: `${Math.floor(results.timeTaken / 60)}m ${results.timeTaken % 60}s`,
+        completedAt: results.completedAt || new Date().toISOString(),
+        completedAtFormatted: new Date(results.completedAt || new Date()).toLocaleDateString(),
+        userName: results.userName,
+        userEmail: results.userEmail,
+        userId: results.userId,
+        questions: results.answers?.map((answer: any, index: number) => ({
+          id: answer.id,
+          questionNumber: index + 1,
+          question: answer.question,
+          userAnswer: answer.selectedAnswer,
+          correctAnswer: answer.correctAnswer,
+          isCorrect: answer.isCorrect,
+          explanation: answer.explanation,
+          difficulty: answer.difficulty,
+          timeSpent: answer.timeSpent,
+        })),
+        statistics: {
+          totalQuestions: results.totalQuestions,
+          correctAnswers: results.correctAnswers,
+          incorrectAnswers: results.incorrectAnswers,
+          skippedAnswers: results.skippedAnswers,
+          averageTimePerQuestion: results.timeTaken / results.totalQuestions,
+        },
+      };
+      setExportData(preparedExportData);
+    }
+  }, [results, quizId]);
+
+  const handleExportStart = (method: string) => {
+    console.log('[QuizResults] Export started:', method);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    logQuizEvent('quiz_export_started', {
+      quiz_id: quizId,
+      export_method: method,
+      score: results?.percentage,
+    });
+  };
+
+  const handleExportComplete = (result: any) => {
+    console.log('[QuizResults] Export completed:', result);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    logQuizEvent('quiz_export_completed', {
+      quiz_id: quizId,
+      export_method: result.method,
+      score: results?.percentage,
+    });
+  };
+
+  const handleExportError = (error: string) => {
+    console.error('[QuizResults] Export error:', error);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    logQuizEvent('quiz_export_failed', {
+      quiz_id: quizId,
+      error: error,
+      score: results?.percentage,
+    });
   };
 
   if (!results) {
@@ -419,6 +607,16 @@ export default function QuizResultsScreen() {
               <Text style={styles.performanceMessage}>{getPerformanceMessage()}</Text>
               <Text style={styles.pointsEarned}>+{results.totalPoints} points</Text>
             </View>
+
+            {/* Timeout Message */}
+            {results.timeout && (
+              <View style={styles.timeoutMessage}>
+                <Ionicons name="time-outline" size={20} color={Colors.error} />
+                <Text style={styles.timeoutText}>
+                  Time&apos;s up! You had {Math.floor(results.timeLimit / 60)} minutes but took {Math.floor(results.timeTaken / 60)}:{(results.timeTaken % 60).toString().padStart(2, '0')}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Stats Grid */}
@@ -436,9 +634,9 @@ export default function QuizResultsScreen() {
             </View>
 
             <View style={styles.statCard}>
-              <Ionicons name="time" size={24} color={Colors.primary} />
+              <Ionicons name={results.timeout ? "alert-circle" : "time"} size={24} color={results.timeout ? Colors.error : Colors.primary} />
               <Text style={styles.statValue}>{Math.floor(results.timeTaken / 60)}m</Text>
-              <Text style={styles.statLabel}>Time</Text>
+              <Text style={styles.statLabel}>{results.timeout ? 'Timeout!' : 'Time'}</Text>
             </View>
 
             <View style={styles.statCard}>
@@ -491,6 +689,21 @@ export default function QuizResultsScreen() {
                 {results.skippedAnswers === 0
                   ? quizCopy.results.reviewIncorrect
                   : quizCopy.results.reviewAll}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.tab, activeTab === 'leaderboard' && styles.tabActive]}
+              onPress={() => setActiveTab('leaderboard')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="trophy"
+                size={16}
+                color={activeTab === 'leaderboard' ? Colors.primary : Colors.text.secondary}
+              />
+              <Text style={[styles.tabText, activeTab === 'leaderboard' && styles.tabTextActive]}>
+                Leaderboard
               </Text>
             </TouchableOpacity>
           </View>
@@ -578,7 +791,7 @@ export default function QuizResultsScreen() {
                   </View>
                 )}
               </View>
-            ) : (
+            ) : activeTab === 'review' ? (
               <View style={styles.reviewContent}>
                 <View style={styles.filterButtons}>
                   <TouchableOpacity
@@ -653,33 +866,82 @@ export default function QuizResultsScreen() {
                   </View>
                 )}
               </View>
-            )}
+            ) : activeTab === 'leaderboard' ? (
+              <View style={styles.leaderboardContent}>
+                <QuizLeaderboard
+                  quizId={typeof quizId === 'string' ? quizId : String(quizId)}
+                  leaderboard={leaderboard}
+                  loading={leaderboardLoading}
+                  error={leaderboardError}
+                  currentTimeRange={currentTimeRange}
+                  onTimeRangeChange={handleTimeRangeChange}
+                  onRetry={retryLeaderboard}
+                  showScoreComparison={true}
+                  maxEntries={20}
+                  highlightCurrentUser={true}
+                />
+              </View>
+            ) : null}
           </View>
         </ScrollView>
 
         {/* Action Buttons */}
         <View style={[styles.actionButtons, { paddingBottom: insets.bottom + Spacing.md }]}>
+          {/* Review Answers Button */}
           <TouchableOpacity
-            style={styles.actionButton}
-            onPress={handleShare}
+            style={[styles.actionButton, styles.actionButtonSecondary, styles.reviewButton]}
+            onPress={() => setShowReviewModal(true)}
             activeOpacity={0.8}
           >
             <View style={styles.buttonContent}>
-              <Ionicons name="share" size={18} color={Colors.background.secondary} />
-              <Text style={[styles.actionButtonText, styles.actionButtonTextPrimary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Share Results</Text>
+              <Ionicons name="eye-outline" size={18} color={Colors.primary} />
+              <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={1}>Review</Text>
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.actionButton, styles.actionButtonSecondary]}
-            onPress={handleTryAgain}
-            activeOpacity={0.8}
-          >
-            <View style={styles.buttonContent}>
-              <Ionicons name="refresh" size={18} color={Colors.primary} />
-              <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>Try Again</Text>
+          <QuizShareButton
+            shareData={getShareData()}
+            title="Share Results"
+            variant="primary"
+            onShare={handleShare}
+            onShareComplete={handleShareComplete}
+            onError={handleShareError}
+            style={styles.shareButton}
+          />
+
+          {/* QuizExportActions Component */}
+          {exportData && (
+            <View style={styles.exportButtonContainer}>
+              <QuizExportActions
+                quizData={exportData}
+                onExportStart={handleExportStart}
+                onExportComplete={handleExportComplete}
+                onExportError={handleExportError}
+                disabled={!results}
+              />
             </View>
-          </TouchableOpacity>
+          )}
+
+          {/* QuizRetry Component */}
+          <QuizRetry
+            quizId={typeof quizId === 'string' ? quizId : String(quizId)}
+            quizTitle={results?.title || 'Quiz'}
+            currentRetries={currentRetries}
+            maxRetries={3}
+            onRetry={handleTryAgain}
+            onRetryLimitReached={() => {
+              Alert.alert(
+                'Retry Limit Reached',
+                'You have used all attempts for this quiz.',
+                [{ text: 'OK' }]
+              );
+            }}
+            isLoading={isRetrying}
+            showOptions={true}
+            showWarning={remainingRetries === 1}
+            warningMessage="This is your last attempt!"
+            containerStyle={styles.retryButtonContainer}
+          />
 
           <TouchableOpacity
             style={[styles.actionButton, styles.actionButtonTertiary]}
@@ -692,6 +954,17 @@ export default function QuizResultsScreen() {
             </View>
           </TouchableOpacity>
         </View>
+
+        {/* Quiz Review Modal */}
+        <QuizReview
+          visible={showReviewModal}
+          quizResults={results?.answers || []}
+          onClose={() => setShowReviewModal(false)}
+          onQuestionPress={(questionId, index) => {
+            console.log('Question pressed:', questionId, 'at index:', index);
+            // Navigate to specific question or show explanation modal
+          }}
+        />
       </View>
     </FirstActionTracker>
   );
@@ -806,6 +1079,26 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.secondary,
   },
+  timeoutMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: '#FEE2E2',
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  timeoutText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.error,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -887,6 +1180,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.md,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: Spacing.xs,
   },
   tabActive: {
     borderBottomWidth: 2,
@@ -958,6 +1254,10 @@ const styles = StyleSheet.create({
   },
   reviewContent: {
     gap: Spacing.lg,
+  },
+  leaderboardContent: {
+    flex: 1,
+    minHeight: 400,
   },
   filterButtons: {
     flexDirection: 'row',
@@ -1140,11 +1440,29 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    backgroundColor: Colors.background.secondary,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.background,
     borderTopWidth: 1,
-    borderTopColor: Colors.ui.border,
+    borderTopColor: Colors.border,
+    gap: Spacing.sm,
+  },
+  reviewButton: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  retryButtonContainer: {
+    flex: 1,
+    marginLeft: Spacing.sm,
+  },
+  shareButton: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  exportButtonContainer: {
+    flex: 1,
+    marginRight: Spacing.sm,
   },
   actionButton: {
     flex: 1,

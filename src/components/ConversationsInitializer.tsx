@@ -5,32 +5,29 @@
  * Must be rendered inside ConversationProvider.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useConversations } from '@/context/ConversationContext';
 
 export default function ConversationsInitializer() {
   const { isLoading: isAuthLoading, isAuthenticated } = useAuth();
   const { refreshConversations, clearConversations } = useConversations();
+  const hasLoaded = useRef(false);
 
-  console.log('[ConversationsInitializer] Rendered', { isAuthLoading, isAuthenticated });
-
-  // Load conversations as soon as user is authenticated
+  // Load conversations only once when user becomes authenticated
   useEffect(() => {
-    console.log('[ConversationsInitializer] useEffect triggered', { isAuthLoading, isAuthenticated });
-    if (!isAuthLoading && isAuthenticated) {
-      console.log('[ConversationsInitializer] Auth state ready, loading conversations...');
+    if (!isAuthLoading && isAuthenticated && !hasLoaded.current) {
+      console.log('[ConversationsInitializer] Loading conversations for authenticated user');
       refreshConversations(true); // Force refresh on auth
+      hasLoaded.current = true;
     }
-  }, [isAuthenticated, isAuthLoading, refreshConversations]);
 
-  // Clear conversations on logout
-  useEffect(() => {
+    // Reset the flag when user logs out
     if (!isAuthenticated) {
-      console.log('[ConversationsInitializer] User logged out, clearing conversations');
+      hasLoaded.current = false;
       clearConversations();
     }
-  }, [isAuthenticated, clearConversations]);
+  }, [isAuthenticated, isAuthLoading, refreshConversations, clearConversations]);
 
   return null;
 }

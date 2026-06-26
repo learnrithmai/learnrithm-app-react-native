@@ -2,18 +2,40 @@
  * Quiz Screen
  *
  * Interactive quiz with enhanced explanations, video explanations
- * for wrong answers, and comprehensive feedback.
+ * for wrong answers, comprehensive feedback, and gamification features.
  */
 
-import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Dimensions, AccessibilityInfo } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { getQuiz } from '@/constants/courseData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import { progressTracking, QuizCompletionRecord } from '@/services/progressTracking';
+import { quizErrorHandler, QuizError } from '@/utils/quizErrorHandler';
+import { useQuizProgressSync } from '@/hooks/useQuizErrorHandling';
+import { useQuizGamification } from '@/hooks/useQuizGamification';
+import QuizErrorModal from '@/components/QuizErrorModal';
+import QuizGamificationBar from '@/components/QuizGamificationBar';
+import QuizGamificationPanel from '@/components/QuizGamificationPanel';
+import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
+import AchievementUnlockModal from '@/components/AchievementUnlockModal';
+import { XPCalculationParams, QuizResult } from '@/types/quizGamification';
+import { useLanguage } from '@/context/LanguageContext';
+import {
+  announceAnswer,
+  announceProgress,
+  announceTimerWarning,
+  getHighContrastColors,
+  shouldReduceMotion,
+  accessibilityProperties,
+  generateAccessibleLabels,
+  type WCAGLevel
+} from '@/utils/quizAccessibility';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,17 +50,209 @@ interface UserAnswer {
 export default function QuizScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t, isRTL } = useLanguage();
   const { quizId } = useLocalSearchParams();
 
-  const quiz = useMemo(() => getQuiz(quizId as string), [quizId]);
+  const quiz = useMemo(() => {
+    const quizData = getQuiz(quizId as string);
+    return quizData ?? null;
+  }, [quizId]);
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [showExplanation, setShowExplanation] = useState(false);
   const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [quizMetadata, setQuizMetadata] = useState<any>(null);
+  const [quizError, setQuizError] = useState<QuizError | null>(null);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [quizStartTime] = useState(Date.now());
 
-  const currentQuestion = quiz?.questions[currentQuestionIndex];
+  // Accessibility state
+  const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
+  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
+  const [accessibilityLevel, setAccessibilityLevel] = useState<WCAGLevel>('AA');
+
+  const currentQuestion = quiz?.questions?.[currentQuestionIndex];
+
+  // Gamification hook
+  const {
+    xpReward,
+    levelUp,
+    achievements,
+    dailyChallengeCompleted,
+    dailyChallenge,
+    showGamificationPanel,
+    processingGamification,
+    processQuizGamification,
+    showGamification,
+    hideGamificationPanel,
+    dismissLevelUp,
+    dismissAchievements,
+    startDailyChallenge,
+  } = useQuizGamification();
+
+  // Use progress sync hook
+  const { syncProgress, error: progressError } = useQuizProgressSync(
+    quizId as string,
+    quizMetadata?.lessonId || '',
+    quizMetadata?.courseId || ''
+  );
+
+  // Load quiz metadata on mount
+  useEffect(() => {
+    const loadQuizMetadata = async () => {
+      try {
+        const quizData = await AsyncStorage.getItem(`solo-quiz-${quizId}`);
+        if (quizData) {
+          const metadata = JSON.parse(quizData);
+          setQuizMetadata(metadata);
+        }
+      } catch (error) {
+        const parsedError = quizErrorHandler.parseError(error, {
+          operation: 'loadQuizMetadata',
+          quizId,
+        });
+        console.error('Error loading quiz metadata:', parsedError);
+      }
+    };
+
+    loadQuizMetadata();
+  }, [quizId]);
+
+  // Initialize accessibility settings
+  useEffect(() => {
+    const initAccessibility = async () => {
+      try {
+        const [screenReader, reduceMotion] = await Promise.all([
+          AccessibilityInfo.isScreenReaderEnabled(),
+          AccessibilityInfo.isReduceMotionEnabled(),
+        ]);
+
+        setScreenReaderEnabled(screenReader);
+        setReduceMotionEnabled(reduceMotion);
+
+        // Set up accessibility change listeners
+        const screenReaderSubscription = AccessibilityInfo.addEventListener(
+          'screenReaderChanged',
+          (enabled) => {
+            setScreenReaderEnabled(enabled);
+          }
+        );
+
+        const reduceMotionSubscription = AccessibilityInfo.addEventListener(
+          'reduceMotionChanged',
+          (enabled) => {
+            setReduceMotionEnabled(enabled);
+          }
+        );
+
+        return () => {
+          screenReaderSubscription?.remove();
+          reduceMotionSubscription?.remove();
+        };
+      } catch (error) {
+        console.warn('Failed to initialize accessibility:', error);
+      }
+    };
+
+    const cleanup = initAccessibility();
+    return () => {
+      cleanup.then(cleanupFn => cleanupFn?.()).catch(console.error);
+    };
+  }, []);
+
+  // Track quiz completion when results are shown
+  useEffect(() => {
+    const trackQuizCompletion = async () => {
+      if (!showResults || !quiz || !quizMetadata) return;
+
+      try {
+        const correctAnswers = userAnswers.filter((a) => a.isCorrect).length;
+        const score = Math.round((correctAnswers / quiz.questions.length) * 100);
+        const passed = score >= quiz.passingScore;
+        const timeSpent = Math.round((Date.now() - quizStartTime) / 1000);
+
+        // Track quiz completion if we have lesson/course info
+        if (quizMetadata.lessonId && quizMetadata.courseId) {
+          await syncProgress(
+            score,
+            passed,
+            new Date().toISOString()
+          );
+
+          // Save quiz completion record
+          const record: QuizCompletionRecord = {
+            quizId: quizId as string,
+            topicId: quizMetadata.lessonId,
+            courseId: quizMetadata.courseId,
+            score,
+            passed,
+            completedAt: new Date().toISOString(),
+            attempts: 1,
+          };
+
+          await progressTracking.saveQuizRecord(record);
+        }
+
+        // Process gamification
+        const gamificationParams: XPCalculationParams = {
+          quizId: quizId as string,
+          totalQuestions: quiz.questions.length,
+          correctAnswers,
+          timeSpent,
+          difficulty: quiz.difficulty || 'medium',
+          currentStreak: 0, // This would come from gamification state
+          isPerfectScore: score === 100,
+          previousAttempts: 0,
+        };
+
+        const quizResult: QuizResult = {
+          quizId: quizId as string,
+          score,
+          accuracy: score,
+          timeSpent,
+          correctAnswers,
+          totalQuestions: quiz.questions.length,
+          difficulty: quiz.difficulty || 'medium',
+          isPerfectScore: score === 100,
+          completedAt: new Date().toISOString(),
+        };
+
+        await processQuizGamification(gamificationParams, quizResult);
+
+        // Accessibility announcement for quiz completion
+        if (screenReaderEnabled) {
+          const announcement = announceProgress({
+            currentQuestion: quiz.questions.length,
+            totalQuestions: quiz.questions.length,
+            score,
+            correctAnswers,
+            completed: true,
+          });
+          AccessibilityInfo.announceForAccessibility(announcement);
+        }
+
+      } catch (error) {
+        const parsedError = quizErrorHandler.parseError(error, {
+          operation: 'trackQuizCompletion',
+          quizId,
+          lessonId: quizMetadata?.lessonId,
+          courseId: quizMetadata?.courseId,
+        });
+
+        // For progress sync errors, show warning but don't block
+        if (parsedError.errorType === 'PROGRESS_SYNC_FAILED') {
+          console.warn('Progress sync failed (non-critical):', parsedError.userMessage);
+        } else {
+          setQuizError(parsedError);
+          setShowErrorModal(true);
+        }
+      }
+    };
+
+    trackQuizCompletion();
+  }, [showResults, quiz, quizMetadata, userAnswers]);
 
   // Sample explanation videos (in real app, these would be from course data)
   const getExplanationVideo = (questionId: string) => {
@@ -61,11 +275,24 @@ export default function QuizScreen() {
   };
 
   const handleSubmitAnswer = () => {
-    if (selectedAnswer === null || !currentQuestion) return;
+    if (selectedAnswer === null || !currentQuestion?.options) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    const isCorrect = selectedAnswer === currentQuestion.correctAnswer;
+    const isCorrect = selectedAnswer === (currentQuestion?.correctAnswer ?? -1);
+
+    // Accessibility announcement for answer feedback
+    if (screenReaderEnabled) {
+      const announcement = announceAnswer({
+        isCorrect,
+        optionText: currentQuestion.options[selectedAnswer],
+        optionIndex: selectedAnswer,
+        correctAnswer: currentQuestion.options[currentQuestion.correctAnswer],
+        hasExplanation: !!currentQuestion.explanation
+      });
+      AccessibilityInfo.announceForAccessibility(announcement);
+    }
+
     if (isCorrect) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } else {
@@ -84,10 +311,20 @@ export default function QuizScreen() {
 
   const handleNextQuestion = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (currentQuestionIndex < (quiz?.questions.length || 0) - 1) {
-      setCurrentQuestionIndex(currentQuestionIndex + 1);
+    if (currentQuestionIndex < (quiz?.questions?.length ?? 0) - 1) {
+      const nextIndex = currentQuestionIndex + 1;
+      setCurrentQuestionIndex(nextIndex);
       setSelectedAnswer(null);
       setShowExplanation(false);
+
+      // Accessibility announcement for navigation
+      if (screenReaderEnabled) {
+        const announcement = announceProgress({
+          currentQuestion: nextIndex + 1,
+          totalQuestions: quiz?.questions?.length ?? 0,
+        });
+        AccessibilityInfo.announceForAccessibility(announcement);
+      }
     } else {
       setShowResults(true);
     }
@@ -113,6 +350,12 @@ export default function QuizScreen() {
     const isCorrectOption = index === currentQuestion?.correctAnswer;
     const isWrongSelection = isSelected && !isCorrectOption && showResult;
 
+    const accessibilityLabel = `Option ${index + 1}: ${option}${isSelected ? '. Selected' : ''}${showResult && isCorrectOption ? '. Correct answer' : ''}${showResult && isWrongSelection ? '. Incorrect answer' : ''}`;
+    const accessibilityState = {
+      selected: isSelected,
+      disabled: showExplanation || showResults,
+    };
+
     return (
       <TouchableOpacity
         key={index}
@@ -125,29 +368,43 @@ export default function QuizScreen() {
         onPress={() => handleSelectAnswer(index)}
         activeOpacity={0.7}
         disabled={showExplanation || showResults}
+        accessible={true}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint="Double tap to select this answer"
+        accessibilityRole="radio"
+        accessibilityState={accessibilityState}
+        accessibilityLiveRegion={showResult ? 'polite' : 'none'}
+        accessibilityValue={{ text: option }}
+        testID={`course-quiz-option-${index}`}
       >
-        <View style={[
+        <View
+          style={[
           styles.optionDot,
           isSelected && !showResult && styles.optionDotSelected,
           showResult && isCorrectOption && styles.optionDotCorrect,
           showResult && isWrongSelection && styles.optionDotWrong,
-        ]}>
+        ]}
+          accessible={false}
+        >
           {showResult && isCorrectOption && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
           {showResult && isWrongSelection && <Ionicons name="close" size={16} color="#FFFFFF" />}
         </View>
-        <Text style={[
+        <Text
+          style={[
           styles.optionText,
           isSelected && !showResult && styles.optionTextSelected,
           showResult && isCorrectOption && styles.optionTextCorrect,
           showResult && isWrongSelection && styles.optionTextWrong,
-        ]}>
+        ]}
+          accessible={false}
+        >
           {option}
         </Text>
         {showResult && isCorrectOption && (
-          <Ionicons name="checkmark-circle" size={20} color={Colors.secondary} />
+          <Ionicons name="checkmark-circle" size={20} color={Colors.secondary} accessible={true} accessibilityLabel="Correct answer indicator" />
         )}
         {showResult && isWrongSelection && (
-          <Ionicons name="close-circle" size={20} color={Colors.warning} />
+          <Ionicons name="close-circle" size={20} color={Colors.warning} accessible={true} accessibilityLabel="Incorrect answer indicator" />
         )}
       </TouchableOpacity>
     );
@@ -162,9 +419,9 @@ export default function QuizScreen() {
   }
 
   // Calculate results
-  const correctAnswers = userAnswers.filter((a) => a.isCorrect).length;
-  const score = Math.round((correctAnswers / quiz.questions.length) * 100);
-  const passed = score >= quiz.passingScore;
+  const correctAnswers = userAnswers.filter((a) => a?.isCorrect === true).length;
+  const score = Math.round((correctAnswers / (quiz?.questions?.length ?? 1)) * 100);
+  const passed = score >= (quiz?.passingScore ?? 70);
 
   if (showResults) {
     return (
@@ -175,6 +432,10 @@ export default function QuizScreen() {
             style={styles.backButton}
             onPress={handleBackToLesson}
             activeOpacity={0.7}
+            accessible={true}
+            accessibilityLabel="Back to lesson"
+            accessibilityHint="Return to the lesson"
+            accessibilityRole="button"
           >
             <Ionicons name="chevron-back" size={24} color={Colors.primary} />
           </TouchableOpacity>
@@ -195,6 +456,23 @@ export default function QuizScreen() {
             <Text style={styles.scoreSubtext}>
               {correctAnswers}/{quiz.questions.length} correct • {quiz.passingScore}% required to pass
             </Text>
+
+            {/* Gamification Rewards Display */}
+            {xpReward && (
+              <View style={styles.gamificationRewards}>
+                <Text style={styles.gamificationRewardsTitle}>Rewards Earned</Text>
+                <View style={styles.xpRewardDisplay}>
+                  <Ionicons name="diamond" size={20} color={Colors.warning} />
+                  <Text style={styles.xpRewardText}>+{xpReward.totalXP} XP</Text>
+                </View>
+                {dailyChallengeCompleted && (
+                  <View style={styles.challengeCompletedBadge}>
+                    <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                    <Text style={styles.challengeCompletedText}>Daily Challenge Completed!</Text>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
 
           {/* Review Answers */}
@@ -244,11 +522,20 @@ export default function QuizScreen() {
         </ScrollView>
 
         {/* Bottom Actions */}
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+        <View
+          style={[styles.bottomBar, { paddingBottom: insets.bottom }]}
+          accessible={true}
+          accessibilityLabel="Quiz result actions"
+          accessibilityRole="region"
+        >
           <TouchableOpacity
             style={styles.retryButton}
             onPress={handleRetry}
             activeOpacity={0.8}
+            accessible={true}
+            accessibilityLabel="Retry quiz"
+            accessibilityHint="Restart the quiz to improve your score"
+            accessibilityRole="button"
           >
             <Ionicons name="refresh" size={20} color={Colors.primary} />
             <Text style={styles.retryButtonText}>Retry Quiz</Text>
@@ -257,6 +544,10 @@ export default function QuizScreen() {
             style={[styles.continueButton, { backgroundColor: Colors.primary }]}
             onPress={handleBackToLesson}
             activeOpacity={0.8}
+            accessible={true}
+            accessibilityLabel="Continue to lesson"
+            accessibilityHint="Return to the lesson content"
+            accessibilityRole="button"
           >
             <Text style={styles.continueButtonText}>Back to Lesson</Text>
             <Ionicons name="checkmark" size={20} color="#FFFFFF" />
@@ -277,10 +568,21 @@ export default function QuizScreen() {
           style={styles.backButton}
           onPress={handleBackToLesson}
           activeOpacity={0.7}
+          accessible={true}
+          accessibilityLabel="Back to lesson"
+          accessibilityHint="Return to the lesson content"
+          accessibilityRole="button"
         >
           <Ionicons name="chevron-back" size={24} color={Colors.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{quiz.title}</Text>
+        <Text
+          style={styles.headerTitle}
+          accessible={true}
+          accessibilityLabel={`Quiz: ${quiz.title}`}
+          accessibilityRole="header"
+        >
+          {quiz.title}
+        </Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -316,17 +618,27 @@ export default function QuizScreen() {
               {showExplanation && (
                 <View style={styles.explanationContainer}>
                   {/* Answer Status */}
-                  <View style={[styles.answerStatus, {
+                  <View
+                    style={[styles.answerStatus, {
                     backgroundColor: currentAnswer?.isCorrect ? '#D1FAE5' : '#FEE2E2'
-                  }]}>
+                  }]}
+                    accessible={true}
+                    accessibilityLabel={currentAnswer?.isCorrect ? 'Your answer is correct!' : 'Your answer is incorrect'}
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="assertive"
+                  >
                     <Ionicons
                       name={currentAnswer?.isCorrect ? 'checkmark-circle' : 'close-circle'}
                       size={24}
                       color={currentAnswer?.isCorrect ? Colors.secondary : Colors.warning}
+                      accessible={false}
                     />
-                    <Text style={[styles.answerStatusText, {
+                    <Text
+                      style={[styles.answerStatusText, {
                       color: currentAnswer?.isCorrect ? Colors.secondary : Colors.warning
-                    }]}>
+                    }]}
+                      accessible={false}
+                    >
                       {currentAnswer?.isCorrect ? 'Correct!' : 'Incorrect'}
                     </Text>
                   </View>
@@ -378,13 +690,23 @@ export default function QuizScreen() {
       </ScrollView>
 
       {/* Bottom Action */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+      <View
+        style={[styles.bottomBar, { paddingBottom: insets.bottom }]}
+        accessible={true}
+        accessibilityLabel="Quiz action buttons"
+        accessibilityRole="region"
+      >
         {!showExplanation ? (
           <TouchableOpacity
             style={[styles.submitButton, !selectedAnswer && styles.submitButtonDisabled]}
             onPress={handleSubmitAnswer}
             activeOpacity={0.8}
             disabled={!selectedAnswer}
+            accessible={true}
+            accessibilityLabel="Submit answer"
+            accessibilityHint="Submit your answer and see the explanation"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !selectedAnswer }}
           >
             <Text style={styles.submitButtonText}>Submit Answer</Text>
           </TouchableOpacity>
@@ -393,6 +715,10 @@ export default function QuizScreen() {
             style={[styles.nextButton, { backgroundColor: Colors.primary }]}
             onPress={handleNextQuestion}
             activeOpacity={0.8}
+            accessible={true}
+            accessibilityLabel={currentQuestionIndex < quiz.questions.length - 1 ? 'Next question' : 'See results'}
+            accessibilityHint={currentQuestionIndex < quiz.questions.length - 1 ? 'Continue to the next question' : 'View your quiz results'}
+            accessibilityRole="button"
           >
             <Text style={styles.nextButtonText}>
               {currentQuestionIndex < quiz.questions.length - 1 ? 'Next Question' : 'See Results'}
@@ -401,6 +727,79 @@ export default function QuizScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      {/* Quiz Error Modal */}
+      <QuizErrorModal
+        visible={showErrorModal}
+        error={quizError}
+        onNavigateBack={() => {
+          setShowErrorModal(false);
+          router.back();
+        }}
+        onClearCache={async () => {
+          setShowErrorModal(false);
+          await quizErrorHandler.clearQuizCache();
+        }}
+        onDismiss={() => {
+          setShowErrorModal(false);
+          setQuizError(null);
+        }}
+      />
+
+      {/* Level Up Celebration Modal */}
+      <LevelUpCelebrationModal
+        visible={!!levelUp}
+        levelUp={levelUp!}
+        onClose={dismissLevelUp}
+      />
+
+      {/* Achievement Unlock Modal */}
+      {achievements.length > 0 && (
+        <AchievementUnlockModal
+          visible={achievements.length > 0}
+          achievement={achievements[0]}
+          achievementsQueue={achievements}
+          onClose={() => {
+            dismissAchievements();
+            // Show next achievement if there are more
+            if (achievements.length > 1) {
+              // Logic to show next achievement
+            }
+          }}
+        />
+      )}
+
+      {/* Gamification Panel */}
+      <QuizGamificationPanel
+        visible={showGamificationPanel}
+        state={{
+          totalXP: 0,
+          currentLevel: 1,
+          levelProgress: 0,
+          xpHistory: [],
+          achievements: [],
+          recentlyUnlocked: achievements.map(a => a.achievement),
+          dailyChallenge: dailyChallenge,
+          challengeHistory: {
+            completed: [],
+            streak: 0,
+            totalCompleted: 0,
+            bestStreak: 0,
+          },
+          leaderboardPosition: null,
+          leaderboardComparison: null,
+          currentStreak: 0,
+          bestStreak: 0,
+          lastQuizDate: null,
+          totalQuizzesCompleted: 0,
+          totalCorrectAnswers: 0,
+          totalQuestionsAnswered: 0,
+          averageAccuracy: 0,
+          totalTimeSpent: 0,
+        }}
+        onClose={hideGamificationPanel}
+        onStartChallenge={startDailyChallenge}
+      />
     </View>
   );
 }
@@ -701,6 +1100,54 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.regular,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
+  },
+  gamificationRewards: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    width: '100%',
+  },
+  gamificationRewardsTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+    textAlign: 'center',
+  },
+  xpRewardDisplay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primaryLight,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+  },
+  xpRewardText: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '700',
+    color: Colors.warning,
+    marginLeft: Spacing.sm,
+  },
+  challengeCompletedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D1FAE5',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.md,
+  },
+  challengeCompletedText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    fontWeight: '600',
+    color: Colors.secondary,
+    marginLeft: Spacing.xs,
   },
   sectionTitle: {
     ...Typography.display,

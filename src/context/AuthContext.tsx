@@ -6,7 +6,7 @@
  * Handles token management, auto-login, and auth events.
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -154,7 +154,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         setIsPro(false);
       }
     }
-  }, []);
+  }, [usageStats]);
 
   // Initialize auth state on app start
   useEffect(() => {
@@ -324,7 +324,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus]);
+  }, [refreshSubscriptionStatus, refreshUsageStats, isPro]);
 
   const register = useCallback(async (userData: RegisterRequest) => {
     try {
@@ -375,7 +375,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshSubscriptionStatus]);
+  }, [refreshSubscriptionStatus, refreshUsageStats]);
 
   /**
    * Request ATT permission with optimal timing
@@ -574,9 +574,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
-  const value: AuthContextType = {
+  // Memoize context value to prevent unnecessary re-renders
+  const value = useMemo<AuthContextType>(() => ({
     // State
     user,
     isAuthenticated,
@@ -596,7 +597,25 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     fetchUserFromBackend,
     updateUser,
     setUser,
-  };
+  }), [
+    user,
+    isAuthenticated,
+    isLoading,
+    authError,
+    isPro,
+    usageStats,
+    login,
+    register,
+    logout,
+    oauthLogin,
+    clearError,
+    refreshUser,
+    refreshSubscriptionStatus,
+    refreshUsageStats,
+    fetchUserFromBackend,
+    updateUser,
+    setUser,
+  ]);
 
   return (
     <AuthContext.Provider value={value}>

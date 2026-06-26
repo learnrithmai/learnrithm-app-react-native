@@ -1,17 +1,30 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Platform, Modal } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  SlideInDown,
+  SlideOutDown,
+  FadeInUp,
+  Easing
+} from 'react-native-reanimated';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
-import MarkdownMathRenderer from '@/components/MarkdownMathRenderer';
+import { NextStepResponse } from '@/types/quizApi';
+import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
+import { QuizModal } from '@/components/QuizModal';
+import { progressTracking, TopicProgress } from '@/services/progressTracking';
+import { useProgressTracking } from '@/hooks/useProgressTracking';
+import FinalQuizTrigger from '@/components/FinalQuizTrigger';
+import CourseCompletionModal from '@/components/CourseCompletionModal';
+import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
+import { useStreakTracker } from '@/hooks/useStreakTracker';
 
 export default function CourseLessonScreen() {
   const router = useRouter();
@@ -31,8 +44,51 @@ export default function CourseLessonScreen() {
   const [showBottomSheet, setShowBottomSheet] = useState<boolean>(false);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [nextStep, setNextStep] = useState<NextStepResponse | null>(null);
+  const [showQuizModal, setShowQuizModal] = useState(false);
+  const [loadingNextStep, setLoadingNextStep] = useState(false);
+  const [completionStatus, setCompletionStatus] = useState<'idle' | 'completing' | 'completed' | 'error'>('idle');
+  const [completionError, setCompletionError] = useState<string | null>(null);
+
+  // Final quiz handling
+  const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
+
+  // Progress tracking hook
+  const {
+    topics: topicProgress,
+    courseProgress,
+  } = useProgressTracking({
+    courseId: course?.id,
+  });
+
+  // Streak tracker hook for quiz streak tracking
+  const {
+    streakState,
+    freezeInventory,
+    processAnswer: processStreakAnswer,
+    activateFreeze,
+    resetStreak,
+    getCurrentStreak,
+  } = useStreakTracker(true);
 
   useEffect(() => {
+    const initializeLessonProgress = async (courseId: string) => {
+      try {
+        // The hook will handle loading progress data
+        if (lesson?.id) {
+          // Mark lesson as started
+          await progressTracking.updateTopicProgress({
+            topicId: lesson.id,
+            courseId: courseId,
+            status: 'in_progress',
+          });
+        }
+      } catch (error) {
+        console.error('Error loading progress data:', error);
+      }
+    };
+
     const loadData = async () => {
       try {
         setLoading(true);
@@ -46,6 +102,9 @@ export default function CourseLessonScreen() {
             const courseResponse = await quizApi.getCourse(lessonData.courseId);
             if (courseResponse.success && courseResponse.course) {
               setCourse(courseResponse.course);
+
+              // Load progress tracking data
+              await initializeLessonProgress(lessonData.courseId);
 
               // Parse course content to get modules
               try {
@@ -122,7 +181,7 @@ export default function CourseLessonScreen() {
     };
 
     loadData();
-  }, []);
+  }, [lesson?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-expand the topic containing the current lesson when bottom sheet opens
   useEffect(() => {
@@ -136,11 +195,144 @@ export default function CourseLessonScreen() {
     }
   }, [showBottomSheet, lesson?.id, courseModules]);
 
+  // Check if current lesson is the final topic and if final quiz is available
+  useEffect(() => {
+    const checkFinalTopicStatus = async () => {
+      if (!lesson?.id || !course?.id) return;
+
+      try {
+        // Check if this is the final topic
+        const isFinal = await progressTracking.isFinalTopic(course.id, lesson.id);
+
+        // Check if final quiz should be triggered
+        const shouldTrigger = await progressTracking.shouldTriggerFinalQuiz(course.id);
+
+        // Show final quiz trigger if all topics are completed
+        if (shouldTrigger) {
+          setShowFinalQuizTrigger(true);
+        }
+
+        // Check if course is completed and show completion modal
+        const isCourseCompleted = await progressTracking.isFinalQuizCompleted(course.id);
+        if (isCourseCompleted && isFinal) {
+          setShowCompletionModal(true);
+        }
+      } catch (error) {
+        console.error('Error checking final topic status:', error);
+      }
+    };
+
+    checkFinalTopicStatus();
+  }, [lesson?.id, course?.id, courseProgress]);
+
   const handleNextLesson = async () => {
-    if (nextLesson && lesson?.courseId) {
-      const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
-      await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
-      router.replace('/course/lesson');
+    if (!lesson?.id) return;
+
+    try {
+      setLoadingNextStep(true);
+      setCompletionStatus('completing');
+      setCompletionError(null);
+
+      // Get current topic progress to check quiz requirements
+      const currentTopicProgress = topicProgress.find(t => t.id === lesson.id);
+      const quizIsRequired = currentTopicProgress?.quizRequired || false;
+      const quizIsPassed = currentTopicProgress?.quizStatus === 'passed';
+
+      // Check if quiz is required and not yet passed
+      if (quizIsRequired && !quizIsPassed) {
+        // Quiz is required but not completed - prevent advancement
+        setCompletionStatus('error');
+        setCompletionError('You must complete the quiz before advancing to the next lesson.');
+
+        // Call the next-step API to get quiz configuration
+        try {
+          const response = await quizApi.getNextStep(lesson.id);
+
+          if (response && response.action === 'quiz') {
+            // Store the next step data for quiz completion
+            setNextStep(response);
+            // Show the quiz modal
+            setShowQuizModal(true);
+            setCompletionStatus('idle');
+            return;
+          }
+        } catch (quizError) {
+          console.error('Error getting quiz requirements:', quizError);
+          setCompletionError('Failed to load quiz. Please try again.');
+          return;
+        }
+      }
+
+      // Mark lesson as completed (only if quiz requirements are met)
+      if (lesson.courseId) {
+        await progressTracking.completeLesson(lesson.id, lesson.courseId);
+      }
+
+      // Call the quiz API to mark topic as completed on backend
+      try {
+        await quizApi.completeTopic(lesson.id);
+      } catch (apiError) {
+        console.error('Error marking topic as complete on backend:', apiError);
+        // Continue anyway - local progress is already updated
+      }
+
+      setCompletionStatus('completed');
+
+      // Check if this was the final topic
+      const isFinal = await progressTracking.isFinalTopic(lesson.courseId, lesson.id);
+
+      if (isFinal) {
+        // This is the final topic - check if final quiz should be triggered
+        const shouldTriggerFinalQuiz = await progressTracking.shouldTriggerFinalQuiz(lesson.courseId);
+
+        if (shouldTriggerFinalQuiz) {
+          // Show final quiz trigger
+          setShowFinalQuizTrigger(true);
+          return;
+        }
+      }
+
+      // Call the next-step API to determine what to do next
+      const response = await quizApi.getNextStep(lesson.id);
+
+      // Enhanced quiz triggering logic
+      if (response && response.action === 'quiz') {
+        // Quiz should be shown - regardless of pass status
+        // The backend determines if quiz is needed
+        setNextStep(response);
+        setShowQuizModal(true);
+        return; // Stop here to prevent navigation
+      } else if (response && response.nextTopicId) {
+        // Navigate directly to next topic
+        const nextLessonData = {
+          id: response.nextTopicId,
+          courseId: lesson.courseId,
+          title: response.nextTopicTitle || 'Next Lesson',
+          content: response.nextTopicContent || '',
+        };
+        await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+        router.replace('/course/lesson');
+      } else {
+        // Fallback to original behavior if no clear next step
+        if (nextLesson && lesson?.courseId) {
+          const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
+          await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+          router.replace('/course/lesson');
+        }
+      }
+    } catch (error) {
+      console.error('Error getting next step:', error);
+      setCompletionStatus('error');
+      setCompletionError(error instanceof Error ? error.message : 'Failed to complete lesson');
+
+      // Fallback to original behavior on error
+      if (nextLesson && lesson?.courseId) {
+        const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
+        await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+        router.replace('/course/lesson');
+      }
+    } finally {
+      setLoadingNextStep(false);
     }
   };
 
@@ -153,20 +345,12 @@ export default function CourseLessonScreen() {
   };
 
   const handleTakeQuiz = async () => {
-    if (lesson?.title) {
+    if (lesson?.id) {
       try {
         setGeneratingQuiz(true);
 
-        // Generate quiz based on current subtopic
-        const quizResponse = await quizApi.generateQuiz({
-          topic: lesson.title,
-          difficulty: 'medium',
-          numberOfQuestions: 5,
-          educationLevel: 'undergraduate',
-          language: 'english',
-          subtopics: []
-        });
-
+        // Generate quiz using v2 API endpoint for topic quiz
+        const quizResponse = await quizApi.generateTopicQuiz(lesson.id);
 
         // Validate response data
         if (!quizResponse || typeof quizResponse !== 'object') {
@@ -178,7 +362,7 @@ export default function CourseLessonScreen() {
           throw new Error(quizResponse.details || quizResponse.error);
         }
 
-        // The backend returns parsed JSON directly
+        // The v2 API returns the quiz data structure
         const generatedQuestions = quizResponse.questions || [];
 
         if (generatedQuestions.length === 0) {
@@ -195,15 +379,29 @@ export default function CourseLessonScreen() {
           createdAt: new Date().toISOString(),
           questionCount: generatedQuestions.length,
           timeLimit: null,
+          lessonId: lesson.id,
+          courseId: lesson.courseId,
         };
-
 
         // Store the quiz data using the same format as quiz index page
         await AsyncStorage.setItem(`solo-quiz-${soloQuizId}`, JSON.stringify(quizData));
 
-        // Navigate to quiz page with the same format as quiz index page
+        // Navigate to quiz page with lesson context for callback
         setTimeout(() => {
-          router.push(`/quiz/${soloQuizId}?mode=solo&questionCount=${generatedQuestions.length}`);
+          const params = new URLSearchParams();
+          params.set('mode', 'solo');
+          params.set('questionCount', generatedQuestions.length.toString());
+          params.set('lessonId', lesson.id);
+          params.set('courseId', lesson.courseId);
+          params.set('returnTo', 'lesson');
+          params.set('returnWithResults', 'true');
+
+          // Add next topic info if available
+          if (nextStep?.nextTopicId) {
+            params.set('nextTopicId', nextStep.nextTopicId);
+          }
+
+          router.push(`/quiz/${soloQuizId}?${params.toString()}`);
         }, 100);
       } catch (error: any) {
         console.error('Error generating quiz:', error);
@@ -257,6 +455,172 @@ export default function CourseLessonScreen() {
     router.push('/pricing');
   };
 
+  const handleQuizComplete = async (results: any) => {
+    if (!lesson?.id || !lesson?.courseId) {
+      console.error('Lesson data missing for quiz completion');
+      setShowQuizModal(false);
+      return;
+    }
+
+    try {
+      setCompletionStatus('completing');
+      setCompletionError(null);
+
+      // Calculate if quiz was passed (70% or higher)
+      const score = results.score || 0;
+      const passed = score >= 70;
+      const totalQuestions = results.totalQuestions || results.answers?.length || 0;
+      const correctAnswers = results.correctAnswers || results.answers?.filter((a: any) => a.isCorrect).length || 0;
+
+      console.log('Quiz completed:', { score, passed, correctAnswers, totalQuestions });
+
+      // Process streak tracking for quiz completion
+      try {
+        // Process each individual answer for accurate streak tracking
+        if (results.answers && Array.isArray(results.answers)) {
+          for (const answer of results.answers) {
+            const isCorrect = answer.isCorrect || false;
+            const questionPoints = 10; // Points per individual question
+
+            await processStreakAnswer(isCorrect, questionPoints);
+            console.log(`Answer processed - Correct: ${isCorrect}, New streak: ${getCurrentStreak()}`);
+          }
+        } else {
+          // Fallback: process quiz completion as a single event
+          const quizPassedForStreak = passed;
+          const basePoints = 100; // Base points for completing a quiz
+
+          const streakResult = await processStreakAnswer(quizPassedForStreak, basePoints);
+          console.log('Streak updated (fallback):', streakResult);
+        }
+
+        // If quiz was failed and no freeze is active, reset streak
+        if (!passed && !streakState.freezeActive) {
+          await resetStreak();
+          console.log('Quiz failed - streak reset');
+        }
+      } catch (streakError) {
+        console.error('Error processing streak:', streakError);
+        // Continue anyway - don't block quiz completion due to streak issues
+      }
+
+      // Update local progress state with quiz results
+      await progressTracking.completeQuiz(
+        lesson.id,
+        lesson.courseId,
+        score,
+        passed
+      );
+
+      // Mark lesson as completed on backend
+      await progressTracking.completeLesson(lesson.id, lesson.courseId);
+
+      // Call the quiz API to mark topic as completed on backend
+      try {
+        await quizApi.completeTopic(lesson.id);
+      } catch (apiError) {
+        console.error('Error marking topic as complete on backend:', apiError);
+        // Continue anyway - local progress is already updated
+      }
+
+      setQuizCompleted(true);
+      setCompletionStatus('completed');
+
+      // Hide quiz modal
+      setShowQuizModal(false);
+
+      // Show completion animation/status (you could add a success modal here)
+      if (passed) {
+        console.log('✓ Quiz passed! Topic completed successfully.');
+      } else {
+        console.log('! Quiz completed but not passed. Score:', score);
+      }
+
+      // Navigate to next topic after a short delay to show completion
+      setTimeout(async () => {
+        if (nextStep?.nextTopicId) {
+          const nextLessonData = {
+            id: nextStep.nextTopicId,
+            courseId: lesson.courseId,
+            title: nextStep.nextTopicTitle || 'Next Lesson',
+            content: nextStep.nextTopicContent || '',
+          };
+          await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+          router.replace('/course/lesson');
+        } else {
+          // No next topic - maybe show course completion
+          console.log('No next topic available - course may be completed');
+          setCompletionStatus('idle');
+        }
+      }, 1500); // 1.5 second delay to show completion status
+
+    } catch (error) {
+      console.error('Error completing quiz:', error);
+      setCompletionStatus('error');
+      setCompletionError(error instanceof Error ? error.message : 'Failed to complete quiz');
+
+      // Still hide the modal and allow user to continue
+      setShowQuizModal(false);
+
+      // Show error alert
+      setTimeout(() => {
+        alert('There was an error saving your quiz progress. Please try again.');
+        // Reset error state after showing alert
+        setCompletionStatus('idle');
+        setCompletionError(null);
+      }, 100);
+    }
+  };
+
+  const handleQuizClose = async () => {
+    if (!lesson?.id || !lesson?.courseId) {
+      setShowQuizModal(false);
+      setNextStep(null);
+      return;
+    }
+
+    try {
+      // Check if quiz is required
+      const currentTopicProgress = topicProgress.find(t => t.id === lesson.id);
+      const quizIsRequired = currentTopicProgress?.quizRequired || false;
+
+      if (quizIsRequired) {
+        // Quiz is required - don't allow closing without completion
+        alert('This quiz is required to complete the lesson. Please complete the quiz to continue.');
+        return;
+      }
+
+      // Quiz is not required - allow skipping
+      console.log('Quiz skipped (not required)');
+
+      // Hide quiz modal
+      setShowQuizModal(false);
+      setNextStep(null);
+      setCompletionStatus('idle');
+
+    } catch (error) {
+      console.error('Error handling quiz close:', error);
+      setShowQuizModal(false);
+      setNextStep(null);
+    }
+  };
+
+  const handleActivateFreeze = async () => {
+    try {
+      const result = await activateFreeze();
+      console.log('Freeze activated:', result);
+
+      // Optionally provide user feedback
+      if (result.success) {
+        console.log('✓ Freeze activated successfully!');
+      } else {
+        console.warn('Freeze activation failed:', result.message);
+      }
+    } catch (error) {
+      console.error('Error activating freeze:', error);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -287,31 +651,148 @@ export default function CourseLessonScreen() {
     );
   }
 
+  // Calculate topic sequence
+  const calculateTopicSequence = () => {
+    if (!courseModules || courseModules.length === 0) return { current: 0, total: 0 };
+
+    let totalLessons = 0;
+    let currentLessonPosition = 0;
+    let found = false;
+
+    for (let moduleIndex = 0; moduleIndex < courseModules.length; moduleIndex++) {
+      const module = courseModules[moduleIndex];
+      for (let lessonIndex = 0; lessonIndex < module.lessons.length; lessonIndex++) {
+        totalLessons++;
+        if (!found && module.lessons[lessonIndex].id === lesson?.id) {
+          currentLessonPosition = totalLessons;
+          found = true;
+        }
+      }
+    }
+
+    return { current: currentLessonPosition, total: totalLessons };
+  };
+
+  const topicSequence = calculateTopicSequence();
+
+  // Get current module and lesson info for breadcrumbs
+  const getCurrentModuleInfo = () => {
+    if (currentModuleIndex >= 0 && courseModules[currentModuleIndex]) {
+      return {
+        moduleTitle: courseModules[currentModuleIndex].title,
+        lessonIndex: currentLessonIndex,
+        totalLessonsInModule: courseModules[currentModuleIndex].lessons.length
+      };
+    }
+    return null;
+  };
+
+  const moduleInfo = getCurrentModuleInfo();
+
+  // Check if quiz can be skipped
+  const canSkipQuiz = () => {
+    const currentTopicProgress = topicProgress.find(t => t.id === lesson?.id);
+    const quizIsRequired = currentTopicProgress?.quizRequired || false;
+    return !quizIsRequired;
+  };
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerBackButton}
-          onPress={() => {
-            try {
-              router.back();
-            } catch (error) {
-              console.error('Navigation error:', error);
-              if (lesson?.courseId) {
-                router.replace(`/course/detail/${lesson.courseId}`);
-              } else {
-                router.replace('/dashboard');
+      {/* Enhanced Header with Breadcrumbs */}
+      <Animated.View
+        style={styles.headerContainer}
+        entering={FadeIn.duration(400)}
+      >
+        {/* Navigation Breadcrumbs */}
+        <View style={styles.enhancedBreadcrumbContainer}>
+          <TouchableOpacity
+            style={styles.breadcrumbItem}
+            onPress={() => router.replace('/courses')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="home" size={16} color={Colors.text.tertiary} />
+            <Text style={styles.breadcrumbText}>Courses</Text>
+            <Ionicons name="chevron-forward" size={14} color={Colors.text.tertiary} />
+          </TouchableOpacity>
+
+          {course && (
+            <TouchableOpacity
+              style={styles.breadcrumbItem}
+              onPress={() => {
+                if (lesson?.courseId) {
+                  router.replace(`/course/detail/${lesson.courseId}`);
+                }
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="book" size={16} color={Colors.text.tertiary} />
+              <Text style={styles.breadcrumbText}>{course.title}</Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.text.tertiary} />
+            </TouchableOpacity>
+          )}
+
+          {moduleInfo && (
+            <Animated.View
+              style={styles.breadcrumbItem}
+              entering={FadeIn.duration(600).delay(200)}
+            >
+              <Ionicons name="folder" size={16} color={Colors.primary} />
+              <Text style={styles.breadcrumbTextActive}>{moduleInfo.moduleTitle}</Text>
+            </Animated.View>
+          )}
+        </View>
+
+        {/* Main Header */}
+        <View style={styles.enhancedHeader}>
+          <TouchableOpacity
+            style={styles.headerBackButton}
+            onPress={() => {
+              try {
+                router.back();
+              } catch (error) {
+                console.error('Navigation error:', error);
+                if (lesson?.courseId) {
+                  router.replace(`/course/detail/${lesson.courseId}`);
+                } else {
+                  router.replace('/dashboard');
+                }
               }
-            }
-          }}
-        >
-          <Text style={styles.headerBackText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {course?.title || 'Course'}
-        </Text>
-      </View>
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="arrow-back" size={24} color={Colors.primary} />
+          </TouchableOpacity>
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {course?.title || 'Course'}
+            </Text>
+            {/* Enhanced Topic Sequence Display with Progress */}
+            {topicSequence.total > 0 && (
+              <Animated.View
+                style={styles.enhancedTopicSequenceBadge}
+                entering={FadeInUp.duration(500).delay(300)}
+              >
+                <View style={styles.topicSequenceProgress}>
+                  <View style={styles.topicSequenceProgressBar}>
+                    <View
+                      style={[
+                        styles.topicSequenceProgressFill,
+                        { width: `${(topicSequence.current / topicSequence.total) * 100}%` }
+                      ]}
+                    />
+                  </View>
+                </View>
+                <View style={styles.topicSequenceInfo}>
+                  <Ionicons name="library" size={14} color={Colors.primary} />
+                  <Text style={styles.topicSequenceText}>
+                    {topicSequence.current} of {topicSequence.total}
+                  </Text>
+                </View>
+              </Animated.View>
+            )}
+          </View>
+        </View>
+      </Animated.View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} stickyHeaderIndices={shouldShowVideo ? [0] : []}>
         {/* YouTube Video Player - Only show if conditions met */}
@@ -443,38 +924,172 @@ export default function CourseLessonScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky Navigation Bar */}
-      <View style={[styles.stickyNavigationBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={[styles.navButton, !previousLesson && styles.navButtonDisabled]}
-          onPress={handlePreviousLesson}
-          disabled={!previousLesson}
+      {/* Enhanced Sticky Navigation Bar */}
+      <Animated.View
+        style={[styles.enhancedStickyNavigationBar, { paddingBottom: insets.bottom }]}
+        entering={SlideInDown.duration(400).easing(Easing.bezier(0.25, 0.1, 0.25, 1))}
+      >
+        {/* Previous Button */}
+        <Animated.View
+          style={[styles.navButtonContainer, { flex: 1 }]}
         >
-          <Text style={[styles.navButtonText, !previousLesson && styles.navButtonTextDisabled]}>
-            ← Previous
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.enhancedNavButton,
+              !previousLesson && styles.navButtonDisabled,
+              previousLesson && styles.previousButtonActive
+            ]}
+            onPress={handlePreviousLesson}
+            disabled={!previousLesson}
+            activeOpacity={0.8}
+            accessibilityLabel="Go to previous lesson"
+            accessibilityHint={!previousLesson ? "No previous lesson available" : "Navigate to the previous lesson in this course"}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !previousLesson }}
+          >
+            <Ionicons
+              name="chevron-back"
+              size={20}
+              color={previousLesson ? Colors.primary : Colors.text.tertiary}
+            />
+            <Text style={[styles.enhancedNavButtonText, !previousLesson && styles.navButtonTextDisabled]}>
+              Previous
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
 
-        <TouchableOpacity
-          style={[styles.quizButton, generatingQuiz && styles.quizButtonDisabled]}
-          onPress={handleTakeQuiz}
-          disabled={generatingQuiz}
-        >
-          <Text style={styles.quizButtonText}>
-            {generatingQuiz ? 'Generating...' : 'Take Quiz'}
-          </Text>
-        </TouchableOpacity>
+        {/* Center Action Buttons */}
+        <View style={styles.centerActionsContainer}>
+          <TouchableOpacity
+            style={[
+              styles.enhancedQuizButton,
+              generatingQuiz && styles.quizButtonDisabled
+            ]}
+            onPress={handleTakeQuiz}
+            disabled={generatingQuiz}
+            activeOpacity={0.8}
+            accessibilityLabel={generatingQuiz ? "Generating quiz" : "Take quiz for this lesson"}
+            accessibilityHint={generatingQuiz ? "Quiz is being generated, please wait" : "Start a quiz to test your understanding of this lesson"}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: generatingQuiz }}
+          >
+            <Ionicons name="school" size={18} color={Colors.background.secondary} />
+            <Text style={styles.quizButtonText}>
+              {generatingQuiz ? 'Generating...' : 'Take Quiz'}
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.navButton, !nextLesson && styles.navButtonDisabled]}
-          onPress={handleNextLesson}
-          disabled={!nextLesson}
+          {/* Skip Quiz Button - Only show when quiz is not required */}
+          {canSkipQuiz() && (
+            <TouchableOpacity
+              style={[styles.enhancedSkipQuizButton]}
+              onPress={async () => {
+                try {
+                  // Mark lesson as completed without quiz
+                  if (lesson?.courseId) {
+                    await progressTracking.completeLesson(lesson.id, lesson.courseId);
+                  }
+
+                  // Call the quiz API to mark topic as completed on backend
+                  try {
+                    await quizApi.completeTopic(lesson.id);
+                  } catch (apiError) {
+                    console.error('Error marking topic as complete on backend:', apiError);
+                  }
+
+                  setCompletionStatus('completed');
+
+                  // Navigate to next lesson
+                  const response = await quizApi.getNextStep(lesson.id);
+                  if (response && response.nextTopicId) {
+                    const nextLessonData = {
+                      id: response.nextTopicId,
+                      courseId: lesson.courseId,
+                      title: response.nextTopicTitle || 'Next Lesson',
+                      content: response.nextTopicContent || '',
+                    };
+                    await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+                    router.replace('/course/lesson');
+                  } else if (nextLesson && lesson?.courseId) {
+                    const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
+                    await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+                    router.replace('/course/lesson');
+                  }
+                } catch (error) {
+                  console.error('Error skipping quiz:', error);
+                  setCompletionStatus('error');
+                  setCompletionError('Failed to skip quiz. Please try again.');
+                }
+              }}
+              activeOpacity={0.8}
+              accessibilityLabel="Skip quiz and continue to next lesson"
+              accessibilityHint="Mark this lesson as complete without taking the quiz and proceed to the next lesson"
+              accessibilityRole="button"
+            >
+              <Text style={styles.skipQuizButtonText}>Skip</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Next Button */}
+        <Animated.View
+          style={[styles.navButtonContainer, { flex: 1 }]}
         >
-          <Text style={[styles.navButtonText, !nextLesson && styles.navButtonTextDisabled]}>
-            Next →
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[
+              styles.enhancedNavButton,
+              (!nextLesson || loadingNextStep) && styles.navButtonDisabled,
+              completionStatus === 'error' && styles.navButtonError,
+              (nextLesson && !loadingNextStep) && styles.nextButtonActive
+            ]}
+            onPress={handleNextLesson}
+            disabled={!nextLesson || loadingNextStep}
+            activeOpacity={0.8}
+            accessibilityLabel={loadingNextStep ? "Completing lesson" : completionStatus === 'error' ? "Error completing lesson" : "Go to next lesson"}
+            accessibilityHint={
+              loadingNextStep ? "Lesson is being marked as complete, please wait" :
+              completionStatus === 'error' ? "Failed to complete lesson. Please try again" :
+              !nextLesson ? "No next lesson available" :
+              "Mark current lesson as complete and navigate to the next lesson"
+            }
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !nextLesson || loadingNextStep }}
+          >
+            <Text style={[styles.enhancedNavButtonText, (!nextLesson || loadingNextStep) && styles.navButtonTextDisabled]}>
+              {loadingNextStep ? 'Completing...' :
+               completionStatus === 'completed' ? 'Completed' :
+               completionStatus === 'error' ? 'Error' :
+               'Next'}
+            </Text>
+            <Ionicons
+              name="chevron-forward"
+              size={20}
+              color={(nextLesson && !loadingNextStep) ? Colors.primary : Colors.text.tertiary}
+            />
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Enhanced Completion Status Messages */}
+        {completionStatus === 'error' && completionError && (
+          <Animated.View
+            style={styles.enhancedCompletionErrorContainer}
+            entering={FadeInUp.duration(300)}
+          >
+            <Ionicons name="warning" size={18} color={Colors.warning} />
+            <Text style={styles.completionErrorText}>{completionError}</Text>
+          </Animated.View>
+        )}
+
+        {completionStatus === 'completed' && (
+          <Animated.View
+            style={styles.enhancedCompletionSuccessContainer}
+            entering={FadeInUp.duration(300)}
+          >
+            <Ionicons name="checkmark-circle" size={18} color={Colors.secondary} />
+            <Text style={styles.completionSuccessText}>Lesson completed!</Text>
+          </Animated.View>
+        )}
+      </Animated.View>
 
       {/* Bottom Sheet Modal */}
       <Modal
@@ -507,6 +1122,13 @@ export default function CourseLessonScreen() {
                 const isExpanded = expandedTopics.has(topic.id);
                 const hasCurrentSubtopic = topic.lessons.some((l: any) => l.id === lesson?.id);
 
+                // Get topic progress data
+                const topicProgressData = topicProgress.find((tp: TopicProgress) => tp.id === topic.id);
+                const quizCompleted = topicProgressData?.quizStatus === 'passed';
+                const quizScore = topicProgressData?.quizScore;
+                const hasQuiz = topicProgressData?.hasQuiz;
+                const isFinalTopic = topicIndex === courseModules.length - 1;
+
                 return (
                   <View key={topic.id} style={styles.topicContainer}>
                     <TouchableOpacity
@@ -529,11 +1151,27 @@ export default function CourseLessonScreen() {
                         ]}>
                           {topic.title}
                         </Text>
+                        {isFinalTopic && topicProgressData?.status === 'completed' && (
+                          <View style={styles.finalTopicIndicator}>
+                            <Ionicons name="flag" size={14} color={Colors.secondary} />
+                          </View>
+                        )}
                       </View>
                       <View style={styles.topicHeaderRight}>
                         {hasCurrentSubtopic && (
                           <View style={styles.currentTopicBadge}>
                             <Text style={styles.currentTopicBadgeText}>In Progress</Text>
+                          </View>
+                        )}
+                        {hasQuiz && quizCompleted && (
+                          <View style={styles.quizCompletedBadge}>
+                            <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                            <Text style={styles.quizScoreText}>{quizScore || 0}%</Text>
+                          </View>
+                        )}
+                        {hasQuiz && !quizCompleted && (
+                          <View style={styles.quizPendingBadge}>
+                            <Ionicons name="radio-button-off" size={16} color={Colors.warning} />
                           </View>
                         )}
                         <Text style={[
@@ -562,7 +1200,9 @@ export default function CourseLessonScreen() {
                                 {subtopic.completed ? (
                                   <Ionicons name="checkmark-circle" size={20} color={Colors.secondary} />
                                 ) : isCurrentSubtopic ? (
-                                  <Ionicons name="ellipse" size={20} color={Colors.primary} />
+                                  <View style={styles.currentSubtopicIndicator}>
+                                    <Ionicons name="ellipse" size={16} color={Colors.background.secondary} />
+                                  </View>
                                 ) : (
                                   <Ionicons name="ellipse-outline" size={20} color={Colors.text.tertiary} />
                                 )}
@@ -629,6 +1269,50 @@ export default function CourseLessonScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Quiz Modal for interleaved flow */}
+      <QuizModal
+        visible={showQuizModal}
+        quizConfig={
+          nextStep
+            ? {
+                quizType: 'topic',
+                topicId: lesson?.id || null,
+                topicsCovered: [],
+              }
+            : null
+        }
+        onClose={handleQuizClose}
+        onComplete={handleQuizComplete}
+        canSkip={true}
+      />
+
+      {/* Quiz Streak Tracker - shows during quiz */}
+      {showQuizModal && (
+        <QuizStreakTracker
+          streakState={streakState}
+          freezeInventory={freezeInventory}
+          onActivateFreeze={handleActivateFreeze}
+          showAnimation={true}
+          compact={false}
+        />
+      )}
+
+      {/* Final Quiz Trigger Modal */}
+      <FinalQuizTrigger
+        courseId={course?.id || ''}
+        visible={showFinalQuizTrigger}
+        autoTrigger={true}
+      />
+
+      {/* Course Completion Modal */}
+      {course?.id && (
+        <CourseCompletionModal
+          visible={showCompletionModal}
+          courseId={course.id}
+          onClose={() => setShowCompletionModal(false)}
+        />
+      )}
     </View>
   );
 }
@@ -638,14 +1322,63 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  headerContainer: {
+    backgroundColor: Colors.background.secondary,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.ui.border,
+  },
+  breadcrumbContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.background.secondary,
+    minHeight: 32,
+  },
+  enhancedBreadcrumbContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.background.primary,
+    minHeight: 40,
+    borderRadius: 0,
+  },
+  breadcrumbItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  breadcrumbText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.text.tertiary,
+  },
+  breadcrumbTextActive: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.ui.border,
     backgroundColor: Colors.background.secondary,
+  },
+  // Enhanced header styles
+  enhancedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.background.secondary,
+    shadowColor: Colors.ui.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 3,
   },
   headerBackButton: {
     width: 40,
@@ -660,14 +1393,62 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: '600',
   },
-  headerTitle: {
+  headerTitleContainer: {
     flex: 1,
+    alignItems: 'center',
+  },
+  headerTitle: {
     textAlign: 'center',
     ...Typography.body,
     fontSize: Typography.body.fontSize.regular,
     fontWeight: '600',
     color: Colors.text.primary,
     marginHorizontal: 10,
+  },
+  topicSequenceBadge: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+    marginTop: 4,
+  },
+  topicSequenceText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small - 1,
+    fontWeight: '600',
+    color: Colors.primary,
+  },
+  // Enhanced topic sequence styles
+  enhancedTopicSequenceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.primary + '20',
+  },
+  topicSequenceProgress: {
+    marginRight: Spacing.sm,
+  },
+  topicSequenceProgressBar: {
+    width: 60,
+    height: 4,
+    backgroundColor: Colors.ui.divider,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  topicSequenceProgressFill: {
+    height: '100%',
+    backgroundColor: Colors.primary,
+    borderRadius: 2,
+  },
+  topicSequenceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   scrollView: {
     flex: 1,
@@ -845,6 +1626,106 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     ...Shadows.lg,
+  },
+  // Enhanced navigation bar styles
+  enhancedStickyNavigationBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.background.secondary + 'F8',
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    ...Shadows.lg,
+  },
+  navButtonContainer: {
+    alignItems: 'stretch',
+  },
+  enhancedNavButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.xs,
+    minHeight: 48,
+  },
+  previousButtonActive: {
+    backgroundColor: Colors.primaryLight + '40',
+    borderWidth: 1,
+    borderColor: Colors.primary + '30',
+  },
+  nextButtonActive: {
+    backgroundColor: Colors.primary,
+    ...Shadows.sm,
+  },
+  enhancedNavButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    fontWeight: '600',
+    color: Colors.primary,
+  },
+  centerActionsContainer: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.sm,
+  },
+  enhancedQuizButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.xs,
+    minHeight: 48,
+    minWidth: 100,
+    ...Shadows.sm,
+  },
+  enhancedSkipQuizButton: {
+    backgroundColor: Colors.warningLight + '60',
+    borderRadius: BorderRadius.sm,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.warning + '40',
+    minWidth: 60,
+  },
+  enhancedCompletionErrorContainer: {
+    position: 'absolute',
+    top: -50,
+    left: Spacing.md,
+    right: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.warningLight + '80',
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+    ...Shadows.sm,
+  },
+  enhancedCompletionSuccessContainer: {
+    position: 'absolute',
+    top: -50,
+    left: Spacing.md,
+    right: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.secondaryLight + '80',
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+    ...Shadows.sm,
   },
   navButton: {
     backgroundColor: Colors.primary,
@@ -1169,6 +2050,92 @@ const styles = StyleSheet.create({
   cancelModalButtonText: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.secondary,
+    color: Colors.text.tertiary,
+    textAlign: 'center',
+  },
+  navButtonError: {
+    backgroundColor: '#FF9800',
+  },
+  completionErrorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3E0',
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  completionErrorText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: '#FF9800',
+    flex: 1,
+  },
+  completionSuccessContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F5E9',
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  completionSuccessText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: '#4CAF50',
+    flex: 1,
+  },
+  // Enhanced progress indicator styles
+  finalTopicIndicator: {
+    marginLeft: Spacing.xs,
+  },
+  quizCompletedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.secondaryLight || '#D1FAE5',
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+    gap: 2,
+    marginRight: Spacing.xs,
+  },
+  quizScoreText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small - 1,
+    fontWeight: '700',
+    color: Colors.secondary,
+  },
+  quizPendingBadge: {
+    backgroundColor: Colors.warningLight || '#FEF3E7',
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+    marginRight: Spacing.xs,
+  },
+  currentSubtopicIndicator: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Skip quiz button styles
+  skipQuizButton: {
+    backgroundColor: Colors.warningLight || '#FEF3E7',
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.warning || '#FF9800',
+    minWidth: 80,
+  },
+  skipQuizButtonText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    fontWeight: '600',
+    color: Colors.warning || '#FF9800',
+    textAlign: 'center',
   },
 });

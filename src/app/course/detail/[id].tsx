@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, Dimensions, Alert, Share, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Dimensions, Alert, Share, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,11 @@ import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { CourseProgressIndicator, Topic } from '@/components/CourseProgressIndicator';
+import { progressTracking, CourseProgress as CourseProgressType } from '@/services/progressTracking';
+import FinalQuizTrigger from '@/components/FinalQuizTrigger';
+import CourseCompletionModal from '@/components/CourseCompletionModal';
+import CachedCourseThumbnail from '@/components/CachedCourseThumbnail';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -30,6 +35,14 @@ export default function CourseDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
+  const [courseTopics, setCourseTopics] = useState<Topic[]>([]);
+  const [topicsLoading, setTopicsLoading] = useState(false);
+  const [quizResults, setQuizResults] = useState<any>([]);
+  const [overallCourseProgress, setOverallCourseProgress] = useState<CourseProgressType | null>(null);
+
+  // Final quiz handling
+  const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
 
   useEffect(() => {
     const fetchCourse = async () => {
@@ -44,6 +57,13 @@ export default function CourseDetailScreen() {
             [ANALYTICS_PARAMS.COURSE_ID]: response.course.id,
             [ANALYTICS_PARAMS.SUBJECT]: response.course.mainTopic || response.course.title || 'Unknown',
           }).catch(console.error);
+
+          // Fetch course topics after course is loaded
+          await fetchCourseTopics(response.course.id);
+          await fetchCourseQuizResults(response.course.id);
+
+          // Check for final quiz availability
+          await checkFinalQuizStatus(response.course.id);
         } else {
           console.error('Course fetch failed:', response);
           setError('Course not found');
@@ -58,6 +78,75 @@ export default function CourseDetailScreen() {
 
     fetchCourse();
   }, [id]);
+
+  const fetchCourseTopics = async (courseId: string) => {
+    setTopicsLoading(true);
+    try {
+      // Use progress tracking service to get topics with progress
+      const topics = await progressTracking.getCourseTopics(courseId);
+
+      const formattedTopics = topics.map((topic, index) => ({
+        id: topic.id,
+        title: topic.title,
+        order: topic.order,
+        status: topic.status,
+        hasQuiz: topic.hasQuiz,
+        quizCompleted: topic.quizStatus === 'passed',
+        quizScore: topic.quizScore,
+        quizStatus: topic.quizStatus,
+        quizRequired: topic.quizRequired,
+        lessonCompleted: topic.lessonCompleted,
+        isFinalTopic: index === topics.length - 1,
+      }));
+
+      setCourseTopics(formattedTopics);
+
+      // Get overall progress
+      const progress = await progressTracking.getOverallProgress(courseId);
+      setOverallCourseProgress(progress);
+
+      // Fetch quiz results for display
+      await fetchCourseQuizResults(courseId);
+    } catch (error) {
+      console.error('Failed to load course topics:', error);
+    } finally {
+      setTopicsLoading(false);
+    }
+  };
+
+  const fetchCourseQuizResults = async (courseId: string) => {
+    try {
+      const response = await quizApi.getCourseQuizResults(courseId);
+      if (response.success && response.results) {
+        setQuizResults(response.results);
+      }
+    } catch (error) {
+      console.error('Failed to load quiz results:', error);
+    }
+  };
+
+  // Check for final quiz availability and course completion
+  const checkFinalQuizStatus = async (courseId: string) => {
+    try {
+      // Check if final quiz should be triggered
+      const shouldTrigger = await progressTracking.shouldTriggerFinalQuiz(courseId);
+
+      if (shouldTrigger) {
+        setShowFinalQuizTrigger(true);
+      }
+
+      // Check if course is completed
+      const isCourseCompleted = await progressTracking.isFinalQuizCompleted(courseId);
+      const certificateEligible = await progressTracking.isCertificateEligible(courseId);
+
+      if (certificateEligible) {
+        // Show completion modal if appropriate
+        setShowCompletionModal(true);
+      }
+    } catch (error) {
+      console.error('Error checking final quiz status:', error);
+    }
+  };
 
   // Parse course content to extract modules/lessons
   const parsedModules = useMemo(() => {
@@ -263,6 +352,20 @@ export default function CourseDetailScreen() {
           </Text>
         </View>
 
+        {/* Quiz Progress Overview */}
+        {courseTopics.length > 0 && (
+          <View style={styles.quizProgressOverview}>
+            <Text style={styles.quizProgressTitle}>Quiz Progress</Text>
+            <CourseProgressIndicator
+              courseId={course?.id}
+              topics={courseTopics}
+              horizontal={true}
+              compact={true}
+              showLabels={true}
+            />
+          </View>
+        )}
+
         {modules.map((module: any, moduleIndex: number) => {
           const isExpanded = expandedModules.has(module.id);
           const completedLessons = module.lessons.filter((l: any) => l.completed).length;
@@ -294,6 +397,18 @@ export default function CourseDetailScreen() {
                   {module.lessons.map((lesson: any, lessonIndex: number) => {
                     const isCurrent = !lesson.completed && moduleIndex === 0 && lessonIndex === 0;
 
+                    // Find matching topic for quiz status
+                    const matchingTopic = courseTopics.find(t =>
+                      t.title.toLowerCase().includes(lesson.title.toLowerCase()) ||
+                      lesson.title.toLowerCase().includes(t.title.toLowerCase())
+                    );
+                    const hasQuiz = matchingTopic?.hasQuiz || lesson.quiz;
+                    const quizCompleted = matchingTopic?.quizCompleted;
+                    const quizScore = matchingTopic?.quizScore;
+                    const quizStatus = matchingTopic?.quizStatus;
+                    const quizRequired = matchingTopic?.quizRequired;
+                    const isFinalTopic = matchingTopic?.isFinalTopic;
+
                     return (
                       <TouchableOpacity
                         key={lesson.id}
@@ -321,9 +436,31 @@ export default function CourseDetailScreen() {
                             <Text style={styles.lessonDuration}>{lesson.duration}</Text>
                           </View>
                         </View>
-                        {lesson.quiz && (
-                          <View style={styles.quizIndicator}>
-                            <Ionicons name="document-text" size={16} color={Colors.background.secondary} />
+
+                        {/* Enhanced Quiz Indicator with Status */}
+                        {hasQuiz && (
+                          <View style={styles.lessonQuizSection}>
+                            {quizCompleted ? (
+                              <View style={styles.quizCompletedIndicator}>
+                                <Ionicons name="checkmark-circle" size={18} color={Colors.secondary} />
+                                <Text style={styles.quizScoreText}>{quizScore || 0}%</Text>
+                              </View>
+                            ) : quizStatus === 'failed' ? (
+                              <View style={styles.quizFailedIndicator}>
+                                <Ionicons name="close-circle" size={18} color={Colors.error} />
+                                <Text style={styles.quizRetryText}>Retry</Text>
+                              </View>
+                            ) : quizRequired ? (
+                              <View style={styles.quizPendingIndicator}>
+                                <Ionicons name="radio-button-off" size={18} color={Colors.warning} />
+                                <Text style={styles.quizPendingText}>Required</Text>
+                              </View>
+                            ) : (
+                              <View style={styles.quizOptionalIndicator}>
+                                <Ionicons name="radio-button-off" size={18} color={Colors.text.tertiary} />
+                                <Text style={styles.quizOptionalText}>Optional</Text>
+                              </View>
+                            )}
                           </View>
                         )}
                       </TouchableOpacity>
@@ -399,7 +536,15 @@ export default function CourseDetailScreen() {
           onPress={handleStartLearning}
           activeOpacity={0.9}
         >
-          <Image source={{ uri: course.thumbnail }} style={styles.heroImage} />
+          <CachedCourseThumbnail
+            uri={course.thumbnail}
+            width={SCREEN_WIDTH}
+            height={240}
+            borderRadius={0}
+            lazyLoad={true}
+            quality={85}
+            accessibilityLabel={`Course thumbnail for ${course.title}`}
+          />
           <View style={styles.heroOverlay}>
             <View style={styles.playButton}>
               <Ionicons name="play" size={32} color={Colors.background.secondary} />
@@ -428,16 +573,51 @@ export default function CourseDetailScreen() {
             </View>
           </View>
 
+          {/* Course Progress Indicator */}
+          {courseTopics.length > 0 && !topicsLoading && (
+            <View style={styles.topicProgressSection}>
+              <Text style={styles.topicProgressLabel}>Learning Path</Text>
+              <CourseProgressIndicator
+                courseId={course?.id}
+                topics={courseTopics}
+                horizontal={true}
+                compact={false}
+                showLabels={true}
+              />
+            </View>
+          )}
 
           {/* Progress */}
           <View style={styles.progressSection}>
             <Text style={styles.progressLabel}>Your Progress</Text>
             <View style={styles.progressBarContainer}>
               <View style={styles.progressBar}>
-                <View style={[styles.progressBarFill, { width: `${course.progress}%` }]} />
+                <View style={[styles.progressBarFill, { width: `${overallCourseProgress?.overallProgress || course.progress || 0}%` }]} />
               </View>
-              <Text style={styles.progressText}>{course.progress}% complete</Text>
+              <Text style={styles.progressText}>
+                {overallCourseProgress?.overallProgress || course.progress || 0}% complete
+              </Text>
             </View>
+
+            {/* Detailed Progress Stats */}
+            {overallCourseProgress && (
+              <View style={styles.progressStats}>
+                <View style={styles.progressStat}>
+                  <Text style={styles.progressStatNumber}>{overallCourseProgress.completedTopics}</Text>
+                  <Text style={styles.progressStatLabel}>Topics</Text>
+                </View>
+                <View style={styles.progressStatDivider} />
+                <View style={styles.progressStat}>
+                  <Text style={styles.progressStatNumber}>{overallCourseProgress.completedQuizzes}</Text>
+                  <Text style={styles.progressStatLabel}>Quizzes</Text>
+                </View>
+                <View style={styles.progressStatDivider} />
+                <View style={styles.progressStat}>
+                  <Text style={styles.progressStatNumber}>{overallCourseProgress.totalTopics}</Text>
+                  <Text style={styles.progressStatLabel}>Total</Text>
+                </View>
+              </View>
+            )}
           </View>
         </View>
 
@@ -484,6 +664,22 @@ export default function CourseDetailScreen() {
           <Text style={styles.downloadButtonText}>Download</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Final Quiz Trigger Modal */}
+      <FinalQuizTrigger
+        courseId={course?.id || ''}
+        visible={showFinalQuizTrigger}
+        autoTrigger={true}
+      />
+
+      {/* Course Completion Modal */}
+      {course?.id && (
+        <CourseCompletionModal
+          visible={showCompletionModal}
+          courseId={course.id}
+          onClose={() => setShowCompletionModal(false)}
+        />
+      )}
     </View>
   );
 }
@@ -672,6 +868,34 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.small,
     fontWeight: '600',
     color: Colors.secondary,
+  },
+  progressStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  progressStat: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  progressStatNumber: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  progressStatLabel: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
+  },
+  progressStatDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: Colors.ui.divider,
+    marginHorizontal: Spacing.md,
   },
   tabsContainer: {
     flexDirection: 'row',
@@ -887,13 +1111,89 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.small,
     color: Colors.text.secondary,
   },
-  quizIndicator: {
-    backgroundColor: Colors.secondary,
+  lessonQuizSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  quizCompletedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.secondaryLight || '#FEF3E7',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  quizPendingIndicator: {
+    backgroundColor: Colors.ui.border,
     width: 32,
     height: 32,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  quizScoreText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    fontWeight: '700',
+    color: Colors.secondary,
+  },
+  quizRetryText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    fontWeight: '600',
+    color: Colors.error,
+  },
+  quizPendingText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small - 1,
+    fontWeight: '600',
+    color: Colors.warning,
+  },
+  quizOptionalText: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small - 1,
+    fontWeight: '500',
+    color: Colors.text.tertiary,
+  },
+  quizFailedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.errorLight || '#FEE2E2',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  quizOptionalIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.ui.border,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  topicProgressSection: {
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  topicProgressLabel: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    fontWeight: '600',
+    color: Colors.text.secondary,
+    marginBottom: Spacing.sm,
+  },
+  quizProgressOverview: {
+    marginBottom: Spacing.lg,
+    paddingVertical: Spacing.sm,
+  },
+  quizProgressTitle: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.subtitle,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
   },
   bottomBar: {
     flexDirection: 'row',

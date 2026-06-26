@@ -16,6 +16,8 @@
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
+    "expo-print",
+    "expo-sharing",
     [
       "@sentry/react-native/expo",
       {
