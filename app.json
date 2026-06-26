@@ -16,7 +16,6 @@
     "expo-image-picker",
     "expo-video",
     "expo-apple-authentication",
-    "expo-print",
     "expo-sharing",
     [
       "@sentry/react-native/expo",
@@ -96,10 +95,6 @@
         "Default"
       ],
       "aps-environment": "development"
-    },
-    "notifications": {
-      "iosDisplayInForeground": true,
-      "iosHideRemoteNotificationFeedback": true
     }
   },
   "android": {
