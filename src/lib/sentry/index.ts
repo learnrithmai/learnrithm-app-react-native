@@ -134,8 +134,8 @@ export const initializeSentry = () => {
         tags: {
           platform: 'react-native',
           framework: 'expo',
-          'expo.version': Constants.expoVersion,
-          'expo.sdk': Constants.expoVersion?.split('.')[0], // Major version
+          'expo.version': Constants.expoConfig?.version,
+          'expo.sdk': Constants.expoConfig?.sdkVersion,
         },
       },
 

@@ -660,5 +660,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default QuizStreakTracker;
 export { StreakRewardAnimation, FreezeIndicator };
