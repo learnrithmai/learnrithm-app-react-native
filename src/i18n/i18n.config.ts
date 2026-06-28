@@ -1781,7 +1781,10 @@ const translationResources = {
  * Initialize i18next with configuration
  */
 export const initI18n = async (savedLanguage?: string): Promise<void> => {
-  const deviceLanguage = Localization.locale.split('-')[0];
+  // Get device language with fallback for web/development environments
+  const deviceLanguage = Localization.locale
+    ? Localization.locale.split('-')[0]
+    : 'en';
   const fallbackLanguage = getFallbackLanguage(savedLanguage || deviceLanguage);
 
   await i18n.use(initReactI18next).init({

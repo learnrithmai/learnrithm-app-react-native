@@ -109,15 +109,15 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
               <Ionicons
                 name={settings.soundsEnabled ? 'volume-high' : 'volume-mute'}
                 size={24}
-                color={Colors.primary.main}
+                color={Colors.primary}
               />
               <Text style={styles.label}>Master Mute</Text>
             </View>
             <Switch
               value={settings.soundsEnabled}
               onValueChange={handleMuteToggle}
-              trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-              thumbColor={settings.soundsEnabled ? Colors.primary.main : Colors.gray.medium}
+              trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+              thumbColor={settings.soundsEnabled ? Colors.primary : Colors.gray.medium}
               disabled={isLoading}
             />
           </View>
@@ -138,9 +138,9 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
                 minimumValue={0}
                 maximumValue={1}
                 step={0.1}
-                minimumTrackTintColor={Colors.primary.main}
+                minimumTrackTintColor={Colors.primary}
                 maximumTrackTintColor={Colors.gray.light}
-                thumbTintColor={Colors.primary.main}
+                thumbTintColor={Colors.primary}
                 disabled={isLoading}
               />
             </View>
@@ -154,15 +154,15 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
               <Ionicons
                 name={settings.hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'}
                 size={24}
-                color={Colors.primary.main}
+                color={Colors.primary}
               />
               <Text style={styles.label}>Haptic Feedback</Text>
             </View>
             <Switch
               value={settings.hapticsEnabled}
               onValueChange={(value) => handleSettingChange('hapticsEnabled', value)}
-              trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-              thumbColor={settings.hapticsEnabled ? Colors.primary.main : Colors.gray.medium}
+              trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+              thumbColor={settings.hapticsEnabled ? Colors.primary : Colors.gray.medium}
               disabled={isLoading}
             />
           </View>
@@ -184,13 +184,13 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
                 style={styles.testButton}
                 disabled={isLoading || !settings.soundsEnabled || !settings.correctSoundEnabled}
               >
-                <Ionicons name="play" size={20} color={Colors.primary.main} />
+                <Ionicons name="play" size={20} color={Colors.primary} />
               </TouchableOpacity>
               <Switch
                 value={settings.correctSoundEnabled}
                 onValueChange={(value) => handleSettingChange('correctSoundEnabled', value)}
-                trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-                thumbColor={settings.correctSoundEnabled ? Colors.primary.main : Colors.gray.medium}
+                trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+                thumbColor={settings.correctSoundEnabled ? Colors.primary : Colors.gray.medium}
                 disabled={isLoading}
               />
             </View>
@@ -208,13 +208,13 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
                 style={styles.testButton}
                 disabled={isLoading || !settings.soundsEnabled || !settings.incorrectSoundEnabled}
               >
-                <Ionicons name="play" size={20} color={Colors.primary.main} />
+                <Ionicons name="play" size={20} color={Colors.primary} />
               </TouchableOpacity>
               <Switch
                 value={settings.incorrectSoundEnabled}
                 onValueChange={(value) => handleSettingChange('incorrectSoundEnabled', value)}
-                trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-                thumbColor={settings.incorrectSoundEnabled ? Colors.primary.main : Colors.gray.medium}
+                trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+                thumbColor={settings.incorrectSoundEnabled ? Colors.primary : Colors.gray.medium}
                 disabled={isLoading}
               />
             </View>
@@ -232,13 +232,13 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
                 style={styles.testButton}
                 disabled={isLoading || !settings.soundsEnabled || !settings.completionSoundEnabled}
               >
-                <Ionicons name="play" size={20} color={Colors.primary.main} />
+                <Ionicons name="play" size={20} color={Colors.primary} />
               </TouchableOpacity>
               <Switch
                 value={settings.completionSoundEnabled}
                 onValueChange={(value) => handleSettingChange('completionSoundEnabled', value)}
-                trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-                thumbColor={settings.completionSoundEnabled ? Colors.primary.main : Colors.gray.medium}
+                trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+                thumbColor={settings.completionSoundEnabled ? Colors.primary : Colors.gray.medium}
                 disabled={isLoading}
               />
             </View>
@@ -247,15 +247,15 @@ export const QuizSoundControls: React.FC<QuizSoundControlsProps> = ({
           {/* Streak Sound */}
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="flash" size={24} color={Colors.primary.main} />
+              <Ionicons name="flash" size={24} color={Colors.primary} />
               <Text style={styles.label}>Streak Bonus</Text>
             </View>
             <View style={styles.rowRight}>
               <Switch
                 value={settings.streakSoundEnabled}
                 onValueChange={(value) => handleSettingChange('streakSoundEnabled', value)}
-                trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-                thumbColor={settings.streakSoundEnabled ? Colors.primary.main : Colors.gray.medium}
+                trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+                thumbColor={settings.streakSoundEnabled ? Colors.primary : Colors.gray.medium}
                 disabled={isLoading}
               />
             </View>
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.primary.light,
+    backgroundColor: Colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
   },

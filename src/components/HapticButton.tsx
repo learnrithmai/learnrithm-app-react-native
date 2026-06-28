@@ -82,24 +82,24 @@ export const HapticButton: React.FC<HapticButtonProps> = ({
       case 'primary':
         return {
           ...baseStyle,
-          backgroundColor: disabled || loading ? Colors.gray.light : Colors.primary.main,
+          backgroundColor: disabled || loading ? Colors.gray.light : Colors.primary,
         };
       case 'secondary':
         return {
           ...baseStyle,
-          backgroundColor: disabled || loading ? Colors.gray.light : Colors.secondary.main,
+          backgroundColor: disabled || loading ? Colors.gray.light : Colors.secondary,
         };
       case 'outline':
         return {
           ...baseStyle,
           backgroundColor: 'transparent',
           borderWidth: 2,
-          borderColor: disabled || loading ? Colors.gray.light : Colors.primary.main,
+          borderColor: disabled || loading ? Colors.gray.light : Colors.primary,
         };
       case 'ghost':
         return {
           ...baseStyle,
-          backgroundColor: isPressed ? Colors.primary.light : 'transparent',
+          backgroundColor: isPressed ? Colors.primaryLight : 'transparent',
         };
       default:
         return baseStyle;
@@ -125,12 +125,12 @@ export const HapticButton: React.FC<HapticButtonProps> = ({
       case 'outline':
         return {
           ...baseTextStyle,
-          color: disabled || loading ? Colors.gray.medium : Colors.primary.main,
+          color: disabled || loading ? Colors.gray.medium : Colors.primary,
         };
       case 'ghost':
         return {
           ...baseTextStyle,
-          color: disabled || loading ? Colors.gray.medium : Colors.primary.main,
+          color: disabled || loading ? Colors.gray.medium : Colors.primary,
         };
       default:
         return baseTextStyle;
@@ -155,7 +155,7 @@ export const HapticButton: React.FC<HapticButtonProps> = ({
           size="small"
           color={
             buttonType === 'outline' || buttonType === 'ghost'
-              ? Colors.primary.main
+              ? Colors.primary
               : Colors.white
           }
         />

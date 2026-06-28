@@ -168,7 +168,7 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
               <Ionicons
                 name={localSettings.enabled ? 'phone-portrait' : 'phone-portrait-outline'}
                 size={24}
-                color={Colors.primary.main}
+                color={Colors.primary}
               />
               <View style={styles.textContainer}>
                 <Text style={styles.label}>Enable Haptic Feedback</Text>
@@ -178,8 +178,8 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
             <Switch
               value={localSettings.enabled}
               onValueChange={(value) => handleToggleChange('enabled', value)}
-              trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-              thumbColor={localSettings.enabled ? Colors.primary.main : Colors.gray.medium}
+              trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+              thumbColor={localSettings.enabled ? Colors.primary : Colors.gray.medium}
               disabled={isLoading}
             />
           </View>
@@ -209,7 +209,7 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
                     size={24}
                     color={
                       localSettings.intensity === option.value
-                        ? Colors.primary.main
+                        ? Colors.primary
                         : Colors.gray.medium
                     }
                   />
@@ -237,7 +237,7 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
               <Ionicons
                 name={localSettings.reduceMotion ? ' accessibility' : 'body-outline'}
                 size={24}
-                color={Colors.primary.main}
+                color={Colors.primary}
               />
               <View style={styles.textContainer}>
                 <Text style={styles.label}>Reduce Motion</Text>
@@ -247,8 +247,8 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
             <Switch
               value={localSettings.reduceMotion}
               onValueChange={(value) => handleToggleChange('reduceMotion', value)}
-              trackColor={{ false: Colors.gray.light, true: Colors.primary.light }}
-              thumbColor={localSettings.reduceMotion ? Colors.primary.main : Colors.gray.medium}
+              trackColor={{ false: Colors.gray.light, true: Colors.primaryLight }}
+              thumbColor={localSettings.reduceMotion ? Colors.primary : Colors.gray.medium}
               disabled={isLoading}
             />
           </View>
@@ -359,7 +359,7 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
                 onPress={() => testPreset('button')}
                 disabled={isLoading}
               >
-                <Ionicons name="hand-left" size={24} color={Colors.primary.main} />
+                <Ionicons name="hand-left" size={24} color={Colors.primary} />
                 <Text style={styles.presetLabel}>Button</Text>
               </TouchableOpacity>
 
@@ -368,7 +368,7 @@ export const HapticSettings: React.FC<HapticSettingsProps> = ({
                 onPress={() => testPreset('card')}
                 disabled={isLoading}
               >
-                <Ionicons name="card" size={24} color={Colors.primary.main} />
+                <Ionicons name="card" size={24} color={Colors.primary} />
                 <Text style={styles.presetLabel}>Card</Text>
               </TouchableOpacity>
 
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   intensityOptionSelected: {
-    backgroundColor: Colors.primary.light,
+    backgroundColor: Colors.primaryLight,
   },
   intensityLabel: {
     fontSize: Typography.fontSize.md,
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
   },
   intensityLabelSelected: {
-    color: Colors.primary.main,
+    color: Colors.primary,
   },
   testGroup: {
     marginBottom: Spacing.md,
@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.primary.light,
+    backgroundColor: Colors.primaryLight,
     gap: Spacing.xs,
   },
   successButton: {
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
   testButtonText: {
     fontSize: Typography.fontSize.sm,
     fontWeight: Typography.fontWeight.semiBold,
-    color: Colors.primary.main,
+    color: Colors.primary,
   },
   presetGrid: {
     flexDirection: 'row',
