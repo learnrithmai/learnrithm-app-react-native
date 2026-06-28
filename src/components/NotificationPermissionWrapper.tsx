@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
