@@ -199,7 +199,7 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
           <Ionicons
             name="heart"
             size={20}
-            color={Colors.primary.main}
+            color={Colors.primary}
             style={styles.encouragementIcon}
           />
           <Text style={styles.encouragementText}>
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   topicBadge: {
-    backgroundColor: Colors.primary.light,
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.sm,
@@ -323,12 +323,12 @@ const styles = StyleSheet.create({
   topicText: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: 12,
-    color: Colors.primary.main,
+    color: Colors.primary,
   },
   encouragement: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary.light,
+    backgroundColor: Colors.primaryLight,
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
     marginTop: Spacing.sm,
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Typography.fontFamily.medium,
     fontSize: 14,
-    color: Colors.primary.main,
+    color: Colors.primary,
     lineHeight: 20,
   },
 });

@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 const PERMISSION_MODAL_STORAGE_KEY = '@notification_permission_modal_state';
 const PERMISSION_DISMISSED_KEY = '@notification_permission_dismissed';
 
-export function NotificationPermissionWrapper() {
+export function NotificationPermissionWrapper({ children }: { children: React.ReactNode }) {
   const {
     requestPermissions,
     token,
@@ -213,16 +213,19 @@ export function NotificationPermissionWrapper() {
   };
 
   return (
-    <NotificationPermissionModal
-      visible={showPermissionModal}
-      onEnable={handlePermissionGranted}
-      onDisable={handlePermissionDeclined}
-      onDismiss={handlePermissionDismissed}
-      message={permissionMessage}
-      permissionStatus={permissionStatus}
-      firstActionType={permissionData.firstActionType}
-      firstActionId={permissionData.firstActionId}
-      isPermanentlyDenied={isPermanentlyDenied}
-    />
+    <>
+      {children}
+      <NotificationPermissionModal
+        visible={showPermissionModal}
+        onEnable={handlePermissionGranted}
+        onDisable={handlePermissionDeclined}
+        onDismiss={handlePermissionDismissed}
+        message={permissionMessage}
+        permissionStatus={permissionStatus}
+        firstActionType={permissionData.firstActionType}
+        firstActionId={permissionData.firstActionId}
+        isPermanentlyDenied={isPermanentlyDenied}
+      />
+    </>
   );
 }

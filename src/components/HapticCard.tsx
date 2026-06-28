@@ -104,7 +104,7 @@ export const HapticCard: React.FC<HapticCardProps> = ({
       case 'filled':
         return {
           ...baseStyle,
-          backgroundColor: Colors.primary.light,
+          backgroundColor: Colors.primaryLight,
         };
       default:
         return baseStyle;
@@ -148,7 +148,7 @@ export const HapticCard: React.FC<HapticCardProps> = ({
       {/* Loading Overlay */}
       {loading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="small" color={Colors.primary.main} />
+          <ActivityIndicator size="small" color={Colors.primary} />
         </View>
       )}
 

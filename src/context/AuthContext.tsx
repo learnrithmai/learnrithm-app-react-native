@@ -158,13 +158,16 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   // Initialize auth state on app start
   useEffect(() => {
+    console.log('[AuthContext] Initializing auth...');
     initializeAuth();
   }, []);
 
   const initializeAuth = async () => {
     try {
+      console.log('[AuthContext] Starting auth initialization...');
       setIsLoading(true);
       const { user: userData, needsReauth } = await authService.autoLogin();
+      console.log('[AuthContext] Auto login result:', { userData: !!userData, needsReauth });
 
       if (userData && !needsReauth) {
         setUser(userData);

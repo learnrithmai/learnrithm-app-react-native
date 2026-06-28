@@ -10,7 +10,7 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Spacing, Colors } from '@/styles/theme';
+import { Spacing, Colors, BorderRadius } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { QuizStatisticsDashboard } from '@/components/QuizStatisticsDashboard';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';

@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
   quizBadgeScore: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.small - 2,
-    color: quizIconColor || Colors.text.secondary,
+    color: Colors.text.secondary,
     fontWeight: '600',
   },
 

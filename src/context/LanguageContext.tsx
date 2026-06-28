@@ -4,7 +4,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { I18nextProvider, useTranslation } from 'react-i18next';
+import { I18nextProvider } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   initI18n,
@@ -40,7 +40,6 @@ interface LanguageProviderProps {
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   const [currentLanguage, setCurrentLanguage] = useState<string>('en');
   const [isLoading, setIsLoading] = useState(true);
-  const { t } = useTranslation();
 
   // Initialize language on mount
   useEffect(() => {
@@ -111,7 +110,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
    */
   const translate = (key: string, params?: Record<string, string | number>): string => {
     try {
-      return t(key, params);
+      return i18n.t(key, params);
     } catch (error) {
       console.warn(`Translation error for key: ${key}`, error);
       return key; // Return key as fallback
@@ -128,9 +127,11 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   };
 
   return (
-    <LanguageContext.Provider value={contextValue}>
-      {children}
-    </LanguageContext.Provider>
+    <I18nextProvider i18n={i18n}>
+      <LanguageContext.Provider value={contextValue}>
+        {children}
+      </LanguageContext.Provider>
+    </I18nextProvider>
   );
 };
 

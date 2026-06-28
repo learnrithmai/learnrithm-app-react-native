@@ -78,7 +78,7 @@ export const SoundToggle: React.FC<SoundToggleProps> = ({
         <Ionicons
           name={isMuted ? 'volume-mute' : 'volume-high'}
           size={size * 0.4}
-          color={isMuted ? Colors.text.tertiary : Colors.primary.main}
+          color={isMuted ? Colors.text.tertiary : Colors.primary}
         />
       </Animated.View>
 
@@ -87,7 +87,7 @@ export const SoundToggle: React.FC<SoundToggleProps> = ({
           <Ionicons
             name={isMuted ? 'volume-mute' : 'volume-high'}
             size={16}
-            color={isMuted ? Colors.text.tertiary : Colors.primary.main}
+            color={isMuted ? Colors.text.tertiary : Colors.primary}
           />
         </View>
       )}
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -2,
-    backgroundColor: Colors.primary.main,
+    backgroundColor: Colors.primary,
     borderRadius: 8,
     padding: 2,
   },
