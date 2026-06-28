@@ -11,7 +11,6 @@
  */
 
 import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   SoundSettings,
