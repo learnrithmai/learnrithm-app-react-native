@@ -69,6 +69,27 @@ export const Colors = {
     google: '#FFFFFF',
     googleBorder: '#DADCE0',
   },
+
+  // Gray scale
+  gray: {
+    50: '#F9FAFB',
+    100: '#F3F4F6',
+    200: '#E5E7EB',
+    300: '#D1D5DB',
+    400: '#9CA3AF',
+    500: '#6B7280',
+    600: '#4B5563',
+    700: '#374151',
+    800: '#1F2937',
+    900: '#111827',
+    light: '#E5E7EB',
+    default: '#6B7280',
+    dark: '#374151',
+  },
+
+  // Convenience aliases for backwards compatibility
+  white: '#FFFFFF',
+  black: '#1A1A1A',
 };
 
 // Typography
@@ -97,6 +118,42 @@ export const Typography = {
       regular: 16,
       large: 18,
     },
+  },
+
+  // Convenience aliases for backwards compatibility
+  sizes: {
+    xs: 12,
+    sm: 14,
+    md: 16,
+    lg: 18,
+    xl: 24,
+    '2xl': 28,
+    '3xl': 36,
+  },
+
+  fontSize: {
+    xs: 12,
+    sm: 14,
+    md: 16,
+    lg: 18,
+    xl: 24,
+    '2xl': 28,
+    '3xl': 36,
+  },
+
+  weights: {
+    regular: '400',
+    medium: '500',
+    semibold: '600',
+    bold: '700',
+  },
+
+  // Alias for backwards compatibility
+  fontWeight: {
+    regular: '400',
+    medium: '500',
+    semibold: '600',
+    bold: '700',
   },
 };
 
@@ -143,10 +200,28 @@ export const Shadows = {
     shadowRadius: 24,
     elevation: 8,
   },
-  // Aliases
-  md: 'medium' as any,
-  lg: 'large' as any,
-  sm: 'small' as any,
+  // Aliases for backwards compatibility
+  sm: {
+    shadowColor: Colors.ui.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  md: {
+    shadowColor: Colors.ui.cardShadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  lg: {
+    shadowColor: Colors.ui.cardShadow,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 24,
+    elevation: 8,
+  },
 };
 
 // ============================================================================

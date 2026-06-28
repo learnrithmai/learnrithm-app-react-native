@@ -3,13 +3,13 @@
   "slug": "learnrithm",
   "version": "1.0.0",
   "scheme": "learnrithm",
-  "icon": "./icon.jpg",
+  "icon": "./icon.png",
   "plugins": [
     "expo-router",
     [
       "expo-notifications",
       {
-        "icon": "./icon.jpg",
+        "icon": "./icon.png",
         "color": "#ffffff"
       }
     ],
@@ -62,7 +62,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "icon": "./icon.jpg",
+    "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
     },
@@ -105,9 +105,9 @@
       "android.permission.RECEIVE_BOOT_COMPLETED"
     ],
     "googleServicesFile": "./google-services.json",
-    "icon": "./icon.jpg",
+    "icon": "./icon.png",
     "adaptiveIcon": {
-      "foregroundImage": "./icon.jpg",
+      "foregroundImage": "./icon.png",
       "backgroundColor": "#FFFFFF"
     }
   },

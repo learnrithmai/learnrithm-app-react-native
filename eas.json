@@ -11,7 +11,8 @@
         "simulator": false,
         "cache": {
           "disabled": true
-        }
+        },
+        "credentialsSource": "local"
       }
     },
     "preview": {
@@ -20,7 +21,8 @@
     "production": {
       "distribution": "store",
       "ios": {
-        "autoIncrement": true
+        "autoIncrement": true,
+        "credentialsSource": "local"
       },
       "android": {
         "buildType": "app-bundle"

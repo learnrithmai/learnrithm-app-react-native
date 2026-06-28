@@ -1,7 +1,6 @@
-import { Stack } from 'expo-router';
+import { Stack, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import {
   useFonts,
   DMSans_400Regular,
@@ -82,16 +81,69 @@ function ExpoNotificationsInitializer() {
   return null;
 }
 
+function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const { isLoading: authLoading } = useAuth();
+
+  // Hide the splash screen once fonts are loaded AND auth is ready
+  useEffect(() => {
+    if (fontsLoaded && !authLoading) {
+      SplashScreen.hideAsync().catch((err) => {
+        console.warn('[AppLayout] Failed to hide splash screen:', err);
+      });
+    }
+  }, [fontsLoaded, authLoading]);
+
+  // ADD NAVIGATION TRACKING
+  useSentryNavigationTracking();
+
+  // Enable automatic screen tracking
+  useAnalyticsTracking();
+
+  // If fonts or auth are not ready, keep the splash screen visible
+  if (!fontsLoaded || authLoading) {
+    return null;
+  }
+
+  return (
+    <NotificationPermissionWrapper>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="index"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="dashboard"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="courses"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="profile"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="settings"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="pricing"
+          options={{
+            title: 'Pricing',
+            presentation: 'modal',
+          }}
+        />
+      </Stack>
+    </NotificationPermissionWrapper>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     DMSans_400Regular,
     PlayfairDisplay_700Bold,
   });
-
-  const [isReady, setIsReady] = useState(false);
-
-  // ADD NAVIGATION TRACKING
-  useSentryNavigationTracking();
 
   // ADD SENTRY INITIALIZATION - MUST BE FIRST
   useEffect(() => {
@@ -100,9 +152,6 @@ export default function RootLayout() {
       initializeSentry();
     }
   }, []);
-
-  // Enable automatic screen tracking
-  useAnalyticsTracking();
 
   // Configure Google Sign-In at app startup (only in development builds)
   useEffect(() => {
@@ -138,18 +187,6 @@ export default function RootLayout() {
     }
   }, []);
 
-  // Hide the splash screen once fonts are loaded
-  useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-      setIsReady(true);
-    }
-  }, [fontsLoaded]);
-
-  if (!isReady) {
-    return null;
-  }
-
   return (
     <SafeAreaProvider>
       <SentryErrorBoundary>
@@ -161,59 +198,29 @@ export default function RootLayout() {
                   <ExpoNotificationsInitializer />
                   <ConversationsInitializer />
                   <OnboardingProvider>
-                  <GamifiedOnboardingProvider>
-                    <CourseCreationProvider>
-                      <GamificationProvider>
-                        <BadgeProvider>
-                          <QuizFlowProvider>
-                            <QuizNavigationProvider>
-                              <QuizProgressProvider>
-                                <QuizThemeProvider>
-                                  <NotificationPermissionWrapper>
-                                    <Stack screenOptions={{ headerShown: false }}>
-                                      <Stack.Screen
-                                        name="index"
-                                        options={{ headerShown: false }}
-                                      />
-                                      <Stack.Screen
-                                        name="dashboard"
-                                        options={{ headerShown: false }}
-                                      />
-                                      <Stack.Screen
-                                        name="courses"
-                                        options={{ headerShown: false }}
-                                      />
-                                      <Stack.Screen
-                                        name="profile"
-                                        options={{ headerShown: false }}
-                                      />
-                                      <Stack.Screen
-                                        name="settings"
-                                        options={{ headerShown: false }}
-                                      />
-                                      <Stack.Screen
-                                        name="pricing"
-                                        options={{
-                                          title: 'Pricing',
-                                          presentation: 'modal',
-                                        }}
-                                      />
-                                    </Stack>
-                                  </NotificationPermissionWrapper>
-                                </QuizThemeProvider>
-                              </QuizProgressProvider>
-                            </QuizNavigationProvider>
-                          </QuizFlowProvider>
-                        </BadgeProvider>
-                      </GamificationProvider>
-                  </CourseCreationProvider>
-                </GamifiedOnboardingProvider>
-              </OnboardingProvider>
-              </ConversationProvider>
-            </AuthProvider>
-          </KeyboardNavigationProvider>
-        </LanguageProvider>
-      </NetworkProvider>
+                    <GamifiedOnboardingProvider>
+                      <CourseCreationProvider>
+                        <GamificationProvider>
+                          <BadgeProvider>
+                            <QuizFlowProvider>
+                              <QuizNavigationProvider>
+                                <QuizProgressProvider>
+                                  <QuizThemeProvider>
+                                    <RootLayoutNav fontsLoaded={fontsLoaded} />
+                                  </QuizThemeProvider>
+                                </QuizProgressProvider>
+                              </QuizNavigationProvider>
+                            </QuizFlowProvider>
+                          </BadgeProvider>
+                        </GamificationProvider>
+                      </CourseCreationProvider>
+                    </GamifiedOnboardingProvider>
+                  </OnboardingProvider>
+                </ConversationProvider>
+              </AuthProvider>
+            </KeyboardNavigationProvider>
+          </LanguageProvider>
+        </NetworkProvider>
       </SentryErrorBoundary>
       <StatusBar style="auto" />
     </SafeAreaProvider>
