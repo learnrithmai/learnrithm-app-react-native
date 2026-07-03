@@ -40,6 +40,7 @@ export default function CourseLessonScreen() {
   const [currentLessonIndex, setCurrentLessonIndex] = useState<number>(-1);
   const [nextLesson, setNextLesson] = useState<any | null>(null);
   const [previousLesson, setPreviousLesson] = useState<any | null>(null);
+  const [topics, setTopics] = useState<any[]>([]); // Store real topics from API
   const [generatingQuiz, setGeneratingQuiz] = useState<boolean>(false);
   const [showBottomSheet, setShowBottomSheet] = useState<boolean>(false);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
@@ -53,6 +54,9 @@ export default function CourseLessonScreen() {
   // Final quiz handling
   const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
+
+  // Track previous lesson ID for cleanup
+  const [previousLessonId, setPreviousLessonId] = useState<string | null>(null);
 
   // Progress tracking hook
   const {
@@ -97,6 +101,22 @@ export default function CourseLessonScreen() {
           const lessonData = JSON.parse(storedLessonData);
           setLesson(lessonData);
 
+          // Clean up previous lesson's theory to avoid conflicts
+          if (previousLessonId && previousLessonId !== lessonData.id) {
+            await AsyncStorage.removeItem(`lesson-theory-${previousLessonId}`);
+            console.log('[Lesson] Cleaned up previous lesson theory:', previousLessonId);
+          }
+
+          // Store theory content in local storage for quiz generation
+          if (lessonData.content || lessonData.theory) {
+            const theoryContent = lessonData.content || lessonData.theory;
+            await AsyncStorage.setItem(`lesson-theory-${lessonData.id}`, theoryContent);
+            console.log('[Lesson] Stored theory content for quiz generation, length:', theoryContent.length);
+          }
+
+          // Update previous lesson ID for next cleanup
+          setPreviousLessonId(lessonData.id);
+
           // Load course data if courseId exists
           if (lessonData.courseId) {
             const courseResponse = await quizApi.getCourse(lessonData.courseId);
@@ -106,30 +126,49 @@ export default function CourseLessonScreen() {
               // Load progress tracking data
               await initializeLessonProgress(lessonData.courseId);
 
-              // Parse course content to get modules
+              // Load topics from API
               try {
-                const content = JSON.parse(courseResponse.course.content);
-                if (content.sections && Array.isArray(content.sections)) {
-                  const modules = content.sections.map((section: any, index: number) => ({
-                    id: `module-${index}`,
-                    title: section.title || `Module ${index + 1}`,
-                    lessons: (section.subtopics || []).map((sub: any, subIndex: number) => ({
-                      id: `lesson-${index}-${subIndex}`,
-                      title: sub.title || `Lesson ${subIndex + 1}`,
+                const topicsResponse = await quizApi.getCourseTopics(lessonData.courseId);
+
+                console.log('[Lesson] Topics API response:', topicsResponse.success);
+                console.log('[Lesson] Looking for lesson with ID:', lessonData.id);
+
+                if (topicsResponse.success && Array.isArray(topicsResponse.topics)) {
+                  console.log('[Lesson] Found', topicsResponse.topics.length, 'topics');
+                  setTopics(topicsResponse.topics);
+
+                  // Group topics by module for display
+                  const modulesMap = new Map<number, any[]>();
+
+                  topicsResponse.topics.forEach((topic: any) => {
+                    if (!modulesMap.has(topic.moduleIndex)) {
+                      modulesMap.set(topic.moduleIndex, []);
+                    }
+                    modulesMap.get(topic.moduleIndex)!.push(topic);
+                  });
+
+                  const modules = Array.from(modulesMap.entries()).map(([moduleIndex, moduleTopics]: [number, any[]]) => ({
+                    id: `module-${moduleIndex}`,
+                    title: `Module ${moduleIndex + 1}`,
+                    lessons: moduleTopics.sort((a, b) => a.lessonIndex - b.lessonIndex).map((topic) => ({
+                      id: topic.id, // Use real topic ID from database
+                      title: topic.title,
                       description: '',
-                      videoUrl: sub.youtube ? `https://www.youtube.com/embed/${sub.youtube}` : '',
-                      youtubeVideoId: sub.youtube || '',
+                      videoUrl: topic.youtubeVideoId ? `https://www.youtube.com/embed/${topic.youtubeVideoId}` : '',
+                      youtubeVideoId: topic.youtubeVideoId || '',
                       duration: '',
-                      content: sub.theory || '',
+                      content: topic.theory || '',
                       keyTakeaways: [],
                       relatedResources: [],
-                      completed: sub.done || false,
+                      completed: topic.lessonCompleted || false,
+                      moduleIndex: topic.moduleIndex,
+                      lessonIndex: topic.lessonIndex,
                     }))
                   }));
 
                   setCourseModules(modules);
 
-                  // Find current lesson position and next/previous lessons
+                  // Find current lesson position and next/previous lessons using real topic ID
                   let foundCurrent = false;
                   let nextLessonData = null;
                   let previousLessonData = null;
@@ -139,6 +178,7 @@ export default function CourseLessonScreen() {
                       const currentLesson = modules[moduleIndex].lessons[lessonIndex];
 
                       if (currentLesson.id === lessonData.id) {
+                        console.log('[Lesson] Found current lesson:', currentLesson.id);
                         setCurrentModuleIndex(moduleIndex);
                         setCurrentLessonIndex(lessonIndex);
                         foundCurrent = true;
@@ -159,14 +199,22 @@ export default function CourseLessonScreen() {
 
                         setNextLesson(nextLessonData);
                         setPreviousLesson(previousLessonData);
+                        console.log('[Lesson] Next lesson:', nextLessonData?.id, 'Previous:', previousLessonData?.id);
                         break;
                       }
                     }
                     if (foundCurrent) break;
                   }
+
+                  if (!foundCurrent) {
+                    console.error('[Lesson] Could not find lesson with ID:', lessonData.id);
+                    console.log('[Lesson] Available lesson IDs:', modules.flatMap(m => m.lessons.map(l => l.id)));
+                  }
+                } else {
+                  console.warn('[Lesson] No topics returned from API or success is false');
                 }
               } catch (err) {
-                console.error('Error parsing course content:', err);
+                console.error('Error loading topics from API:', err);
               }
             }
           }
@@ -349,8 +397,14 @@ export default function CourseLessonScreen() {
       try {
         setGeneratingQuiz(true);
 
-        // Generate quiz using v2 API endpoint for topic quiz
-        const quizResponse = await quizApi.generateTopicQuiz(lesson.id);
+        // Get stored theory content for quiz generation
+        const storedTheory = await AsyncStorage.getItem(`lesson-theory-${lesson.id}`);
+        const theoryContent = storedTheory || lesson?.content || lesson?.theory || '';
+
+        console.log('[Quiz] Using theory content for quiz generation, length:', theoryContent.length);
+
+        // Generate quiz using v2 API endpoint for topic quiz with theory content
+        const quizResponse = await quizApi.generateTopicQuiz(lesson.id, theoryContent);
 
         // Validate response data
         if (!quizResponse || typeof quizResponse !== 'object') {
@@ -957,79 +1011,6 @@ export default function CourseLessonScreen() {
             </Text>
           </TouchableOpacity>
         </Animated.View>
-
-        {/* Center Action Buttons */}
-        <View style={styles.centerActionsContainer}>
-          <TouchableOpacity
-            style={[
-              styles.enhancedQuizButton,
-              generatingQuiz && styles.quizButtonDisabled
-            ]}
-            onPress={handleTakeQuiz}
-            disabled={generatingQuiz}
-            activeOpacity={0.8}
-            accessibilityLabel={generatingQuiz ? "Generating quiz" : "Take quiz for this lesson"}
-            accessibilityHint={generatingQuiz ? "Quiz is being generated, please wait" : "Start a quiz to test your understanding of this lesson"}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: generatingQuiz }}
-          >
-            <Ionicons name="school" size={18} color={Colors.background.secondary} />
-            <Text style={styles.quizButtonText}>
-              {generatingQuiz ? 'Generating...' : 'Take Quiz'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Skip Quiz Button - Only show when quiz is not required */}
-          {canSkipQuiz() && (
-            <TouchableOpacity
-              style={[styles.enhancedSkipQuizButton]}
-              onPress={async () => {
-                try {
-                  // Mark lesson as completed without quiz
-                  if (lesson?.courseId) {
-                    await progressTracking.completeLesson(lesson.id, lesson.courseId);
-                  }
-
-                  // Call the quiz API to mark topic as completed on backend
-                  try {
-                    await quizApi.completeTopic(lesson.id);
-                  } catch (apiError) {
-                    console.error('Error marking topic as complete on backend:', apiError);
-                  }
-
-                  setCompletionStatus('completed');
-
-                  // Navigate to next lesson
-                  const response = await quizApi.getNextStep(lesson.id);
-                  if (response && response.nextTopicId) {
-                    const nextLessonData = {
-                      id: response.nextTopicId,
-                      courseId: lesson.courseId,
-                      title: response.nextTopicTitle || 'Next Lesson',
-                      content: response.nextTopicContent || '',
-                    };
-                    await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
-                    router.replace('/course/lesson');
-                  } else if (nextLesson && lesson?.courseId) {
-                    const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
-                    await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
-                    router.replace('/course/lesson');
-                  }
-                } catch (error) {
-                  console.error('Error skipping quiz:', error);
-                  setCompletionStatus('error');
-                  setCompletionError('Failed to skip quiz. Please try again.');
-                }
-              }}
-              activeOpacity={0.8}
-              accessibilityLabel="Skip quiz and continue to next lesson"
-              accessibilityHint="Mark this lesson as complete without taking the quiz and proceed to the next lesson"
-              accessibilityRole="button"
-            >
-              <Text style={styles.skipQuizButtonText}>Skip</Text>
-            </TouchableOpacity>
-          )}
-        </View>
 
         {/* Next Button */}
         <Animated.View
