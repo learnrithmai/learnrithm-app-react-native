@@ -57,6 +57,8 @@ export async function registerExpoToken(
       };
     }
 
+    console.log('[NotificationService] Attempting to register token with:', { API_URL, userId });
+
     // Validate token format
     if (!isValidExpoToken(token)) {
       return {
@@ -67,14 +69,17 @@ export async function registerExpoToken(
 
     // Add timeout handling
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
 
     try {
+      const accessToken = await getAccessToken();
+      console.log('[NotificationService] Access token:', accessToken ? 'Present' : 'Missing');
+
       const response = await fetch(`${API_URL}/notifications/expo-token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${await getAccessToken()}`
+          'Authorization': `Bearer ${accessToken}`
         },
         body: JSON.stringify({
           expoToken: token,
@@ -85,6 +90,8 @@ export async function registerExpoToken(
       });
 
       clearTimeout(timeoutId);
+
+      console.log('[NotificationService] Response status:', response.status);
 
       if (!response.ok) {
         throw new Error(`Registration failed: ${response.status} ${response.statusText}`);
@@ -118,9 +125,24 @@ export async function registerExpoToken(
     }
 
   } catch (error: unknown) {
-    console.error('[NotificationService] Registration failed:', error);
-
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+    // Don't log cancellation errors - they're normal during app lifecycle
+    if (error instanceof Error && (
+      error.name === 'AbortError' ||
+      errorMessage.includes('canceled') ||
+      errorMessage.includes('cancelled')
+    )) {
+      console.log('[NotificationService] Request cancelled (normal during app lifecycle)');
+      return {
+        success: false,
+        error: 'Request cancelled',
+        hasPendingUpload: true
+      };
+    }
+
+    // Only log unexpected errors
+    console.error('[NotificationService] Registration failed:', errorMessage);
 
     // Store token for retry
     await AsyncStorage.setItem(STORAGE_KEYS.PENDING_TOKEN_UPLOAD, token);

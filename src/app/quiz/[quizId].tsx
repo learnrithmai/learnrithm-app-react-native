@@ -49,8 +49,6 @@ import {
 import { QuizQuestion, calculatePoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
-import { useQuizSoundEffects } from '@/hooks/useQuizSoundEffects';
-import { QuizSoundControls } from '@/components/QuizSoundControls';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
 import type { QuizQuestion as ApiQuizQuestion, CompletedQuestion } from '@/lib/api/client';
 import { logQuizEvent, ANALYTICS_PARAMS } from '@/services/analytics';
@@ -83,9 +81,8 @@ import {
   type QuizShuffleSettings,
 } from '@/utils/quizSettingsStorage';
 import { useLanguage } from '@/context/LanguageContext';
-import { DifficultyBadge } from '@/components/DifficultyBadge';
-import { DifficultyExplanationModal } from '@/components/DifficultyExplanationModal';
 import {} from '@/utils/accessibility/quizAccessibility';
+import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -334,19 +331,6 @@ export default function QuizTakingScreen() {
     retry: retrySession,
   } = useQuizSession();
 
-  // Sound effects hook
-  const {
-    playCorrectSound,
-    playIncorrectSound,
-    playCompletionSound,
-    playStreakSound,
-    mute,
-    unmute,
-    setVolume,
-    getSettings,
-    getState,
-  } = useQuizSoundEffects();
-
   // Vibration feedback hook
   const {
     triggerAnswerVibration,
@@ -356,10 +340,6 @@ export default function QuizTakingScreen() {
     triggerSelectionVibration,
     isEnabled: isVibrationEnabled,
   } = useQuizVibration();
-
-  // Sound controls modal state
-  const [showSoundControls, setShowSoundControls] = useState(false);
-  const [soundSettings, setSoundSettings] = useState(getState().settings);
 
   // Quiz metadata state
   const [quizMetadata, setQuizMetadata] = useState<{
@@ -879,7 +859,6 @@ export default function QuizTakingScreen() {
         AccessibilityInfo.announceForAccessibility(announcement);
       }
 
-      playCorrectSound(); // Play correct sound effect
       triggerConfetti();
       setScore((prev) => {
         const newScore = prev + pointsEarned;
@@ -893,7 +872,6 @@ export default function QuizTakingScreen() {
         }
         if (newStreak >= 3) {
           animateStreakPulse();
-          playStreakSound(); // Play streak sound for 3+ streak
           triggerStreakVibration(newStreak); // Trigger streak vibration
         }
         return newStreak;
@@ -914,7 +892,6 @@ export default function QuizTakingScreen() {
         AccessibilityInfo.announceForAccessibility(announcement);
       }
 
-      playIncorrectSound(); // Play incorrect sound effect
       triggerShake();
       setStreak(0);
     }
@@ -1223,7 +1200,6 @@ export default function QuizTakingScreen() {
         AccessibilityInfo.announceForAccessibility(announcement);
       }
 
-      playCompletionSound(); // Play completion celebration sound
       await triggerCompletionVibration(); // Trigger completion vibration
 
       // Mark quiz as completed in persistence
@@ -1258,6 +1234,7 @@ export default function QuizTakingScreen() {
             const params = new URLSearchParams();
             params.set('mode', mode === 'string' ? mode : 'solo');
             params.set('quizType', quizMetadata.quizType);
+            params.set('timeTaken', totalTime.toString());
 
             if (quizMetadata.topicsCovered.length > 0) {
               params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
@@ -1271,6 +1248,7 @@ export default function QuizTakingScreen() {
           const params = new URLSearchParams();
           params.set('mode', mode === 'string' ? mode : 'solo');
           params.set('quizType', quizMetadata.quizType);
+          params.set('timeTaken', totalTime.toString());
 
           if (quizMetadata.topicsCovered.length > 0) {
             params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
@@ -1414,7 +1392,7 @@ export default function QuizTakingScreen() {
   };
 
   // Video player for explanations
-  const player = useVideoPlayer(currentQuestion?.explanationVideo || '', (player) => {
+  const player = useVideoPlayer(currentQuestion?.explanationVideo || null, (player) => {
     player.loop = false;
     player.play();
   });
@@ -1591,26 +1569,6 @@ export default function QuizTakingScreen() {
           <Ionicons name="close" size={24} color={Colors.text.secondary} />
         </TouchableOpacity>
 
-        {/* Sound Control Button */}
-        <TouchableOpacity
-          style={styles.soundControlButton}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowSoundControls(true);
-          }}
-          activeOpacity={0.8}
-          accessible={true}
-          accessibilityLabel="Sound settings"
-          accessibilityHint="Adjust sound effects and volume"
-          accessibilityRole="button"
-        >
-          <Ionicons
-            name={soundSettings.soundsEnabled ? 'musical-notes' : 'musical-notes-outline'}
-            size={20}
-            color={Colors.text.secondary}
-          />
-        </TouchableOpacity>
-
         {/* Timer - shows when time limit is set */}
         {timeLimit && !quizTimeout && (
           <QuizTimer
@@ -1680,17 +1638,6 @@ export default function QuizTakingScreen() {
                 {getQuizTypeDisplay()}
               </Text>
             </View>
-
-            {/* Difficulty Badge */}
-            {quizMetadata.difficulty && (
-              <DifficultyBadge
-                difficulty={quizMetadata.difficulty}
-                size="small"
-                interactive={true}
-                onPress={() => setShowDifficultyExplanation(true)}
-                testID="quiz-difficulty-badge"
-              />
-            )}
 
             <Text
               style={styles.progressText}
@@ -1762,18 +1709,6 @@ export default function QuizTakingScreen() {
             accessible={true}
             accessibilityRole="region"
           >
-            {/* Question Difficulty Badge */}
-            {currentQuestion.difficulty && (
-              <DifficultyBadge
-                difficulty={currentQuestion.difficulty}
-                size="compact"
-                showPoints={true}
-                testID="question-difficulty-badge"
-                accessible={true}
-                accessibilityLabel={`Difficulty: ${currentQuestion.difficulty}, ${currentQuestion.points || 10} points`}
-                accessibilityRole="text"
-              />
-            )}
             <Text
               style={styles.questionText}
               accessible={true}
@@ -2197,38 +2132,6 @@ export default function QuizTakingScreen() {
         timeLimit={timeLimit || undefined}
       />
 
-      {/* Difficulty Explanation Modal */}
-      <DifficultyExplanationModal
-        visible={showDifficultyExplanation}
-        onClose={() => setShowDifficultyExplanation(false)}
-        selectedDifficulty={quizMetadata.difficulty}
-        testID="difficulty-explanation-modal"
-      />
-
-      {/* Sound Controls Modal */}
-      <Modal
-        visible={showSoundControls}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          setShowSoundControls(false);
-        }}
-      >
-        <View style={styles.soundModalOverlay}>
-          <View style={styles.soundModalContent}>
-            <QuizSoundControls
-              visible={showSoundControls}
-              onClose={() => {
-                setShowSoundControls(false);
-                setSoundSettings(getState().settings);
-              }}
-              onSettingsChange={(settings) => {
-                setSoundSettings(settings);
-              }}
-            />
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -2465,6 +2368,8 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     lineHeight: Typography.display.fontSize.title * 1.3,
     flex: 1,
+    textAlign: 'left',
+    alignSelf: 'flex-start',
   },
   answersContainer: {
     gap: Spacing.md,

@@ -60,19 +60,27 @@ export default function FinalQuizTrigger({
         if (triggerQuiz) {
           // Get course progress data
           const progress = await progressTracking.getOverallProgress(courseId);
-          if (progress) {
+
+          // Only show the modal if there are actual topics and some progress
+          if (progress && progress.totalTopics > 0 && progress.completedTopics > 0) {
             setCourseData({
               totalTopics: progress.totalTopics,
               completedTopics: progress.completedTopics,
               overallProgress: progress.overallProgress,
             });
-          }
 
-          setShouldTrigger(true);
-          setShowPrompt(true);
+            // Only show if actually completed (not just errors)
+            if (progress.completedTopics >= progress.totalTopics) {
+              setShouldTrigger(true);
+              setShowPrompt(true);
+            }
+          } else {
+            console.log('[FinalQuizTrigger] Not showing modal - no valid progress data');
+          }
         }
       } catch (error) {
         console.error('Error checking final quiz eligibility:', error);
+        // Don't show modal on error
       } finally {
         setLoading(false);
       }

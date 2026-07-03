@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
@@ -57,6 +57,39 @@ export function NotificationPermissionWrapper({ children }: { children: React.Re
       }
     };
   });
+
+  // Also check when app state changes (foreground/background)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        console.log('[NotificationWrapper] App came to foreground, checking permissions');
+        checkPermissionStatus();
+        checkFirstActionCompleted();
+      }
+    });
+
+    return () => {
+      subscription?.remove();
+    };
+  }, []);
+
+  // Periodic check every 5 seconds when authenticated (to catch first action completion)
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      return;
+    }
+
+    console.log('[NotificationWrapper] Setting up periodic permission checks');
+    const interval = setInterval(() => {
+      checkPermissionStatus();
+      checkFirstActionCompleted();
+    }, 5000); // Check every 5 seconds
+
+    return () => {
+      clearInterval(interval);
+      console.log('[NotificationWrapper] Cleared periodic permission checks');
+    };
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     if (token) {
