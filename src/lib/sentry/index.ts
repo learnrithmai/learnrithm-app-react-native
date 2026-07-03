@@ -5,16 +5,14 @@ let ReactSentryIntegrations: any = null;
 
 try {
   Sentry = require("@sentry/react-native");
-  console.log('[Sentry] @sentry/react-native loaded successfully');
 } catch (error) {
-  console.warn('[Sentry] Failed to load @sentry/react-native:', error?.message || error);
+  // Silently skip Sentry loading
 }
 
 try {
   ReactSentryIntegrations = require('@sentry/react');
-  console.log('[Sentry] @sentry/react integrations loaded successfully');
 } catch (error) {
-  console.warn('[Sentry] Failed to load @sentry/react:', error?.message || error);
+  // Silently skip React Sentry loading
 }
 
 import Constants from 'expo-constants';
@@ -40,12 +38,10 @@ const REPLAY_ERROR_SAMPLE_RATE = parseFloat(process.env.EXPO_PUBLIC_SENTRY_REPLA
 export const initializeSentry = () => {
   // Check if Sentry is available
   if (!Sentry) {
-    console.warn('[Sentry] Sentry not available, skipping initialization');
     return;
   }
 
   if (!SENTRY_DSN) {
-    console.warn('[Sentry] No DSN provided, Sentry will not be initialized');
     return;
   }
 
@@ -86,12 +82,12 @@ export const initializeSentry = () => {
         if (ReactSentryIntegrations.breadcrumbsIntegration) {
           integrations.push(
             ReactSentryIntegrations.breadcrumbsIntegration({
-              console: SENTRY_ENVIRONMENT === 'development',
+              console: false, // Disabled to reduce log noise
             })
           );
         }
       } catch (integError) {
-        console.warn('[Sentry] Error adding standard integrations:', integError);
+        // Silently skip integration errors
       }
     }
 
@@ -99,13 +95,13 @@ export const initializeSentry = () => {
       dsn: SENTRY_DSN,
       environment: SENTRY_ENVIRONMENT,
       release: SENTRY_RELEASE,
-      debug: SENTRY_DEBUG,
+      debug: false, // Disabled to reduce console noise
 
       // Adds more context data to events (IP address, cookies, user, etc.)
       sendDefaultPii: true,
 
-      // Enable Logs
-      enableLogs: true,
+      // Enable Logs (disabled to reduce console noise)
+      enableLogs: false,
 
       // Performance Monitoring
       tracesSampleRate: TRACES_SAMPLE_RATE,
@@ -141,10 +137,6 @@ export const initializeSentry = () => {
 
       // Error filtering and tag setting
       beforeSend: (event: any) => {
-        // Log in development for verification
-        if (SENTRY_ENVIRONMENT === 'development' && event.exception) {
-          console.log('[Sentry] Sending error to Sentry:', event);
-        }
         // Set environment as a tag
         event.tags = event.tags || {};
         event.tags.environment = SENTRY_ENVIRONMENT;
@@ -154,10 +146,8 @@ export const initializeSentry = () => {
       // Attach stacktrace to messages
       attachStacktrace: true,
     });
-
-    console.log('[Sentry] Initialized successfully');
   } catch (error) {
-    console.error('[Sentry] Failed to initialize:', error);
+    // Silently handle initialization errors
   }
 
 };

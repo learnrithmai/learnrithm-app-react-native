@@ -813,15 +813,15 @@ export const quizApi = {
    * Get next step in learning flow for a topic
    */
   getNextStep: async (topicId: string): Promise<NextStepResponse> => {
-    const response = await apiClient.get(`/api/v2/topic/${topicId}/next-step`);
+    const response = await apiClient.get(`/topic/${topicId}/next-step`);
     return response.data;
   },
 
   /**
    * Mark a topic as completed
    */
-  completeTopic: async (topicId: string): Promise<TopicCompletionResponse> => {
-    const response = await apiClient.post(`/api/v2/topic/${topicId}/complete`);
+  completeTopic: async (topicId: string, courseId: string): Promise<TopicCompletionResponse> => {
+    const response = await apiClient.post(`/topic/${topicId}/complete`, { courseId });
     return response.data;
   },
 
@@ -829,7 +829,7 @@ export const quizApi = {
    * Get all topics for a course
    */
   getCourseTopics: async (courseIdentifier: string): Promise<CourseTopicsResponse> => {
-    const response = await apiClient.get(`/api/v2/course/${courseIdentifier}/topics`);
+    const response = await apiClient.get(`/course/${courseIdentifier}/topics`);
     return response.data;
   },
 
@@ -837,18 +837,21 @@ export const quizApi = {
    * Get quiz results for a specific course
    */
   getCourseQuizResults: async (courseId: string): Promise<CourseQuizResultsResponse> => {
-    const response = await apiClient.get(`/api/v2/user/course/${courseId}/quiz-results`);
+    const response = await apiClient.get(`/user/course/${courseId}/quiz-results`);
     return response.data;
   },
 
   /**
    * Generate a quiz for a specific topic
+   * @param topicId - The ID of the topic
+   * @param theoryContent - Optional theory content to send directly (avoids backend lookup)
    */
-  generateTopicQuiz: async (topicId: string): Promise<QuizGenerationResponse> => {
-    const response = await apiClient.post('/api/v2/quiz/generate', {
+  generateTopicQuiz: async (topicId: string, theoryContent?: string): Promise<QuizGenerationResponse> => {
+    const response = await apiClient.post('/quiz/generate', {
       quizType: 'topic',
       topicId: topicId,
-      topicsCovered: []
+      topicsCovered: [],
+      theoryContent: theoryContent // Send theory content directly if provided
     });
     return response.data;
   },
@@ -857,7 +860,7 @@ export const quizApi = {
    * Generate a comprehensive quiz covering multiple topics
    */
   generateComprehensiveQuiz: async (topicIds: string[]): Promise<ComprehensiveQuizGenerationResponse> => {
-    const response = await apiClient.post('/api/v2/quiz/generate', {
+    const response = await apiClient.post('/quiz/generate', {
       quizType: 'comprehensive',
       topicId: null,
       topicsCovered: topicIds
