@@ -28,10 +28,18 @@ export default function CourseCreatedSuccess() {
   const trackCourseCreation = async (courseId: string, courseData: GeneratedCourse) => {
     try {
       // Track course creation with detailed parameters
+      // Calculate total lessons from sections
+      let lessonCount = 0;
+      if (courseData?.topics && Array.isArray(courseData.topics)) {
+        lessonCount = courseData.topics.reduce((total: number, section: any) => {
+          return total + (section.subtopics?.length || 0);
+        }, 0);
+      }
+
       await logCourseEvent('COURSE_GENERATION_COMPLETED', {
         [ANALYTICS_PARAMS.COURSE_ID]: courseId,
         [ANALYTICS_PARAMS.COURSE_SUBJECT]: courseData?.metadata?.courseName || state.courseSubject,
-        [ANALYTICS_PARAMS.LESSON_COUNT]: courseData?.topics?.length || 0,
+        [ANALYTICS_PARAMS.LESSON_COUNT]: lessonCount,
         education_level: courseData?.metadata?.educationLevel || state.educationLevel,
         difficulty_level: courseData?.metadata?.difficulty || state.difficultyLevel,
         is_first_action: true,
@@ -64,7 +72,16 @@ export default function CourseCreatedSuccess() {
 
       // Get course details for personalized message
       const courseName = courseData?.metadata?.courseName || state.courseSubject || 'Your Course';
-      const topicCount = courseData?.topics?.length || 0;
+
+      // Calculate total lessons from sections (not topics)
+      let lessonCount = 0;
+      if (courseData?.topics && Array.isArray(courseData.topics)) {
+        // courseData.topics is actually sections in the new structure
+        lessonCount = courseData.topics.reduce((total: number, section: any) => {
+          return total + (section.subtopics?.length || 0);
+        }, 0);
+      }
+
       const difficultyLevel = courseData?.metadata?.difficulty || state.difficultyLevel || 'Intermediate';
 
       // Student-friendly encouragement based on difficulty
@@ -87,12 +104,12 @@ export default function CourseCreatedSuccess() {
       await Notifications.scheduleNotificationAsync({
         content: {
           title: `Course unlocked! 🔓`,
-          body: `${courseName} • ${topicCount} topics loaded • ${encouragementMessage}`,
+          body: `${courseName} • ${lessonCount} lessons loaded • ${encouragementMessage}`,
           data: {
             type: 'course_creation',
             courseId: courseId,
             courseName: courseName,
-            topicCount: topicCount,
+            lessonCount: lessonCount,
           },
           sound: 'default',
         },
@@ -392,7 +409,11 @@ export default function CourseCreatedSuccess() {
                      (generatedCourse as any).mainTopic ||
                      state.courseSubject ||
                      'Your Course';
-    const topicsCount = generatedCourse.topics?.length || 0;
+
+    // Calculate total lessons from sections (not topics)
+    const lessonsCount = generatedCourse.topics?.reduce((total: number, section: any) => {
+      return total + (section.subtopics?.length || 0);
+    }, 0) || 0;
 
     return (
       <FirstActionTracker
@@ -409,7 +430,7 @@ export default function CourseCreatedSuccess() {
             Your AI-generated course &quot;{courseName}&quot; is ready.
           </Text>
           <Text style={styles.topicCount}>
-            {topicsCount} topics generated
+            {lessonsCount} lessons generated
           </Text>
         </View>
       </FirstActionTracker>

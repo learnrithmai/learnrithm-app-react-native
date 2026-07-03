@@ -16,7 +16,6 @@ import { getAnalytics ,
   setUserProperty as fbSetUserProperty,
   logEvent as fbLogEvent,
   logSignUp as fbLogSignUp,
-  logScreenView as fbLogScreenView,
   logPurchase as fbLogPurchase,
 } from '@react-native-firebase/analytics';
 import { ANALYTICS_EVENTS, ANALYTICS_PARAMS, PARAM_VALUES } from '../constants/analyticsEvents';
@@ -325,7 +324,7 @@ export const logScreenView = async (
   screenClass?: string
 ): Promise<void> => {
   try {
-    await fbLogScreenView(analyticsInstance, {
+    await fbLogEvent(analyticsInstance, 'screen_view', {
       screen_name: screenName,
       screen_class: screenClass || screenName,
     });

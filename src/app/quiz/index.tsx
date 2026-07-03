@@ -113,17 +113,19 @@ export default function QuizCreation() {
 
   // Validation handlers
   const handleTopicChange = (text: string) => {
-    const sanitized = sanitizeInput(text);
-    setTopic(sanitized);
+    // Don't sanitize on every keystroke - only on blur/submit
+    // This allows spaces to work properly while typing
+    setTopic(text);
 
-    const validation = validateTopic(sanitized);
+    const validation = validateTopic(text);
     setTopicValidation(updateValidationState(topicValidation, validation, true));
   };
 
   const handleTopicBlur = () => {
     setIsTopicFocused(false);
     if (topic.trim()) {
-      const formatted = formatTopic(topic);
+      const sanitized = sanitizeInput(topic);
+      const formatted = formatTopic(sanitized);
       setTopic(formatted);
       const validation = validateTopic(formatted);
       setTopicValidation(updateValidationState(topicValidation, validation, true));
@@ -341,6 +343,8 @@ export default function QuizCreation() {
 
       if (result.granted) {
         console.log('[QuizCreation] ✅ Native permissions granted');
+        // Store granted state
+        await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'granted' }));
       } else {
         console.log('[QuizCreation] ❌ Native permissions declined');
         console.log('[QuizCreation] Reason:', result.reason);
@@ -348,24 +352,35 @@ export default function QuizCreation() {
         if (result.canShowAgain) {
           console.log('[QuizCreation] Can show permission dialog again:', result.canShowAgain);
         }
+        // Store declined state if user denied
+        if (result.reason === 'user_denied' || result.reason === 'permanently_denied') {
+          await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'declined' }));
+        }
       }
     } catch (error) {
       console.error('[QuizCreation] ❌ Permission request error:', error);
+      // Store error state
+      await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'error' }));
     }
 
-    // Proceed with quiz creation
+    // Proceed with quiz creation regardless of permission result
     console.log('[QuizCreation] Proceeding with quiz creation...');
     createQuiz();
   };
 
-  const handlePermissionDeclined = () => {
+  const handlePermissionDeclined = async () => {
     setShowPermissionModal(false);
+    // Store declined state
+    await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'declined' }));
     // User declined, but still allow quiz creation
     createQuiz();
   };
 
-  const handlePermissionDismissed = () => {
+  const handlePermissionDismissed = async () => {
     setShowPermissionModal(false);
+    // Store dismissed state
+    await AsyncStorage.setItem('@notification_permission_dismissed', 'true');
+    await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'dismissed' }));
     // User dismissed, still allow quiz creation
     createQuiz();
   };
@@ -625,12 +640,15 @@ export default function QuizCreation() {
                 onChangeText={handleTopicChange}
                 onFocus={() => setIsTopicFocused(true)}
                 onBlur={handleTopicBlur}
-                autoCapitalize="words"
+                autoCapitalize="sentences"
+                autoCorrect={true}
                 autoFocus
                 maxLength={200}
                 accessible={true}
                 accessibilityLabel="Topic input"
                 accessibilityState={{ invalid: !topicValidation.isValid }}
+                importantForAutofill="no"
+                textContentType="none"
               />
               {topic.length > 0 && (
                 <TouchableOpacity
@@ -661,47 +679,71 @@ export default function QuizCreation() {
             Number of Questions
             {questionCountValidation.isDirty && <ValidationIcon isValid={questionCountValidation.isValid} error={questionCountValidation.error} warning={questionCountValidation.warning} size={16} />}
           </Text>
-          <View style={styles.counterWrapper}>
-            <TouchableOpacity
-              style={[styles.counterButton, styles.counterButtonLeft]}
-              onPress={handleDecrement}
-              activeOpacity={0.7}
-              accessibilityLabel="Decrease question count"
-            >
-              <Ionicons name="remove" size={20} color={Colors.primary} />
-            </TouchableOpacity>
-            <InputWrapper
-              isValid={questionCountValidation.isValid && !questionCountValidation.error}
-              error={questionCountValidation.error}
-              warning={questionCountValidation.warning}
-              isFocused={isQuestionCountFocused}
-              contentStyle={styles.counterInputWrapper}
-            >
-              <TextInput
-                style={styles.counterInput}
-                value={questionCount}
-                onChangeText={handleQuestionCountChange}
-                onFocus={() => setIsQuestionCountFocused(true)}
-                onBlur={handleQuestionCountBlur}
-                keyboardType="number-pad"
-                maxLength={3}
-                textAlign="center"
-                selectTextOnFocus
-                accessible={true}
-                accessibilityLabel="Question count input"
-                accessibilityState={{ invalid: !questionCountValidation.isValid }}
-              />
-            </InputWrapper>
-            <TouchableOpacity
-              style={[styles.counterButton, styles.counterButtonRight]}
-              onPress={handleIncrement}
-              activeOpacity={0.7}
-              accessibilityLabel="Increase question count"
-            >
-              <Ionicons name="add" size={20} color={Colors.primary} />
-            </TouchableOpacity>
+          <View style={styles.counterContainer}>
+            <View style={styles.counterPillsRow}>
+              {['5', '10', '20', '30'].map((count) => (
+                <TouchableOpacity
+                  key={count}
+                  style={[
+                    styles.counterPill,
+                    questionCount === count && styles.counterPillActive
+                  ]}
+                  onPress={() => {
+                    setQuestionCount(count);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    const validation = validateQuestionCount(count);
+                    setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[
+                    styles.counterPillText,
+                    questionCount === count && styles.counterPillTextActive
+                  ]}>
+                    {count}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={styles.customCountRow}>
+              <TouchableOpacity
+                style={styles.customCountButton}
+                onPress={handleDecrement}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="remove" size={18} color={questionCount === '1' ? Colors.text.tertiary : Colors.primary} />
+              </TouchableOpacity>
+              <View style={[
+                styles.customCountDisplay,
+                isQuestionCountFocused && styles.customCountDisplayFocused
+              ]}>
+                <TextInput
+                  style={styles.customCountInput}
+                  value={questionCount}
+                  onChangeText={handleQuestionCountChange}
+                  onFocus={() => setIsQuestionCountFocused(true)}
+                  onBlur={handleQuestionCountBlur}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  textAlign="center"
+                  selectTextOnFocus
+                  accessible={true}
+                  accessibilityLabel="Question count input"
+                  accessibilityState={{ invalid: !questionCountValidation.isValid }}
+                />
+                <Text style={styles.customCountLabel}>questions</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.customCountButton}
+                onPress={handleIncrement}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="add" size={18} color={parseInt(questionCount) >= 100 ? Colors.text.tertiary : Colors.primary} />
+              </TouchableOpacity>
+            </View>
           </View>
-          <Text style={styles.counterHint}>Range: 1-100 questions</Text>
           <ValidationFeedback
             isValid={questionCountValidation.isValid}
             error={questionCountValidation.error}
@@ -1133,61 +1175,78 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  counterWrapper: {
+  counterContainer: {
+    gap: Spacing.sm,
+  },
+  counterPillsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    flexWrap: 'wrap',
+  },
+  counterPill: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.pill,
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 1.5,
+    borderColor: Colors.ui.border,
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  counterPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  counterPillText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  counterPillTextActive: {
+    color: '#FFFFFF',
+  },
+  customCountRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+  },
+  customCountButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: Colors.ui.border,
-  },
-  counterButton: {
-    width: 56,
-    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.background.primary,
   },
-  counterButtonLeft: {
-    borderRightWidth: 1,
-    borderRightColor: Colors.ui.border,
-  },
-  counterButtonRight: {
-    borderLeftWidth: 1,
-    borderLeftColor: Colors.ui.border,
-  },
-  counterDisplay: {
-    flex: 1,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
+  customCountDisplay: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: Colors.ui.border,
+    gap: Spacing.xs,
   },
-  counterInput: {
-    flex: 1,
-    height: 56,
+  customCountDisplayFocused: {
+    borderColor: Colors.primary,
+  },
+  customCountInput: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 28,
+    fontSize: 24,
     color: Colors.text.primary,
+    minWidth: 40,
     textAlign: 'center',
-    backgroundColor: Colors.background.secondary,
   },
-  counterInputWrapper: {
-    flex: 1,
-    height: 56,
-  },
-  counterValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 28,
-    color: Colors.text.primary,
-  },
-  counterHint: {
+  customCountLabel: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 12,
-    color: Colors.text.tertiary,
-    textAlign: 'center',
-    marginTop: Spacing.sm,
+    fontSize: 13,
+    color: Colors.text.secondary,
   },
   createButton: {
     flexDirection: 'row',

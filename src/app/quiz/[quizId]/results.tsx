@@ -7,7 +7,7 @@
  * - Stats grid
  * - Level progress
  * - Tab navigation (Overview/Review)
- * - Actions (Share, Try Again, Create New)
+ * - Actions (Try Again, New Quiz)
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -36,30 +36,24 @@ import { QuizResult, getLevelFromPoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
-import { QuizRetry } from '@/components/QuizRetry';
-import { QuizShareButton } from '@/components/QuizShareButton';
-import { QuizReview } from '@/components/QuizReview';
-import { QuizExportActions } from '@/components/QuizExportActions';
 import { logQuizEvent } from '@/services/analytics';
 import { useQuizRetry } from '@/hooks/useQuizRetry';
-import QuizLeaderboard from '@/components/QuizLeaderboard';
-import { useQuizLeaderboard } from '@/hooks/useQuizLeaderboard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function QuizResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { quizId, mode } = useLocalSearchParams();
+  const { quizId, mode, timeTaken: timeTakenParam, returnTo, nextTopicId, lessonId, courseId } = useLocalSearchParams();
   const isSoloMode = mode === 'solo';
+  const isFromLesson = returnTo === 'lesson';
 
   const [results, setResults] = useState<QuizResult | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'review' | 'leaderboard'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'review'>('overview');
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
   const [analysis, setAnalysis] = useState<any>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
-  const [showReviewModal, setShowReviewModal] = useState(false);
 
   // Retry functionality
   const {
@@ -71,22 +65,6 @@ export default function QuizResultsScreen() {
   } = useQuizRetry({
     quizId: typeof quizId === 'string' ? quizId : String(quizId),
     maxRetries: 3,
-  });
-
-  // Leaderboard functionality
-  const {
-    leaderboard,
-    currentTimeRange,
-    loading: leaderboardLoading,
-    error: leaderboardError,
-    fetchLeaderboard,
-    handleTimeRangeChange,
-    retry: retryLeaderboard,
-  } = useQuizLeaderboard({
-    quizId: typeof quizId === 'string' ? quizId : String(quizId),
-    initialTimeRange: 'all',
-    autoFetch: false, // We'll fetch manually when tab is opened
-    useMockData: __DEV__, // Use mock data in development
   });
 
   // Animation values
@@ -103,13 +81,6 @@ export default function QuizResultsScreen() {
       animateResults();
     }
   }, [results, trackQuizCompletion]);
-
-  // Fetch leaderboard when leaderboard tab is opened
-  useEffect(() => {
-    if (activeTab === 'leaderboard' && !leaderboard && !leaderboardLoading) {
-      fetchLeaderboard();
-    }
-  }, [activeTab, leaderboard, leaderboardLoading, fetchLeaderboard]);
 
   const animateResults = () => {
     // Animate percentage
@@ -254,6 +225,30 @@ export default function QuizResultsScreen() {
         // For solo quizzes, match by checking recent results
         const mostRecentResult = response.quizResults[0];
 
+        console.log('[QuizResults] API returned timeSpent:', mostRecentResult.timeSpent);
+        console.log('[QuizResults] URL param timeTaken:', timeTakenParam);
+
+        // Calculate time from createdAt if timeSpent is 0 or missing
+        let calculatedTimeTaken = mostRecentResult.timeSpent || 0;
+
+        // If API returned 0, try URL param first (from navigation)
+        if (calculatedTimeTaken === 0 && timeTakenParam) {
+          calculatedTimeTaken = parseInt(timeTakenParam as string, 10);
+          console.log('[QuizResults] Using timeTaken from URL param:', calculatedTimeTaken);
+        }
+
+        // If still 0, try to calculate from createdAt
+        if (calculatedTimeTaken === 0 && mostRecentResult.createdAt) {
+          const createdTime = new Date(mostRecentResult.createdAt).getTime();
+          const now = Date.now();
+          const timeDiff = Math.round((now - createdTime) / 1000);
+          // Only use this if it's reasonable (less than 24 hours)
+          if (timeDiff > 0 && timeDiff < 86400) {
+            calculatedTimeTaken = timeDiff;
+            console.log('[QuizResults] Calculated timeTaken from createdAt:', calculatedTimeTaken);
+          }
+        }
+
         const apiResults: QuizResult = {
           quizId: typeof quizId === 'string' ? quizId : String(quizId),
           score: mostRecentResult.score,
@@ -261,7 +256,7 @@ export default function QuizResultsScreen() {
           correctAnswers: mostRecentResult.score,
           incorrectAnswers: mostRecentResult.totalQuestions - mostRecentResult.score,
           skippedAnswers: 0,
-          timeTaken: mostRecentResult.timeSpent || 0,
+          timeTaken: calculatedTimeTaken,
           maxStreak: 0, // Would need to be tracked during quiz
           totalPoints: mostRecentResult.score,
           completedAt: mostRecentResult.createdAt,
@@ -348,24 +343,7 @@ export default function QuizResultsScreen() {
     Alert.alert('Share Failed', error.message);
   };
 
-  // Generate share data from quiz results
-  const getShareData = () => {
-    if (!results) return null;
-
-    return {
-      quizTitle: results.title || 'Quiz Results',
-      score: results.score,
-      totalQuestions: results.correctAnswers + results.incorrectAnswers + results.skippedAnswers,
-      percentage: results.percentage,
-      timeTaken: results.timeTaken,
-      completedAt: results.completedAt,
-      accuracy: results.percentage,
-      resultUrl: `https://learnrithm.com/quiz/results/${results.quizId}`,
-      appUrl: 'https://learnrithm.com'
-    };
-  };
-
-  const handleTryAgain = async (retryOptions?: { mode?: 'standard' | 'review' | 'practice' }) => {
+  const handleTryAgain = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsRetrying(true);
 
@@ -382,7 +360,7 @@ export default function QuizResultsScreen() {
       }
 
       // Call the retry handler from useQuizRetry hook
-      await handleRetry(retryOptions);
+      await handleRetry();
 
       if (isSoloMode) {
         // For solo quizzes, try to reload from AsyncStorage first
@@ -397,9 +375,8 @@ export default function QuizResultsScreen() {
               completedAt: null, // Remove completion timestamp
             }));
 
-            // Navigate to the quiz with retry mode
-            const retryMode = retryOptions?.mode || 'standard';
-            router.push(`/quiz/${quizId}?mode=solo&retry=${retryMode}`);
+            // Navigate to the quiz to retry
+            router.push(`/quiz/${quizId}?mode=solo&retry=true`);
           } else {
             // Quiz data doesn't exist, offer to create new quiz with same topic
             Alert.alert(
@@ -423,8 +400,7 @@ export default function QuizResultsScreen() {
         }
       } else {
         // For group quizzes, navigate back to the quiz
-        const retryMode = retryOptions?.mode || 'standard';
-        router.push(`/quiz/${quizId}?retry=${retryMode}`);
+        router.push(`/quiz/${quizId}?retry=true`);
       }
     } catch (error) {
       console.error('Failed to retry quiz:', error);
@@ -448,81 +424,34 @@ export default function QuizResultsScreen() {
     router.push('/pricing');
   };
 
-  // Export functionality
-  const [exportData, setExportData] = useState<any>(null);
-
-  useEffect(() => {
-    if (results) {
-      // Prepare export data when results are available
-      const preparedExportData = {
-        quizId: results.id || quizId,
-        quizTitle: results.title || 'Quiz',
-        quizType: results.quizType || 'topic',
-        topicName: results.topicName,
-        courseName: results.courseName || 'Course',
-        courseId: results.courseId || '',
-        score: results.score,
-        totalQuestions: results.totalQuestions,
-        accuracy: results.accuracy,
-        percentage: results.percentage,
-        timeSpent: results.timeTaken,
-        timeSpentFormatted: `${Math.floor(results.timeTaken / 60)}m ${results.timeTaken % 60}s`,
-        completedAt: results.completedAt || new Date().toISOString(),
-        completedAtFormatted: new Date(results.completedAt || new Date()).toLocaleDateString(),
-        userName: results.userName,
-        userEmail: results.userEmail,
-        userId: results.userId,
-        questions: results.answers?.map((answer: any, index: number) => ({
-          id: answer.id,
-          questionNumber: index + 1,
-          question: answer.question,
-          userAnswer: answer.selectedAnswer,
-          correctAnswer: answer.correctAnswer,
-          isCorrect: answer.isCorrect,
-          explanation: answer.explanation,
-          difficulty: answer.difficulty,
-          timeSpent: answer.timeSpent,
-        })),
-        statistics: {
-          totalQuestions: results.totalQuestions,
-          correctAnswers: results.correctAnswers,
-          incorrectAnswers: results.incorrectAnswers,
-          skippedAnswers: results.skippedAnswers,
-          averageTimePerQuestion: results.timeTaken / results.totalQuestions,
-        },
-      };
-      setExportData(preparedExportData);
-    }
-  }, [results, quizId]);
-
-  const handleExportStart = (method: string) => {
-    console.log('[QuizResults] Export started:', method);
+  const handleNextLesson = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    logQuizEvent('quiz_export_started', {
-      quiz_id: quizId,
-      export_method: method,
-      score: results?.percentage,
-    });
-  };
 
-  const handleExportComplete = (result: any) => {
-    console.log('[QuizResults] Export completed:', result);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    logQuizEvent('quiz_export_completed', {
-      quiz_id: quizId,
-      export_method: result.method,
-      score: results?.percentage,
-    });
-  };
-
-  const handleExportError = (error: string) => {
-    console.error('[QuizResults] Export error:', error);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    logQuizEvent('quiz_export_failed', {
-      quiz_id: quizId,
-      error: error,
-      score: results?.percentage,
-    });
+    try {
+      if (nextTopicId && courseId) {
+        // Navigate to the next lesson
+        const nextLessonData = {
+          id: nextTopicId,
+          courseId: courseId,
+          title: 'Next Lesson',
+        };
+        await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+        router.replace('/course/lesson');
+      } else if (lessonId && courseId) {
+        // If no nextTopicId, go back to the current lesson
+        router.replace('/course/lesson');
+      } else {
+        // Fallback to course detail if we have courseId
+        if (courseId) {
+          router.replace(`/course/detail/${courseId}`);
+        } else {
+          router.replace('/courses');
+        }
+      }
+    } catch (error) {
+      console.error('Error navigating to next lesson:', error);
+      router.replace('/courses');
+    }
   };
 
   if (!results) {
@@ -691,21 +620,6 @@ export default function QuizResultsScreen() {
                   : quizCopy.results.reviewAll}
               </Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tab, activeTab === 'leaderboard' && styles.tabActive]}
-              onPress={() => setActiveTab('leaderboard')}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="trophy"
-                size={16}
-                color={activeTab === 'leaderboard' ? Colors.primary : Colors.text.secondary}
-              />
-              <Text style={[styles.tabText, activeTab === 'leaderboard' && styles.tabTextActive]}>
-                Leaderboard
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* Tab Content */}
@@ -866,105 +780,79 @@ export default function QuizResultsScreen() {
                   </View>
                 )}
               </View>
-            ) : activeTab === 'leaderboard' ? (
-              <View style={styles.leaderboardContent}>
-                <QuizLeaderboard
-                  quizId={typeof quizId === 'string' ? quizId : String(quizId)}
-                  leaderboard={leaderboard}
-                  loading={leaderboardLoading}
-                  error={leaderboardError}
-                  currentTimeRange={currentTimeRange}
-                  onTimeRangeChange={handleTimeRangeChange}
-                  onRetry={retryLeaderboard}
-                  showScoreComparison={true}
-                  maxEntries={20}
-                  highlightCurrentUser={true}
-                />
-              </View>
             ) : null}
           </View>
         </ScrollView>
 
         {/* Action Buttons */}
         <View style={[styles.actionButtons, { paddingBottom: insets.bottom + Spacing.md }]}>
-          {/* Review Answers Button */}
-          <TouchableOpacity
-            style={[styles.actionButton, styles.actionButtonSecondary, styles.reviewButton]}
-            onPress={() => setShowReviewModal(true)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.buttonContent}>
-              <Ionicons name="eye-outline" size={18} color={Colors.primary} />
-              <Text style={[styles.actionButtonText, styles.actionButtonTextSecondary]} numberOfLines={1}>Review</Text>
-            </View>
-          </TouchableOpacity>
+          {/* Show Next Lesson button if coming from a lesson */}
+          {isFromLesson ? (
+            <>
+              {/* Next Lesson Button - Primary action when from lesson */}
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={handleNextLesson}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="arrow-forward" size={24} color={Colors.white} />
+                <Text style={styles.primaryButtonText}>Next Lesson</Text>
+              </TouchableOpacity>
 
-          <QuizShareButton
-            shareData={getShareData()}
-            title="Share Results"
-            variant="primary"
-            onShare={handleShare}
-            onShareComplete={handleShareComplete}
-            onError={handleShareError}
-            style={styles.shareButton}
-          />
+              {/* Try Again Button - Secondary when from lesson */}
+              <TouchableOpacity
+                style={[
+                  styles.secondaryButton,
+                  (!isRetryAvailable || isRetryLimitReached) && styles.primaryButtonDisabled
+                ]}
+                onPress={handleTryAgain}
+                activeOpacity={0.8}
+                disabled={!isRetryAvailable || isRetryLimitReached || isRetrying}
+              >
+                {isRetrying ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="refresh-outline" size={24} color={Colors.primary} />
+                    <Text style={styles.secondaryButtonText}>Try Again</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {/* Try Again Button */}
+              <TouchableOpacity
+                style={[
+                  styles.primaryButton,
+                  (!isRetryAvailable || isRetryLimitReached) && styles.primaryButtonDisabled
+                ]}
+                onPress={handleTryAgain}
+                activeOpacity={0.8}
+                disabled={!isRetryAvailable || isRetryLimitReached || isRetrying}
+              >
+                {isRetrying ? (
+                  <ActivityIndicator size="small" color={Colors.white} />
+                ) : (
+                  <>
+                    <Ionicons name="refresh-outline" size={24} color={Colors.white} />
+                    <Text style={styles.primaryButtonText}>Try Again</Text>
+                  </>
+                )}
+              </TouchableOpacity>
 
-          {/* QuizExportActions Component */}
-          {exportData && (
-            <View style={styles.exportButtonContainer}>
-              <QuizExportActions
-                quizData={exportData}
-                onExportStart={handleExportStart}
-                onExportComplete={handleExportComplete}
-                onExportError={handleExportError}
-                disabled={!results}
-              />
-            </View>
+              {/* New Quiz Button */}
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={handleCreateNew}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="add" size={24} color={Colors.white} />
+                <Text style={styles.primaryButtonText}>New Quiz</Text>
+              </TouchableOpacity>
+            </>
           )}
-
-          {/* QuizRetry Component */}
-          <QuizRetry
-            quizId={typeof quizId === 'string' ? quizId : String(quizId)}
-            quizTitle={results?.title || 'Quiz'}
-            currentRetries={currentRetries}
-            maxRetries={3}
-            onRetry={handleTryAgain}
-            onRetryLimitReached={() => {
-              Alert.alert(
-                'Retry Limit Reached',
-                'You have used all attempts for this quiz.',
-                [{ text: 'OK' }]
-              );
-            }}
-            isLoading={isRetrying}
-            showOptions={true}
-            showWarning={remainingRetries === 1}
-            warningMessage="This is your last attempt!"
-            containerStyle={styles.retryButtonContainer}
-          />
-
-          <TouchableOpacity
-            style={[styles.actionButton, styles.actionButtonTertiary]}
-            onPress={handleCreateNew}
-            activeOpacity={0.8}
-          >
-            <View style={styles.buttonContent}>
-              <Ionicons name="add" size={18} color={Colors.primary} />
-              <Text style={[styles.actionButtonText, styles.actionButtonTextTertiary]} numberOfLines={2} adjustsFontSizeToFit={true} minimumFontScale={0.7}>New Quiz</Text>
-            </View>
-          </TouchableOpacity>
         </View>
-
-        {/* Quiz Review Modal */}
-        <QuizReview
-          visible={showReviewModal}
-          quizResults={results?.answers || []}
-          onClose={() => setShowReviewModal(false)}
-          onQuestionPress={(questionId, index) => {
-            console.log('Question pressed:', questionId, 'at index:', index);
-            // Navigate to specific question or show explanation modal
-          }}
-        />
       </View>
     </FirstActionTracker>
   );
@@ -1255,10 +1143,6 @@ const styles = StyleSheet.create({
   reviewContent: {
     gap: Spacing.lg,
   },
-  leaderboardContent: {
-    flex: 1,
-    minHeight: 400,
-  },
   filterButtons: {
     flexDirection: 'row',
     marginBottom: Spacing.lg,
@@ -1442,74 +1326,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.background,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    gap: Spacing.sm,
-  },
-  reviewButton: {
-    flex: 1,
-    marginRight: Spacing.sm,
-  },
-  retryButtonContainer: {
-    flex: 1,
-    marginLeft: Spacing.sm,
-  },
-  shareButton: {
-    flex: 1,
-    marginRight: Spacing.sm,
-  },
-  exportButtonContainer: {
-    flex: 1,
-    marginRight: Spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
+    backgroundColor: Colors.background.secondary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    gap: Spacing.md,
+  },
+  primaryButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    height: 52,
     shadowColor: 'rgba(26, 95, 159, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 8,
     elevation: 4,
-    minHeight: 50,
+    gap: Spacing.sm,
   },
-  buttonContent: {
+  primaryButtonDisabled: {
+    opacity: 0.5,
+    backgroundColor: Colors.text.tertiary,
+  },
+  primaryButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.white,
+  },
+  secondaryButton: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    gap: Spacing.xs,
-    width: '100%',
-    paddingHorizontal: Spacing.xs,
-  },
-  actionButtonSecondary: {
-    backgroundColor: '#FEF3E7',
+    backgroundColor: Colors.background.primary,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    height: 52,
     borderWidth: 2,
     borderColor: Colors.primary,
+    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 2,
+    gap: Spacing.sm,
   },
-  actionButtonTertiary: {
-    backgroundColor: '#E0F2FE',
-    borderWidth: 2,
-    borderColor: Colors.primary,
-  },
-  actionButtonText: {
+  secondaryButtonText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '600',
-    textAlign: 'center',
-    flexShrink: 1,
-  },
-  actionButtonTextPrimary: {
-    color: Colors.background.secondary,
-  },
-  actionButtonTextSecondary: {
-    color: '#D97706',
-  },
-  actionButtonTextTertiary: {
+    fontSize: 16,
+    fontWeight: '700',
     color: Colors.primary,
   },
 });

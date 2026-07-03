@@ -20,6 +20,7 @@ import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 import { QuizModal } from '@/components/QuizModal';
 import { progressTracking, TopicProgress } from '@/services/progressTracking';
+import { TheoryStorageService } from '@/services/theoryStorageService';
 import { useProgressTracking } from '@/hooks/useProgressTracking';
 import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
@@ -54,9 +55,8 @@ export default function CourseLessonScreen() {
   // Final quiz handling
   const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
-
-  // Track previous lesson ID for cleanup
-  const [previousLessonId, setPreviousLessonId] = useState<string | null>(null);
+  const [topicsError, setTopicsError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   // Progress tracking hook
   const {
@@ -101,22 +101,6 @@ export default function CourseLessonScreen() {
           const lessonData = JSON.parse(storedLessonData);
           setLesson(lessonData);
 
-          // Clean up previous lesson's theory to avoid conflicts
-          if (previousLessonId && previousLessonId !== lessonData.id) {
-            await AsyncStorage.removeItem(`lesson-theory-${previousLessonId}`);
-            console.log('[Lesson] Cleaned up previous lesson theory:', previousLessonId);
-          }
-
-          // Store theory content in local storage for quiz generation
-          if (lessonData.content || lessonData.theory) {
-            const theoryContent = lessonData.content || lessonData.theory;
-            await AsyncStorage.setItem(`lesson-theory-${lessonData.id}`, theoryContent);
-            console.log('[Lesson] Stored theory content for quiz generation, length:', theoryContent.length);
-          }
-
-          // Update previous lesson ID for next cleanup
-          setPreviousLessonId(lessonData.id);
-
           // Load course data if courseId exists
           if (lessonData.courseId) {
             const courseResponse = await quizApi.getCourse(lessonData.courseId);
@@ -126,18 +110,21 @@ export default function CourseLessonScreen() {
               // Load progress tracking data
               await initializeLessonProgress(lessonData.courseId);
 
-              // Load topics from API
+              // Load topics from API with enhanced error handling
               try {
+                console.log('[Lesson] Fetching topics for course:', lessonData.courseId);
                 const topicsResponse = await quizApi.getCourseTopics(lessonData.courseId);
 
                 console.log('[Lesson] Topics API response:', topicsResponse.success);
                 console.log('[Lesson] Looking for lesson with ID:', lessonData.id);
 
                 if (topicsResponse.success && Array.isArray(topicsResponse.topics)) {
-                  console.log('[Lesson] Found', topicsResponse.topics.length, 'topics');
+                  console.log('[Lesson] Found', topicsResponse.topics.length, 'topics from', topicsResponse.source || 'unknown source');
                   setTopics(topicsResponse.topics);
+                  setTopicsError(null); // Clear any previous errors
+                  setRetryCount(0); // Reset retry counter on success
 
-                  // Group topics by module for display
+                  // Group topics by module for display (works for both computed and database topics)
                   const modulesMap = new Map<number, any[]>();
 
                   topicsResponse.topics.forEach((topic: any) => {
@@ -151,7 +138,7 @@ export default function CourseLessonScreen() {
                     id: `module-${moduleIndex}`,
                     title: `Module ${moduleIndex + 1}`,
                     lessons: moduleTopics.sort((a, b) => a.lessonIndex - b.lessonIndex).map((topic) => ({
-                      id: topic.id, // Use real topic ID from database
+                      id: topic.id, // Works for both virtual (computed) and real (database) topic IDs
                       title: topic.title,
                       description: '',
                       videoUrl: topic.youtubeVideoId ? `https://www.youtube.com/embed/${topic.youtubeVideoId}` : '',
@@ -163,6 +150,7 @@ export default function CourseLessonScreen() {
                       completed: topic.lessonCompleted || false,
                       moduleIndex: topic.moduleIndex,
                       lessonIndex: topic.lessonIndex,
+                      isComputed: topic.isComputed || false // Flag for debugging
                     }))
                   }));
 
@@ -212,9 +200,79 @@ export default function CourseLessonScreen() {
                   }
                 } else {
                   console.warn('[Lesson] No topics returned from API or success is false');
+                  // Enhanced error handling with more specific messages
+                  if (topicsResponse.message) {
+                    console.log('[Lesson] API message:', topicsResponse.message);
+                    setTopicsError(topicsResponse.message);
+                  } else {
+                    setTopicsError('Unable to load course topics. Please try again.');
+                  }
                 }
               } catch (err) {
-                console.error('Error loading topics from API:', err);
+                console.error('[Lesson] Error loading topics from API:', err);
+
+                // Better error handling to distinguish between different types of failures
+                if (err && typeof err === 'object' && 'response' in err) {
+                  const axiosError = err as any;
+                  const status = axiosError.response?.status;
+                  const errorMessage = axiosError.response?.data?.message || axiosError.message;
+
+                  console.error('[Lesson] API Error Details:', { status, errorMessage, courseId: lessonData.courseId });
+
+                  if (status === 404) {
+                    const message = errorMessage.toLowerCase();
+
+                    // Enhanced handling for 404 responses
+                    if (message.includes('no topics found') || message.includes('still being generated') || message.includes('may still be generating')) {
+                      console.warn('[Lesson] Topics not found - course may still be generating');
+
+                      // Set a default state for when no topics exist yet
+                      setNextLesson(null);
+                      setPreviousLesson(null);
+                      setCourseModules([]);
+
+                      // Only auto-retry if this seems like a temporary generation issue
+                      if (retryCount < 2) {
+                        console.log(`[Lesson] Retrying topics load in 5 seconds... (attempt ${retryCount + 1}/2)`);
+
+                        // Show retry message with better UX
+                        setTopicsError(`Course topics may still be generating... Retrying in 5 seconds (attempt ${retryCount + 1}/2)`);
+
+                        setTimeout(() => {
+                          setRetryCount(retryCount + 1);
+                          setTopicsError(null); // Clear error before retry
+                          // Reload the entire data to retry
+                          loadData();
+                        }, 5000);
+                      } else {
+                        console.error('[Lesson] Max retries reached for topics loading');
+                        setTopicsError('Course topics are taking longer than expected to generate. You can continue reading the theory content, and navigation will become available once topics are ready.');
+                      }
+                    } else {
+                      // 404 but for a different reason (course not found, etc.)
+                      console.error('[Lesson] Course or access issue - different type of 404');
+                      setTopicsError('Unable to access course topics. This might be a permissions issue.');
+                    }
+                  } else if (status === 403) {
+                    console.error('[Lesson] Permission denied accessing course topics');
+                    setTopicsError('You don\'t have permission to access this course.');
+                  } else if (status === 401) {
+                    console.error('[Lesson] Authentication failed for topics API');
+                    setTopicsError('Session expired. Please log in again.');
+                  } else {
+                    // Other HTTP errors
+                    console.error('[Lesson] Unexpected error status:', status);
+                    setTopicsError('Failed to load course topics. Please try again.');
+                  }
+                } else if (err instanceof Error) {
+                  // Network errors or other exceptions
+                  console.error('[Lesson] Network or parsing error:', err.message);
+                  setTopicsError('Network error loading topics. Please check your connection.');
+                } else {
+                  // Unknown error type
+                  console.error('[Lesson] Unknown error type:', err);
+                  setTopicsError('Failed to load course topics. Please try again.');
+                }
               }
             }
           }
@@ -281,47 +339,31 @@ export default function CourseLessonScreen() {
       setCompletionStatus('completing');
       setCompletionError(null);
 
-      // Get current topic progress to check quiz requirements
-      const currentTopicProgress = topicProgress.find(t => t.id === lesson.id);
-      const quizIsRequired = currentTopicProgress?.quizRequired || false;
-      const quizIsPassed = currentTopicProgress?.quizStatus === 'passed';
+      // First, call the next-step API to determine what to do next
+      const response = await quizApi.getNextStep(lesson.id);
 
-      // Check if quiz is required and not yet passed
-      if (quizIsRequired && !quizIsPassed) {
-        // Quiz is required but not completed - prevent advancement
-        setCompletionStatus('error');
-        setCompletionError('You must complete the quiz before advancing to the next lesson.');
-
-        // Call the next-step API to get quiz configuration
-        try {
-          const response = await quizApi.getNextStep(lesson.id);
-
-          if (response && response.action === 'quiz') {
-            // Store the next step data for quiz completion
-            setNextStep(response);
-            // Show the quiz modal
-            setShowQuizModal(true);
-            setCompletionStatus('idle');
-            return;
-          }
-        } catch (quizError) {
-          console.error('Error getting quiz requirements:', quizError);
-          setCompletionError('Failed to load quiz. Please try again.');
-          return;
+      // Check if next lesson requires a quiz
+      if (response && response.action === 'quiz') {
+        // Mark current lesson as completed
+        if (lesson.courseId) {
+          await progressTracking.completeLesson(lesson.id, lesson.courseId);
+          await quizApi.completeTopic(lesson.id, lesson.courseId);
         }
+
+        setCompletionStatus('completed');
+
+        // Store the next step data for quiz completion
+        setNextStep(response);
+        // Show the quiz modal
+        setShowQuizModal(true);
+        setCompletionStatus('idle');
+        return;
       }
 
-      // Mark lesson as completed (only if quiz requirements are met)
+      // No quiz required - mark lesson as completed and navigate
       if (lesson.courseId) {
         await progressTracking.completeLesson(lesson.id, lesson.courseId);
-      }
-
-      // Call the quiz API to mark topic as completed on backend
-      try {
-        await quizApi.completeTopic(lesson.id);
-      } catch (apiError) {
-        console.error('Error marking topic as complete on backend:', apiError);
-        // Continue anyway - local progress is already updated
+        await quizApi.completeTopic(lesson.id, lesson.courseId);
       }
 
       setCompletionStatus('completed');
@@ -340,18 +382,8 @@ export default function CourseLessonScreen() {
         }
       }
 
-      // Call the next-step API to determine what to do next
-      const response = await quizApi.getNextStep(lesson.id);
-
-      // Enhanced quiz triggering logic
-      if (response && response.action === 'quiz') {
-        // Quiz should be shown - regardless of pass status
-        // The backend determines if quiz is needed
-        setNextStep(response);
-        setShowQuizModal(true);
-        return; // Stop here to prevent navigation
-      } else if (response && response.nextTopicId) {
-        // Navigate directly to next topic
+      // Navigate directly to next topic
+      if (response && response.nextTopicId) {
         const nextLessonData = {
           id: response.nextTopicId,
           courseId: lesson.courseId,
@@ -361,12 +393,8 @@ export default function CourseLessonScreen() {
         await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
         router.replace('/course/lesson');
       } else {
-        // Fallback to original behavior if no clear next step
-        if (nextLesson && lesson?.courseId) {
-          const nextLessonData = { ...nextLesson, courseId: lesson.courseId };
-          await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
-          router.replace('/course/lesson');
-        }
+        // No more lessons - course complete
+        console.log('[Lesson] Course completed - no more lessons');
       }
     } catch (error) {
       console.error('Error getting next step:', error);
@@ -398,10 +426,11 @@ export default function CourseLessonScreen() {
         setGeneratingQuiz(true);
 
         // Get stored theory content for quiz generation
-        const storedTheory = await AsyncStorage.getItem(`lesson-theory-${lesson.id}`);
+        const storedTheory = await TheoryStorageService.getTheory(course?.id || '', lesson.id);
         const theoryContent = storedTheory || lesson?.content || lesson?.theory || '';
 
         console.log('[Quiz] Using theory content for quiz generation, length:', theoryContent.length);
+        console.log('[Quiz] Source:', storedTheory ? 'Local storage' : 'Current lesson');
 
         // Generate quiz using v2 API endpoint for topic quiz with theory content
         const quizResponse = await quizApi.generateTopicQuiz(lesson.id, theoryContent);
@@ -571,7 +600,9 @@ export default function CourseLessonScreen() {
 
       // Call the quiz API to mark topic as completed on backend
       try {
-        await quizApi.completeTopic(lesson.id);
+        if (lesson.courseId) {
+          await quizApi.completeTopic(lesson.id, lesson.courseId);
+        }
       } catch (apiError) {
         console.error('Error marking topic as complete on backend:', apiError);
         // Continue anyway - local progress is already updated
@@ -1061,6 +1092,17 @@ export default function CourseLessonScreen() {
           </Animated.View>
         )}
 
+        {/* Topics loading error message */}
+        {topicsError && (
+          <Animated.View
+            style={[styles.enhancedCompletionErrorContainer, { backgroundColor: Colors.warningLight + '80' }]}
+            entering={FadeInUp.duration(300)}
+          >
+            <Ionicons name="information-circle" size={18} color={Colors.warning} />
+            <Text style={styles.completionErrorText}>{topicsError}</Text>
+          </Animated.View>
+        )}
+
         {completionStatus === 'completed' && (
           <Animated.View
             style={styles.enhancedCompletionSuccessContainer}
@@ -1258,8 +1300,9 @@ export default function CourseLessonScreen() {
           nextStep
             ? {
                 quizType: 'topic',
-                topicId: lesson?.id || null,
+                topicId: nextStep.nextTopicId || lesson?.id || null,
                 topicsCovered: [],
+                theoryContent: nextStep.nextTopicContent || lesson?.theory || '',
               }
             : null
         }

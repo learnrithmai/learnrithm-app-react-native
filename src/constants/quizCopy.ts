@@ -153,12 +153,17 @@ export const quizCopy = {
     },
   },
 
-  // Progress messages
+  // Progress messages and tracking
   progress: {
     firstQuestion: 'Let\'s go! Question 1/10 🚀',
     midQuiz: 'You\'re halfway there! Keep it up! 💪',
     almostDone: 'Almost there! Just {count} more questions',
     lastQuestion: 'Final question! You\'ve got this! 🎯',
+    saving: 'Saving your progress...',
+    saved: 'Progress saved!',
+    syncError: 'We had trouble saving to the cloud, but your progress is safe locally!',
+    resumePrompt: 'You have incomplete progress from {time}. Would you like to continue?',
+    resetWarning: 'Are you sure you want to reset your progress? This can\'t be undone.',
   },
 
   // Video explanations
@@ -168,12 +173,14 @@ export const quizCopy = {
     autoPlay: true,
   },
 
-  // Loading states
+  // Loading states and messages
   loading: {
-    generatingQuiz: 'Creating your quiz...',
-    loadingQuestions: 'Loading questions...',
-    submittingAnswers: 'Submitting your answers...',
+    generatingQuiz: 'Creating your quiz... This may take a moment.',
+    loadingQuestions: 'Loading questions... Please wait.',
+    submittingAnswers: 'Submitting your answers... Almost done!',
     savingResults: 'Saving your results...',
+    connecting: 'Connecting to the server...',
+    retrying: 'Trying again... ({attempt}/{maxAttempts})',
   },
 
   // Error messages with enhanced user-friendly guidance
@@ -226,25 +233,6 @@ export const quizCopy = {
     syncFailed: 'We had trouble syncing, but your answers are saved locally. We\'ll try again later.',
   },
 
-  // Loading messages
-  loading: {
-    generatingQuiz: 'Creating your quiz... This may take a moment.',
-    loadingQuestions: 'Loading questions... Please wait.',
-    submittingAnswers: 'Submitting your answers... Almost done!',
-    savingResults: 'Saving your results...',
-    connecting: 'Connecting to the server...',
-    retrying: 'Trying again... ({attempt}/{maxAttempts})',
-  },
-
-  // Progress tracking messages
-  progress: {
-    saving: 'Saving your progress...',
-    saved: 'Progress saved!',
-    syncError: 'We had trouble saving to the cloud, but your progress is safe locally!',
-    resumePrompt: 'You have incomplete progress from {time}. Would you like to continue?',
-    resetWarning: 'Are you sure you want to reset your progress? This can\'t be undone.',
-  },
-
   // Recovery suggestions
   recovery: {
     tryAgain: 'Try Again',
@@ -252,7 +240,7 @@ export const quizCopy = {
     checkConnection: 'Check your internet connection',
     contactSupport: 'Contact Support',
     goBack: 'Go Back',
-   clearCache: 'Clear Cache',
+    clearCache: 'Clear Cache',
     loginAgain: 'Log In Again',
     tryLater: 'Try Again Later',
     chooseDifferent: 'Choose a Different Quiz',

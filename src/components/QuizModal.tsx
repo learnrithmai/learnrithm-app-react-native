@@ -30,6 +30,7 @@ interface QuizModalProps {
     quizType: 'topic' | 'comprehensive';
     topicId: string | null;
     topicsCovered: string[];
+    theoryContent?: string;
   } | null;
   onClose: () => void;
   onComplete: (results: any) => void;
@@ -114,7 +115,10 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     try {
       let quizData;
       if (quizConfig?.quizType === 'topic') {
-        quizData = await quizApi.generateTopicQuiz(quizConfig.topicId!);
+        quizData = await quizApi.generateTopicQuiz(
+          quizConfig.topicId!,
+          quizConfig.theoryContent
+        );
       } else {
         quizData = await quizApi.generateComprehensiveQuiz(quizConfig.topicsCovered);
       }

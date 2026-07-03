@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Learnrithm is a React Native mobile application for AI-powered educational content (quizzes, courses, assignments). The app uses Expo Router for file-based routing, integrates with multiple third-party services (OneSignal, RevenueCat, AppsFlyer, Firebase, Sentry), and connects to a backend API at `api.learnrithm.com`.
+Learnrithm is a React Native mobile application for AI-powered educational content (quizzes, courses, assignments). The app uses Expo Router for file-based routing, integrates with multiple third-party services (OneSignal, RevenueCat, AppsFlyer, Firebase, Sentry), and connects to a backend API at `backend.learnrithm.com`.
 
 ## Development Commands
 
@@ -40,17 +40,22 @@ The app uses Expo Router's file-based routing system:
 - `src/app/_layout.tsx` - Root layout with all context providers
 - `src/app/index.tsx` - Landing/redirect screen
 - `src/app/auth/` - Authentication flow screens
+- `src/app/onboarding/` - Multi-screen onboarding flow (13 screens)
 - `src/app/dashboard.tsx` - Main dashboard
-- `src/app/quiz/` - Quiz creation and taking
+- `src/app/quiz/` - Quiz creation, taking, leaderboards
 - `src/app/quiz-result/` - Quiz results display
 - `src/app/courses.tsx` - Course listing
-- `src/app/course/` - Course detail screens
+- `src/app/course/` - Course detail screens (lesson, quiz, certificate, download)
 - `src/app/assignments/` - Assignment management
 - `src/app/ai-helper/` - AI chat interface
+- `src/app/bookmarks/` - Bookmark collections
 - `src/app/pricing/` - Subscription/upgrade screens
 - `src/app/profile.tsx` - User profile
 - `src/app/settings.tsx` - App settings
+- `src/app/bookmark-collections.tsx` - Bookmark management
 - `src/app/test-notifications.tsx` - Notification testing (dev only)
+- `src/app/test-network.tsx` - Network testing (dev only)
+- `src/app/test-notification-scenarios.tsx` - Notification scenario testing (dev only)
 
 ### Context Provider Hierarchy
 
@@ -83,12 +88,54 @@ Specialized API clients:
 
 ### Third-Party Services (src/services/)
 
-- **oneSignal.ts** - Push notifications initialization and handling
+#### Core Services
+- **oneSignal.ts / oneSignalIntegration.ts** - Push notifications initialization and handling
 - **revenuecat.ts** - Subscription management (Pro tier)
 - **appsflyer.ts** - Mobile attribution tracking
 - **firebaseAnalytics.ts** - Firebase Analytics events
 - **analytics.ts** - Centralized analytics interface
 - **att.ts** - App Tracking Transparency (iOS)
+
+#### Quiz Services
+- **quizAnalyticsService.ts** - Quiz performance analytics
+- **quizBookmarkStorage.ts** - Quiz bookmark persistence
+- **quizEventNotificationIntegration.ts** - Quiz event notification handling
+- **quizGamificationService.ts** - Quiz gamification features
+- **quizNotificationIntegration.ts** - Quiz notifications
+- **quizNotificationManager.ts** - Quiz notification management
+- **quizNotificationService.ts** - Quiz notification sending
+- **quizOfflineAnswerQueue.ts** - Offline answer queueing
+- **quizOfflineConflictResolution.ts** - Offline conflict handling
+- **quizOfflineDownloadService.ts** - Offline quiz downloading
+- **quizOfflineIntegrationService.ts** - Offline mode integration
+- **quizOfflineProgressService.ts** - Offline progress tracking
+- **quizOfflineStorage.ts** - Offline quiz data storage
+- **quizOfflineSyncService.ts** - Offline data synchronization
+- **quizProgressStorage.ts** - Quiz progress persistence
+- **quizShuffleService.ts** - Quiz question shuffling
+- **quizThemeStorage.ts** - Quiz theme preferences
+- **enhancedQuizAnalytics.ts** - Enhanced analytics features
+
+#### Notification Services
+- **badgeNotificationService.ts** - Badge notification handling
+- **dailyChallengeNotificationService.ts** - Daily challenge notifications
+- **notificationPermissionManager.ts** - Notification permission management
+- **notificationPreferencesService.ts** - Notification preferences storage
+- **notificationService.ts** - Core notification service
+- **notificationTapHandler.ts** - Notification tap handling
+- **reminderScheduler.ts** - Reminder scheduling
+- **usageLimitNotifications.ts** - Usage limit notifications
+
+#### Storage & Data Services
+- **streakStorage.ts** - User streak data persistence
+- **theoryStorageService.ts** - Theory/content storage
+- **progressTracking.ts** - Learning progress tracking
+- **apiRetryService.ts** - API retry logic with exponential backoff
+- **offlineRequestQueue.ts** - Offline API request queueing
+- **performanceMonitoring.ts** - App performance tracking
+- **cheatDetectionService.ts** - Quiz cheat detection
+- **cheatDetectionStorage.ts** - Cheat detection data storage
+- **googleSignInService.ts** - Google Sign-In service
 
 ### Sentry Integration
 
@@ -142,6 +189,26 @@ RevenueCat manages subscriptions:
 - **Webhook Sync**: Backend receives RevenueCat webhooks to update user subscription status
 - **Free Tier Limits**: Usage tracked in backend, enforced via `/user/usage` endpoint
 
+### Offline Quiz Support
+Quizzes can be downloaded and taken offline:
+- **Download**: Quiz content stored locally via `quizOfflineDownloadService`
+- **Answer Queue**: Answers queued via `quizOfflineAnswerQueue`
+- **Sync**: Automatic sync when connection restored via `quizOfflineSyncService`
+- **Conflict Resolution**: Server conflicts resolved via `quizOfflineConflictResolution`
+- **Progress Tracking**: Offline progress tracked via `quizOfflineProgressService`
+
+### Gamification Features
+- **Points**: Awarded for quiz completion, course progress
+- **Streaks**: Daily engagement tracking via `streakStorage`
+- **Badges**: Achievement notifications via `badgeNotificationService`
+- **Levels**: User progression based on points
+- **Daily Challenges**: Scheduled via `dailyChallengeNotificationService`
+
+### Bookmark System
+- **Collections**: Organize quizzes/courses into collections
+- **Storage**: Persistent via `quizBookmarkStorage`
+- **UI**: `bookmark-collections.tsx` for management
+
 ### SecureStore Patterns
 Sensitive data stored in SecureStore (`expo-secure-store`):
 - **Keys**: `auth_access_token`, `auth_refresh_token`, `auth_user_data`
@@ -152,7 +219,10 @@ Sensitive data stored in SecureStore (`expo-secure-store`):
 - **Creation**: Upload document → Generate AI questions → Create session
 - **Session Code**: Share code for students to join
 - **Taking**: Students enter code → Start quiz → Submit answers
+- **Offline Mode**: Download quiz → Take offline → Sync when online
 - **Results**: Display score, accuracy, leaderboard, AI analysis
+- **Gamification**: Points, streaks, badges awarded
+- **Cheat Detection**: Monitors for suspicious behavior
 
 ### Course Creation (8-Step Wizard)
 1. Subject selection
@@ -168,6 +238,12 @@ Sensitive data stored in SecureStore (`expo-secure-store`):
 - Free tier with usage limits
 - Pro tier via RevenueCat (entitlement ID: `pro`)
 - Usage stats fetched from `/user/usage` endpoint
+- Usage limit notifications via `usageLimitNotifications`
+
+### API Resilience
+- **Retry Logic**: `apiRetryService.ts` handles failed requests with exponential backoff
+- **Offline Queue**: `offlineRequestQueue.ts` queues requests when offline
+- **Timeout**: 90-second timeout for AI operations
 
 ## Testing
 
@@ -191,6 +267,9 @@ Tests are located in `src/components/__tests__/` and `src/utils/__tests__/`. Use
 - **Token Refresh**: If 401 errors occur, check AsyncStorage for valid token
 - **File Uploads**: Use FormData for document uploads in quiz creation
 - **Multi-platform**: Supports iOS, Android, and Web via platform-specific extensions (`.web.tsx`, `.ios.tsx`, `.android.tsx`)
+- **Offline Support**: Quizzes can be downloaded and taken offline, synced when connection restored
+- **Performance Monitoring**: `performanceMonitoring.ts` tracks app performance metrics
+- **Cheat Detection**: Quiz system monitors for suspicious behavior patterns
 
 ## Build Configuration (EAS)
 
@@ -206,3 +285,5 @@ Build profiles defined in `eas.json`:
 - **Google Sign-In**: Check client IDs match platform (web vs iOS)
 - **Build Failures**: Try `eas build --platform ios --profile development --local` for faster debugging
 - **Apple Sign-In**: Ensure Apple Developer account has Sign In with Apple enabled, Team ID matches env var
+- **Offline Sync Issues**: Check `quizOfflineSyncService` logs for sync failures
+- **API Retry Loops**: `apiRetryService` has built-in limits to prevent infinite retries

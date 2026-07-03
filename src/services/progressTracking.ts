@@ -476,11 +476,28 @@ class ProgressTrackingService {
         return false;
       }
 
+      // If there are no topics, don't trigger
+      if (progress.totalTopics === 0) {
+        console.log('[ProgressTracking] No topics found, not triggering final quiz');
+        return false;
+      }
+
       // Check if all topics are completed but final quiz not taken
       const allTopicsCompleted = progress.completedTopics >= progress.totalTopics;
       const finalQuizCompleted = await this.isFinalQuizCompleted(courseId);
 
-      return allTopicsCompleted && !finalQuizCompleted;
+      // Only trigger if there are actual topics and all are completed
+      const shouldTrigger = allTopicsCompleted && !finalQuizCompleted;
+      console.log('[ProgressTracking] Final quiz trigger check:', {
+        courseId,
+        totalTopics: progress.totalTopics,
+        completedTopics: progress.completedTopics,
+        allTopicsCompleted,
+        finalQuizCompleted,
+        shouldTrigger
+      });
+
+      return shouldTrigger;
     } catch (error) {
       console.error('Error checking final quiz trigger:', error);
       return false;

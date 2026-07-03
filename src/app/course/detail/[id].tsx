@@ -17,6 +17,7 @@ import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/the
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { CourseProgressIndicator, Topic } from '@/components/CourseProgressIndicator';
 import { progressTracking, CourseProgress as CourseProgressType } from '@/services/progressTracking';
+import { TheoryStorageService } from '@/services/theoryStorageService';
 import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import CachedCourseThumbnail from '@/components/CachedCourseThumbnail';
@@ -79,6 +80,17 @@ export default function CourseDetailScreen() {
     fetchCourse();
   }, [id]);
 
+  // Cleanup theories when course is exited
+  useEffect(() => {
+    return () => {
+      if (course?.id) {
+        TheoryStorageService.clearCourse(course.id).catch(error => {
+          console.warn('[Course] Failed to cleanup theories:', error);
+        });
+      }
+    };
+  }, [course?.id]);
+
   const fetchCourseTopics = async (courseId: string) => {
     setTopicsLoading(true);
     try {
@@ -100,6 +112,10 @@ export default function CourseDetailScreen() {
       }));
 
       setCourseTopics(formattedTopics);
+
+      // Store theories locally for quiz generation
+      await TheoryStorageService.storeTheories(courseId, topics)
+        .catch(error => console.warn('[Course] Failed to store theories:', error));
 
       // Get overall progress
       const progress = await progressTracking.getOverallProgress(courseId);
@@ -603,18 +619,13 @@ export default function CourseDetailScreen() {
             {overallCourseProgress && (
               <View style={styles.progressStats}>
                 <View style={styles.progressStat}>
-                  <Text style={styles.progressStatNumber}>{overallCourseProgress.completedTopics}</Text>
+                  <Text style={styles.progressStatNumber}>{overallCourseProgress.totalTopics}</Text>
                   <Text style={styles.progressStatLabel}>Topics</Text>
                 </View>
                 <View style={styles.progressStatDivider} />
                 <View style={styles.progressStat}>
                   <Text style={styles.progressStatNumber}>{overallCourseProgress.completedQuizzes}</Text>
                   <Text style={styles.progressStatLabel}>Quizzes</Text>
-                </View>
-                <View style={styles.progressStatDivider} />
-                <View style={styles.progressStat}>
-                  <Text style={styles.progressStatNumber}>{overallCourseProgress.totalTopics}</Text>
-                  <Text style={styles.progressStatLabel}>Total</Text>
                 </View>
               </View>
             )}
