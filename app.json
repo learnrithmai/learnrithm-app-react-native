@@ -6,6 +6,7 @@
   "icon": "./icon.png",
   "plugins": [
     "expo-router",
+    "./plugins/withModularHeaders",
     [
       "expo-notifications",
       {
