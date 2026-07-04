@@ -1,9 +1,9 @@
-const { withDangerousMod, WarningAggregator } = require('@expo/config-plugins');
+const { withDangerousMod } = require('@expo/config-plugins');
 
 /**
  * Fix Firebase Swift pods (AppCheckCore, FirebaseCoreInternal) integration
  * These Swift pods depend on GoogleUtilities which doesn't define modules
- * Solution: Add use_modular_headers! to Podfile as suggested by the error message
+ * Solution: Add post_install hook to Podfile to fix modular headers
  */
 function withModularHeaders(config) {
   return withDangerousMod(config, [
@@ -17,41 +17,45 @@ function withModularHeaders(config) {
       if (fs.existsSync(podfilePath)) {
         let podfileContent = fs.readFileSync(podfilePath, 'utf8');
 
-        // Add use_modular_headers! to fix Swift pod integration
-        // This is exactly what the error message tells us to do
-        if (!podfileContent.includes('use_modular_headers!')) {
-          // Find a good insertion point after the requires
-          const patterns = [
-            /require.*expo.*autolinking/,
-            /require.*react_native_pods/,
-          ];
+        // Add post_install hook to fix Firebase modular headers issue
+        if (!podfileContent.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
+          // Find the last end of the target block and add our post_install hook
+          const lines = podfileContent.split('\n');
+          let lastEndIndex = -1;
 
-          let insertIndex = -1;
-          for (const pattern of patterns) {
-            const match = podfileContent.match(pattern);
-            if (match) {
-              const matchIndex = podfileContent.indexOf(match[0]);
-              const newlineAfterMatch = podfileContent.indexOf('\n', matchIndex);
-              if (newlineAfterMatch !== -1) {
-                insertIndex = newlineAfterMatch + 1;
-                break;
-              }
+          for (let i = lines.length - 1; i >= 0; i--) {
+            if (lines[i].trim() === 'end') {
+              lastEndIndex = i;
+              break;
             }
           }
 
-          // Fallback: insert at the beginning
-          if (insertIndex === -1) {
-            insertIndex = 0;
-          }
+          if (lastEndIndex !== -1) {
+            const postInstallHook = `
 
-          const insertText = `# Fix Firebase Swift pods (AppCheckCore, FirebaseCoreInternal)
-# These Swift pods depend on GoogleUtilities which doesn't define modules
-use_modular_headers!
+  # Fix Firebase Swift pods modular headers issue
+  # AppCheckCore and FirebaseCoreInternal depend on GoogleUtilities which doesn't define modules
+  post_install do |installer|
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
+          '$(inherited)',
+          'FIREBASE_ANALYTICS_WITHOUT_AD_ID=1'
+        ]
+      end
+    end
 
+    # Fix modular headers for Firebase
+    installer.pods_project.build_configurations.each do |config|
+      config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+    end
+  end
 `;
 
-          podfileContent = podfileContent.slice(0, insertIndex) + insertText + podfileContent.slice(insertIndex);
-          fs.writeFileSync(podfilePath, podfileContent);
+            lines.splice(lastEndIndex + 1, 0, ...postInstallHook.split('\n').filter(line => line.trim() !== ''));
+            podfileContent = lines.join('\n');
+            fs.writeFileSync(podfilePath, podfileContent);
+          }
         }
       }
 
