@@ -21,7 +21,7 @@
     "production": {
       "distribution": "store",
       "ios": {
-        "autoIncrement": true,
+        "autoIncrement": false,
         "credentialsSource": "local",
         "env": {
           "EXPO_USE_PRECOMPILED_MODULES": "0"
