@@ -18,17 +18,35 @@ function withModularHeaders(config) {
 
         // Only add use_modular_headers! if it doesn't already exist
         if (!podfileContent.includes('use_modular_headers!')) {
-          // Find the line with require File.join for expo/scripts/autolinking
-          // and insert use_modular_headers! after it
-          const insertAfter = "require File.join(File.dirname(`node --print \"require.resolve('expo/package.json')\"`), \"scripts/autolinking\")";
+          // More flexible pattern matching - just find any line with expo autolinking
+          const patterns = [
+            /require.*expo.*autolinking/,
+            /require.*File\.join.*dirname.*node.*print.*expo/,
+          ];
 
-          if (podfileContent.includes(insertAfter)) {
-            podfileContent = podfileContent.replace(
-              insertAfter,
-              `${insertAfter}\n\n# Enable modular headers for Firebase dependencies\n# Required for Swift pods to import Objective-C dependencies when built as static libraries\nuse_modular_headers!`
-            );
-            fs.writeFileSync(podfilePath, podfileContent);
+          let insertIndex = -1;
+          for (const pattern of patterns) {
+            const match = podfileContent.match(pattern);
+            if (match) {
+              const matchIndex = podfileContent.indexOf(match[0]);
+              const newlineAfterMatch = podfileContent.indexOf('\n', matchIndex);
+              if (newlineAfterMatch !== -1) {
+                insertIndex = newlineAfterMatch + 1;
+                break;
+              }
+            }
           }
+
+          // Fallback: insert at the beginning of the file after the first line
+          if (insertIndex === -1) {
+            const firstNewline = podfileContent.indexOf('\n');
+            insertIndex = firstNewline !== -1 ? firstNewline + 1 : 0;
+          }
+
+          const insertText = '\n# Enable modular headers for Firebase dependencies\n# Required for Swift pods to import Objective-C dependencies when built as static libraries\nuse_modular_headers!\n';
+
+          podfileContent = podfileContent.slice(0, insertIndex) + insertText + podfileContent.slice(insertIndex);
+          fs.writeFileSync(podfilePath, podfileContent);
         }
       }
 

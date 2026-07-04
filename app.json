@@ -35,8 +35,7 @@
             "RNFBApp",
             "RNFBAnalytics"
           ],
-          "appDelegateLanguage": "objc",
-          "modularHeaders": true
+          "appDelegateLanguage": "objc"
         }
       }
     ],
