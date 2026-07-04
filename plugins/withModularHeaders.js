@@ -1,8 +1,13 @@
 const { withDangerousMod } = require('@expo/config-plugins');
 
-// Pods that need :modular_headers => true to satisfy Swift pod dependencies.
-// AppCheckCore and FirebaseCoreInternal (Swift pods) require these two pods
-// to expose module maps when building as static libraries.
+/**
+ * AppCheckCore and FirebaseCoreInternal are Swift pods that depend on
+ * GoogleUtilities and RecaptchaInterop. When building as static libraries,
+ * CocoaPods requires those ObjC pods to expose module maps so Swift can
+ * import them. They are transitive deps (not declared explicitly), so we
+ * must add explicit pod declarations with :modular_headers => true inside
+ * the main target block.
+ */
 const PODS_NEEDING_MODULAR_HEADERS = ['GoogleUtilities', 'RecaptchaInterop'];
 
 function withModularHeaders(config) {
@@ -14,80 +19,103 @@ function withModularHeaders(config) {
 
       const podfilePath = path.join(config.modRequest.platformProjectRoot, 'Podfile');
 
-      if (fs.existsSync(podfilePath)) {
-        let podfileContent = fs.readFileSync(podfilePath, 'utf8');
-
-        // Remove any existing global use_modular_headers! — it conflicts with
-        // Expo's static framework setup and is replaced by targeted overrides below.
-        podfileContent = podfileContent.replace(/^\s*use_modular_headers!\s*\n/m, '');
-
-        // Inject :modular_headers => true for each pod that needs it.
-        // We look for the existing pod line and append the option if not already present.
-        for (const podName of PODS_NEEDING_MODULAR_HEADERS) {
-          const alreadyTagged = new RegExp(
-            `pod\\s+['"]${podName}['"][^\\n]*:modular_headers\\s*=>\\s*true`
-          );
-          if (alreadyTagged.test(podfileContent)) {
-            continue; // already patched
-          }
-
-          // If the pod is already declared, append the option to that line.
-          const existingPodLine = new RegExp(
-            `(pod\\s+['"]${podName}['"][^\\n]*)`,
-            'g'
-          );
-          if (existingPodLine.test(podfileContent)) {
-            podfileContent = podfileContent.replace(
-              new RegExp(`(pod\\s+['"]${podName}['"])(\\s*(?:,[^\\n]*)?)`, 'g'),
-              (_, prefix, rest) => {
-                // Append :modular_headers => true before the end of the line args
-                const trimmed = rest.trimEnd();
-                return trimmed
-                  ? `${prefix}${trimmed}, :modular_headers => true`
-                  : `${prefix}, :modular_headers => true`;
-              }
-            );
-          } else {
-            // Pod not explicitly declared — add it just before the first 'end' in
-            // the main target block so CocoaPods picks up the option.
-            podfileContent = podfileContent.replace(
-              /^(\s*)(end\s*)$/m,
-              (match, indent, end, offset, str) => {
-                // Only replace the first occurrence (top-level target block end)
-                if (str.indexOf(match) !== offset) return match;
-                return `${indent}pod '${podName}', :modular_headers => true\n${indent}${end}`;
-              }
-            );
-          }
-        }
-
-        // Ensure post_install hook sets CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES
-        // so any remaining cross-module includes don't break the build.
-        if (!podfileContent.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
-          const postInstallHook = `
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
-    end
-  end
-end
-`;
-          // Append before the very last 'end' in the file
-          const lastEndIdx = podfileContent.lastIndexOf('\nend');
-          if (lastEndIdx !== -1) {
-            podfileContent =
-              podfileContent.slice(0, lastEndIdx) +
-              '\n' + postInstallHook +
-              podfileContent.slice(lastEndIdx);
-          } else {
-            podfileContent += postInstallHook;
-          }
-        }
-
-        fs.writeFileSync(podfilePath, podfileContent);
+      if (!fs.existsSync(podfilePath)) {
+        return config;
       }
 
+      let podfile = fs.readFileSync(podfilePath, 'utf8');
+
+      // -----------------------------------------------------------------------
+      // 1. Remove any global use_modular_headers! — it conflicts with Expo's
+      //    use_frameworks! :linkage => :static setup.
+      // -----------------------------------------------------------------------
+      podfile = podfile.replace(/^[ \t]*use_modular_headers![ \t]*\n/gm, '');
+
+      // -----------------------------------------------------------------------
+      // 2. Build the pod declarations to inject, skipping any already present.
+      // -----------------------------------------------------------------------
+      const declarations = [];
+      for (const podName of PODS_NEEDING_MODULAR_HEADERS) {
+        if (
+          podfile.includes(`'${podName}', :modular_headers => true`) ||
+          podfile.includes(`"${podName}", :modular_headers => true`)
+        ) {
+          continue; // already patched
+        }
+
+        // If there's an existing explicit pod line, update it in-place.
+        const explicitPodRegex = new RegExp(
+          `^([ \\t]*pod\\s+['"]${podName}['"])([^\\n]*)$`,
+          'm'
+        );
+        if (explicitPodRegex.test(podfile)) {
+          podfile = podfile.replace(explicitPodRegex, (_, prefix, rest) => {
+            const cleaned = rest.replace(/,?\s*:modular_headers\s*=>\s*\S+/g, '').trimEnd();
+            return cleaned
+              ? `${prefix}${cleaned}, :modular_headers => true`
+              : `${prefix}, :modular_headers => true`;
+          });
+        } else {
+          // Pod is a transitive dep — needs an explicit declaration inside the target block.
+          declarations.push(`  pod '${podName}', :modular_headers => true`);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. Inject explicit declarations just before the `post_install` block
+      //    that sits inside the target block. This is the safest anchor point:
+      //    it's always present in Expo-generated Podfiles and is inside the target.
+      // -----------------------------------------------------------------------
+      if (declarations.length > 0) {
+        const injection = declarations.join('\n') + '\n';
+
+        // Match the `post_install do |installer|` line inside the target block.
+        // We use a lookbehind-safe approach: find the first occurrence.
+        const postInstallMarker = /^([ \t]*post_install do \|installer\|)/m;
+        if (postInstallMarker.test(podfile)) {
+          podfile = podfile.replace(postInstallMarker, injection + '$1');
+        } else {
+          // Fallback: insert before the very last `end` in the file
+          // (which closes the target block in standard Expo Podfiles).
+          const lastEnd = podfile.lastIndexOf('\nend');
+          if (lastEnd !== -1) {
+            podfile =
+              podfile.slice(0, lastEnd) +
+              '\n' + injection +
+              podfile.slice(lastEnd);
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. Ensure CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES is set
+      //    inside the existing post_install hook as a safety net.
+      //    Append it inside react_native_post_install call's surrounding block.
+      // -----------------------------------------------------------------------
+      if (!podfile.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
+        // Insert the extra build setting after react_native_post_install(...)
+        // by adding it before the inner `end` that closes the post_install block.
+        const postInstallEndRegex = /(\s+react_native_post_install\([^)]+\)\s*\n)([ \t]*end)/;
+        if (postInstallEndRegex.test(podfile)) {
+          podfile = podfile.replace(
+            postInstallEndRegex,
+            (_, rnPostInstall, endLine) => {
+              const indent = endLine.match(/^([ \t]*)/)[1];
+              return (
+                rnPostInstall +
+                `${indent}installer.pods_project.targets.each do |target|\n` +
+                `${indent}  target.build_configurations.each do |config|\n` +
+                `${indent}    config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'\n` +
+                `${indent}  end\n` +
+                `${indent}end\n` +
+                endLine
+              );
+            }
+          );
+        }
+      }
+
+      fs.writeFileSync(podfilePath, podfile);
       return config;
     },
   ]);
