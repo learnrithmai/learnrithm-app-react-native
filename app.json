@@ -6,7 +6,6 @@
   "icon": "./icon.png",
   "plugins": [
     "expo-router",
-    "./plugins/withModularHeaders",
     [
       "expo-notifications",
       {
@@ -36,7 +35,14 @@
             "RNFBApp",
             "RNFBAnalytics"
           ],
-          "appDelegateLanguage": "objc"
+          "appDelegateLanguage": "objc",
+          "extraPods": [
+            { "name": "GoogleUtilities", "modular_headers": true },
+            { "name": "RecaptchaInterop", "modular_headers": true },
+            { "name": "AppCheckCore", "modular_headers": true },
+            { "name": "FirebaseCoreInternal", "modular_headers": true },
+            { "name": "FirebaseCore", "modular_headers": true }
+          ]
         }
       }
     ],
@@ -64,6 +70,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
+    "buildNumber": "2",
     "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
