@@ -6,9 +6,15 @@ const { withDangerousMod } = require('@expo/config-plugins');
  * CocoaPods requires those ObjC pods to expose module maps so Swift can
  * import them. They are transitive deps (not declared explicitly), so we
  * must add explicit pod declarations with :modular_headers => true inside
- * the main target block.
+ * the main target block, BEFORE React Native / Expo autolinking resolves them.
  */
-const PODS_NEEDING_MODULAR_HEADERS = ['GoogleUtilities', 'RecaptchaInterop'];
+const PODS_NEEDING_MODULAR_HEADERS = [
+  'GoogleUtilities',
+  'RecaptchaInterop',
+  'AppCheckCore',
+  'FirebaseCoreInternal',
+  'FirebaseCore'
+];
 
 function withModularHeaders(config) {
   return withDangerousMod(config, [
@@ -32,9 +38,15 @@ function withModularHeaders(config) {
       podfile = podfile.replace(/^[ \t]*use_modular_headers![ \t]*\n/gm, '');
 
       // -----------------------------------------------------------------------
-      // 2. Build the pod declarations to inject, skipping any already present.
+      // 2. Build the target declarations to inject, skipping any already present.
       // -----------------------------------------------------------------------
       const declarations = [];
+
+      // Add use_modular_headers! to target block if not already there
+      if (!podfile.includes('use_modular_headers!')) {
+        declarations.push('  use_modular_headers!');
+      }
+
       for (const podName of PODS_NEEDING_MODULAR_HEADERS) {
         if (
           podfile.includes(`'${podName}', :modular_headers => true`) ||
@@ -62,21 +74,20 @@ function withModularHeaders(config) {
       }
 
       // -----------------------------------------------------------------------
-      // 3. Inject explicit declarations just before the `post_install` block
-      //    that sits inside the target block. This is the safest anchor point:
-      //    it's always present in Expo-generated Podfiles and is inside the target.
+      // 3. Inject declarations BEFORE `use_expo_modules!` in the target block.
+      //    This is extremely important: CocoaPods must see these declarations
+      //    BEFORE they are transitively evaluated by other dependencies in
+      //    autolinking (use_native_modules! or use_expo_modules!).
       // -----------------------------------------------------------------------
       if (declarations.length > 0) {
         const injection = declarations.join('\n') + '\n';
 
-        // Match the `post_install do |installer|` line inside the target block.
-        // We use a lookbehind-safe approach: find the first occurrence.
-        const postInstallMarker = /^([ \t]*post_install do \|installer\|)/m;
-        if (postInstallMarker.test(podfile)) {
-          podfile = podfile.replace(postInstallMarker, injection + '$1');
+        const useExpoModulesMarker = /^([ \t]*use_expo_modules!)/m;
+        if (useExpoModulesMarker.test(podfile)) {
+          podfile = podfile.replace(useExpoModulesMarker, injection + '$1');
         } else {
-          // Fallback: insert before the very last `end` in the file
-          // (which closes the target block in standard Expo Podfiles).
+          // Fallback: insert before the very first `end` in the file
+          // (which closes target block in standard Expo Podfiles).
           const lastEnd = podfile.lastIndexOf('\nend');
           if (lastEnd !== -1) {
             podfile =
@@ -90,11 +101,8 @@ function withModularHeaders(config) {
       // -----------------------------------------------------------------------
       // 4. Ensure CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES is set
       //    inside the existing post_install hook as a safety net.
-      //    Append it inside react_native_post_install call's surrounding block.
       // -----------------------------------------------------------------------
       if (!podfile.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
-        // Insert the extra build setting after react_native_post_install(...)
-        // by adding it before the inner `end` that closes the post_install block.
         const postInstallEndRegex = /(\s+react_native_post_install\([^)]+\)\s*\n)([ \t]*end)/;
         if (postInstallEndRegex.test(podfile)) {
           podfile = podfile.replace(
