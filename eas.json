@@ -22,7 +22,10 @@
       "distribution": "store",
       "ios": {
         "autoIncrement": true,
-        "credentialsSource": "local"
+        "credentialsSource": "local",
+        "env": {
+          "EXPO_USE_PRECOMPILED_MODULES": "0"
+        }
       },
       "android": {
         "buildType": "app-bundle"
