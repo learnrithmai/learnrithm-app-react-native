@@ -6,7 +6,7 @@
   "icon": "./icon.png",
   "plugins": [
     "expo-router",
-    "./plugins/withFirebaseModularHeaders",
+    "./plugins/withModularHeaders",
     [
       "expo-notifications",
       {
