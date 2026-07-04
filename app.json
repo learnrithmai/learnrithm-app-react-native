@@ -35,11 +35,7 @@
             "RNFBApp",
             "RNFBAnalytics"
           ],
-          "appDelegateLanguage": "objc",
-          "extraPods": [
-            "GoogleUtilities => :modular_headers => true",
-            "RecaptchaInterop => :modular_headers => true"
-          ]
+          "appDelegateLanguage": "objc"
         }
       }
     ],
