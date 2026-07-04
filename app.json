@@ -35,7 +35,11 @@
             "RNFBApp",
             "RNFBAnalytics"
           ],
-          "appDelegateLanguage": "objc"
+          "appDelegateLanguage": "objc",
+          "extraPods": [
+            "GoogleUtilities => :modular_headers => true",
+            "RecaptchaInterop => :modular_headers => true"
+          ]
         }
       }
     ],
@@ -53,7 +57,6 @@
     ],
     "@react-native-firebase/app",
     "./plugins/withKotlinFix.js",
-    "./plugins/withModularHeaders.js",
     [
       "@react-native-google-signin/google-signin",
       {
