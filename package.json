@@ -90,6 +90,7 @@
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.12",
     "@types/react": "~19.2.14",
+    "babel-plugin-transform-remove-console": "^6.9.4",
     "babel-preset-expo": "^56.0.15",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~56.0.4",
