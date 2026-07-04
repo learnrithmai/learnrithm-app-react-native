@@ -53,6 +53,7 @@
     ],
     "@react-native-firebase/app",
     "./plugins/withKotlinFix.js",
+    "./plugins/withModularHeaders.js",
     [
       "@react-native-google-signin/google-signin",
       {
