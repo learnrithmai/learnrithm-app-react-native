@@ -1,8 +1,8 @@
 const { withDangerousMod, WarningAggregator } = require('@expo/config-plugins');
 
 /**
- * Inject use_modular_headers! into the iOS Podfile
- * Required for Firebase Swift pods to import Objective-C dependencies
+ * Fix Firebase Swift pods integration issue
+ * Solution from: https://stackoverflow.com/questions/72289521/swift-pods-cannot-yet-be-integrated-as-static-libraries-firebasecoreinternal-lib
  */
 function withModularHeaders(config) {
   return withDangerousMod(config, [
@@ -16,12 +16,12 @@ function withModularHeaders(config) {
       if (fs.existsSync(podfilePath)) {
         let podfileContent = fs.readFileSync(podfilePath, 'utf8');
 
-        // Only add use_modular_headers! if it doesn't already exist
-        if (!podfileContent.includes('use_modular_headers!')) {
-          // More flexible pattern matching - just find any line with expo autolinking
+        // Add use_frameworks! :linkage => :pod to fix Swift pod integration
+        if (!podfileContent.includes('use_frameworks! :linkage => :pod')) {
+          // Find a good insertion point after the requires
           const patterns = [
             /require.*expo.*autolinking/,
-            /require.*File\.join.*dirname.*node.*print.*expo/,
+            /require.*react_native_pods/,
           ];
 
           let insertIndex = -1;
@@ -37,13 +37,16 @@ function withModularHeaders(config) {
             }
           }
 
-          // Fallback: insert at the beginning of the file after the first line
+          // Fallback: insert at the beginning
           if (insertIndex === -1) {
-            const firstNewline = podfileContent.indexOf('\n');
-            insertIndex = firstNewline !== -1 ? firstNewline + 1 : 0;
+            insertIndex = 0;
           }
 
-          const insertText = '\n# Enable modular headers for Firebase dependencies\n# Required for Swift pods to import Objective-C dependencies when built as static libraries\nuse_modular_headers!\n';
+          const insertText = `# Fix Firebase Swift pods (AppCheckCore, FirebaseCoreInternal) integration
+# These Swift pods depend on GoogleUtilities which doesn't define modules
+use_frameworks! :linkage => :pod
+
+`;
 
           podfileContent = podfileContent.slice(0, insertIndex) + insertText + podfileContent.slice(insertIndex);
           fs.writeFileSync(podfilePath, podfileContent);
