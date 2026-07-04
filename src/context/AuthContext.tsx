@@ -195,11 +195,19 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           console.warn('[Auth] Firebase Analytics identification failed during auto-login:', err);
         }
 
-        // Refresh subscription status after successful auto-login
-        await refreshSubscriptionStatus();
+        // Refresh subscription status after successful auto-login - wrap in try/catch to prevent blocking startup on network error
+        try {
+          await refreshSubscriptionStatus();
+        } catch (subErr) {
+          console.warn('[Auth] Non-fatal subscription refresh error during startup:', subErr);
+        }
 
-        // Refresh usage stats
-        await refreshUsageStats();
+        // Refresh usage stats - wrap in try/catch to prevent blocking startup on network error
+        try {
+          await refreshUsageStats();
+        } catch (usageErr) {
+          console.warn('[Auth] Non-fatal usage stats refresh error during startup:', usageErr);
+        }
       } else if (needsReauth) {
         // User needs to re-authenticate
         setUser(null);
