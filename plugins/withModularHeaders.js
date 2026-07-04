@@ -1,5 +1,10 @@
 const { withDangerousMod } = require('@expo/config-plugins');
 
+// Pods that need :modular_headers => true to satisfy Swift pod dependencies.
+// AppCheckCore and FirebaseCoreInternal (Swift pods) require these two pods
+// to expose module maps when building as static libraries.
+const PODS_NEEDING_MODULAR_HEADERS = ['GoogleUtilities', 'RecaptchaInterop'];
+
 function withModularHeaders(config) {
   return withDangerousMod(config, [
     'ios',
@@ -12,43 +17,71 @@ function withModularHeaders(config) {
       if (fs.existsSync(podfilePath)) {
         let podfileContent = fs.readFileSync(podfilePath, 'utf8');
 
-        // Add use_modular_headers! if not already present
-        if (!podfileContent.includes('use_modular_headers!')) {
-          podfileContent = podfileContent.replace(
-            /platform :ios.*\n/,
-            (match) => match + "use_modular_headers!\n"
+        // Remove any existing global use_modular_headers! — it conflicts with
+        // Expo's static framework setup and is replaced by targeted overrides below.
+        podfileContent = podfileContent.replace(/^\s*use_modular_headers!\s*\n/m, '');
+
+        // Inject :modular_headers => true for each pod that needs it.
+        // We look for the existing pod line and append the option if not already present.
+        for (const podName of PODS_NEEDING_MODULAR_HEADERS) {
+          const alreadyTagged = new RegExp(
+            `pod\\s+['"]${podName}['"][^\\n]*:modular_headers\\s*=>\\s*true`
           );
-        }
-
-        // Add post_install hook
-        if (!podfileContent.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
-          const lines = podfileContent.split('\n');
-          let lastEndIndex = -1;
-
-          for (let i = lines.length - 1; i >= 0; i--) {
-            if (lines[i].trim() === 'end') {
-              lastEndIndex = i;
-              break;
-            }
+          if (alreadyTagged.test(podfileContent)) {
+            continue; // already patched
           }
 
-          if (lastEndIndex !== -1) {
-            const postInstallHook = `
-  # Fix Firebase Swift pods modular headers issue
-  post_install do |installer|
-    installer.pods_project.targets.each do |target|
-      target.build_configurations.each do |config|
-        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
-          '$(inherited)',
-          'FIREBASE_ANALYTICS_WITHOUT_AD_ID=1'
-        ]
-        config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
-      end
-    end
-  end`;
+          // If the pod is already declared, append the option to that line.
+          const existingPodLine = new RegExp(
+            `(pod\\s+['"]${podName}['"][^\\n]*)`,
+            'g'
+          );
+          if (existingPodLine.test(podfileContent)) {
+            podfileContent = podfileContent.replace(
+              new RegExp(`(pod\\s+['"]${podName}['"])(\\s*(?:,[^\\n]*)?)`, 'g'),
+              (_, prefix, rest) => {
+                // Append :modular_headers => true before the end of the line args
+                const trimmed = rest.trimEnd();
+                return trimmed
+                  ? `${prefix}${trimmed}, :modular_headers => true`
+                  : `${prefix}, :modular_headers => true`;
+              }
+            );
+          } else {
+            // Pod not explicitly declared — add it just before the first 'end' in
+            // the main target block so CocoaPods picks up the option.
+            podfileContent = podfileContent.replace(
+              /^(\s*)(end\s*)$/m,
+              (match, indent, end, offset, str) => {
+                // Only replace the first occurrence (top-level target block end)
+                if (str.indexOf(match) !== offset) return match;
+                return `${indent}pod '${podName}', :modular_headers => true\n${indent}${end}`;
+              }
+            );
+          }
+        }
 
-            lines.splice(lastEndIndex + 1, 0, ...postInstallHook.split('\n').filter(line => line.trim() !== ''));
-            podfileContent = lines.join('\n');
+        // Ensure post_install hook sets CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES
+        // so any remaining cross-module includes don't break the build.
+        if (!podfileContent.includes('CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES')) {
+          const postInstallHook = `
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+    end
+  end
+end
+`;
+          // Append before the very last 'end' in the file
+          const lastEndIdx = podfileContent.lastIndexOf('\nend');
+          if (lastEndIdx !== -1) {
+            podfileContent =
+              podfileContent.slice(0, lastEndIdx) +
+              '\n' + postInstallHook +
+              podfileContent.slice(lastEndIdx);
+          } else {
+            podfileContent += postInstallHook;
           }
         }
 
