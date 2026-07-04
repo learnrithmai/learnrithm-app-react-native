@@ -30,6 +30,10 @@ function withFirebaseModularHeaders(config) {
               platformMatch[1] + "use_modular_headers!\n"
             );
             fs.writeFileSync(podfilePath, podfileContent);
+          } else {
+            // Fallback: insert at the beginning if platform line not found
+            podfileContent = "use_modular_headers!\n" + podfileContent;
+            fs.writeFileSync(podfilePath, podfileContent);
           }
         }
 
