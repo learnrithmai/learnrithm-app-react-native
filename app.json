@@ -85,7 +85,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "buildNumber": "3",
+    "buildNumber": "4",
     "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
