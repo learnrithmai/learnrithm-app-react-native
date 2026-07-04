@@ -1,8 +1,11 @@
 const { withDangerousMod, WarningAggregator } = require('@expo/config-plugins');
 
 /**
- * Fix Firebase Swift pods integration issue
- * Solution from: https://stackoverflow.com/questions/72289521/swift-pods-cannot-yet-be-integrated-as-static-libraries-firebasecoreinternal-lib
+ * Fix Firebase Swift pods integration for Expo SDK 56 (2026)
+ * Solution from: https://github.com/invertase/react-native-firebase/issues/8883
+ *
+ * React Native 0.83+ introduced prebuilt core as default (RCT_USE_PREBUILT_RNCORE=1)
+ * This conflicts with Firebase Swift pods - need to disable prebuilt core
  */
 function withModularHeaders(config) {
   return withDangerousMod(config, [
@@ -16,8 +19,9 @@ function withModularHeaders(config) {
       if (fs.existsSync(podfilePath)) {
         let podfileContent = fs.readFileSync(podfilePath, 'utf8');
 
-        // Add use_frameworks! :linkage => :pod to fix Swift pod integration
-        if (!podfileContent.includes('use_frameworks! :linkage => :pod')) {
+        // Add RCT_USE_PREBUILT_RNCORE=0 to disable prebuilt React Native core
+        // This fixes Firebase Swift pod integration issues in Expo SDK 56
+        if (!podfileContent.includes('RCT_USE_PREBUILT_RNCORE=0')) {
           // Find a good insertion point after the requires
           const patterns = [
             /require.*expo.*autolinking/,
@@ -42,9 +46,10 @@ function withModularHeaders(config) {
             insertIndex = 0;
           }
 
-          const insertText = `# Fix Firebase Swift pods (AppCheckCore, FirebaseCoreInternal) integration
-# These Swift pods depend on GoogleUtilities which doesn't define modules
-use_frameworks! :linkage => :pod
+          const insertText = `# Fix Firebase Swift pods (AppCheckCore, FirebaseCoreInternal) for Expo SDK 56
+# React Native 0.83+ prebuilt core conflicts with Firebase - disable it
+# Solution: https://github.com/invertase/react-native-firebase/issues/8883
+ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
 
 `;
 
