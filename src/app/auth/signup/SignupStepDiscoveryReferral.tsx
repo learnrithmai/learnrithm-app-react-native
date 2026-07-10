@@ -29,13 +29,20 @@ import { discoveryOptions } from '@/constants/onboardingOptions';
 import { useAuth } from '@/context/AuthContext';
 import type { RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
+import { getStepNumber } from '@/utils/signupStepUtils';
+import { useMemo } from 'react';
 
 export default function SignupStepDiscoveryReferral() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
   const { register, refreshUser, refreshSubscriptionStatus } = useAuth();
-  const { currentStep, totalSteps } = state;
+
+  // Calculate step number dynamically based on auth method
+  const { stepNumber, totalSteps } = useMemo(() => {
+    const method = state.authMethod || 'email';
+    return getStepNumber('SignupStepDiscoveryReferral', method);
+  }, [state.authMethod]);
 
   const [discovery, setDiscovery] = useState(state.howDidYouHear || '');
   const [referralCode, setReferralCode] = useState(state.referralCode || '');
@@ -108,9 +115,15 @@ export default function SignupStepDiscoveryReferral() {
         return;
       }
 
-      await register(registerData);
+      // Add minimum delay to ensure loading state is visible
+      const registrationPromise = register(registerData);
+      const minLoadingPromise = new Promise(resolve => setTimeout(resolve, 1000));
 
-      // Navigation will be handled by AuthContext on successful registration
+      await Promise.all([registrationPromise, minLoadingPromise]);
+
+      // Handle navigation after successful registration to maintain onboarding flow
+      // Similar to OAuth flows, we navigate to complete onboarding instead of going directly to dashboard
+      router.replace('/onboarding/Screen10_CourseReady');
     } catch (error: any) {
       console.error('Registration error:', error);
       console.error('Error response:', error.response?.data);
@@ -174,11 +187,11 @@ export default function SignupStepDiscoveryReferral() {
         {/* Progress Bar */}
         <View style={styles.progressContainer}>
           <Text style={styles.progressText}>
-            Step {currentStep} of {totalSteps}
+            Step {stepNumber} of {totalSteps}
           </Text>
           <View style={styles.progressBarContainer}>
             <View style={styles.progressBar} />
-            <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%` }]} />
+            <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
           </View>
         </View>
 

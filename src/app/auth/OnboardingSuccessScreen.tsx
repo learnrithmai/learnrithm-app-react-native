@@ -145,7 +145,9 @@ export default function OnboardingSuccessScreen() {
 
       await register(registrationData);
 
-      // Registration and navigation are handled by the auth context
+      // Navigate to dashboard after successful registration
+      // This screen is a celebration screen after onboarding is complete
+      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Registration error:', error);
       setIsRegistering(false);

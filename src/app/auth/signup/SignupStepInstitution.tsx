@@ -24,12 +24,18 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { getStepNumber } from '@/utils/signupStepUtils';
 
 export default function SignupStepInstitution() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
-  const { currentStep, totalSteps } = state;
+
+  // Calculate step number dynamically based on auth method
+  const { stepNumber, totalSteps } = useMemo(() => {
+    const method = state.authMethod || 'email';
+    return getStepNumber('SignupStepInstitution', method);
+  }, [state.authMethod]);
 
   const [institution, setInstitution] = useState(state.institutionName || '');
   const [errors, setErrors] = useState<{ institution?: string }>({});
@@ -96,11 +102,11 @@ export default function SignupStepInstitution() {
         {/* Progress Bar */}
         <View style={styles.progressContainer}>
           <Text style={styles.progressText}>
-            Step {currentStep} of {totalSteps}
+            Step {stepNumber} of {totalSteps}
           </Text>
           <View style={styles.progressBarContainer}>
             <View style={styles.progressBar} />
-            <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%` }]} />
+            <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
           </View>
         </View>
 

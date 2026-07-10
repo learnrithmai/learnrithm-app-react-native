@@ -102,6 +102,8 @@ export default function Assignments() {
       setError(null);
       const response = await assignmentApi.getAssignments();
 
+      console.log('Assignments response:', JSON.stringify(response, null, 2));
+
       if (response.success && response.assignments) {
         const transformedAssignments = response.assignments
           .map(transformAssignment)
@@ -114,11 +116,17 @@ export default function Assignments() {
 
         setAssignments(transformedAssignments);
       } else {
-        setError('Failed to load assignments');
+        console.error('Invalid response format:', response);
+        setError(`Failed to load assignments: Invalid response format (success: ${response?.success})`);
       }
     } catch (err) {
       console.error('Error loading assignments:', err);
-      setError('Failed to load assignments. Please try again.');
+      console.error('Error details:', JSON.stringify(err, null, 2));
+      if (err instanceof Error) {
+        console.error('Error message:', err.message);
+        console.error('Error stack:', err.stack);
+      }
+      setError(`Failed to load assignments: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setIsLoading(false);
     }
