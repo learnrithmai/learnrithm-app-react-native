@@ -88,7 +88,6 @@ export async function scheduleQuizReadyNotification(
     console.log('[QuizNotificationSchedule] ✅ Quiz ready notification scheduled:', notificationId);
 
     // Store that we've scheduled this notification with both quizId and notificationId
-    const scheduledNotifications = existingNotifications ? JSON.parse(existingNotifications) : {};
     scheduledNotifications[quizId] = {
       notificationId: notificationId,
       scheduledTime: Date.now() + (delaySeconds * 1000),
