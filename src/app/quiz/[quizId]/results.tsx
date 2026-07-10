@@ -38,6 +38,8 @@ import { quizApi } from '@/lib/api/client';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import { logQuizEvent } from '@/services/analytics';
 import { useQuizRetry } from '@/hooks/useQuizRetry';
+import { useExpoNotifications } from '@/hooks/useExpoNotifications';
+import { scheduleQuizCompletionNotification } from '@/services/quizNotificationSchedule';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -47,6 +49,7 @@ export default function QuizResultsScreen() {
   const { quizId, mode, timeTaken: timeTakenParam, returnTo, nextTopicId, lessonId, courseId } = useLocalSearchParams();
   const isSoloMode = mode === 'solo';
   const isFromLesson = returnTo === 'lesson';
+  const { requestPermissions } = useExpoNotifications();
 
   const [results, setResults] = useState<QuizResult | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'review'>('overview');
@@ -119,101 +122,20 @@ export default function QuizResultsScreen() {
       });
       console.log('[QuizResults] Quiz completion tracked:', quizResults.quizId);
 
-      // Send quiz completion notification
-      sendQuizCompletionNotification(quizResults);
+      // Send quiz completion notification using the new service
+      const totalQuestions = quizResults.correctAnswers + quizResults.incorrectAnswers;
+      scheduleQuizCompletionNotification(
+        quizResults.quizId,
+        'Completed Quiz', // You can customize this title
+        quizResults.score,
+        quizResults.percentage,
+        totalQuestions
+      );
     } catch (error) {
       console.warn('[QuizResults] Failed to track quiz completion:', error);
       // Silently fail - don't break the app if analytics fails
     }
   }, [isSoloMode]);
-
-  const sendQuizCompletionNotification = async (quizResults: QuizResult) => {
-    try {
-      // Dynamic import to avoid issues when expo-notifications isn't available
-      let Notifications;
-      try {
-        Notifications = await import('expo-notifications');
-      } catch {
-        console.log('[QuizResults] expo-notifications not available');
-        return;
-      }
-
-      // Check if notifications are available
-      if (!Notifications || !Notifications.default) {
-        console.log('[QuizResults] expo-notifications not available');
-        return;
-      }
-
-      // Use the default export
-      const notificationsModule = Notifications.default;
-
-      // Check if user has granted permission
-      const permissions = await notificationsModule.getPermissionsAsync();
-      if (!permissions.granted) {
-        console.log('[QuizResults] Notification permissions not granted');
-        return;
-      }
-
-      // Calculate performance details
-      const totalQuestions = quizResults.correctAnswers + quizResults.incorrectAnswers;
-      const percentage = quizResults.percentage;
-
-      // Gen Z student-friendly slang and relatable messages
-      let performanceTitle = '';
-      let performanceMessage = '';
-
-      if (percentage >= 90) {
-        performanceTitle = 'You absolutely slayed! 🔥';
-        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - no cap, that's a W!`;
-      } else if (percentage >= 80) {
-        performanceTitle = 'You crushed it! 💅';
-        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - lowkey impressive!`;
-      } else if (percentage >= 70) {
-        performanceTitle = 'Solid work! ⚡';
-        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - keep that energy up!`;
-      } else if (percentage >= 50) {
-        performanceTitle = 'We move! 📈';
-        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - you got this, just practice a bit more!`;
-      } else {
-        performanceTitle = 'Be Better! 💪';
-        performanceMessage = `${quizResults.score}/${totalQuestions} (${percentage}%) - every L is a W!`;
-      }
-
-      // Time-based Gen Z slang
-      let timeMessage = '';
-      if (quizResults.timeTaken < 30) {
-        timeMessage = '! 💨';
-      } else if (quizResults.timeTaken < 60) {
-        timeMessage = 'Eazy peezy! 😎';
-      } else if (quizResults.timeTaken < 120) {
-        timeMessage = 'Vibes check: chill pace ✌️';
-      } else {
-        timeMessage = 'Took your time, no rush 🕐';
-      }
-
-      // Schedule the notification
-      await notificationsModule.scheduleNotificationAsync({
-        content: {
-          title: performanceTitle,
-          body: `${performanceMessage} ${timeMessage}`,
-          data: {
-            type: 'quiz_completion',
-            quizId: quizResults.quizId,
-            score: quizResults.score,
-            percentage: quizResults.percentage,
-            totalQuestions: totalQuestions,
-          },
-          sound: 'default',
-        },
-        trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
-      });
-
-      console.log('[QuizResults] Quiz completion notification scheduled');
-    } catch (error) {
-      console.error('[QuizResults] Failed to send quiz notification:', error);
-      // Don't break the app if notification fails
-    }
-  };
 
   const loadResults = useCallback(async () => {
     try {
