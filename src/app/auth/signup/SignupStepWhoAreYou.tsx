@@ -24,12 +24,20 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { roleOptions } from '@/constants/onboardingOptions';
+import { getStepNumber } from '@/utils/signupStepUtils';
+import { useMemo } from 'react';
 
 export default function SignupStepWhoAreYou() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
-  const { currentStep, totalSteps } = state;
+
+  // Calculate step number dynamically based on auth method
+  const { stepNumber, totalSteps } = useMemo(() => {
+    const method = state.authMethod || 'email';
+    return getStepNumber('SignupStepWhoAreYou', method);
+  }, [state.authMethod]);
+
   const selectedRole = state.whoAreYou;
 
   const handleSelectRole = (role: typeof roleOptions[0]) => {
@@ -70,11 +78,11 @@ export default function SignupStepWhoAreYou() {
       {/* Progress Bar */}
       <View style={styles.progressContainer}>
         <Text style={styles.progressText}>
-          Step {currentStep} of {totalSteps}
+          Step {stepNumber} of {totalSteps}
         </Text>
         <View style={styles.progressBarContainer}>
           <View style={styles.progressBar} />
-          <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%` }]} />
+          <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
         </View>
       </View>
 

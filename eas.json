@@ -11,12 +11,14 @@
         "simulator": false,
         "cache": {
           "disabled": true
-        },
-        "credentialsSource": "local"
+        }
       }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "ios": {
+        "credentialsSource": "remote"
+      }
     },
     "production": {
       "distribution": "store",

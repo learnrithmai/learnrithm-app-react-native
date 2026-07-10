@@ -29,6 +29,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import { useOnboarding } from '@/context/OnboardingContext';
+import { useAuth } from '@/context/AuthContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
@@ -74,6 +75,7 @@ export default function AuthChoiceScreen() {
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const { setAuthMethod, update } = useOnboarding();
+  const { oauthLogin } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -170,8 +172,37 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // If login was successful, the auth context will handle navigation
-      setIsLoading(false);
+      // Check if we got a valid name from backend response
+      const userName = response.userData?.user?.name;
+
+      // Complete OAuth login flow first
+      try {
+        await oauthLogin();
+      } catch (authUpdateError) {
+        console.error('Failed to complete OAuth login:', authUpdateError);
+        Alert.alert(
+          'Login Issue',
+          'Authentication was successful but there was an issue completing the login. Please try again.',
+          [{ text: 'OK' }]
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      // Now check if we need to collect name (after user is authenticated)
+      if (!userName || userName === 'Student' || userName.length < 2) {
+        await router.push({
+          pathname: '/auth/OAuthNameCollection',
+          params: {
+            source: 'apple',
+          },
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      // Name is valid, navigate to dashboard
+      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Apple sign-up error:', error);
       setIsLoading(false);
@@ -256,6 +287,7 @@ export default function AuthChoiceScreen() {
           webClientId: googleWebClientId,
           iosClientId: googleIOSClientId,
           offlineAccess: true,
+          forceCodeForRefreshToken: true, // Required to get server auth code
         });
       } catch (configError) {
         console.error('Failed to configure Google Sign-In:', configError);
@@ -284,15 +316,35 @@ export default function AuthChoiceScreen() {
       // Sign in with Google
       const userInfo = await GoogleSignin.signIn();
 
-      // Get the authorization code
-      const { serverAuthCode } = await GoogleSignin.getTokens();
+      console.log('Google Sign-In result:', {
+        type: userInfo.type,
+        hasServerAuthCode: !!userInfo.data?.serverAuthCode,
+        hasIdToken: !!userInfo.data?.idToken,
+        user: userInfo.data?.user,
+      });
 
-      if (!serverAuthCode) {
-        throw new Error('Failed to get authorization code from Google');
+      // Get the ID token from the sign-in result (nested in data property)
+      const idToken = userInfo.data?.idToken;
+
+      if (!idToken) {
+        console.error('Google Sign-In failed - no ID token available', {
+          userInfo,
+          availableKeys: Object.keys(userInfo),
+          dataKeys: userInfo.data ? Object.keys(userInfo.data) : 'no data',
+        });
+        throw new Error('Failed to get ID token from Google');
       }
 
-      // Call backend to exchange code for tokens
-      const response = await oauthService.handleGoogleCallback(serverAuthCode);
+      // Call backend using the native endpoint
+      const apiClient = (await import('@/lib/api/client')).default;
+      const res = await apiClient.post('/auth/google-native', { idToken });
+      const response = res.data;
+      
+      // Store auth tokens if successful
+      if (response.userData && response.userData.user && response.userData.tokens) {
+        const authServiceModule = (await import('@/lib/api/authService')).default;
+        await authServiceModule.storeAuthData(response.userData.tokens, response.userData.user);
+      }
 
       if (response.requiresAccountLinking) {
         Alert.alert(
@@ -310,8 +362,37 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // If login was successful, the auth context will handle navigation
-      setIsLoading(false);
+      // Check if we got a valid name from backend response
+      const userName = response.userData?.user?.name;
+
+      // Complete OAuth login flow first
+      try {
+        await oauthLogin();
+      } catch (authUpdateError) {
+        console.error('Failed to complete OAuth login:', authUpdateError);
+        Alert.alert(
+          'Login Issue',
+          'Authentication was successful but there was an issue completing the login. Please try again.',
+          [{ text: 'OK' }]
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      // Now check if we need to collect name (after user is authenticated)
+      if (!userName || userName === 'Student' || userName.length < 2) {
+        await router.push({
+          pathname: '/auth/OAuthNameCollection',
+          params: {
+            source: 'google',
+          },
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      // Name is valid, navigate to dashboard
+      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Google sign-up error:', error);
       setIsLoading(false);

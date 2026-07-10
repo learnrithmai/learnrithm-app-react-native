@@ -280,6 +280,58 @@ export const oauthService = {
   },
 
   /**
+   * Handle Google Sign-In callback with server auth code
+   * This method receives the server auth code from native Google Sign-In
+   * and sends it to the backend for token exchange and user authentication
+   */
+  async handleGoogleCallback(serverAuthCode: string): Promise<OAuthResponse> {
+    try {
+      // Send the server auth code to backend for token exchange
+      const response = await apiClient.post('/auth/google-server-code', {
+        code: serverAuthCode,
+      });
+
+      const data = response.data;
+
+      // If successful with user data, store auth tokens
+      if (data.userData && data.userData.user && data.userData.tokens) {
+        const authService = (await import('./authService')).default;
+        await authService.storeAuthData(data.userData.tokens, data.userData.user);
+      }
+
+      return data;
+    } catch (error: any) {
+      console.error('Google callback error:', error);
+
+      // Provide detailed error feedback
+      if (error.response?.status === 500) {
+        console.error('Google OAuth backend error:', error.response.data);
+        throw new Error('Google Sign-In is temporarily unavailable. Please try again later or contact support.');
+      } else if (error.response?.status === 401) {
+        console.error('Google OAuth authentication failed:', error.response.data);
+        throw new Error('Google Sign-In authentication failed. Please try again.');
+      } else if (error.response?.status === 409) {
+        // Account linking scenario
+        return {
+          error: 'Account with this email already exists. Please link your Google account in settings.',
+          requiresAccountLinking: true,
+          existingEmail: error.response.data?.existingEmail || 'Unknown',
+        } as OAuthResponse;
+      } else if (error.response?.status === 403) {
+        return {
+          error: 'Account disabled. Please contact support@learnrithm.com',
+          requiresAccountLinking: false,
+          existingEmail: 'support@learnrithm.com',
+        } as OAuthResponse;
+      } else if (error.code === 'NETWORK_ERROR' || !error.response) {
+        return { error: 'Network error. Please check your connection and try again.' } as OAuthResponse;
+      } else {
+        throw new Error(error.response?.data?.error || 'Google Sign-In failed. Please try again.');
+      }
+    }
+  },
+
+  /**
    * Unlink social account from user account
    */
   async unlinkSocialAccount(

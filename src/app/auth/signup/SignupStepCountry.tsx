@@ -28,12 +28,19 @@ import { countries } from '@/constants/countries';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { getStepNumber } from '@/utils/signupStepUtils';
+import { useMemo } from 'react';
 
 export default function SignupStepCountry() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update } = useOnboarding();
-  const { currentStep, totalSteps } = state;
+
+  // Calculate step number dynamically based on auth method
+  const { stepNumber, totalSteps } = useMemo(() => {
+    const method = state.authMethod || 'email';
+    return getStepNumber('SignupStepCountry', method);
+  }, [state.authMethod]);
 
   const [showModal, setShowModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,11 +108,11 @@ export default function SignupStepCountry() {
       {/* Progress Bar */}
       <View style={styles.progressContainer}>
         <Text style={styles.progressText}>
-          Step {currentStep} of {totalSteps}
+          Step {stepNumber} of {totalSteps}
         </Text>
         <View style={styles.progressBarContainer}>
           <View style={styles.progressBar} />
-          <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%` }]} />
+          <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
         </View>
       </View>
 

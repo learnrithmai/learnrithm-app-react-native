@@ -17,6 +17,7 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,17 +26,25 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { authService, RegisterRequest } from '@/lib/api/authService';
+import { getStepNumber } from '@/utils/signupStepUtils';
 
 export default function SignupStepNameEmail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, setAuthMethod } = useOnboarding();
-  const { currentStep, totalSteps } = state;
+
+  // Calculate step number dynamically based on auth method
+  const { stepNumber, totalSteps } = useMemo(() => {
+    const method = state.authMethod || 'email';
+    return getStepNumber('SignupStepNameEmail', method);
+  }, [state.authMethod]);
 
   const [name, setName] = useState(state.name || '');
   const [email, setEmail] = useState(state.email || '');
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
   const [touched, setTouched] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const validateName = (value: string): string | undefined => {
     if (!value) return copy.validation.nameRequired;
@@ -64,18 +73,30 @@ export default function SignupStepNameEmail() {
     return !nameError && !emailError;
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     if (validate()) {
-      update('name', name);
-      update('email', email);
-      if (state.authMethod === 'apple') {
-        router.push('/auth/signup/SignupStepAge');
-        return;
-      }
+      setIsLoading(true);
 
-      router.push('/auth/signup/SignupStepPassword');
+      try {
+        // Update state
+        update('name', name);
+        update('email', email);
+        setAuthMethod('email');
+
+        // Navigate based on auth method
+        if (state.authMethod === 'apple') {
+          router.push('/auth/signup/SignupStepAge');
+        } else {
+          router.push('/auth/signup/SignupStepPassword');
+        }
+      } catch (error) {
+        console.error('Navigation error:', error);
+        setTouched(true);
+      } finally {
+        setIsLoading(false);
+      }
     } else {
       setTouched(true);
     }
@@ -113,11 +134,11 @@ export default function SignupStepNameEmail() {
         {/* Progress Bar */}
         <View style={styles.progressContainer}>
           <Text style={styles.progressText}>
-            Step {currentStep} of {totalSteps}
+            Step {stepNumber} of {totalSteps}
           </Text>
           <View style={styles.progressBarContainer}>
             <View style={styles.progressBar} />
-            <View style={[styles.progressBarFill, { width: `${(currentStep / totalSteps) * 100}%` }]} />
+            <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
           </View>
         </View>
 
@@ -177,13 +198,17 @@ export default function SignupStepNameEmail() {
       {/* Continue Button - Fixed at bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         <TouchableOpacity
-          style={[styles.buttonPrimary, !isValid && styles.buttonDisabled]}
+          style={[styles.buttonPrimary, (!isValid || isLoading) && styles.buttonDisabled]}
           onPress={handleContinue}
           activeOpacity={0.8}
-          disabled={!isValid}
+          disabled={!isValid || isLoading}
           accessibilityLabel={copy.signup.step1.continue}
         >
-          <Text style={styles.buttonPrimaryText}>{copy.signup.step1.continue}</Text>
+          {isLoading ? (
+            <ActivityIndicator color={Colors.background.secondary} />
+          ) : (
+            <Text style={styles.buttonPrimaryText}>{copy.signup.step1.continue}</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>

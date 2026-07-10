@@ -376,8 +376,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Refresh usage stats after registration
       await refreshUsageStats();
 
-      // Navigate to dashboard on successful registration
-      router.replace('/dashboard');
+      // NOTE: Navigation is handled by the calling component to maintain onboarding flow
+      // This allows different signup paths to navigate appropriately (onboarding vs dashboard)
     } catch (error: any) {
       const errorMessage = error.message || 'Registration failed. Please try again.';
       setAuthError(errorMessage);
