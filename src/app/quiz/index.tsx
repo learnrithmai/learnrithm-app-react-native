@@ -39,6 +39,7 @@ import LimitReachedModal from '@/components/LimitReachedModal';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
+import { scheduleQuizReadyNotification } from '@/services/quizNotificationSchedule';
 import {
   validateTopic,
   validateQuestionCount,
@@ -290,6 +291,9 @@ export default function QuizCreation() {
 
       // Check and send usage limit warning notification
       await checkAndSendUsageWarning(usageStats, 'quiz', numQuestions);
+
+      // Schedule "quiz is ready" notification (5 minutes after creation)
+      await scheduleQuizReadyNotification(soloQuizId, topic);
 
       // Navigate to solo quiz screen
       setTimeout(() => {
@@ -590,12 +594,7 @@ export default function QuizCreation() {
             <TouchableOpacity
               style={styles.headerButton}
               onPress={() => {
-                try {
-                  router.back();
-                } catch (error) {
-                  console.error('Navigation error:', error);
-                  router.replace('/dashboard');
-                }
+                router.replace('/dashboard');
               }}
               activeOpacity={0.6}
             >
