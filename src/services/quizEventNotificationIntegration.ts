@@ -88,9 +88,16 @@ class QuizEventNotificationManager {
     creatorId: string;
     deadline?: Date;
     isWeeklyChallenge?: boolean;
+    skipNotification?: boolean; // Add flag to skip notifications
   }): Promise<void> {
     try {
       console.log('[QuizEventNotificationManager] Handling quiz created:', params.quizId);
+
+      // Skip notifications if this is a quiz completion (not a new quiz creation)
+      if (params.skipNotification) {
+        console.log('[QuizEventNotificationManager] Skipping notifications for quiz completion');
+        return;
+      }
 
       if (!this.isInitialized) {
         await this.initialize();
@@ -485,6 +492,7 @@ export function useQuizEventNotifications() {
       creatorId: string;
       deadline?: Date;
       isWeeklyChallenge?: boolean;
+      skipNotification?: boolean; // Add flag to skip notifications
     }) => {
       await manager.handleQuizCreated(params);
     },
