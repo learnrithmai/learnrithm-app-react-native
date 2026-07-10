@@ -31,11 +31,18 @@ export async function scheduleQuizReadyNotification(
 
     // Check if notification was already scheduled for this quiz
     const existingNotifications = await AsyncStorage.getItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS);
-    const scheduledQuizIds = existingNotifications ? JSON.parse(existingNotifications) : [];
+    const scheduledNotifications = existingNotifications ? JSON.parse(existingNotifications) : {};
 
-    if (scheduledQuizIds.includes(quizId)) {
-      console.log('[QuizNotificationSchedule] Quiz ready notification already scheduled for:', quizId);
-      return;
+    if (scheduledNotifications[quizId]) {
+      const scheduled = scheduledNotifications[quizId];
+      const timeUntilNotification = scheduled.scheduledTime - Date.now();
+
+      // If notification is scheduled within the next 5 minutes, don't reschedule
+      if (timeUntilNotification > 0 && timeUntilNotification < (5 * 60 * 1000)) {
+        console.log('[QuizNotificationSchedule] Quiz ready notification already scheduled for:', quizId);
+        console.log('[QuizNotificationSchedule] Time until notification:', Math.round(timeUntilNotification / 1000), 'seconds');
+        return;
+      }
     }
 
     // Require expo-notifications
@@ -80,9 +87,14 @@ export async function scheduleQuizReadyNotification(
 
     console.log('[QuizNotificationSchedule] ✅ Quiz ready notification scheduled:', notificationId);
 
-    // Store that we've scheduled this notification
-    scheduledQuizIds.push(quizId);
-    await AsyncStorage.setItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS, JSON.stringify(scheduledQuizIds));
+    // Store that we've scheduled this notification with both quizId and notificationId
+    const scheduledNotifications = existingNotifications ? JSON.parse(existingNotifications) : {};
+    scheduledNotifications[quizId] = {
+      notificationId: notificationId,
+      scheduledTime: Date.now() + (delaySeconds * 1000),
+      quizTitle: quizTitle
+    };
+    await AsyncStorage.setItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS, JSON.stringify(scheduledNotifications));
 
   } catch (error) {
     console.error('[QuizNotificationSchedule] Failed to schedule quiz ready notification:', error);
@@ -197,17 +209,28 @@ export async function cancelQuizReadyNotification(quizId: string): Promise<void>
   try {
     console.log('[QuizNotificationSchedule] Canceling quiz ready notification for:', quizId);
 
-    // Remove from scheduled list
+    // Get the notification details
     const existingNotifications = await AsyncStorage.getItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS);
     if (existingNotifications) {
-      const scheduledQuizIds = JSON.parse(existingNotifications);
-      const updatedQuizIds = scheduledQuizIds.filter((id: string) => id !== quizId);
-      await AsyncStorage.setItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS, JSON.stringify(updatedQuizIds));
-    }
+      const scheduledNotifications = JSON.parse(existingNotifications);
+      const notificationData = scheduledNotifications[quizId];
 
-    // Note: We can't cancel specific notifications without their IDs,
-    // but this prevents the system from thinking one is still scheduled
-    console.log('[QuizNotificationSchedule] Quiz ready notification cancelled for:', quizId);
+      if (notificationData && notificationData.notificationId) {
+        // Cancel the actual notification
+        try {
+          const NotificationsModule = require('expo-notifications');
+          await NotificationsModule.cancelScheduledNotificationAsync(notificationData.notificationId);
+          console.log('[QuizNotificationSchedule] ✅ Notification cancelled:', notificationData.notificationId);
+        } catch (error) {
+          console.log('[QuizNotificationSchedule] Notification may have already been delivered or expired');
+        }
+      }
+
+      // Remove from storage
+      delete scheduledNotifications[quizId];
+      await AsyncStorage.setItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS, JSON.stringify(scheduledNotifications));
+      console.log('[QuizNotificationSchedule] Quiz ready notification cancelled for:', quizId);
+    }
 
   } catch (error) {
     console.error('[QuizNotificationSchedule] Failed to cancel quiz ready notification:', error);
@@ -219,9 +242,50 @@ export async function cancelQuizReadyNotification(quizId: string): Promise<void>
  */
 export async function clearOldQuizReadyNotifications(): Promise<void> {
   try {
-    await AsyncStorage.removeItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS);
-    console.log('[QuizNotificationSchedule] Cleared old quiz ready notifications');
+    const existingNotifications = await AsyncStorage.getItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS);
+    if (existingNotifications) {
+      const scheduledNotifications = JSON.parse(existingNotifications);
+      const now = Date.now();
+      const cleanedNotifications = {};
+
+      // Keep only notifications that are still in the future (within 10 minutes)
+      for (const [quizId, data] of Object.entries(scheduledNotifications)) {
+        const timeUntilNotification = data.scheduledTime - now;
+        if (timeUntilNotification > 0 && timeUntilNotification < (10 * 60 * 1000)) {
+          cleanedNotifications[quizId] = data;
+        }
+      }
+
+      await AsyncStorage.setItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS, JSON.stringify(cleanedNotifications));
+      console.log('[QuizNotificationSchedule] Cleaned old quiz ready notifications');
+    }
   } catch (error) {
     console.error('[QuizNotificationSchedule] Failed to clear old notifications:', error);
+  }
+}
+
+/**
+ * Get all scheduled quiz ready notifications
+ */
+export async function getScheduledQuizReadyNotifications(): Promise<Record<string, any>> {
+  try {
+    const existingNotifications = await AsyncStorage.getItem(STORAGE_KEYS.QUIZ_READY_NOTIFICATIONS);
+    return existingNotifications ? JSON.parse(existingNotifications) : {};
+  } catch (error) {
+    console.error('[QuizNotificationSchedule] Failed to get scheduled notifications:', error);
+    return {};
+  }
+}
+
+/**
+ * Check if a quiz ready notification is scheduled
+ */
+export async function isQuizReadyNotificationScheduled(quizId: string): Promise<boolean> {
+  try {
+    const scheduledNotifications = await getScheduledQuizReadyNotifications();
+    return !!scheduledNotifications[quizId];
+  } catch (error) {
+    console.error('[QuizNotificationSchedule] Failed to check scheduled notification:', error);
+    return false;
   }
 }
