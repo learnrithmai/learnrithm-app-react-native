@@ -160,7 +160,7 @@ export default function Settings() {
 
   const performAccountDeletion = async () => {
     // Validate confirmation text
-    if (confirmationText.toLowerCase() !== 'delete account') {
+    if (confirmationText.trim().toLowerCase() !== 'delete account') {
       setTextError('Please type "delete account" exactly');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -179,14 +179,21 @@ export default function Settings() {
       const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
       const authToken = await authService.getAccessToken();
 
-      // Call delete API with confirmation text
-      const response = await fetch(`${apiUrl}/user/delete-user/${encodeURIComponent(userEmail)}?reason=user_request`, {
+      if (!authToken) {
+        throw new Error('Authentication token missing');
+      }
+
+      // Call delete account API
+      const response = await fetch(`${apiUrl}/user/delete-user/${encodeURIComponent(userEmail)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ confirmationText: confirmationText }),
+        body: JSON.stringify({ 
+          email: userEmail,
+          confirmationText: confirmationText.trim()
+        }),
       });
 
       const data = await response.json();
@@ -195,23 +202,21 @@ export default function Settings() {
         throw new Error(data.error || data.message || `Failed to delete account (${response.status})`);
       }
 
-      // Success
+      // Success - navigate first, then clear auth state to avoid flash of unmatched route
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowDeleteModal(false);
+      setConfirmationText('');
+      // Navigate to welcome screen before calling logout to avoid navigation conflicts
+      router.replace('/auth/WelcomeScreen');
+      // Small delay so navigation completes before auth state clears
+      setTimeout(() => {
+        logout();
+      }, 100);
       Alert.alert(
         'Account Deleted',
         'Your account has been successfully deleted.',
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              logout();
-              router.replace('/WelcomeScreen');
-            }
-          }
-        ]
+        [{ text: 'OK' }]
       );
-      setShowDeleteModal(false);
-      setConfirmationText('');
     } catch (error) {
       console.error('Delete account error:', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -619,7 +624,12 @@ export default function Settings() {
               <Text style={styles.modalTitle}>Delete Account</Text>
             </View>
 
-            <View style={styles.modalScroll}>
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.modalWarningText}>
                 This will permanently delete your account and all data.
               </Text>
@@ -627,15 +637,15 @@ export default function Settings() {
               <View style={styles.deletionList} accessibilityRole="list" accessibilityLabel="Items that will be deleted">
                 <View style={styles.deletionItem}>
                   <Ionicons name="close-circle" size={18} color="#FF3B30" />
-                  <Text style={styles.deletionItemText}>Courses & progress</Text>
+                  <Text style={styles.deletionItemText}>Courses &amp; progress</Text>
                 </View>
                 <View style={styles.deletionItem}>
                   <Ionicons name="close-circle" size={18} color="#FF3B30" />
-                  <Text style={styles.deletionItemText}>Quiz history & scores</Text>
+                  <Text style={styles.deletionItemText}>Quiz history &amp; scores</Text>
                 </View>
                 <View style={styles.deletionItem}>
                   <Ionicons name="close-circle" size={18} color="#FF3B30" />
-                  <Text style={styles.deletionItemText}>Account settings & data</Text>
+                  <Text style={styles.deletionItemText}>Account settings &amp; data</Text>
                 </View>
               </View>
 
@@ -672,10 +682,10 @@ export default function Settings() {
                 ) : null}
 
                 <Text style={styles.hintText}>
-                  {confirmationText.toLowerCase() === 'delete account' ? '✓ Ready to delete' : 'Type: delete account'}
+                  {confirmationText.trim().toLowerCase() === 'delete account' ? '✓ Ready to delete' : 'Type: delete account'}
                 </Text>
               </View>
-            </View>
+            </ScrollView>
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
@@ -697,13 +707,13 @@ export default function Settings() {
                 style={[
                   styles.modalButton,
                   styles.deleteButton,
-                  (isDeleting || confirmationText.toLowerCase() !== 'delete account') && styles.deleteButtonDisabled
+                  (isDeleting || confirmationText.trim().toLowerCase() !== 'delete account') && styles.deleteButtonDisabled
                 ]}
                 onPress={performAccountDeletion}
-                disabled={isDeleting || confirmationText.toLowerCase() !== 'delete account'}
+                disabled={isDeleting || confirmationText.trim().toLowerCase() !== 'delete account'}
                 accessibilityLabel="Delete account permanently"
                 accessibilityRole="button"
-                accessibilityState={{ disabled: isDeleting || confirmationText.toLowerCase() !== 'delete account' }}
+                accessibilityState={{ disabled: isDeleting || confirmationText.trim().toLowerCase() !== 'delete account' }}
               >
                 <Text style={styles.deleteButtonText}>
                   {isDeleting ? 'Deleting...' : 'Delete Account'}
@@ -964,7 +974,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: Colors.ui.border,
-    maxHeight: '80%',
+    maxHeight: '85%',
+    flexShrink: 1,
   },
 
   modalHeader: {
@@ -997,8 +1008,11 @@ const styles = StyleSheet.create({
   },
 
   modalScroll: {
+    flexShrink: 1,
+  },
+
+  modalScrollContent: {
     padding: Spacing.md,
-    flex: 1,
   },
 
   modalWarningText: {

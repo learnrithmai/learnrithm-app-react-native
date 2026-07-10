@@ -177,6 +177,7 @@ export default function Screen9_Signup() {
         webClientId: googleWebClientId,
         iosClientId: googleIOSClientId,
         offlineAccess: true,
+        forceCodeForRefreshToken: true, // Required to get server auth code
       });
 
       // Check Play Services
@@ -184,14 +185,36 @@ export default function Screen9_Signup() {
 
       // Sign in
       const userInfo = await GoogleSignin.signIn();
-      const { serverAuthCode } = await GoogleSignin.getTokens();
 
-      if (!serverAuthCode) {
-        throw new Error('Failed to get authorization code from Google');
+      console.log('Google Sign-In result:', {
+        type: userInfo.type,
+        hasServerAuthCode: !!userInfo.data?.serverAuthCode,
+        hasIdToken: !!userInfo.data?.idToken,
+        user: userInfo.data?.user,
+      });
+
+      // Get the ID token from the sign-in result (nested in data property)
+      const idToken = userInfo.data?.idToken;
+
+      if (!idToken) {
+        console.error('Google Sign-In failed - no ID token available', {
+          userInfo,
+          availableKeys: Object.keys(userInfo),
+          dataKeys: userInfo.data ? Object.keys(userInfo.data) : 'no data',
+        });
+        throw new Error('Failed to get ID token from Google');
       }
 
-      // Call backend (backend will detect country from request IP automatically)
-      const response = await oauthService.handleGoogleCallback(serverAuthCode);
+      // Call backend using the native endpoint (backend will detect country from request IP automatically)
+      const apiClient = (await import('@/lib/api/client')).default;
+      const res = await apiClient.post('/auth/google-native', { idToken });
+      const response = res.data;
+      
+      // Store auth tokens if successful
+      if (response.userData && response.userData.user && response.userData.tokens) {
+        const authServiceModule = (await import('@/lib/api/authService')).default;
+        await authServiceModule.storeAuthData(response.userData.tokens, response.userData.user);
+      }
 
       if (response.requiresAccountLinking) {
         Alert.alert(
