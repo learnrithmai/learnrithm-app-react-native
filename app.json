@@ -119,8 +119,7 @@
       "com.apple.developer.applesignin": [
         "Default"
       ],
-      "aps-environment": "production",
-      "com.apple.developer.in-app-purchases": true
+      "aps-environment": "production"
     }
   },
   "android": {
