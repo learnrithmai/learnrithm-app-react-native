@@ -69,6 +69,8 @@ export function initializeRevenueCat(): void {
     const apiKey = Platform.OS === 'ios' ? REVENUECAT_API_KEY_IOS : REVENUECAT_API_KEY_ANDROID;
     const configStatus = getRevenueCatConfigStatus();
 
+    console.log('[RevenueCat] Initializing with config:', configStatus);
+
     if (!apiKey) {
       console.error('[RevenueCat] API key is missing for', Platform.OS);
       console.error('[RevenueCat] Please set EXPO_PUBLIC_REVENUECAT_' + Platform.OS.toUpperCase() + '_API_KEY in .env');
@@ -108,17 +110,21 @@ export function initializeRevenueCat(): void {
       return;
     }
 
+    console.log('[RevenueCat] Configuring with API key:', configStatus.activeKeyPrefix);
     Purchases.configure({ apiKey });
 
     // Test the connection by trying to get offerings (async test, fire and forget)
     testRevenueCatConnection().then(testResult => {
       if (testResult.success) {
+        console.log('[RevenueCat] ✅ Connection test successful - Found', testResult.packages.length, 'packages');
         if (testResult.packages.length === 0) {
           console.warn('[RevenueCat] WARNING: No packages found in current offering');
           console.warn('[RevenueCat] Make sure you have added packages to your offering in RevenueCat dashboard');
+        } else {
+          console.log('[RevenueCat] Available packages:', testResult.packages.map(p => p.title).join(', '));
         }
       } else {
-        console.error('[RevenueCat] CONNECTION TEST FAILED:', testResult.error);
+        console.error('[RevenueCat] ❌ CONNECTION TEST FAILED:', testResult.error);
         console.warn('[RevenueCat] The app will use fallback pricing');
       }
     }).catch(err => {

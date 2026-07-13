@@ -29,6 +29,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
 import { logOnboardingEvent } from '@/services/analytics';
+import { attService } from '@/services/att';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -75,7 +76,38 @@ export default function WelcomeScreen() {
         useNativeDriver: true,
       }),
     ]).start();
+
+    // Request ATT permission after screen loads (Apple App Store requirement)
+    // This ensures ATT dialog appears before any tracking data collection
+    requestATTPermission();
   }, []);
+
+  // Request ATT permission (non-blocking, follows Apple guidelines)
+  const requestATTPermission = async (): Promise<void> => {
+    try {
+      // Check if we can request permission (only one request allowed per install)
+      const canRequest = await attService.canRequestPermission();
+
+      if (canRequest) {
+        // Wait 3 seconds before showing ATT prompt (soft ask timing)
+        // This allows user to see the welcome screen first
+        setTimeout(async () => {
+          try {
+            const status = await attService.requestPermission();
+            console.log('[WelcomeScreen] ATT permission status:', status);
+          } catch (error) {
+            console.warn('[WelcomeScreen] ATT request failed:', error);
+          }
+        }, 3000);
+      } else {
+        // Permission already determined or previously requested
+        const currentStatus = await attService.getStatus();
+        console.log('[WelcomeScreen] ATT already set:', currentStatus);
+      }
+    } catch (error) {
+      console.warn('[WelcomeScreen] ATT check failed:', error);
+    }
+  };
 
   const handleGetStarted = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

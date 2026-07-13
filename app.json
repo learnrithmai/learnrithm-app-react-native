@@ -112,13 +112,15 @@
       "UIBackgroundModes": [
         "remote-notification"
       ],
-      "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy."
+      "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy.",
+      "NSPrivacyTracking": true
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
         "Default"
       ],
-      "aps-environment": "development"
+      "aps-environment": "production",
+      "com.apple.developer.in-app-purchases": true
     }
   },
   "android": {
