@@ -19,7 +19,6 @@ import { markSignupShown, clearFirstActionCompletion } from '@/services/notifica
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
 import { identifyUser as identifySentryUser, updateSubscriptionContext, clearUser as clearSentryUser } from '../lib/sentry/userContext';
 import { appsFlyerService } from '@/services/appsflyer';
-import { attService } from '@/services/att';
 
 interface AuthContextType {
   // State
@@ -291,12 +290,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] AppsFlyer identification failed:', err);
       }
 
-      // Request ATT permission (soft ask, 2-second delay)
-      // Non-blocking - won't affect login flow
-      requestATTPermission().catch(err => {
-        console.warn('[Auth] ATT request failed:', err);
-      });
-
       // Log registration event to AppsFlyer (for new users)
       try {
         await appsFlyerService.logRegistration(response.user.id, 'email');
@@ -387,28 +380,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setIsLoading(false);
     }
   }, [refreshSubscriptionStatus, refreshUsageStats]);
-
-  /**
-   * Request ATT permission with optimal timing
-   * Non-blocking - won't affect login flow
-   */
-  const requestATTPermission = async (): Promise<void> => {
-    try {
-      // Wait 2 seconds after login before showing ATT prompt
-      // This is a "soft ask" - user has just had a positive experience (login success)
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const status = await attService.requestPermission();
-
-      if (status === 'granted') {
-        // ATT authorized - enhanced attribution available
-      } else {
-        // ATT not authorized - using probabilistic attribution
-      }
-    } catch (error) {
-      console.error('[Auth] ATT permission request failed:', error);
-    }
-  };
 
   const logout = useCallback(async () => {
     try {
