@@ -41,12 +41,13 @@ import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
+import ProBadge from '@/components/ProBadge';
 
 export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
-  const { logout, user } = useAuth();
+  const { logout, user, isPro } = useAuth();
 
   // Delete account confirmation states
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -420,57 +421,96 @@ export default function Settings() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
-          {renderSettingItem(
-            'person-outline',
-            'Profile',
-            state.name,
-            handleProfile
-          )}
-          {renderSettingItem(
-            'mail-outline',
-            'Email',
-            user?.email || state.email || 'Not set',
-            () => {}
-          )}
+          <View style={styles.accountHeader}>
+            <View style={styles.accountInfo}>
+              <View style={styles.nameRow}>
+                <Text style={styles.userName}>{user?.name || state.name || 'User'}</Text>
+                {isPro && <ProBadge size="small" variant="featured" />}
+              </View>
+              <Text style={styles.userEmail}>{user?.email || state.email || 'Not set'}</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.profileButton}
+              onPress={handleProfile}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Upgrade to Pro Banner */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={styles.upgradeBanner}
-            onPress={handleUpgradeToPro}
-            activeOpacity={0.9}
-          >
-            <View style={styles.upgradeBannerContent}>
-              <View style={styles.upgradeIconContainer}>
-                <Ionicons name="diamond" size={28} color={Colors.secondary} />
+        {/* Pro Member Status or Upgrade Banner */}
+        {!isPro ? (
+          <View style={styles.section}>
+            <TouchableOpacity
+              style={styles.upgradeBanner}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeBannerContent}>
+                <View style={styles.upgradeIconContainer}>
+                  <Ionicons name="diamond" size={28} color={Colors.secondary} />
+                </View>
+                <View style={styles.upgradeTextContainer}>
+                  <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
+                  <Text style={styles.upgradeSubtitle}>
+                    Unlock unlimited AI, advanced features, and more!
+                  </Text>
+                </View>
+                <View style={styles.upgradeArrow}>
+                  <Ionicons name="arrow-forward" size={24} color={Colors.secondary} />
+                </View>
               </View>
-              <View style={styles.upgradeTextContainer}>
-                <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
-                <Text style={styles.upgradeSubtitle}>
-                  Unlock unlimited AI, advanced features, and more!
-                </Text>
+              <View style={styles.upgradeFeatures}>
+                <View style={styles.upgradeFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.upgradeFeatureText}>Unlimited AI conversations</Text>
+                </View>
+                <View style={styles.upgradeFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.upgradeFeatureText}>Advanced quiz analytics</Text>
+                </View>
+                <View style={styles.upgradeFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.upgradeFeatureText}>Unlimited course creation</Text>
+                </View>
               </View>
-              <View style={styles.upgradeArrow}>
-                <Ionicons name="arrow-forward" size={24} color={Colors.secondary} />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <View style={styles.proMemberBanner}>
+              <View style={styles.proMemberBannerContent}>
+                <View style={styles.proIconContainer}>
+                  <Ionicons name="diamond" size={32} color={Colors.secondary} />
+                </View>
+                <View style={styles.proMemberTextContainer}>
+                  <Text style={styles.proMemberTitle}>Pro Member</Text>
+                  <Text style={styles.proMemberSubtitle}>
+                    You have access to all premium features!
+                  </Text>
+                </View>
+                <View style={styles.proBadgeContainer}>
+                  <ProBadge size="medium" variant="featured" showIcon={true} text="full" />
+                </View>
+              </View>
+              <View style={styles.proFeatures}>
+                <View style={styles.proFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.proFeatureText}>Unlimited AI conversations</Text>
+                </View>
+                <View style={styles.proFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.proFeatureText}>Advanced quiz analytics</Text>
+                </View>
+                <View style={styles.proFeature}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
+                  <Text style={styles.proFeatureText}>Unlimited course creation</Text>
+                </View>
               </View>
             </View>
-            <View style={styles.upgradeFeatures}>
-              <View style={styles.upgradeFeature}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
-                <Text style={styles.upgradeFeatureText}>Unlimited AI conversations</Text>
-              </View>
-              <View style={styles.upgradeFeature}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
-                <Text style={styles.upgradeFeatureText}>Advanced quiz analytics</Text>
-              </View>
-              <View style={styles.upgradeFeature}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />
-                <Text style={styles.upgradeFeatureText}>Unlimited course creation</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </View>
+          </View>
+        )}
 
 
         {/* Linked Accounts Section */}
@@ -768,6 +808,51 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
 
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+  },
+
+  accountInfo: {
+    flex: 1,
+  },
+
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+
+  userName: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    fontWeight: '600',
+  },
+
+  userEmail: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+  },
+
+  profileButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
+  },
+
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -949,6 +1034,73 @@ const styles = StyleSheet.create({
   },
 
   upgradeFeatureText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.primary,
+    marginLeft: Spacing.sm,
+    lineHeight: 16,
+  },
+
+  // Pro Member Banner Styles
+  proMemberBanner: {
+    backgroundColor: '#D6F6E7',
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#B5EAD7',
+  },
+
+  proMemberBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+
+  proIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#B5EAD7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+
+  proMemberTextContainer: {
+    flex: 1,
+  },
+
+  proMemberTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 18,
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+
+  proMemberSubtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    lineHeight: 18,
+  },
+
+  proBadgeContainer: {
+    marginLeft: Spacing.sm,
+  },
+
+  proFeatures: {
+    backgroundColor: Colors.background.secondary,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
+  },
+
+  proFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+
+  proFeatureText: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,
     color: Colors.text.primary,
