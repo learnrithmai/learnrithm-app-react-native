@@ -124,6 +124,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
+    "versionCode": 6,
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",
@@ -142,5 +143,10 @@
       "projectId": "43c06f5d-8c86-447c-ba6e-d2f30a5a387e"
     }
   },
-  "owner": "petertest"
+  "owner": "petertest",
+  "expo": {
+    "android": {
+      "versionCode": 3
+    }
+  }
 }
