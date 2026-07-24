@@ -28,6 +28,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TESTIMONIALS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -60,6 +61,10 @@ export default function Screen7_SocialProof() {
   const handleContinue = () => {
     addXP(SCREEN_XP_VALUES[7]);
     completeScreen(7);
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 7,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'SocialProof',
+    }).catch(console.error);
     router.push('/onboarding/Screen8_NameInput');
   };
 

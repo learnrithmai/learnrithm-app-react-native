@@ -36,7 +36,7 @@ import { SCREEN_XP_VALUES, SCREEN_PROGRESS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import { quizApi } from '@/lib/api/client';
 import type { OnboardingSampleQuestion } from '@/types/quizApi';
-import { logQuizEvent } from '@/services/analytics';
+import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 // "Focused Ember" tokens for the value-moment card. Kept local to this screen
 // (the rest of onboarding stays on the shared app palette).
@@ -129,6 +129,10 @@ export default function Screen5_ProductDemo() {
     completeScreen(5);
 
     // Fire-and-forget analytics; never block the funnel on analytics.
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
+    }).catch(console.error);
     logQuizEvent('QUIZ_QUESTION_ANSWERED', { subject: data.subject, correct }).catch(
       console.error
     );
@@ -137,6 +141,10 @@ export default function Screen5_ProductDemo() {
   // Resilience path: skip the sample and keep the funnel moving.
   const handleSkip = () => {
     completeScreen(5);
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
+    }).catch(console.error);
     router.push(NEXT_ROUTE);
   };
 
