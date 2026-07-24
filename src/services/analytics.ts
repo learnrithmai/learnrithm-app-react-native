@@ -389,6 +389,34 @@ export const logEngagementEvent = async (
   await logEvent(eventName, params);
 };
 
+/**
+ * Map a purchase-flow error to a user-facing message.
+ *
+ * Pure helper extracted from the pricing screen's `handlePurchaseError` so the
+ * branch logic is reusable and unit-testable. Pass it whatever a `catch` block
+ * receives: it safely reads `.message` and classifies the error.
+ *
+ * @param error - The error thrown during a purchase / restore flow.
+ * @returns A human-readable message safe to surface in an Alert.
+ */
+export const getPurchaseErrorMessage = (error: unknown): string => {
+  const message = (error as { message?: string } | null | undefined)?.message ?? '';
+
+  if (message.includes('network') || message.includes('connection')) {
+    return 'Network connection error. Please check your internet connection and try again.';
+  }
+
+  if (message.includes('StoreKit') || message.includes('In-App Purchase')) {
+    return 'App Store error. Please ensure In-App Purchases are enabled in your device settings.';
+  }
+
+  if (message.includes('product')) {
+    return 'Product configuration error. Please contact support.';
+  }
+
+  return 'Your purchase could not be completed. Please try again.';
+};
+
 // Export analytics constants for convenience
 export { ANALYTICS_EVENTS, ANALYTICS_PARAMS, PARAM_VALUES };
 
