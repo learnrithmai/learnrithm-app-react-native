@@ -47,13 +47,16 @@ const initialGamifiedData: GamifiedOnboardingData = {
 };
 
 /**
- * Result of the onboarding sample question (Screen 5).
- * Set when the user answers the single graded sample question;
+ * Result of the onboarding sample mini-quiz (Screen 5).
+ * Set when the user finishes the 3-question value moment;
  * read later in the flow (e.g. Screen 10) to tailor messaging.
+ *
+ * `correct` is a score (number of questions answered correctly) out of `total`
+ * (the number of questions presented), not a boolean.
  */
 export interface OnboardingSampleResult {
   subject: string;
-  correct: boolean;
+  correct: number;
   total: number;
 }
 

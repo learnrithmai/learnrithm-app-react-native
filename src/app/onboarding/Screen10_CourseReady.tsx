@@ -93,27 +93,41 @@ export default function Screen10_CourseReady() {
 
   const getSubject = () => gamifiedData.subject || 'your subject';
 
-  // Honest headline — three branches driven by the real Screen 5 outcome.
-  // The user's own subject is emphasized in italic ember to mirror the
-  // Focused Ember outcome-headline pattern (data reflected back at the user).
+  // Honest headline — driven by the real Screen 5 outcome (now a score out of
+  // `total`, or null if the sample was skipped). The user's own subject is
+  // emphasized in italic ember to mirror the Focused Ember outcome-headline
+  // pattern (data reflected back at the user). One honest line per branch.
   const renderHeadline = () => {
     const subject = getSubject();
     const subjectEl = <Text style={styles.headlineSubject}>{subject}</Text>;
 
-    if (sampleResult?.correct) {
-      return (
-        <Text style={styles.headline}>
-          <Text style={styles.headlineText}>You nailed it — here&apos;s your starting point in </Text>
-          {subjectEl}
-          <Text style={styles.headlineText}>.</Text>
+    if (sampleResult) {
+      // Full-marks gets a slightly warmer lead-in; partial stays grounded.
+      // Both name the real score the user just earned.
+      const fullMarks = sampleResult.correct === sampleResult.total;
+      const scoreEl = (
+        <Text style={styles.headlineScore}>
+          {sampleResult.correct}/{sampleResult.total}
         </Text>
       );
-    }
 
-    if (sampleResult && !sampleResult.correct) {
+      if (fullMarks) {
+        return (
+          <Text style={styles.headline}>
+            <Text style={styles.headlineText}>You got </Text>
+            {scoreEl}
+            <Text style={styles.headlineText}> — perfect. Here&apos;s your starting point in </Text>
+            {subjectEl}
+            <Text style={styles.headlineText}>.</Text>
+          </Text>
+        );
+      }
+
       return (
         <Text style={styles.headline}>
-          <Text style={styles.headlineText}>Good start — here&apos;s where we begin in </Text>
+          <Text style={styles.headlineText}>You got </Text>
+          {scoreEl}
+          <Text style={styles.headlineText}> — here&apos;s where we begin in </Text>
           {subjectEl}
           <Text style={styles.headlineText}>.</Text>
         </Text>
@@ -281,6 +295,11 @@ const styles = StyleSheet.create({
     fontFamily: 'PlayfairDisplay_700Bold',
     fontStyle: 'italic',
     fontWeight: '600',
+    color: Ember.emberBright,
+  },
+  headlineScore: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontWeight: '700',
     color: Ember.emberBright,
   },
   subtext: {
