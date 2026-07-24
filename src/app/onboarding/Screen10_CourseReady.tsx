@@ -1,22 +1,34 @@
 /**
- * Screen 10 - Starting Point Reveal
+ * Screen 10 — Post-Signup Storyline: Score → AI Roadmap → Create Course
  *
- * Honest reveal of the user's real value-moment outcome — the sample result
- * captured on Screen 5. Nothing is fetched or created here (persistence is
- * deferred to Phase 2); this is a client-side reveal of the starting point we
- * derived from the user's own answers, bridging toward the personalized plan
- * (Screen 11) and the paywall.
+ * The conversion storyline opener. The learner's own quiz score opens the
+ * story, an AI-generated roadmap for their subject is revealed (rendered with
+ * the same `CourseProgressIndicator` used on the course-detail topics page —
+ * this IS the "topics page" look, reused verbatim), and a prominent ember
+ * "Create course" CTA routes to the hard paywall (Screen 12).
  *
- * Replaces the previous hollow "Your course is ready!" theatre (a fake
- * loading spinner that pretended something was being built). The headline now
- * tells the truth across three outcome branches.
+ * Storyline: Screen 10 (roadmap) → Screen 12 (hard paywall) → on purchase the
+ * full course is created and the learner lands on /course/detail/[id].
+ * Screen 11 (Reviews) and Screen 13 (FOMO) are dropped — this screen replaces
+ * them.
  *
- * Visual: dark "focus panel" (Focused Ember direction) — the emotional peak
- * before the paywall. Reflects the user's own data (subject) back at them.
+ * Visual: Focused Ember — dark focus panel for the reveal; the roadmap card is
+ * the product's native light topics surface so `CourseProgressIndicator` reads
+ * exactly as it does on the course page.
+ *
+ * Resilience: if the roadmap fetch fails, a neutral fallback plan is rendered
+ * and "Create course" still works — the storyline never blocks on the preview.
  */
 
-import React, { useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -27,11 +39,16 @@ import Animated, {
   Easing,
   FadeInUp,
 } from 'react-native-reanimated';
-import { Spacing, BorderRadius } from '@/styles/theme';
+import { Spacing, BorderRadius, Colors } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { logOnboardingEvent } from '@/services/analytics';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { courseApi } from '@/lib/api/client';
+import {
+  CourseProgressIndicator,
+  Topic,
+} from '@/components/CourseProgressIndicator';
 
 // Focused Ember palette (onboarding visual direction).
 // Defined locally — the shared Colors theme is intentionally untouched.
@@ -44,9 +61,36 @@ const Ember = {
   line: 'rgba(255,255,255,0.10)', // progress track on dark
 };
 
+// Neutral plan shown when the roadmap fetch fails. The storyline must still
+// reach "Create course" even if the AI preview is unavailable.
+const FALLBACK_ROADMAP_TITLES = [
+  'Foundations',
+  'Core Concepts',
+  'Common Pitfalls',
+  'Applied Practice',
+  'Mastery & Review',
+];
+
+// Map the roadmap payload to the `Topic` shape consumed by
+// `CourseProgressIndicator`. The first topic is marked "current" so the path
+// has a clear starting point (mirrors the course-detail learning path); the
+// rest are "pending" — an honest "not started yet" preview.
+const toTopics = (titles: string[]): Topic[] =>
+  titles.map((title, index) => ({
+    id: `roadmap-${index + 1}`,
+    title,
+    order: index + 1,
+    status: index === 0 ? 'current' : 'pending',
+    hasQuiz: false,
+  }));
+
 export default function Screen10_CourseReady() {
   const insets = useSafeAreaInsets();
   const { data: gamifiedData, sampleResult } = useGamifiedOnboarding();
+
+  const [loading, setLoading] = useState(true);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [fetchError, setFetchError] = useState(false);
 
   // Animation values
   const scale = useSharedValue(0.96);
@@ -76,8 +120,6 @@ export default function Screen10_CourseReady() {
     const markOnboardingComplete = async () => {
       try {
         await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
-
-        // Log onboarding completed event
         await logOnboardingEvent('ONBOARDING_COMPLETED').catch(console.error);
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);
@@ -87,57 +129,100 @@ export default function Screen10_CourseReady() {
     markOnboardingComplete();
   }, []);
 
-  const handleStartPracticing = () => {
-    router.push('/onboarding/Screen11_Reviews');
+  // Fetch the AI roadmap for the learner's subject on mount. Non-fatal: on
+  // failure we fall back to a neutral plan so the CTA still converts.
+  useEffect(() => {
+    let cancelled = false;
+    const subject = gamifiedData.subject?.trim();
+
+    const loadRoadmap = async () => {
+      if (!subject) {
+        // No subject to plan against — show the fallback and bail.
+        if (!cancelled) {
+          setTopics(toTopics(FALLBACK_ROADMAP_TITLES));
+          setFetchError(true);
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const roadmap = await courseApi.generateRoadmap(
+          subject,
+          gamifiedData.studyLevel || undefined
+        );
+        if (cancelled) return;
+
+        const titles =
+          roadmap.topics.length > 0
+            ? roadmap.topics.map((t) => t.title)
+            : FALLBACK_ROADMAP_TITLES;
+        setTopics(toTopics(titles));
+        setFetchError(roadmap.topics.length === 0);
+      } catch (error) {
+        console.error('[Onboarding] Roadmap fetch failed:', error);
+        if (!cancelled) {
+          setTopics(toTopics(FALLBACK_ROADMAP_TITLES));
+          setFetchError(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadRoadmap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [gamifiedData.subject, gamifiedData.studyLevel]);
+
+  const handleCreateCourse = () => {
+    // Step completed = the learner committed to creating their course.
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 10,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'Roadmap — Create course',
+      [ANALYTICS_PARAMS.SUBJECT]: gamifiedData.subject || 'Unknown',
+    }).catch(console.error);
+
+    router.push('/onboarding/Screen12_Paywall');
   };
 
   const getSubject = () => gamifiedData.subject || 'your subject';
 
-  // Honest headline — driven by the real Screen 5 outcome (now a score out of
+  // Storyline opener — driven by the real Screen 5 outcome (a score out of
   // `total`, or null if the sample was skipped). The user's own subject is
   // emphasized in italic ember to mirror the Focused Ember outcome-headline
-  // pattern (data reflected back at the user). One honest line per branch.
+  // pattern (data reflected back at the user), then bridged into "here's your
+  // plan".
   const renderHeadline = () => {
     const subject = getSubject();
     const subjectEl = <Text style={styles.headlineSubject}>{subject}</Text>;
 
     if (sampleResult) {
-      // Full-marks gets a slightly warmer lead-in; partial stays grounded.
-      // Both name the real score the user just earned.
-      const fullMarks = sampleResult.correct === sampleResult.total;
       const scoreEl = (
         <Text style={styles.headlineScore}>
           {sampleResult.correct}/{sampleResult.total}
         </Text>
       );
 
-      if (fullMarks) {
-        return (
-          <Text style={styles.headline}>
-            <Text style={styles.headlineText}>You got </Text>
-            {scoreEl}
-            <Text style={styles.headlineText}> — perfect. Here&apos;s your starting point in </Text>
-            {subjectEl}
-            <Text style={styles.headlineText}>.</Text>
-          </Text>
-        );
-      }
-
       return (
         <Text style={styles.headline}>
-          <Text style={styles.headlineText}>You got </Text>
+          <Text style={styles.headlineText}>You scored </Text>
           {scoreEl}
-          <Text style={styles.headlineText}> — here&apos;s where we begin in </Text>
+          <Text style={styles.headlineText}> on </Text>
           {subjectEl}
-          <Text style={styles.headlineText}>.</Text>
+          <Text style={styles.headlineText}> — let&apos;s turn it into your plan.</Text>
         </Text>
       );
     }
 
-    // Skipped or no sample result — neutral, still honest.
+    // Skipped or no sample result — still opens the storyline honestly.
     return (
       <Text style={styles.headline}>
-        <Text style={styles.headlineText}>Here&apos;s your starting point in </Text>
+        <Text style={styles.headlineText}>Here&apos;s your plan for </Text>
         {subjectEl}
         <Text style={styles.headlineText}>.</Text>
       </Text>
@@ -149,7 +234,11 @@ export default function Screen10_CourseReady() {
       {/* Ambient ember glow — evokes the radial gradient of the focus panel */}
       <View style={styles.glow} pointerEvents="none" />
 
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Progress Indicator (no XP, just progress) */}
         <View style={styles.progressIndicator}>
           <View style={styles.progressTrack}>
@@ -166,11 +255,11 @@ export default function Screen10_CourseReady() {
           >
             <View style={styles.chip}>
               <View style={styles.chipDot} />
-              <Text style={styles.chipText}>Built from your answers</Text>
+              <Text style={styles.chipText}>Your AI learning path</Text>
             </View>
           </Animated.View>
 
-          {/* Headline */}
+          {/* Headline — score opens the story */}
           <Animated.View
             entering={FadeInUp.delay(220).duration(600)}
             style={styles.messageContainer}
@@ -178,30 +267,54 @@ export default function Screen10_CourseReady() {
             {renderHeadline()}
           </Animated.View>
 
-          {/* Subtext — one-line bridge toward the personalized plan / paywall */}
+          {/* Subtext — bridges into the roadmap reveal */}
           <Animated.Text
             entering={FadeInUp.delay(360).duration(600)}
             style={styles.subtext}
           >
-            Your personalized plan is up next.
+            {fetchError
+              ? 'A preview of the path we’ll build for you.'
+              : 'Here’s what your course will cover — tap Create course to unlock it.'}
           </Animated.Text>
         </Animated.View>
 
-        {/* Start Button */}
+        {/* Roadmap card — the product’s native topics UI (reused verbatim via
+            CourseProgressIndicator), on its intended light surface. */}
         <Animated.View
-          entering={FadeInUp.delay(520).duration(600)}
-          style={styles.buttonContainer}
+          entering={FadeInUp.delay(480).duration(600)}
+          style={styles.roadmapCard}
         >
-          <TouchableOpacity
-            style={styles.startButton}
-            onPress={handleStartPracticing}
-            activeOpacity={0.85}
-            accessibilityLabel="Start practicing"
-            accessibilityRole="button"
-          >
-            <Text style={styles.startButtonText}>Start practicing</Text>
-          </TouchableOpacity>
+          <View style={styles.roadmapHeader}>
+            <Text style={styles.roadmapLabel}>Learning Path</Text>
+            <Text style={styles.roadmapCount}>
+              {topics.length} topic{topics.length === 1 ? '' : 's'}
+            </Text>
+          </View>
+
+          {loading ? (
+            <View style={styles.roadmapLoading}>
+              <ActivityIndicator color={Colors.primary} />
+              <Text style={styles.roadmapLoadingText}>
+                Generating your roadmap…
+              </Text>
+            </View>
+          ) : (
+            <CourseProgressIndicator topics={topics} horizontal={false} showLabels />
+          )}
         </Animated.View>
+      </ScrollView>
+
+      {/* Create Course CTA — routes to the hard paywall */}
+      <View style={[styles.buttonContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <TouchableOpacity
+          style={styles.createButton}
+          onPress={handleCreateCourse}
+          activeOpacity={0.85}
+          accessibilityLabel="Create course"
+          accessibilityRole="button"
+        >
+          <Text style={styles.createButtonText}>Create course</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -222,14 +335,17 @@ const styles = StyleSheet.create({
     backgroundColor: Ember.ember,
     opacity: 0.12,
   },
-  content: {
+  scroll: {
     flex: 1,
-    justifyContent: 'space-between',
+  },
+  scrollContent: {
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.xl,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.xl,
   },
   progressIndicator: {
     width: '100%',
+    marginBottom: Spacing.xl,
   },
   progressTrack: {
     height: 4,
@@ -243,8 +359,6 @@ const styles = StyleSheet.create({
     borderRadius: 1000,
   },
   focusPanel: {
-    flex: 1,
-    justifyContent: 'center',
     alignItems: 'flex-start',
   },
   chipWrap: {
@@ -308,12 +422,49 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: Ember.creamMuted,
     textAlign: 'left',
-    maxWidth: '90%',
+    maxWidth: '92%',
+  },
+  roadmapCard: {
+    marginTop: Spacing.xl,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+  },
+  roadmapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  roadmapLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text.secondary,
+    letterSpacing: 0.2,
+  },
+  roadmapCount: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: Colors.text.tertiary,
+  },
+  roadmapLoading: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  roadmapLoadingText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
   },
   buttonContainer: {
-    width: '100%',
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    backgroundColor: Ember.focus,
   },
-  startButton: {
+  createButton: {
     backgroundColor: Ember.ember,
     borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.lg,
@@ -327,7 +478,7 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     elevation: 6,
   },
-  startButtonText: {
+  createButtonText: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     color: '#FFFFFF',
