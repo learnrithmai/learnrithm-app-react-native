@@ -33,6 +33,7 @@ import {
   ONBOARDING_COPY,
 } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen2_StudyLevel() {
   const insets = useSafeAreaInsets();
@@ -77,6 +78,10 @@ export default function Screen2_StudyLevel() {
 
     setTimeout(() => {
       completeScreen(2);
+      logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+        [ANALYTICS_PARAMS.STEP_NUMBER]: 2,
+        [ANALYTICS_PARAMS.STEP_NAME]: 'StudyLevel',
+      }).catch(console.error);
       router.push('/onboarding/Screen3_SubjectInput');
     }, 350);
   };
