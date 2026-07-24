@@ -85,12 +85,6 @@ export default function OnboardingLayout() {
           }}
         />
         <Stack.Screen
-          name="Screen11_Reviews"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
           name="Screen12_Paywall"
           options={{
             presentation: 'fullScreenModal',

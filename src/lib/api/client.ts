@@ -889,6 +889,59 @@ export const quizApi = {
   },
 };
 
+// Course API Methods
+export interface RoadmapTopic {
+  id: string;
+  title: string;
+  subtopics?: string[];
+}
+
+export interface CourseRoadmapResponse {
+  subject: string;
+  topics: RoadmapTopic[];
+}
+
+export const courseApi = {
+  /**
+   * Generate an AI learning roadmap (ordered topic list) for a subject.
+   *
+   * Used by the post-signup onboarding storyline to preview the learner's
+   * personalized plan before the paywall. Backend: POST /course/roadmap
+   * (authenticated via the shared apiClient interceptor).
+   *
+   * The response is normalized so callers never have to defend against a
+   * malformed payload — a failure should be treated as non-fatal (render a
+   * neutral fallback plan and still allow course creation).
+   */
+  generateRoadmap: async (
+    subject: string,
+    level?: string
+  ): Promise<CourseRoadmapResponse> => {
+    const response = await apiClient.post('/course/roadmap', { subject, level });
+    const data = response.data || {};
+
+    const topics: RoadmapTopic[] = Array.isArray(data.topics)
+      ? data.topics.map((t: any, index: number) => ({
+          id: t && t.id != null ? String(t.id) : `topic-${index + 1}`,
+          title:
+            t && typeof t.title === 'string' && t.title.trim().length > 0
+              ? t.title
+              : `Topic ${index + 1}`,
+          subtopics:
+            t && Array.isArray(t.subtopics) ? t.subtopics.map(String) : undefined,
+        }))
+      : [];
+
+    return {
+      subject:
+        typeof data.subject === 'string' && data.subject.trim().length > 0
+          ? data.subject
+          : subject,
+      topics,
+    };
+  },
+};
+
 // Assignment Types
 export interface Assignment {
   id: string;
