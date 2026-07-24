@@ -12,6 +12,7 @@ import { aiApi } from '../lib/api/aiApi';
 import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
 import { sendLimitReachedNotification } from '@/services/usageLimitNotifications';
+import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '@/services/analytics';
 
 // Safe hook to handle case where AuthProvider is not available
 const useAuthSafe = () => {
@@ -197,6 +198,9 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
         await AsyncStorage.setItem('@course_limit_modal_last_shown', now.toString());
 
         setShowCourseLimitModal(true);
+        logCourseEvent('COURSE_LIMIT_REACHED', {
+          [ANALYTICS_PARAMS.USER_PLAN]: isPro ? PARAM_VALUES.PLAN.PRO : PARAM_VALUES.PLAN.FREE,
+        }).catch(console.error);
         throw new Error('Course limit reached');
       }
 
