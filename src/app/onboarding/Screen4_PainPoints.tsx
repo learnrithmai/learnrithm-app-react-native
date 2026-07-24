@@ -20,6 +20,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { PAIN_POINTS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen4_PainPoints() {
   const insets = useSafeAreaInsets();
@@ -48,6 +49,10 @@ export default function Screen4_PainPoints() {
 
     addXP(SCREEN_XP_VALUES[4]);
     completeScreen(4);
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 4,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'PainPoints',
+    }).catch(console.error);
     router.push('/onboarding/Screen5_ProductDemo');
   };
 
