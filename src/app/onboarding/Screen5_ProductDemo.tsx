@@ -1,24 +1,33 @@
 /**
- * Screen 5 - Product Demo (Real Graded Value Moment)
+ * Screen 5 - Product Demo (Real Graded Value Moment · 3-question mini-quiz)
  *
- * Phase 1 / audit RC-1: replaces the fake `setInterval` "course generation"
- * animation with a single real graded question fetched from the backend
- * (`GET /quiz/onboarding-sample`). The user answers, gets graded locally with
- * an explanation — their first taste of the real product, before the paywall.
+ * Phase 2 upgrade: the value moment is now a 3-question graded mini-quiz
+ * fetched from the backend (`GET /quiz/onboarding-sample`), which returns an
+ * array of 3 questions. The user works through them one at a time
+ * (Q1 → Q2 → Q3). After EVERY answered question — correct or wrong — the
+ * reveal shows the explanation text, then a YouTube video (from
+ * `explanationVideo`) rendered EXACTLY like the course lesson page (WebView
+ * embed + "Open in YouTube App" fallback); the badge tone reflects
+ * correctness. This is the user's first taste of the real tutor, before the
+ * paywall.
  *
- * Flow: fetch → render question + A/B/C/D → grade on "Check answer" → reveal
- * result micro-panel with explanation → "Continue" advances to Screen 6.
+ * Flow per question: render question + A/B/C/D → "Check answer" → grade
+ * locally → reveal (explanation + video, badge by correctness) → "Next".
+ * After the final question: record the score, award XP once, fire analytics,
+ * and advance to Screen 6.
  *
- * Resilience: if the sample fetch fails or returns an unusable payload, the
+ * Resilience: if the sample fetch fails or returns <1 usable question, the
  * funnel is NOT blocked — a graceful "Continue" calls `completeScreen(5)` and
- * advances. Onboarding must never hard-depend on the sample endpoint.
+ * advances. Onboarding must never hard-depend on the sample endpoint. If
+ * `explanationVideo` is missing on a wrong answer, only the text explanation is
+ * shown (no video) — still a complete teaching moment.
  *
  * Visual: "Focused Ember" treatment for the value moment (warm paper card,
  * ember selection, dark focus result panel). Screen chrome (XP bar, bottom
  * bar) stays on the shared app palette to remain consistent with siblings.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -26,9 +35,11 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -58,39 +69,79 @@ const NEXT_ROUTE = '/onboarding/Screen6_GoalSetting';
 
 type FetchStatus = 'loading' | 'ready' | 'error';
 
+// Guard: a usable graded question needs a body, >=2 options, and an in-range
+// numeric correctAnswer index. We filter the backend payload through this.
+const isValidQuestion = (q: unknown): q is OnboardingSampleQuestion => {
+  if (!q || typeof q !== 'object') return false;
+  const o = q as Record<string, unknown>;
+  return (
+    typeof o.question === 'string' &&
+    o.question.trim().length > 0 &&
+    Array.isArray(o.options) &&
+    o.options.length >= 2 &&
+    typeof o.correctAnswer === 'number' &&
+    o.correctAnswer >= 0 &&
+    o.correctAnswer < (o.options as unknown[]).length
+  );
+};
+
+// Normalize `explanationVideo` (raw video ID or a YouTube URL) down to the
+// bare video ID the lesson-page embed URL expects. Returns null when nothing
+// usable is present — the caller then renders the text explanation only (no
+// video), which is still a complete teaching moment. No-op when already an ID.
+const getYouTubeId = (value?: string): string | null => {
+  if (!value || typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^&?/\s]{6,})/
+  );
+  if (match && match[1]) return match[1];
+  return trimmed;
+};
+
 export default function Screen5_ProductDemo() {
   const insets = useSafeAreaInsets();
   const { data, addXP, completeScreen, setSampleResult } = useGamifiedOnboarding();
 
-  const [question, setQuestion] = useState<OnboardingSampleQuestion | null>(null);
+  const [questions, setQuestions] = useState<OnboardingSampleQuestion[]>([]);
   const [status, setStatus] = useState<FetchStatus>('loading');
+
+  // Per-question interaction state.
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [lastCorrect, setLastCorrect] = useState(false);
+  // Inline lesson-page-style video error state for the current wrong-answer
+  // reveal. Reset whenever we move to the next question.
+  const [videoError, setVideoError] = useState<string | null>(null);
+
+  // Whole-quiz aggregates.
+  const [correctCount, setCorrectCount] = useState(0);
   const [xpAwarded, setXpAwarded] = useState(false);
 
-  // Fetch a single graded sample question on mount.
+  // Non-reentrancy guard for the advance/finalize transition (prevents a fast
+  // double-tap from skipping a question or double-firing finalize/analytics).
+  const advanceLock = useRef(false);
+  const finalizedRef = useRef(false);
+  // Reset the advance lock once the next question has committed.
+  useEffect(() => {
+    advanceLock.current = false;
+  }, [currentIndex]);
+
+  // Fetch the 3-question mini-quiz on mount.
   useEffect(() => {
     let cancelled = false;
-    const fetchSample = async () => {
+    const run = async () => {
       try {
-        const sample = await quizApi.getOnboardingSample(data.subject, data.studyLevel);
+        const raw = await quizApi.getOnboardingSample(data.subject, data.studyLevel);
         if (cancelled) return;
-
-        // Guard: must have a usable question body + options + a valid index.
-        if (
-          !sample ||
-          !sample.question ||
-          !Array.isArray(sample.options) ||
-          sample.options.length < 2 ||
-          typeof sample.correctAnswer !== 'number' ||
-          sample.correctAnswer < 0 ||
-          sample.correctAnswer >= sample.options.length
-        ) {
+        const valid = Array.isArray(raw) ? raw.filter(isValidQuestion) : [];
+        if (valid.length < 1) {
           setStatus('error');
           return;
         }
-
-        setQuestion(sample);
+        setQuestions(valid);
         setStatus('ready');
       } catch (err) {
         if (cancelled) return;
@@ -100,13 +151,13 @@ export default function Screen5_ProductDemo() {
       }
     };
 
-    fetchSample();
+    run();
     return () => {
       cancelled = true;
     };
   }, [data.subject, data.studyLevel]);
 
-  const isCorrect = revealed && question != null && selectedIndex === question.correctAnswer;
+  const currentQuestion = questions[currentIndex] ?? null;
 
   const handleSelect = (index: number) => {
     if (revealed) return;
@@ -114,43 +165,75 @@ export default function Screen5_ProductDemo() {
   };
 
   const handleCheck = () => {
-    if (!question || selectedIndex === null || revealed) return;
-    const correct = selectedIndex === question.correctAnswer;
+    if (!currentQuestion || selectedIndex === null || revealed) return;
+    const correct = selectedIndex === currentQuestion.correctAnswer;
 
     setRevealed(true);
+    setLastCorrect(correct);
 
-    // Bucket XP into screen 5 before bumping currentScreen via completeScreen.
+    // No extra work on wrong — the inline reveal panel (explanation + video)
+    // renders from `revealed && !lastCorrect` below.
+
+    // Fire-and-forget per-question analytics; never block the funnel.
+    logQuizEvent('QUIZ_QUESTION_ANSWERED', {
+      subject: data.subject,
+      correct,
+    }).catch(console.error);
+  };
+
+  const finalize = () => {
+    if (finalizedRef.current) return;
+    finalizedRef.current = true;
+
+    // Record the score (shape: { subject, correct, total }) for Screen 10.
+    setSampleResult({
+      subject: data.subject,
+      correct: correctCount,
+      total: questions.length,
+    });
+
+    // Bucket XP into screen 5 exactly once before advancing.
     if (!xpAwarded) {
       addXP(SCREEN_XP_VALUES[5]);
       setXpAwarded(true);
     }
 
-    setSampleResult({ subject: data.subject, correct, total: 1 });
     completeScreen(5);
 
-    // Fire-and-forget analytics; never block the funnel on analytics.
     logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
       [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
     }).catch(console.error);
-    logQuizEvent('QUIZ_QUESTION_ANSWERED', { subject: data.subject, correct }).catch(
-      console.error
-    );
+
+    router.push(NEXT_ROUTE);
   };
 
-  // Resilience path: skip the sample and keep the funnel moving.
+  // Advance after a "Next" tap (correct or wrong reveal). Resets the
+  // per-question state and the inline video error.
+  const advance = () => {
+    if (advanceLock.current) return;
+    advanceLock.current = true;
+
+    setVideoError(null);
+
+    if (currentIndex < questions.length - 1) {
+      // Move to the next question; the [currentIndex] effect clears the lock.
+      setCurrentIndex((i) => i + 1);
+      setSelectedIndex(null);
+      setRevealed(false);
+      setLastCorrect(false);
+    } else {
+      finalize();
+    }
+  };
+
+  // Resilience path: skip the mini-quiz and keep the funnel moving.
   const handleSkip = () => {
     completeScreen(5);
     logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
       [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
     }).catch(console.error);
-    router.push(NEXT_ROUTE);
-  };
-
-  // Post-reveal advance. `completeScreen(5)` already ran in `handleCheck`;
-  // navigation here matches the sibling advance pattern.
-  const handleContinue = () => {
     router.push(NEXT_ROUTE);
   };
 
@@ -166,7 +249,7 @@ export default function Screen5_ProductDemo() {
           </View>
           <View style={styles.centerState}>
             <ActivityIndicator size="large" color={EMBER.ember} />
-            <Text style={styles.centerStateText}>Preparing your sample question…</Text>
+            <Text style={styles.centerStateText}>Preparing your sample quiz…</Text>
           </View>
         </View>
       </View>
@@ -174,8 +257,8 @@ export default function Screen5_ProductDemo() {
   }
 
   // ── Error / graceful skip ────────────────────────────────────────────────
-  // Reached on fetch failure, empty payload, or invalid shape.
-  if (status === 'error' || !question) {
+  // Reached on fetch failure, empty payload, or no valid questions.
+  if (status === 'error' || questions.length < 1) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.content}>
@@ -208,7 +291,17 @@ export default function Screen5_ProductDemo() {
     );
   }
 
-  // ── Ready: render the graded question ────────────────────────────────────
+  // ── Ready: render the current question ───────────────────────────────────
+  // On a wrong answer we render the explanation + a YouTube video inline,
+  // exactly like the course lesson page (WebView embed + fallback). Resolve
+  // the video id once per question; null means "text only" (graceful).
+  const explanationVideoId = currentQuestion
+    ? getYouTubeId(currentQuestion.explanationVideo)
+    : null;
+
+  const totalLabel = String(questions.length).padStart(2, '0');
+  const indexLabel = String(currentIndex + 1).padStart(2, '0');
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
@@ -221,13 +314,29 @@ export default function Screen5_ProductDemo() {
           <XPBar progress={SCREEN_PROGRESS[5]} xpEarned={SCREEN_XP_VALUES[5]} showXP />
         </View>
 
-        {/* Mono label */}
+        {/* Mono label + progress dots */}
         <View style={styles.topRow}>
-          <Text style={styles.monoLabel}>SAMPLE · 01</Text>
+          <Text style={styles.monoLabel}>
+            SAMPLE · {indexLabel}/{totalLabel}
+          </Text>
+          <View style={styles.dotsRow} accessibilityLabel={`Question ${currentIndex + 1} of ${questions.length}`}>
+            {questions.map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.dot,
+                  i === currentIndex && styles.dotActive,
+                  i < currentIndex && styles.dotDone,
+                ]}
+              />
+            ))}
+          </View>
         </View>
 
         {/* Question card (Focused Ember) */}
         <Animated.View
+          // Re-mount the card per question so the entrance animation replays.
+          key={currentIndex}
           entering={FadeInUp.delay(80).duration(400)}
           style={styles.questionCard}
         >
@@ -235,7 +344,7 @@ export default function Screen5_ProductDemo() {
             <View style={styles.subjectDot} />
             <Text style={styles.subjectChipText}>{subjectLabel}</Text>
           </View>
-          <Text style={styles.questionText}>{question.question}</Text>
+          <Text style={styles.questionText}>{currentQuestion?.question}</Text>
           <Text style={styles.questionSubtext}>
             Take a real shot — this is the actual tutor, not a demo.
           </Text>
@@ -243,9 +352,9 @@ export default function Screen5_ProductDemo() {
 
         {/* Options (A/B/C/D) */}
         <View style={styles.options}>
-          {question.options.slice(0, 4).map((option: string, index: number) => {
+          {currentQuestion?.options.slice(0, 4).map((option: string, index: number) => {
             const isSelected = selectedIndex === index;
-            const isCorrectAnswer = index === question.correctAnswer;
+            const isCorrectAnswer = index === currentQuestion.correctAnswer;
             const showCorrect = revealed && isCorrectAnswer;
             const showWrong = revealed && isSelected && !isCorrectAnswer;
             const key = OPTION_KEYS[index] ?? String(index + 1);
@@ -291,32 +400,93 @@ export default function Screen5_ProductDemo() {
           })}
         </View>
 
-        {/* Result micro-panel (dark focus, after reveal) */}
-        {revealed && (
+        {/* Per-question reveal (EVERY answered question — correct or wrong).
+            Badge tone reflects correctness; the explanation text + a YouTube
+            video (rendered EXACTLY like the course lesson page: WebView embed +
+            "Open in YouTube App" fallback) always follow. Text-only when no
+            explanationVideo is present. Videos are pre-fetched for all 3
+            questions on the backend, so this is display-only. */}
+        {revealed && currentQuestion && (
           <Animated.View entering={FadeInUp.duration(400)} style={styles.resultPanel}>
             <View style={styles.resultBadgeRow}>
               <View
                 style={[
                   styles.resultBadge,
-                  isCorrect ? styles.badgeCorrect : styles.badgeIncorrect,
+                  lastCorrect ? styles.badgeCorrect : styles.badgeIncorrect,
                 ]}
               >
                 <Text style={styles.resultBadgeText}>
-                  {isCorrect ? `+${SCREEN_XP_VALUES[5]} XP` : 'Not quite'}
+                  {lastCorrect ? 'Correct' : 'Not quite'}
                 </Text>
               </View>
               <Text style={styles.resultHeadline}>
-                {isCorrect ? 'Correct!' : 'Good attempt.'}
+                {lastCorrect ? 'Nice!' : 'Good attempt.'}
               </Text>
             </View>
+
+            {/* Explanation TEXT (above the video). */}
             <Text style={styles.explanationText}>
-              {question.explanation || 'No explanation available.'}
+              {currentQuestion.explanation || 'No explanation available.'}
             </Text>
+
+            {/* Video explanation — lesson-page rendering. */}
+            {explanationVideoId && (
+              <View style={styles.explanationVideoWrap}>
+                {videoError ? (
+                  <View style={styles.videoErrorContainer}>
+                    <Text style={styles.videoErrorText}>Unable to play video in-app</Text>
+                    <TouchableOpacity
+                      style={styles.fallbackButton}
+                      onPress={() => {
+                        const youtubeUrl = `https://www.youtube.com/watch?v=${explanationVideoId}`;
+                        Linking.openURL(youtubeUrl);
+                      }}
+                    >
+                      <Text style={styles.fallbackButtonText}>📺 Open in YouTube App</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.retryButton}
+                      onPress={() => setVideoError(null)}
+                    >
+                      <Text style={styles.retryButtonText}>Retry In-App Player</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <WebView
+                    style={styles.webView}
+                    source={{
+                      uri: `https://www.youtube.com/embed/${explanationVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
+                      headers: {
+                        Referer: 'com.learnrithm.learnrithmai',
+                      },
+                    }}
+                    allowsFullscreenVideo={true}
+                    javaScriptEnabled={true}
+                    domStorageEnabled={true}
+                    mediaPlaybackRequiresUserAction={false}
+                    allowsInlineMediaPlayback={true}
+                    scalesPageToFit={true}
+                    bounces={false}
+                    onError={(syntheticEvent) => {
+                      console.error('[Screen5] WebView error:', syntheticEvent.nativeEvent);
+                      setVideoError('Unable to load video. The video may not be available for embedding.');
+                    }}
+                    onLoad={() => {
+                      setVideoError(null);
+                    }}
+                    onHttpError={(syntheticEvent) => {
+                      console.error('[Screen5] WebView HTTP error:', syntheticEvent.nativeEvent);
+                      setVideoError('Video not available or embed restricted.');
+                    }}
+                  />
+                )}
+              </View>
+            )}
           </Animated.View>
         )}
       </ScrollView>
 
-      {/* Bottom bar: Check answer (pre-reveal) / Continue (post-reveal) */}
+      {/* Bottom bar: Check answer (pre-reveal) / Next (post-reveal). */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         {!revealed ? (
           <TouchableOpacity
@@ -340,12 +510,12 @@ export default function Screen5_ProductDemo() {
         ) : (
           <TouchableOpacity
             style={styles.primaryButtonEmber}
-            onPress={handleContinue}
+            onPress={advance}
             activeOpacity={0.85}
-            accessibilityLabel="Continue"
+            accessibilityLabel="Next"
             accessibilityRole="button"
           >
-            <Text style={styles.primaryButtonEmberText}>Continue →</Text>
+            <Text style={styles.primaryButtonEmberText}>Next →</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -403,7 +573,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
 
-  // top row / mono label
+  // top row / mono label + dots
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -417,6 +587,25 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     color: EMBER.inkFaint,
     textTransform: 'uppercase',
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: EMBER.paper2,
+  },
+  dotActive: {
+    backgroundColor: EMBER.ember,
+    width: 18,
+  },
+  dotDone: {
+    backgroundColor: EMBER.ember,
+    opacity: 0.45,
   },
 
   // question card (Focused Ember)
@@ -542,7 +731,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
 
-  // result micro-panel (dark focus)
+  // result micro-panel (dark focus) — correct reveal
   resultPanel: {
     backgroundColor: EMBER.focus,
     borderRadius: 14,
@@ -562,9 +751,6 @@ const styles = StyleSheet.create({
   },
   badgeCorrect: {
     backgroundColor: EMBER.correct,
-  },
-  badgeIncorrect: {
-    backgroundColor: EMBER.ember,
   },
   resultBadgeText: {
     fontFamily: 'DMSans_400Regular',
@@ -637,5 +823,53 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.4,
+  },
+
+  // wrong-answer video (lesson-page rendering, inside the dark result panel)
+  explanationVideoWrap: {
+    marginTop: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  webView: {
+    width: '100%',
+    height: 240,
+  },
+  videoErrorContainer: {
+    height: 240,
+    backgroundColor: Colors.background.dark,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+  videoErrorText: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: Spacing.md,
+  },
+  fallbackButton: {
+    backgroundColor: EMBER.ember,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    marginBottom: Spacing.sm,
+  },
+  fallbackButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  retryButton: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  retryButtonText: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
