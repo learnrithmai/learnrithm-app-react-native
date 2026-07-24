@@ -111,6 +111,22 @@ export interface QuizQuestion {
 }
 
 /**
+ * Onboarding sample question returned by GET /quiz/onboarding-sample.
+ * Unlike QuizQuestion, this always carries `subject` and a numeric
+ * `correctAnswer` index (0-based) matching the backend payload shape
+ * { id, subject, question, options[], correctAnswer, explanation, difficulty }.
+ */
+export interface OnboardingSampleQuestion {
+  id: string | number;
+  subject: string;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string;
+  difficulty?: string;
+}
+
+/**
  * Response from uploadDocument API call
  * Represents the result of uploading and processing a document
  */
