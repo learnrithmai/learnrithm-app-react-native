@@ -83,12 +83,6 @@ export default function AuthLayout() {
             contentStyle: { backgroundColor: Colors.background.primary },
           }}
         />
-        <Stack.Screen
-          name="OnboardingSuccessScreen"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
       </Stack>
     </OnboardingProvider>
   );

@@ -42,18 +42,22 @@ import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import ProBadge from '@/components/ProBadge';
+import { restorePurchases } from '@/services/revenuecat';
+import { logSubscriptionEvent } from '@/services/analytics';
 
 export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
-  const { logout, user, isPro } = useAuth();
+  const { logout, user, isPro, refreshSubscriptionStatus } = useAuth();
 
   // Delete account confirmation states
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [confirmationText, setConfirmationText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [textError, setTextError] = useState('');
+  // Restore-purchase flow (App Review 3.1.1)
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -377,6 +381,58 @@ export default function Settings() {
     router.push('/pricing');
   };
 
+  // App Review 3.1.1: users must be able to restore previous purchases and
+  // manage their subscription without leaving the app's ecosystem.
+  const handleRestorePurchases = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (isRestoring) return;
+    try {
+      setIsRestoring(true);
+      const result = await restorePurchases();
+      // Refresh AuthContext's subscription snapshot so isPro stays in sync.
+      await refreshSubscriptionStatus().catch(console.error);
+
+      if (result.success && result.isPro) {
+        Alert.alert(
+          'Purchases Restored',
+          'Your Pro subscription has been restored.'
+        );
+        logSubscriptionEvent('SUBSCRIPTION_RESTORED').catch(console.error);
+      } else if (result.success && !result.isPro) {
+        Alert.alert(
+          'No Purchases Found',
+          'No previous Pro purchases were found for this Apple ID / Google account.'
+        );
+      } else {
+        Alert.alert(
+          'Restore Failed',
+          'We could not restore your purchases. Please try again later.'
+        );
+      }
+    } catch (error: any) {
+      console.error('[Settings] Restore failed:', error);
+      Alert.alert(
+        'Restore Failed',
+        error?.message || 'Please try again later.'
+      );
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const handleManageSubscription = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // Open the platform-native subscription management page.
+    const url =
+      Platform.OS === 'ios'
+        ? 'https://apps.apple.com/account/subscriptions'
+        : 'https://play.google.com/store/account/subscriptions';
+    Linking.openURL(url).catch((err) => {
+      console.error('[Settings] Could not open subscription management:', err);
+      Alert.alert('Error', 'Could not open subscription management.');
+    });
+  };
+
   const renderSettingItem = (icon: any, title: string, subtitle: string | undefined, onPress: () => void, destructive: boolean = false) => (
     <TouchableOpacity
       style={[styles.settingItem, destructive && styles.settingItemDestructive]}
@@ -512,6 +568,22 @@ export default function Settings() {
           </View>
         )}
 
+        {/* Subscription Section - App Review 3.1.1 */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Subscription</Text>
+          {renderSettingItem(
+            'refresh-circle-outline',
+            isRestoring ? 'Restoring…' : 'Restore Purchases',
+            'Restore previous Pro purchases',
+            handleRestorePurchases
+          )}
+          {renderSettingItem(
+            'create-outline',
+            'Manage Subscription',
+            Platform.OS === 'ios' ? 'Manage in the App Store' : 'Manage in Google Play',
+            handleManageSubscription
+          )}
+        </View>
 
         {/* Linked Accounts Section */}
         <View style={styles.section}>
