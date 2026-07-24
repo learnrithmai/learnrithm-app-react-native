@@ -40,6 +40,7 @@ import { NotificationPermissionModal } from '@/components/NotificationPermission
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 import { scheduleQuizReadyNotification } from '@/services/quizNotificationSchedule';
+import { logQuizEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '@/services/analytics';
 import {
   validateTopic,
   validateQuestionCount,
@@ -228,6 +229,9 @@ export default function QuizCreation() {
         await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
 
         setShowQuizLimitModal(true);
+        logQuizEvent('QUIZ_LIMIT_REACHED', {
+          [ANALYTICS_PARAMS.USER_PLAN]: isPro ? PARAM_VALUES.PLAN.PRO : PARAM_VALUES.PLAN.FREE,
+        }).catch(console.error);
         setIsLoading(false);
         return;
       }
@@ -488,6 +492,9 @@ export default function QuizCreation() {
             await sendLimitReachedNotification('quiz');
             await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
             setShowQuizLimitModal(true);
+            logQuizEvent('QUIZ_LIMIT_REACHED', {
+              [ANALYTICS_PARAMS.USER_PLAN]: isPro ? PARAM_VALUES.PLAN.PRO : PARAM_VALUES.PLAN.FREE,
+            }).catch(console.error);
           }
 
           setSelectedFile(null);
