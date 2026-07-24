@@ -110,34 +110,6 @@ export default function Screen9_Signup() {
     return () => clearInterval(timer);
   }, []);
 
-  const handleSkip = () => {
-    Alert.alert(
-      'Skip Signup?',
-      ONBOARDING_COPY.screen9.skipWarning,
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Skip Anyway',
-          style: 'destructive',
-          onPress: () => {
-            // Log onboarding step completed event for skip
-            logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
-              [ANALYTICS_PARAMS.STEP_NUMBER]: 9,
-              [ANALYTICS_PARAMS.STEP_NAME]: 'Signup_Skipped',
-              [ANALYTICS_PARAMS.TOTAL_XP]: xpState.totalXP,
-            }).catch(console.error);
-
-            // Navigate to course ready without saving
-            router.push('/onboarding/Screen10_CourseReady');
-          },
-        },
-      ]
-    );
-  };
-
   const handleGoogleSignIn = async () => {
     try {
       setIsLoading(true);
@@ -711,15 +683,5 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     textDecorationLine: 'underline',
     fontWeight: '600',
-  },
-  skipContainer: {
-    alignItems: 'center',
-    marginTop: Spacing.md,
-  },
-  skipText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
-    color: Colors.text.tertiary,
-    textDecorationLine: 'underline',
   },
 });
