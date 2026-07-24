@@ -10,6 +10,8 @@ import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import * as Haptics from 'expo-haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,8 +22,28 @@ import {
 } from '@/services/analytics';
 import { getRevenueCatConfigStatus } from '@/services/revenuecat';
 
+// Map the onboarding study level to the education level the course-generation
+// endpoint expects. The onboarding collects subject + study level (not the full
+// 8-step course-creation wizard), so we seed sensible defaults for the rest.
+const mapEducationLevel = (studyLevel: string): string => {
+  switch (studyLevel) {
+    case 'primary-school':
+      return 'Primary School';
+    case 'secondary-school':
+      return 'High School';
+    case 'university':
+      return 'University';
+    case 'professional-exam':
+      return 'Professional';
+    default:
+      return 'High School';
+  }
+};
+
 export default function Screen12_Paywall() {
   const { refreshSubscriptionStatus } = useAuth();
+  const courseCreation = useCourseCreation();
+  const { data: gamifiedData } = useGamifiedOnboarding();
   const configChecked = useRef(false);
   // Don't mount the RevenueCat paywall until we've confirmed RC is configured,
   // otherwise it fetches the offering with a fallback/test key and throws (P-7).
@@ -32,6 +54,32 @@ export default function Screen12_Paywall() {
       router.replace('/dashboard');
     } catch (error) {
       router.push('/dashboard');
+    }
+  };
+
+  // Purchase → create the learner's full course → land on its detail page.
+  // Seeds the shared CourseCreationContext with the onboarding subject (plus
+  // sensible defaults for the wizard fields we don't collect in onboarding)
+  // and hands off to the existing course-creation flow, which runs the AI
+  // generation job, persists the course, and navigates to /course/detail/[id].
+  const navigateToCourseCreation = (subject: string, studyLevel: string) => {
+    try {
+      courseCreation.reset();
+      courseCreation.updateMultiple({
+        courseSubject: subject,
+        focusAreas: [subject],
+        educationLevel: mapEducationLevel(studyLevel),
+        difficultyLevel: 'Intermediate',
+        country: null,
+        schoolName: '',
+        curriculum: null,
+        learningMaterials: null,
+        selectedSubtopics: [],
+      });
+      router.replace('/course/create/CourseCreatedSuccess');
+    } catch (error) {
+      console.error('[Paywall] Failed to route to course creation:', error);
+      navigateToDashboard();
     }
   };
 
@@ -49,7 +97,16 @@ export default function Screen12_Paywall() {
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED').catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
     await refreshSubscriptionStatus();
-    navigateToDashboard();
+
+    // storyline payoff: create the learner's course for their onboarding subject
+    // and land them on its detail page. Falls back to the dashboard if no
+    // subject was captured (defensive — should not normally happen).
+    const subject = gamifiedData?.subject?.trim();
+    if (subject) {
+      navigateToCourseCreation(subject, gamifiedData?.studyLevel || '');
+    } else {
+      navigateToDashboard();
+    }
   };
 
   const handlePurchaseError = (error: any) => {
