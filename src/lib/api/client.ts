@@ -638,12 +638,22 @@ export const quizApi = {
   },
 
   /**
-   * Fetch a single graded onboarding sample question for a subject/level.
-   * Backend: GET /quiz/onboarding-sample?subject=&level=
+   * Fetch the graded onboarding sample mini-quiz (array of 3 questions) for a
+   * subject/level. Backend: GET /quiz/onboarding-sample?subject=&level=
+   *
+   * The response body is the array of questions directly. We guard the shape
+   * so a malformed payload resolves to an empty array rather than throwing —
+   * Screen5 treats an empty array as a skip (the funnel must never block on
+   * this endpoint).
    */
-  getOnboardingSample: async (subject: string, level?: string): Promise<OnboardingSampleQuestion> => {
-    const { data } = await apiClient.get('/quiz/onboarding-sample', { params: { subject, level } });
-    return data;
+  getOnboardingSample: async (
+    subject: string,
+    level?: string
+  ): Promise<OnboardingSampleQuestion[]> => {
+    const { data } = await apiClient.get('/quiz/onboarding-sample', {
+      params: { subject, level },
+    });
+    return Array.isArray(data) ? (data as OnboardingSampleQuestion[]) : [];
   },
 
   /**

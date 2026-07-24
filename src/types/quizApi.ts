@@ -124,6 +124,12 @@ export interface OnboardingSampleQuestion {
   correctAnswer: number;
   explanation: string;
   difficulty?: string;
+  /**
+   * Optional YouTube video reference for the explanation. Sourced via the
+   * backend youtubeService. May be a raw video ID or a full YouTube URL —
+   * QuestionExplanationModal normalizes it via its own getVideoId() helper.
+   */
+  explanationVideo?: string;
 }
 
 /**
