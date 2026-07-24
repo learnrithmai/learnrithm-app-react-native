@@ -1,9 +1,21 @@
 /**
- * Screen 5 - Course Generation Loading
+ * Screen 5 - Product Demo (Real Graded Value Moment)
  *
- * Shows a loading/generation process for creating the user's course.
- * First generates courses (1-100), then generates quizzes.
- * Features animated progress indicators and status messages.
+ * Phase 1 / audit RC-1: replaces the fake `setInterval` "course generation"
+ * animation with a single real graded question fetched from the backend
+ * (`GET /quiz/onboarding-sample`). The user answers, gets graded locally with
+ * an explanation — their first taste of the real product, before the paywall.
+ *
+ * Flow: fetch → render question + A/B/C/D → grade on "Check answer" → reveal
+ * result micro-panel with explanation → "Continue" advances to Screen 6.
+ *
+ * Resilience: if the sample fetch fails or returns an unusable payload, the
+ * funnel is NOT blocked — a graceful "Continue" calls `completeScreen(5)` and
+ * advances. Onboarding must never hard-depend on the sample endpoint.
+ *
+ * Visual: "Focused Ember" treatment for the value moment (warm paper card,
+ * ember selection, dark focus result panel). Screen chrome (XP bar, bottom
+ * bar) stays on the shared app palette to remain consistent with siblings.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -11,223 +23,330 @@ import {
   View,
   Text,
   StyleSheet,
+  ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  Easing,
-  FadeInUp,
-} from 'react-native-reanimated';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
-import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
+import { SCREEN_XP_VALUES, SCREEN_PROGRESS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
-import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { quizApi } from '@/lib/api/client';
+import type { OnboardingSampleQuestion } from '@/types/quizApi';
+import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
-type GenerationStage = 'courses' | 'complete' | 'quiz';
+// "Focused Ember" tokens for the value-moment card. Kept local to this screen
+// (the rest of onboarding stays on the shared app palette).
+const EMBER = {
+  paper: '#F4EEE2',
+  paper2: '#EBE2D2',
+  ink: '#17120C',
+  inkSoft: '#5B5043',
+  inkFaint: '#8A7C69',
+  ember: '#E8480C',
+  emberTint: '#FFF4EE',
+  focus: '#150F09',
+  cream: '#F6EFE1',
+  correct: '#1F8A4D', // green for correct reveal
+} as const;
+
+const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
+const NEXT_ROUTE = '/onboarding/Screen6_GoalSetting';
+
+type FetchStatus = 'loading' | 'ready' | 'error';
 
 export default function Screen5_ProductDemo() {
   const insets = useSafeAreaInsets();
-  const { data, addXP, completeScreen } = useGamifiedOnboarding();
+  const { data, addXP, completeScreen, setSampleResult } = useGamifiedOnboarding();
 
-  const [stage, setStage] = useState<GenerationStage>('courses');
-  const [progress, setProgress] = useState(0);
-  const [currentStep, setCurrentStep] = useState('');
-  const [showContinue, setShowContinue] = useState(false);
+  const [question, setQuestion] = useState<OnboardingSampleQuestion | null>(null);
+  const [status, setStatus] = useState<FetchStatus>('loading');
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
   const [xpAwarded, setXpAwarded] = useState(false);
 
-  const progressWidth = useSharedValue(0);
-  const fadeIn = useSharedValue(0);
-
-  const progressStyle = useAnimatedStyle(() => ({
-    width: `${progressWidth.value}%`,
-  }));
-
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: fadeIn.value,
-  }));
-
+  // Fetch a single graded sample question on mount.
   useEffect(() => {
-    fadeIn.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
-  }, []);
+    let cancelled = false;
+    const fetchSample = async () => {
+      try {
+        const sample = await quizApi.getOnboardingSample(data.subject, data.studyLevel);
+        if (cancelled) return;
 
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    let currentProgress = 0;
+        // Guard: must have a usable question body + options + a valid index.
+        if (
+          !sample ||
+          !sample.question ||
+          !Array.isArray(sample.options) ||
+          sample.options.length < 2 ||
+          typeof sample.correctAnswer !== 'number' ||
+          sample.correctAnswer < 0 ||
+          sample.correctAnswer >= sample.options.length
+        ) {
+          setStatus('error');
+          return;
+        }
 
-    // Course generation stage
-    const steps = [
-      'Analyzing curriculum requirements...',
-      'Gathering educational content...',
-      'Structuring lesson plans...',
-      'Creating practice materials...',
-      'Finalizing course structure...',
-    ];
-
-    const courseInterval = setInterval(() => {
-      if (currentProgress < 100) {
-        currentProgress += 2;
-        setProgress(currentProgress);
-        progressWidth.value = withTiming(currentProgress, { duration: 100, easing: Easing.linear });
-
-        // Update step text based on progress
-        const stepIndex = Math.floor((currentProgress / 100) * steps.length);
-        setCurrentStep(steps[Math.min(stepIndex, steps.length - 1)]);
-      } else {
-        clearInterval(courseInterval);
-        setStage('complete');
-
-        // Show completion message briefly
-        setTimeout(() => {
-          setStage('quiz');
-          startQuizGeneration();
-        }, 1000);
+        setQuestion(sample);
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        // Onboarding must never hard-depend on the sample endpoint.
+        console.error('[Screen5] onboarding-sample fetch failed:', err);
+        setStatus('error');
       }
-    }, 60); // About 3 seconds to complete
+    };
 
-    return () => clearInterval(courseInterval);
-  }, []);
+    fetchSample();
+    return () => {
+      cancelled = true;
+    };
+  }, [data.subject, data.studyLevel]);
 
-  const startQuizGeneration = () => {
-    let quizProgress = 0;
-    const quizSteps = [
-      'Analyzing key concepts...',
-      'Generating test questions...',
-      'Creating multiple choice options...',
-      'Setting difficulty levels...',
-      'Finalizing quiz structure...',
-    ];
+  const isCorrect = revealed && question != null && selectedIndex === question.correctAnswer;
 
-    const quizInterval = setInterval(() => {
-      if (quizProgress < 100) {
-        quizProgress += 3;
-        setProgress(quizProgress);
-        progressWidth.value = withTiming(quizProgress, { duration: 100, easing: Easing.linear });
-
-        const stepIndex = Math.floor((quizProgress / 100) * quizSteps.length);
-        setCurrentStep(quizSteps[Math.min(stepIndex, quizSteps.length - 1)]);
-      } else {
-        clearInterval(quizInterval);
-        setCurrentStep('✨ Course and quiz ready!');
-
-        // Award XP and show continue button
-        setTimeout(() => {
-          if (!xpAwarded) {
-            addXP(SCREEN_XP_VALUES[5]);
-            setXpAwarded(true);
-          }
-          setShowContinue(true);
-        }, 500);
-      }
-    }, 90); // About 3 seconds to complete
+  const handleSelect = (index: number) => {
+    if (revealed) return;
+    setSelectedIndex(index);
   };
 
-  const handleContinue = () => {
+  const handleCheck = () => {
+    if (!question || selectedIndex === null || revealed) return;
+    const correct = selectedIndex === question.correctAnswer;
+
+    setRevealed(true);
+
+    // Bucket XP into screen 5 before bumping currentScreen via completeScreen.
+    if (!xpAwarded) {
+      addXP(SCREEN_XP_VALUES[5]);
+      setXpAwarded(true);
+    }
+
+    setSampleResult({ subject: data.subject, correct, total: 1 });
+    completeScreen(5);
+
+    // Fire-and-forget analytics; never block the funnel on analytics.
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
+    }).catch(console.error);
+    logQuizEvent('QUIZ_QUESTION_ANSWERED', { subject: data.subject, correct }).catch(
+      console.error
+    );
+  };
+
+  // Resilience path: skip the sample and keep the funnel moving.
+  const handleSkip = () => {
     completeScreen(5);
     logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
       [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
     }).catch(console.error);
-    router.push('/onboarding/Screen6_GoalSetting');
+    router.push(NEXT_ROUTE);
   };
 
-  const getSubject = () => data.subject || 'your subject';
-  const getStageTitle = () => {
-    switch (stage) {
-      case 'courses':
-        return 'Generating your course...';
-      case 'complete':
-        return 'Course generated! ✓';
-      case 'quiz':
-        return 'Creating practice quizzes...';
-      default:
-        return '';
-    }
+  // Post-reveal advance. `completeScreen(5)` already ran in `handleCheck`;
+  // navigation here matches the sibling advance pattern.
+  const handleContinue = () => {
+    router.push(NEXT_ROUTE);
   };
 
+  const subjectLabel = data.subject || 'your subject';
+
+  // ── Loading ──────────────────────────────────────────────────────────────
+  if (status === 'loading') {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.content}>
+          <View style={styles.xpBarContainer}>
+            <XPBar progress={SCREEN_PROGRESS[5]} xpEarned={SCREEN_XP_VALUES[5]} showXP />
+          </View>
+          <View style={styles.centerState}>
+            <ActivityIndicator size="large" color={EMBER.ember} />
+            <Text style={styles.centerStateText}>Preparing your sample question…</Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // ── Error / graceful skip ────────────────────────────────────────────────
+  // Reached on fetch failure, empty payload, or invalid shape.
+  if (status === 'error' || !question) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.content}>
+          <View style={styles.xpBarContainer}>
+            <XPBar progress={SCREEN_PROGRESS[5]} xpEarned={SCREEN_XP_VALUES[5]} showXP />
+          </View>
+          <View style={styles.centerState}>
+            <Text style={styles.skipEmoji}>📝</Text>
+            <Text style={styles.centerStateTitle}>
+              We&apos;ll prep your sample on the way in.
+            </Text>
+            <Text style={styles.centerStateText}>
+              Your personalized {subjectLabel} course is still being built. Continue to set your
+              daily goal.
+            </Text>
+          </View>
+        </View>
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+          <TouchableOpacity
+            style={styles.primaryButtonEmber}
+            onPress={handleSkip}
+            activeOpacity={0.85}
+            accessibilityLabel="Continue"
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryButtonEmberText}>Continue →</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // ── Ready: render the graded question ────────────────────────────────────
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* XP Bar */}
         <View style={styles.xpBarContainer}>
           <XPBar progress={SCREEN_PROGRESS[5]} xpEarned={SCREEN_XP_VALUES[5]} showXP />
         </View>
 
-        {/* Header */}
-        <Animated.View style={[styles.header, fadeStyle]}>
-          <View style={styles.emojiContainer}>
-            <Text style={styles.emoji}>⚡</Text>
+        {/* Mono label */}
+        <View style={styles.topRow}>
+          <Text style={styles.monoLabel}>SAMPLE · 01</Text>
+        </View>
+
+        {/* Question card (Focused Ember) */}
+        <Animated.View
+          entering={FadeInUp.delay(80).duration(400)}
+          style={styles.questionCard}
+        >
+          <View style={styles.subjectChip}>
+            <View style={styles.subjectDot} />
+            <Text style={styles.subjectChipText}>{subjectLabel}</Text>
           </View>
-          <Text style={styles.title}>
-            {getStageTitle()}
-          </Text>
-          <Text style={styles.subject}>
-            {getSubject()}
+          <Text style={styles.questionText}>{question.question}</Text>
+          <Text style={styles.questionSubtext}>
+            Take a real shot — this is the actual tutor, not a demo.
           </Text>
         </Animated.View>
 
-        {/* Progress Section */}
-        <Animated.View style={[styles.progressSection, fadeStyle]}>
-          {/* Progress Bar */}
-          <View style={styles.progressBarContainer}>
-            <View style={styles.progressBarTrack}>
-              <Animated.View style={[styles.progressBarFill, progressStyle]} />
-            </View>
-            <Text style={styles.progressText}>{progress}%</Text>
-          </View>
+        {/* Options (A/B/C/D) */}
+        <View style={styles.options}>
+          {question.options.slice(0, 4).map((option: string, index: number) => {
+            const isSelected = selectedIndex === index;
+            const isCorrectAnswer = index === question.correctAnswer;
+            const showCorrect = revealed && isCorrectAnswer;
+            const showWrong = revealed && isSelected && !isCorrectAnswer;
+            const key = OPTION_KEYS[index] ?? String(index + 1);
 
-          {/* Current Step */}
-          <Animated.View
-            entering={FadeInUp.duration(400)}
-            style={styles.stepContainer}
-          >
-            <Text style={styles.stepEmoji}>📝</Text>
-            <Text style={styles.stepText}>{currentStep}</Text>
+            return (
+              <TouchableOpacity
+                key={key}
+                style={[
+                  styles.option,
+                  isSelected && !revealed && styles.optionSelected,
+                  showCorrect && styles.optionCorrect,
+                  showWrong && styles.optionWrong,
+                ]}
+                onPress={() => handleSelect(index)}
+                activeOpacity={0.85}
+                disabled={revealed}
+                accessibilityLabel={`Option ${key}: ${option}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected, disabled: revealed }}
+              >
+                <View
+                  style={[
+                    styles.optionKey,
+                    isSelected && !revealed && styles.optionKeySelected,
+                    showCorrect && styles.optionKeyCorrect,
+                    showWrong && styles.optionKeyWrong,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.optionKeyText,
+                      (isSelected || showCorrect || showWrong) && styles.optionKeyTextActive,
+                    ]}
+                  >
+                    {key}
+                  </Text>
+                </View>
+                <Text style={styles.optionText}>{option}</Text>
+                {showCorrect && <Text style={styles.optionMarkCorrect}>✓</Text>}
+                {showWrong && <Text style={styles.optionMarkWrong}>✕</Text>}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Result micro-panel (dark focus, after reveal) */}
+        {revealed && (
+          <Animated.View entering={FadeInUp.duration(400)} style={styles.resultPanel}>
+            <View style={styles.resultBadgeRow}>
+              <View
+                style={[
+                  styles.resultBadge,
+                  isCorrect ? styles.badgeCorrect : styles.badgeIncorrect,
+                ]}
+              >
+                <Text style={styles.resultBadgeText}>
+                  {isCorrect ? `+${SCREEN_XP_VALUES[5]} XP` : 'Not quite'}
+                </Text>
+              </View>
+              <Text style={styles.resultHeadline}>
+                {isCorrect ? 'Correct!' : 'Good attempt.'}
+              </Text>
+            </View>
+            <Text style={styles.explanationText}>
+              {question.explanation || 'No explanation available.'}
+            </Text>
           </Animated.View>
+        )}
+      </ScrollView>
 
-          {/* Status Cards */}
-          <View style={styles.statusCards}>
-            <View style={[styles.statusCard, stage === 'courses' || stage === 'complete' ? styles.activeCard : styles.inactiveCard]}>
-              <Text style={styles.statusEmoji}>📚</Text>
-              <Text style={styles.statusText}>Course Generation</Text>
-              <Text style={styles.statusSubtext}>
-                {stage === 'courses' ? 'In progress...' : stage === 'complete' ? 'Complete ✓' : 'Pending'}
-              </Text>
-            </View>
-
-            <View style={[styles.statusCard, stage === 'quiz' && progress < 100 ? styles.activeCard : progress === 100 ? styles.completedCard : styles.inactiveCard]}>
-              <Text style={styles.statusEmoji}>✅</Text>
-              <Text style={styles.statusText}>Quiz Creation</Text>
-              <Text style={styles.statusSubtext}>
-                {stage === 'quiz' && progress < 100 ? 'In progress...' : progress === 100 ? 'Complete ✓' : 'Pending'}
-              </Text>
-            </View>
-          </View>
-        </Animated.View>
-
-        {/* Continue Button */}
-        {showContinue && (
-          <Animated.View
-            entering={FadeInUp.duration(400)}
-            style={styles.buttonContainer}
+      {/* Bottom bar: Check answer (pre-reveal) / Continue (post-reveal) */}
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+        {!revealed ? (
+          <TouchableOpacity
+            style={[styles.primaryButton, selectedIndex === null && styles.primaryButtonDisabled]}
+            onPress={handleCheck}
+            activeOpacity={0.85}
+            disabled={selectedIndex === null}
+            accessibilityLabel="Check answer"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: selectedIndex === null }}
           >
-            <TouchableOpacity
-              style={styles.continueButton}
-              onPress={handleContinue}
-              activeOpacity={0.8}
-              accessibilityLabel={ONBOARDING_COPY.screen5.cta}
-              accessibilityRole="button"
+            <Text
+              style={[
+                styles.primaryButtonText,
+                selectedIndex === null && styles.primaryButtonTextDisabled,
+              ]}
             >
-              <Text style={styles.continueButtonText}>
-                {ONBOARDING_COPY.screen5.cta}
-              </Text>
-              <Text style={styles.continueButtonArrow}>→</Text>
-            </TouchableOpacity>
-          </Animated.View>
+              Check answer →
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.primaryButtonEmber}
+            onPress={handleContinue}
+            activeOpacity={0.85}
+            accessibilityLabel="Continue"
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryButtonEmberText}>Continue →</Text>
+          </TouchableOpacity>
         )}
       </View>
     </View>
@@ -244,161 +363,279 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xl,
+  },
   xpBarContainer: {
     marginBottom: Spacing.xl,
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: Spacing.xl,
-  },
-  emojiContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.primaryLight,
+
+  // center states (loading / error)
+  centerState: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.md,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    paddingHorizontal: Spacing.lg,
   },
-  emoji: {
-    fontSize: 40,
-  },
-  title: {
+  centerStateText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 20,
-    color: Colors.text.primary,
-    textAlign: 'center',
-    marginBottom: Spacing.xs,
-    fontWeight: '600',
-  },
-  subject: {
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 28,
-    color: Colors.primary,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
-  },
-  progressSection: {
-    flex: 1,
-    justifyContent: 'flex-start',
-  },
-  progressBarContainer: {
-    marginBottom: Spacing.lg,
-  },
-  progressBarTrack: {
-    height: 12,
-    backgroundColor: Colors.ui.divider,
-    borderRadius: 1000,
-    overflow: 'hidden',
-    marginBottom: Spacing.sm,
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: Colors.secondary,
-    borderRadius: 1000,
-  },
-  progressText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.secondary,
-    textAlign: 'center',
-  },
-  stepContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.xl,
-    borderWidth: 1,
-    borderColor: Colors.ui.border,
-  },
-  stepEmoji: {
-    fontSize: 24,
-    marginRight: Spacing.md,
-  },
-  stepText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    color: Colors.text.primary,
-    flex: 1,
-    fontWeight: '500',
-  },
-  statusCards: {
-    gap: Spacing.md,
-  },
-  statusCard: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: Colors.ui.border,
-  },
-  activeCard: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  completedCard: {
-    borderColor: Colors.secondary,
-    backgroundColor: `${Colors.secondary}15`,
-  },
-  inactiveCard: {
-    opacity: 0.5,
-  },
-  statusEmoji: {
-    fontSize: 28,
-    marginRight: Spacing.md,
-  },
-  statusText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.text.primary,
-    flex: 1,
-  },
-  statusSubtext: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.text.secondary,
+    textAlign: 'center',
+    marginTop: Spacing.md,
+    lineHeight: 22,
   },
-  buttonContainer: {
-    paddingBottom: Spacing.xl,
+  centerStateTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 24,
+    color: Colors.text.primary,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+    lineHeight: 30,
   },
-  continueButton: {
-    backgroundColor: Colors.primary,
+  skipEmoji: {
+    fontSize: 44,
+    marginBottom: Spacing.md,
+  },
+
+  // top row / mono label
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  monoLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    color: EMBER.inkFaint,
+    textTransform: 'uppercase',
+  },
+
+  // question card (Focused Ember)
+  questionCard: {
+    backgroundColor: EMBER.paper,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: EMBER.paper2,
+  },
+  subjectChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    backgroundColor: EMBER.paper2,
     borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    marginBottom: Spacing.md,
+  },
+  subjectDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: EMBER.ember,
+  },
+  subjectChipText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    fontWeight: '600',
+    color: EMBER.ink,
+  },
+  questionText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 24,
+    lineHeight: 30,
+    color: EMBER.ink,
+    marginBottom: Spacing.sm,
+  },
+  questionSubtext: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: EMBER.inkSoft,
+    lineHeight: 19,
+  },
+
+  // options
+  options: {
+    gap: Spacing.sm + 2,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 1.5,
+    borderColor: Colors.ui.border,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
+    minHeight: 56,
+  },
+  optionSelected: {
+    borderColor: EMBER.ember,
+    backgroundColor: EMBER.emberTint,
+    shadowColor: EMBER.ember,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    elevation: 0,
+  },
+  optionCorrect: {
+    borderColor: EMBER.correct,
+    backgroundColor: 'rgba(31, 138, 77, 0.10)',
+  },
+  optionWrong: {
+    borderColor: EMBER.ember,
+    backgroundColor: 'rgba(232, 72, 12, 0.10)',
+  },
+  optionKey: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: EMBER.paper2,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 64,
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  continueButtonText: {
+  optionKeySelected: {
+    backgroundColor: EMBER.ember,
+  },
+  optionKeyCorrect: {
+    backgroundColor: EMBER.correct,
+  },
+  optionKeyWrong: {
+    backgroundColor: EMBER.ember,
+  },
+  optionKeyText: {
     fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    fontWeight: '700',
+    color: EMBER.inkSoft,
+  },
+  optionKeyTextActive: {
+    color: '#FFFFFF',
+  },
+  optionText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    fontWeight: '600',
+    color: EMBER.ink,
+  },
+  optionMarkCorrect: {
+    color: EMBER.correct,
+    fontWeight: '800',
     fontSize: 18,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
   },
-  continueButtonArrow: {
+  optionMarkWrong: {
+    color: EMBER.ember,
+    fontWeight: '800',
+    fontSize: 18,
+  },
+
+  // result micro-panel (dark focus)
+  resultPanel: {
+    backgroundColor: EMBER.focus,
+    borderRadius: 14,
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  resultBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginBottom: Spacing.sm,
+  },
+  resultBadge: {
+    borderRadius: 7,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  badgeCorrect: {
+    backgroundColor: EMBER.correct,
+  },
+  badgeIncorrect: {
+    backgroundColor: EMBER.ember,
+  },
+  resultBadgeText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 20,
-    color: Colors.background.secondary,
+    fontSize: 11,
     fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  resultHeadline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 16,
+    color: EMBER.cream,
+    flex: 1,
+  },
+  explanationText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: EMBER.cream,
+    opacity: 0.9,
+  },
+
+  // bottom bar + CTAs
+  bottomBar: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.background.primary,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.divider,
+  },
+  primaryButton: {
+    backgroundColor: EMBER.focus,
+    borderRadius: 16,
+    paddingVertical: 17,
+    paddingHorizontal: Spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 58,
+  },
+  primaryButtonDisabled: {
+    backgroundColor: Colors.ui.divider,
+  },
+  primaryButtonText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    fontWeight: '700',
+    color: EMBER.cream,
+    letterSpacing: 0.4,
+  },
+  primaryButtonTextDisabled: {
+    color: Colors.text.tertiary,
+  },
+  primaryButtonEmber: {
+    backgroundColor: EMBER.ember,
+    borderRadius: 16,
+    paddingVertical: 17,
+    paddingHorizontal: Spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 58,
+    shadowColor: EMBER.ember,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 5,
+  },
+  primaryButtonEmberText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
 });

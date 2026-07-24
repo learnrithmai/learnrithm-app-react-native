@@ -47,6 +47,17 @@ const initialGamifiedData: GamifiedOnboardingData = {
 };
 
 /**
+ * Result of the onboarding sample question (Screen 5).
+ * Set when the user answers the single graded sample question;
+ * read later in the flow (e.g. Screen 10) to tailor messaging.
+ */
+export interface OnboardingSampleResult {
+  subject: string;
+  correct: boolean;
+  total: number;
+}
+
+/**
  * XP System State
  */
 interface XPState {
@@ -64,12 +75,14 @@ interface GamifiedOnboardingContextType {
   xpState: XPState;
   currentScreen: number;
   totalScreens: number;
+  sampleResult: OnboardingSampleResult | null;
 
   // Actions
   updateData: (key: keyof GamifiedOnboardingData, value: any) => void;
   updateMultipleData: (updates: Partial<GamifiedOnboardingData>) => void;
   addXP: (amount: number) => void;
   setCurrentScreen: (screen: number) => void;
+  setSampleResult: (result: OnboardingSampleResult | null) => void;
   completeScreen: (screen: number) => void;
   resetGamifiedOnboarding: () => void;
 }
@@ -88,6 +101,7 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
     streak: 1,
   });
   const [currentScreen, setCurrentScreen] = useState(1);
+  const [sampleResult, setSampleResult] = useState<OnboardingSampleResult | null>(null);
   const totalScreens = 10;
 
   // Load saved gamified onboarding data from AsyncStorage on mount
@@ -98,6 +112,10 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
         if (savedDataString) {
           const savedData = JSON.parse(savedDataString);
           setData(savedData);
+          // Restore sampleResult alongside the other onboarding data, if present.
+          if (savedData.sampleResult) {
+            setSampleResult(savedData.sampleResult);
+          }
         }
       } catch (error) {
         console.error('[GamifiedOnboarding] Failed to load saved data:', error);
@@ -153,6 +171,7 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
       streak: 1,
     });
     setCurrentScreen(1);
+    setSampleResult(null);
   };
 
   const value: GamifiedOnboardingContextType = {
@@ -160,10 +179,12 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
     xpState,
     currentScreen,
     totalScreens,
+    sampleResult,
     updateData,
     updateMultipleData,
     addXP,
     setCurrentScreen,
+    setSampleResult,
     completeScreen,
     resetGamifiedOnboarding,
   };
