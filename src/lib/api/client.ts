@@ -34,6 +34,7 @@ import {
   GenerateQuizResponse,
   GeneratePersonalizedCourseRequest,
   GenerateProgressiveCourseRequest,
+  OnboardingSampleQuestion,
 } from '../../types/quizApi';
 
 // Extended type for request config with metadata
@@ -634,6 +635,15 @@ export const quizApi = {
   generateQuiz: async (data: GenerateQuizRequest): Promise<GenerateQuizResponse> => {
     const response = await apiClient.post('/ai/generate-quiz', data);
     return response.data;
+  },
+
+  /**
+   * Fetch a single graded onboarding sample question for a subject/level.
+   * Backend: GET /quiz/onboarding-sample?subject=&level=
+   */
+  getOnboardingSample: async (subject: string, level?: string): Promise<OnboardingSampleQuestion> => {
+    const { data } = await apiClient.get('/quiz/onboarding-sample', { params: { subject, level } });
+    return data;
   },
 
   /**
