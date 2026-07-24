@@ -12,6 +12,12 @@ import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
 import { initializeRevenueCat, getRevenueCatConfigStatus } from '@/services/revenuecat';
+import {
+  logSubscriptionEvent,
+  getPurchaseErrorMessage,
+  ANALYTICS_PARAMS,
+  PARAM_VALUES,
+} from '@/services/analytics';
 
 export default function Pricing() {
   const router = useRouter();
@@ -19,6 +25,13 @@ export default function Pricing() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [revenueCatStatus, setRevenueCatStatus] = useState<any>(null);
   const initializationChecked = useRef(false);
+
+  // RC-3 | Paywall viewed — fire once on mount (manual entry from /pricing route)
+  useEffect(() => {
+    logSubscriptionEvent('PAYWALL_VIEWED', {
+      [ANALYTICS_PARAMS.TRIGGER_SOURCE]: PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
+    }).catch(console.error);
+  }, []);
 
   // Ensure RevenueCat is properly initialized before showing paywall
   useEffect(() => {
@@ -80,6 +93,9 @@ export default function Pricing() {
 
   const handleDismiss = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    logSubscriptionEvent('PAYWALL_DISMISSED', {
+      [ANALYTICS_PARAMS.TRIGGER_SOURCE]: PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
+    }).catch(console.error);
     try {
       router.dismiss();
     } catch (error) {
@@ -89,6 +105,8 @@ export default function Pricing() {
 
   const handlePurchaseCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED').catch(console.error);
+    logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
     await refreshSubscriptionStatus();
     try {
       router.dismiss();
@@ -99,33 +117,23 @@ export default function Pricing() {
 
   const handlePurchaseError = (error: any) => {
     console.error('[Pricing] Purchase error:', error);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-
-    // Enhanced error messaging for debugging
-    let errorMessage = 'There was an error processing your purchase. Please try again.';
-
     if (error?.message) {
       console.error('[Pricing] Error details:', error.message);
-
-      // Check for specific error types
-      if (error.message.includes('network') || error.message.includes('connection')) {
-        errorMessage = 'Network connection error. Please check your internet connection and try again.';
-      } else if (error.message.includes('StoreKit') || error.message.includes('In-App Purchase')) {
-        errorMessage = 'App Store error. Please ensure In-App Purchases are enabled in your device settings.';
-      } else if (error.message.includes('product')) {
-        errorMessage = 'Product configuration error. Please contact support.';
-      }
     }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED').catch(console.error);
 
     Alert.alert(
       'Purchase Failed',
-      errorMessage,
+      getPurchaseErrorMessage(error),
       [{ text: 'OK', onPress: () => {} }]
     );
   };
 
   const handleRestoreCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    logSubscriptionEvent('SUBSCRIPTION_RESTORED').catch(console.error);
     await refreshSubscriptionStatus();
     Alert.alert(
       'Restore Successful',
@@ -185,6 +193,7 @@ export default function Pricing() {
         onPurchaseError={handlePurchaseError}
         onPurchaseCancelled={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', { reason: 'cancelled' }).catch(console.error);
         }}
         onRestoreCompleted={handleRestoreCompleted}
         onRestoreError={handleRestoreError}

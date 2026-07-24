@@ -56,6 +56,8 @@ export const ANALYTICS_EVENTS = {
 
   // Subscription
   PAYWALL_VIEWED: 'paywall_viewed',
+  PAYWALL_DISMISSED: 'paywall_dismissed',
+  PAYWALL_DECISION_MADE: 'paywall_decision_made',
   SUBSCRIPTION_PURCHASE_INITIATED: 'subscription_purchase_initiated',
   SUBSCRIPTION_PURCHASE_COMPLETED: 'subscription_purchase_completed',
   SUBSCRIPTION_PURCHASE_FAILED: 'subscription_purchase_failed',
