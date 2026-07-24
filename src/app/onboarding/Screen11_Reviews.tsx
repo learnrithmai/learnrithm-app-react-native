@@ -26,6 +26,7 @@ import Animated, {
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -89,6 +90,10 @@ export default function Screen11_Reviews() {
   }, []);
 
   const handleContinue = () => {
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 11,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'Reviews',
+    }).catch(console.error);
     router.push('/onboarding/Screen13_FOMO');
   };
 

@@ -30,6 +30,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY, ANIMATION_DURATIONS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen8_NameInput() {
   const insets = useSafeAreaInsets();
@@ -103,6 +104,10 @@ export default function Screen8_NameInput() {
     setTimeout(() => {
       updateData('name', name);
       completeScreen(8);
+      logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+        [ANALYTICS_PARAMS.STEP_NUMBER]: 8,
+        [ANALYTICS_PARAMS.STEP_NAME]: 'NameInput',
+      }).catch(console.error);
       router.push('/onboarding/Screen9_Signup');
     }, ANIMATION_DURATIONS.BUILDING_ANIMATION);
   };

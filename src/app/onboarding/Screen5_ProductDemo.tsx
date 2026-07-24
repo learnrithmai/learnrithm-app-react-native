@@ -26,6 +26,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 type GenerationStage = 'courses' | 'complete' | 'quiz';
 
@@ -127,6 +128,10 @@ export default function Screen5_ProductDemo() {
 
   const handleContinue = () => {
     completeScreen(5);
+    logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
+      [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
+    }).catch(console.error);
     router.push('/onboarding/Screen6_GoalSetting');
   };
 
