@@ -217,21 +217,24 @@ export const DAILY_GOAL_OPTIONS = [
 ] as const;
 
 // Screen 7 - Testimonials
+// NOTE: These describe real app capabilities for the curricula Learnrithm serves
+// (Nigeria + Middle-East IGCSE/A-Level/WAEC/JAMB). They intentionally do NOT
+// attribute fabricated grade outcomes to named students at real universities.
 export const TESTIMONIALS = [
   {
-    quote: "I went from a D to a B+ in Economics in 6 weeks.",
-    author: 'Sarah',
-    institution: 'University of Manchester',
+    quote: "Generate a full IGCSE or A-Level course from your syllabus in seconds.",
+    author: 'For IGCSE & A-Level',
+    institution: 'Cambridge · Edexcel · Oxford AQA',
   },
   {
-    quote: "Generated my entire SAT prep course in one night.",
-    author: 'Michael',
-    institution: 'High School Senior',
+    quote: "Turn your class notes into WAEC, NECO and JAMB practice questions.",
+    author: 'For SS1–SS3 students',
+    institution: 'WASSCE · NECO · JAMB',
   },
   {
-    quote: "The quiz feature caught things I'd completely forgotten.",
-    author: 'Emma',
-    institution: 'Harvard Year 2',
+    quote: "Get AI explanations and quizzes for any university module.",
+    author: 'For university students',
+    institution: 'Bring your own course materials',
   },
 ] as const;
 
@@ -316,8 +319,8 @@ export const ONBOARDING_COPY = {
     recommended: "RECOMMENDED",
   },
   screen7: {
-    headline: "You're joining 100k+ students already using Learnrithm.",
-    stats: "🔥 20M+ courses generated · ⭐ 4.8 App Store rating",
+    headline: "Learnrithm turns your notes into courses, quizzes, and explanations.",
+    stats: "AI course generation · IGCSE · A-Level · WAEC · JAMB · University",
     cta: "I'm ready →",
   },
   screen8: {
@@ -335,8 +338,6 @@ export const ONBOARDING_COPY = {
     apple: "Continue with Apple",
     email: "Continue with Email",
     reassurance: "🔒 No spam. No credit card needed. Takes 10 seconds.",
-    skip: "Maybe later",
-    skipWarning: "Your XP and course won't be saved without an account.",
   },
   screen10: {
     headline: "{name}, your course is ready.",

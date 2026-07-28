@@ -33,6 +33,7 @@ import { useAuth } from '@/context/AuthContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type AppleFullName = {
   givenName?: string;
@@ -77,6 +78,28 @@ export default function AuthChoiceScreen() {
   const { setAuthMethod, update } = useOnboarding();
   const { oauthLogin } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+
+  // OAuth entry gate (F-10): a brand-new user signing up via Apple/Google from
+  // this screen must NOT skip the paywall. Returning users (onboarding already
+  // complete) go straight to the dashboard. We key off the same flag the
+  // onboarding flow writes (Screen10/Screen12) via ONBOARDING_STORAGE_KEYS.
+  const ONBOARDING_COMPLETE_KEY = '@learnrithm/onboarding_complete';
+  const completeOAuthEntry = async () => {
+    try {
+      const onboarded = await AsyncStorage.getItem(ONBOARDING_COMPLETE_KEY);
+      if (onboarded === 'true') {
+        router.replace('/dashboard');
+      } else {
+        // Route new users through the paywall (Screen12 sets the flag on mount,
+        // then navigates to dashboard / course creation itself).
+        router.replace('/onboarding/Screen12_Paywall');
+      }
+    } catch (error) {
+      console.error('[AuthChoice] onboarding_complete check failed:', error);
+      // Defensive fallback: don't block the user out of the app.
+      router.replace('/dashboard');
+    }
+  };
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -201,8 +224,8 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // Name is valid, navigate to dashboard
-      router.replace('/dashboard');
+      // Name is valid — gate the dashboard behind the paywall for new users.
+      completeOAuthEntry();
     } catch (error: any) {
       console.error('Apple sign-up error:', error);
       setIsLoading(false);
@@ -391,8 +414,8 @@ export default function AuthChoiceScreen() {
         return;
       }
 
-      // Name is valid, navigate to dashboard
-      router.replace('/dashboard');
+      // Name is valid — gate the dashboard behind the paywall for new users.
+      completeOAuthEntry();
     } catch (error: any) {
       console.error('Google sign-up error:', error);
       setIsLoading(false);
