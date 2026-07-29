@@ -128,6 +128,18 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
     loadSavedData();
   }, []);
 
+  // Persist onboarding data + sampleResult so they survive provider remounts
+  // (e.g. through the signup step). Without this, the subject entered on
+  // Screen 3 is lost before Screen 10 → "your subject" + fallback roadmap.
+  useEffect(() => {
+    AsyncStorage.setItem(
+      ONBOARDING_STORAGE_KEYS.ONBOARDING_DATA,
+      JSON.stringify({ ...data, sampleResult })
+    ).catch((error) =>
+      console.error('[GamifiedOnboarding] Failed to save data:', error)
+    );
+  }, [data, sampleResult]);
+
   /**
    * Update a single field in the onboarding data
    */
