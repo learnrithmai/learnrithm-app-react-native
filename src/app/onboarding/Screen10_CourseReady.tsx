@@ -1,24 +1,26 @@
 /**
- * Screen 10 — Post-Signup Storyline: Intro/Loading → AI Roadmap → Create Course
+ * Screen 10 — Post-Signup Storyline: Intro/CTA → Generate → Topics → Create Course
  *
- * Redesigned (light/warm-paper theme). Replaces the earlier dark
- * `CourseProgressIndicator` reveal with the `TopicsSelection`-style topics +
- * subtopics accordion on a light surface, preceded by a dedicated intro +
- * loading beat.
+ * Two-step flow on a single screen (no new route — a phase transition):
+ *   1. INTRO (Page A) — "Saw you took a quiz on {subject} — let's take a
+ *      course on it so you understand it better." + a prominent ember CTA
+ *      ("Generate my topics"). NO fetch on mount — the roadmap is only
+ *      requested when the learner taps the button. If a `sampleResult` is
+ *      present, the headline references the score ("You scored X/Y on …").
+ *   2. LOADING — spinner with "Building your topics…" while
+ *      `courseApi.generateRoadmap(subject, studyLevel?)` resolves.
+ *   3. READY (Page B) — the roadmap rendered TopicsSelection-style: each
+ *      topic row with its subtopics listed beneath it (expandable accordion,
+ *      LIGHT) + a "Create course" CTA.
  *
- * Flow within this screen (no new route — a phase transition):
- *   1. INTRO + LOADING — "We'll create a course for you on {subject}" + a
- *      spinner ("Building your topics…") WHILE `courseApi.generateRoadmap`
- *      fetches. A short minimum dwell guarantees the intro is actually seen.
- *   2. TOPICS — the roadmap rendered TopicsSelection-style: each topic row
- *      with its subtopics listed beneath it (expandable accordion, LIGHT).
+ * State machine: `phase: 'intro' | 'loading' | 'ready'`. Starts at 'intro'.
  *
  * Storyline: Screen 10 (roadmap) → Screen 12 (hard paywall) → on purchase the
  * full course is created and the learner lands on /course/detail/[id].
  *
  * Resilience: if the roadmap fetch fails (or there's no subject), a neutral
  * fallback plan (with subtopics) is rendered and "Create course" still works —
- * the storyline never blocks on the preview.
+ * the storyline never blocks on the preview, and the user always advances.
  *
  * Visual: warm paper (`Colors.background.primary`), deep ink text, ember
  * (#E8480C) accents. No dark backgrounds anywhere.
@@ -39,7 +41,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Spacing, BorderRadius, Colors } from '@/styles/theme';
-import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
+import {
+  useGamifiedOnboarding,
+  OnboardingSampleResult,
+} from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
@@ -116,18 +121,17 @@ const fallbackTopics = (): PreviewTopic[] =>
     })),
   }));
 
-type Phase = 'loading' | 'ready';
-
-// Minimum time the intro/loading beat stays on screen, even if the roadmap
-// resolves instantly — the user explicitly wants to SEE the intro page before
-// the topics render.
-const INTRO_MIN_DWELL_MS = 800;
+// Three-phase state machine:
+//   'intro'   — Page A: headline + "Generate my topics" CTA (no fetch yet).
+//   'loading' — fetch in flight; spinner with "Building your topics…".
+//   'ready'   — Page B: topics accordion + "Create course" CTA.
+type Phase = 'intro' | 'loading' | 'ready';
 
 export default function Screen10_CourseReady() {
   const insets = useSafeAreaInsets();
   const { data: gamifiedData, sampleResult } = useGamifiedOnboarding();
 
-  const [phase, setPhase] = useState<Phase>('loading');
+  const [phase, setPhase] = useState<Phase>('intro');
   const [topics, setTopics] = useState<PreviewTopic[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -148,22 +152,19 @@ export default function Screen10_CourseReady() {
     markOnboardingComplete();
   }, []);
 
-  // Fetch the AI roadmap for the learner's subject on mount, then transition
-  // from the intro/loading beat to the topics view. Non-fatal: on failure we
-  // fall back to a neutral plan (with subtopics) so the CTA still converts.
-  useEffect(() => {
-    let cancelled = false;
+  // Button-triggered roadmap generation. Called ONLY when the learner taps
+  // "Generate my topics" on Page A — there is no auto-fetch on mount.
+  // Non-fatal: on failure or empty payload we still advance to Page B with
+  // the fallback plan so the storyline never blocks on the preview.
+  const handleGenerate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(console.error);
+    setPhase('loading');
+
     const trimmed = gamifiedData.subject?.trim();
-
-    const load = async () => {
-      // Guarantee the intro/loading beat is visible even on instant resolve.
-      const minDwell = new Promise<void>((resolve) =>
-        setTimeout(resolve, INTRO_MIN_DWELL_MS)
-      );
-
+    const generate = async () => {
       let resolved: PreviewTopic[];
       if (!trimmed) {
-        // No subject to plan against — show the fallback and bail.
+        // No subject to plan against — show the fallback and advance.
         resolved = fallbackTopics();
       } else {
         try {
@@ -181,9 +182,6 @@ export default function Screen10_CourseReady() {
         }
       }
 
-      await minDwell;
-      if (cancelled) return;
-
       setTopics(resolved);
       // Default-expand every topic so subtopics are visible immediately —
       // the user's core complaint was "couldn't see the topics".
@@ -191,12 +189,8 @@ export default function Screen10_CourseReady() {
       setPhase('ready');
     };
 
-    load().catch(console.error);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [gamifiedData.subject, gamifiedData.studyLevel]);
+    generate().catch(console.error);
+  };
 
   const toggleTopic = (topicId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(console.error);
@@ -243,8 +237,10 @@ export default function Screen10_CourseReady() {
           </View>
         </View>
 
-        {phase === 'loading' ? (
-          <IntroLoadingView subject={subject} />
+        {phase === 'intro' ? (
+          <IntroCtaView subject={subject} sampleResult={sampleResult} />
+        ) : phase === 'loading' ? (
+          <LoadingView />
         ) : (
           <>
             {/* Brief score opener from the Screen 5 sample, when present */}
@@ -300,9 +296,11 @@ export default function Screen10_CourseReady() {
         )}
       </ScrollView>
 
-      {/* Create Course CTA — routes to the hard paywall.
-          Shown only once topics are ready (the loading beat has no CTA). */}
-      {phase === 'ready' ? (
+      {/* Bottom CTA:
+          - Page A ('intro'):  "Generate my topics" → triggers the roadmap fetch.
+          - Page B ('ready'):  "Create course"      → routes to the hard paywall.
+          - Loading:           no CTA (fetch in flight). */}
+      {phase === 'intro' || phase === 'ready' ? (
         <View
           style={[
             styles.bottomBar,
@@ -311,12 +309,16 @@ export default function Screen10_CourseReady() {
         >
           <TouchableOpacity
             style={styles.createButton}
-            onPress={handleCreateCourse}
+            onPress={phase === 'intro' ? handleGenerate : handleCreateCourse}
             activeOpacity={0.85}
-            accessibilityLabel="Create course"
+            accessibilityLabel={
+              phase === 'intro' ? 'Generate my topics' : 'Create course'
+            }
             accessibilityRole="button"
           >
-            <Text style={styles.createButtonText}>Create course</Text>
+            <Text style={styles.createButtonText}>
+              {phase === 'intro' ? 'Generate my topics' : 'Create course'}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -325,11 +327,18 @@ export default function Screen10_CourseReady() {
 }
 
 /**
- * Intro + loading beat. Visible BEFORE the topics render: a clear headline
- * ("We'll create a course for you on {subject}") + a spinner with
- * "Building your topics…" while the roadmap fetches.
+ * Page A — intro + CTA. Visible first: a clear headline referencing the quiz
+ * on {subject} (and the score, when the Screen 5 sample is available) plus a
+ * short supporting line. NO spinner here — the fetch only starts when the
+ * learner taps "Generate my topics" in the bottom bar.
  */
-function IntroLoadingView({ subject }: { subject: string }) {
+function IntroCtaView({
+  subject,
+  sampleResult,
+}: {
+  subject: string;
+  sampleResult: OnboardingSampleResult | null;
+}) {
   return (
     <Animated.View
       entering={FadeInUp.delay(80).duration(500)}
@@ -340,19 +349,44 @@ function IntroLoadingView({ subject }: { subject: string }) {
         <Text style={styles.chipText}>Your AI learning path</Text>
       </View>
 
-      <Text style={styles.headline}>
-        We&apos;ll create a course for you on{'\n'}
-        <Text style={styles.headlineSubject}>{subject}</Text>
+      <Text style={styles.introHeadline}>
+        {sampleResult ? (
+          <>
+            You scored {sampleResult.correct}/{sampleResult.total} on{' '}
+            <Text style={styles.headlineSubject}>{subject}</Text>
+            {' — '}
+            let&apos;s take a course on it so you understand it better.
+          </>
+        ) : (
+          <>
+            Saw you took a quiz on{' '}
+            <Text style={styles.headlineSubject}>{subject}</Text>
+            {' — '}
+            let&apos;s take a course on it so you understand it better.
+          </>
+        )}
       </Text>
 
       <Text style={styles.introSubtext}>
-        Personalised to your level, goals and pace.
+        We&apos;ll build a personalised learning path with topics and
+        subtopics tailored to your level, goals and pace.
       </Text>
+    </Animated.View>
+  );
+}
 
-      <View style={styles.loadingRow}>
-        <ActivityIndicator color={Ember} />
-        <Text style={styles.loadingText}>Building your topics…</Text>
-      </View>
+/**
+ * Loading beat — spinner with "Building your topics…" while the roadmap fetch
+ * is in flight. Centered, on the same warm-paper surface (no dark panel).
+ */
+function LoadingView() {
+  return (
+    <Animated.View
+      entering={FadeInUp.delay(60).duration(400)}
+      style={styles.loadingScreen}
+    >
+      <ActivityIndicator size="large" color={Ember} />
+      <Text style={styles.loadingText}>Building your topics…</Text>
     </Animated.View>
   );
 }
@@ -451,7 +485,7 @@ const styles = StyleSheet.create({
     borderRadius: 1000,
   },
 
-  // ---- Intro / loading ----
+  // ---- Intro / Page A ----
   intro: {
     alignItems: 'flex-start',
     paddingTop: Spacing.xl,
@@ -480,11 +514,13 @@ const styles = StyleSheet.create({
     color: Ember,
     letterSpacing: 0.2,
   },
-  headline: {
+  // Slightly smaller than the topics `headline` — the Page A sentence is
+  // longer and would crowd at 30px. Keeps the hero feel without wrapping tall.
+  introHeadline: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 30,
-    lineHeight: 38,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    lineHeight: 34,
+    letterSpacing: -0.4,
     color: Ink,
     textAlign: 'left',
   },
@@ -502,19 +538,22 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     maxWidth: '92%',
   },
-  loadingRow: {
-    flexDirection: 'row',
+
+  // ---- Loading beat ----
+  loadingScreen: {
     alignItems: 'center',
-    marginTop: Spacing.xl,
-    gap: Spacing.sm,
+    justifyContent: 'center',
+    paddingTop: Spacing.xxl * 3,
+    paddingHorizontal: Spacing.lg,
   },
   loadingText: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
+    marginTop: Spacing.md,
   },
 
-  // ---- Topics view ----
+  // ---- Topics view (Page B) ----
   scoreChipWrap: {
     marginBottom: Spacing.md,
   },
@@ -643,7 +682,7 @@ const styles = StyleSheet.create({
     color: Ink,
   },
 
-  // ---- CTA ----
+  // ---- CTA (shared by Page A "Generate my topics" + Page B "Create course") ----
   bottomBar: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
