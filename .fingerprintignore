@@ -1,0 +1,19 @@
+# Files/dirs excluded from the expo-updates runtime-version fingerprint
+# (runtimeVersion.policy === "fingerprint" in app.json).
+#
+# Gradle / Kotlin / native build output is generated INSIDE node_modules by
+# local native builds (e.g. `npm run android` / `expo run:android` /
+# `expo run:ios`). Expo's default fingerprint ignore list does NOT exclude
+# these, so without this file the fingerprint diverges between:
+#   - a clean EAS install (no build output)  -> matches the build, and
+#   - a locally-built checkout (build output present) -> does NOT match,
+# which fails the EAS build at "Configure expo-updates" (runtime version
+# mismatch) and makes any `eas update` incompatible with the build.
+#
+# These patterns match nothing on a fresh install, so local == EAS == stable
+# regardless of whether a local build has been run.
+**/node_modules/**/.gradle/**/*
+**/node_modules/**/.kotlin/**/*
+**/node_modules/**/.cxx/**/*
+**/node_modules/**/android/**/build/**/*
+**/node_modules/**/expo-module-gradle-plugin/build/**/*
