@@ -187,7 +187,9 @@ export default function QuizResultsScreen() {
             question: q.question,
             selectedAnswer: q.userAnswer || q.selectedAnswer,
             correctAnswer: q.correctAnswer,
-            isCorrect: q.userAnswer === q.correctAnswer || q.selectedAnswer === q.correctAnswer,
+            isCorrect: (q.userAnswer && q.correctAnswer)
+              ? (String(q.userAnswer).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase())
+              : (q.selectedAnswer !== undefined && q.correctAnswer !== undefined && String(q.selectedAnswer) === String(q.correctAnswer)),
             options: q.options || [],
             explanation: q.explanation || ''
           })) || []

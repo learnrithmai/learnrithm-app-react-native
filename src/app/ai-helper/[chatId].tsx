@@ -33,6 +33,8 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
+import { useAuth } from '@/context/AuthContext';
+import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
 
 // Types
 type MessageSender = 'user' | 'ai';
@@ -56,6 +58,7 @@ export default function ChatSession() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { chatId } = useLocalSearchParams();
+  const { isPro } = useAuth();
 
   // State
   const [messages, setMessages] = useState<Message[]>([]);
@@ -65,9 +68,17 @@ export default function ChatSession() {
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Frozen ad context — captured ONCE when the conversation first loads so the
+  // ad provider (window.tpc) is set with the opening context and never rebuilt.
+  const [adContext, setAdContext] = useState<{
+    chatId: string;
+    messages: TpcMessage[];
+  } | null>(null);
+
   // Refs
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
+  const adInitializedRef = useRef(false);
 
   useEffect(() => {
     // Load conversation messages
@@ -98,6 +109,20 @@ export default function ChatSession() {
       }));
 
       setMessages(frontendMessages);
+
+      // Capture the ad context once, with the opening message history, so the
+      // ad loads with the right conversation context and isn't disturbed by
+      // later streaming replies.
+      if (!adInitializedRef.current) {
+        adInitializedRef.current = true;
+        setAdContext({
+          chatId,
+          messages: frontendMessages.map((m) => ({
+            role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+            content: m.content,
+          })),
+        });
+      }
     } catch (error) {
       console.error('❌ [Chat Session] Failed to load conversation:', error);
       Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
@@ -364,6 +389,11 @@ export default function ChatSession() {
         ListFooterComponent={renderTypingIndicator}
         ListFooterComponentStyle={styles.listFooter}
       />
+
+      {/* Conversation-aware ad banner — free users only */}
+      {!isPro && adContext && (
+        <ChatAdBanner chatId={adContext.chatId} messages={adContext.messages} />
+      )}
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.md }]}>

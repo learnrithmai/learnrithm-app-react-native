@@ -54,6 +54,7 @@
     "expo-symbols": "~56.0.6",
     "expo-system-ui": "~56.0.5",
     "expo-tracking-transparency": "~56.0.5",
+    "expo-updates": "~56.0.23",
     "expo-video": "~56.1.4",
     "expo-web-browser": "~56.0.5",
     "i18next": "^26.3.2",

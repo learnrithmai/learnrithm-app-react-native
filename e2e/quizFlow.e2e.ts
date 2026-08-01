@@ -922,7 +922,7 @@ describe('Quiz Flow E2E Test Suite', () => {
       });
     });
 
-    it('should respect user's preferred reduced motion settings', async () => {
+    it("should respect user's preferred reduced motion settings", async () => {
       // Mock reduced motion preference
       jest.spyOn(require('react-native'), 'Appearance').mockImplementation(() => ({
         getColorScheme: jest.fn(),

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>My page</title>
+
+  <!-- Publisher settings (optional) -->
+  <script>
+    window.tpc = {
+      settings: { adDisplaySeconds: 30, adMaxRefresh: 3 },
+      data: {
+        messages: [{ role: 'user', content: "I'm looking for new shoes" }]
+      }
+    };
+  </script>
+
+  <!-- Hola AI bundle (replace with your actual bundle URL) -->
+  <script async src="https://s3.tpcsrv.com/clients/learnrithm/prebid.js"></script>
+</head>
+<body>
+
+  <!-- Your page content -->
+
+  <!-- Hola AI Ad Placement -->
+  <div id="tpc-learnrithm-ad"></div>
+
+</body>
+</html>

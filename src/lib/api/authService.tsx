@@ -276,8 +276,11 @@ export const authService = {
     } catch (error: any) {
       console.error('Token refresh error:', error);
 
-      // If refresh fails, clear auth data (force re-login)
-      await this.clearAuthData();
+      // Only clear auth data if refresh token is invalid (401/403)
+      // Don't clear on network errors or temporary server issues
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        await this.clearAuthData();
+      }
 
       return null;
     }
@@ -359,6 +362,13 @@ export const authService = {
           // Token expired, try to refresh
           const newTokens = await this.refreshTokens();
           if (!newTokens) {
+            // If refresh failed but we still have user data, try to continue with existing token
+            // The API will return 401 if the token is truly invalid, forcing re-login then
+            const user = await this.getUserData();
+            if (user) {
+              console.warn('[Auth] Token refresh failed, continuing with existing token');
+              return { user, needsReauth: false };
+            }
             return { user: null, needsReauth: true };
           }
         }
