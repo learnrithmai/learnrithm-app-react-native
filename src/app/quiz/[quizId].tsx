@@ -28,16 +28,16 @@ import {
   ScrollView,
   Dimensions,
   Animated,
-  Modal,
   ActivityIndicator,
   Alert,
   AccessibilityInfo,
+  Linking,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { VideoView, useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import {
   Colors,
@@ -85,6 +85,18 @@ import {} from '@/utils/accessibility/quizAccessibility';
 import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const getYouTubeId = (value?: string): string | null => {
+  if (!value || typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^&?/\s]{6,})/
+  );
+  if (match && match[1]) return match[1];
+  if (/^[a-zA-Z0-9_-]{6,12}$/.test(trimmed)) return trimmed;
+  return null;
+};
 
 // Bookmark Button Wrapper Component
 
@@ -202,7 +214,10 @@ export default function QuizTakingScreen() {
   const [questionStartTime, setQuestionStartTime] = useState(Date.now());
   const [completed, setCompleted] = useState(false);
   const [results, setResults] = useState<any>(null);
-  const [showExplanationVideo, setShowExplanationVideo] = useState(false);
+  // Inline YouTube explanation error state (mirrors onboarding Screen5).
+  // When set, we render the "Open in YouTube App" fallback instead of the
+  // in-app WebView embed. Reset on Next.
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadingMessage, setLoadingMessage] = useState(quizCopy.loading.loadingQuestions);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -363,6 +378,13 @@ export default function QuizTakingScreen() {
   const streakPulse = useRef(new Animated.Value(1)).current;
 
   const currentQuestion = questions[currentQuestionIndex];
+
+  // Normalize the per-question explanation video (raw ID or full YouTube URL)
+  // down to a bare video ID for the embed URL — mirrors onboarding Screen5.
+  // null means "no video" (we render the text explanation only, if any).
+  const explanationVideoId = currentQuestion
+    ? getYouTubeId(currentQuestion.explanationVideo)
+    : null;
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
 
   // Load questions
@@ -937,18 +959,12 @@ export default function QuizTakingScreen() {
       setIsCorrect(false);
       setQuestionStartTime(Date.now());
       feedbackOpacity.setValue(0);
+      // Clear the inline explanation-video error for the next question.
+      setVideoError(null);
     } else {
       // Quiz complete
       await completeQuiz();
     }
-  };
-
-  // Handle video explanation close
-  const handleCloseExplanation = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setShowExplanationVideo(false);
-    feedbackOpacity.setValue(0);
-    handleNextQuestion();
   };
 
   // Handle timer timeout
@@ -1091,37 +1107,30 @@ export default function QuizTakingScreen() {
     setIsSubmitting(true);
 
     try {
-      // Deshuffle user answers if shuffle was applied
-      const originalUserAnswers = shuffleResult
-        ? deshuffleQuizAnswers(
-            Object.fromEntries(
-              Object.entries(userAnswers).map(([key, value]) => [
-                questions[parseInt(key)]?.id || key,
-                value
-              ])
-            ),
-            shuffleResult.questions
-          )
-        : userAnswers;
+      // Calculate score based on user answers matching questions' correct answers
+      const calculatedScore = questions.filter((q, index) => {
+        const userAnswerIndex = userAnswers[index];
+        return userAnswerIndex !== undefined && userAnswerIndex !== null && userAnswerIndex === q.correctAnswer;
+      }).length;
 
       // Prepare completed questions for submission
       const completedQuestions: CompletedQuestion[] = questions.map((q, index) => {
-        const questionId = String(q.id);
-        const userAnswerIndex = originalUserAnswers[questionId] !== undefined
-          ? originalUserAnswers[questionId]
-          : userAnswers[index];
-
-        const userAnswer = userAnswerIndex !== undefined
-          ? q.options[userAnswerIndex]
+        const userAnswerIndex = userAnswers[index];
+        const userAnswer = userAnswerIndex !== undefined && userAnswerIndex !== null
+          ? (q.options[userAnswerIndex] || null)
           : null;
+
+        const correctAnswerText = typeof q.correctAnswer === 'number'
+          ? (q.options[q.correctAnswer] || String(q.correctAnswer))
+          : String(q.correctAnswer);
 
         return {
           id: q.id,
           question: q.question,
           options: q.options,
-          correctAnswer: q.options[q.correctAnswer],
+          correctAnswer: correctAnswerText,
           userAnswer: userAnswer,
-          selectedAnswer: userAnswerIndex !== undefined ? userAnswerIndex.toString() : null,
+          selectedAnswer: userAnswerIndex !== undefined && userAnswerIndex !== null ? userAnswerIndex.toString() : null,
           explanation: q.explanation,
         };
       });
@@ -1134,11 +1143,7 @@ export default function QuizTakingScreen() {
           topic: quizMetadata.quizType === 'topic'
             ? (questions[0]?.topic || quizMetadata.topicsCovered[0] || 'Quiz')
             : 'Comprehensive Quiz',
-          score: Object.keys(originalUserAnswers).filter(questionId => {
-            const answerIndex = originalUserAnswers[questionId];
-            const question = questions.find(q => String(q.id) === questionId);
-            return question && answerIndex === question.correctAnswer;
-          }).length,
+          score: calculatedScore,
           totalQuestions: questions.length,
           timeSpent: totalTime,
           questions: completedQuestions
@@ -1391,12 +1396,6 @@ export default function QuizTakingScreen() {
     return messages[Math.floor(Math.random() * messages.length)].replace('{count}', streak.toString());
   };
 
-  // Video player for explanations
-  const player = useVideoPlayer(currentQuestion?.explanationVideo || null, (player) => {
-    player.loop = false;
-    player.play();
-  });
-
   if (isLoading) {
     return (
       <View
@@ -1575,7 +1574,7 @@ export default function QuizTakingScreen() {
             duration={timeLimit}
             onTimeout={handleTimerTimeout}
             onWarning={handleTimerWarning}
-            isPaused={isTimerPaused || showFeedback || showExplanationVideo}
+            isPaused={isTimerPaused || showFeedback}
             enableHaptics={true}
             quizId={typeof quizId === 'string' ? quizId : undefined}
             quizCompleted={completed}
@@ -1911,6 +1910,82 @@ export default function QuizTakingScreen() {
               </View>
             )}
 
+            {/* Explanation + inline YouTube video — mirrors onboarding Screen5.
+                Shown for EVERY answered question that has an explanationVideo,
+                correct or wrong. Text explanation first (when present), then the
+                in-app WebView embed with an "Open in YouTube App" fallback. */}
+            {currentQuestion.explanation ? (
+              <Text
+                style={styles.feedbackExplanation}
+                accessible={true}
+                accessibilityLabel={`Explanation: ${currentQuestion.explanation}`}
+                accessibilityRole="text"
+              >
+                {currentQuestion.explanation}
+              </Text>
+            ) : null}
+            {explanationVideoId && (
+              <View style={styles.feedbackVideoWrap}>
+                {videoError ? (
+                  <View style={styles.feedbackVideoError}>
+                    <Text style={styles.feedbackVideoErrorText}>
+                      Unable to play video in-app
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.feedbackVideoFallback}
+                      activeOpacity={0.85}
+                      onPress={() =>
+                        Linking.openURL(`https://www.youtube.com/watch?v=${explanationVideoId}`)
+                      }
+                      accessible={true}
+                      accessibilityLabel="Open explanation video in YouTube"
+                      accessibilityHint="Double tap to open this explanation in the YouTube app"
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.feedbackVideoFallbackText}>
+                        📺 Open in YouTube App
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.feedbackVideoRetry}
+                      activeOpacity={0.85}
+                      onPress={() => setVideoError(null)}
+                      accessible={true}
+                      accessibilityLabel="Retry in-app video player"
+                      accessibilityHint="Double tap to retry loading the in-app video"
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.feedbackVideoRetryText}>
+                        Retry In-App Player
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <WebView
+                    style={styles.feedbackWebView}
+                    source={{
+                      uri: `https://www.youtube.com/embed/${explanationVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
+                      headers: {
+                        Referer: 'com.learnrithm.learnrithmai',
+                      },
+                    }}
+                    allowsFullscreenVideo={true}
+                    javaScriptEnabled={true}
+                    domStorageEnabled={true}
+                    mediaPlaybackRequiresUserAction={false}
+                    allowsInlineMediaPlayback={true}
+                    scalesPageToFit={true}
+                    bounces={false}
+                    onError={() => setVideoError('Unable to load video.')}
+                    onLoad={() => setVideoError(null)}
+                    onHttpError={() =>
+                      setVideoError('Video not available or embed restricted.')
+                    }
+                  />
+                )}
+              </View>
+            )}
+
             {/* Action Buttons */}
             <View
               style={styles.feedbackActions}
@@ -1918,21 +1993,6 @@ export default function QuizTakingScreen() {
               accessibilityLabel="Quiz feedback actions"
               accessibilityRole="region"
             >
-              {currentQuestion.explanationVideo && !isCorrect && (
-                <TouchableOpacity
-                  style={styles.videoButton}
-                  onPress={() => setShowExplanationVideo(true)}
-                  activeOpacity={0.8}
-                  accessible={true}
-                  accessibilityLabel="Watch explanation video"
-                  accessibilityHint="Double tap to watch a video explanation of this question"
-                  accessibilityRole="button"
-                  testID="watch-explanation-button"
-                >
-                  <Ionicons name="play-circle" size={24} color={Colors.primary} />
-                  <Text style={styles.videoButtonText}>Watch Explanation</Text>
-                </TouchableOpacity>
-              )}
               <TouchableOpacity
                 style={styles.nextButton}
                 onPress={handleNextQuestion}
@@ -2002,94 +2062,6 @@ export default function QuizTakingScreen() {
           <Text style={styles.skipButtonText}>{quizCopy.quizTaking.skipButton}</Text>
         </TouchableOpacity>
       )}
-
-      {/* Video Explanation Modal */}
-      <Modal
-        visible={showExplanationVideo}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={handleCloseExplanation}
-      >
-        <View
-          style={styles.videoModalOverlay}
-          accessible={true}
-          accessibilityLabel="Video explanation modal"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-        >
-          <View style={styles.videoModalContent}>
-            {/* Video Header */}
-            <View
-              style={styles.videoModalHeader}
-              accessible={true}
-              accessibilityRole="header"
-            >
-              <TouchableOpacity
-                style={styles.videoModalClose}
-                onPress={handleCloseExplanation}
-                activeOpacity={0.8}
-                accessible={true}
-                accessibilityLabel="Close video explanation"
-                accessibilityHint="Double tap to close this video and return to the quiz"
-                accessibilityRole="button"
-                testID="close-video-button"
-              >
-                <Ionicons name="close" size={24} color={Colors.text.primary} />
-              </TouchableOpacity>
-              <Text
-                style={styles.videoModalTitle}
-                accessible={true}
-                accessibilityLabel="Video explanation"
-                accessibilityRole="text"
-              >
-                Explanation
-              </Text>
-              <View style={styles.videoModalSpacer} />
-            </View>
-
-            {/* Video Player */}
-            <View style={styles.videoPlayerContainer}>
-              <VideoView
-                style={styles.videoPlayer}
-                player={player}
-                allowsPictureInPicture
-                nativeControls
-              />
-            </View>
-
-            {/* Explanation Text */}
-            <ScrollView
-              style={styles.explanationTextContainer}
-              accessible={true}
-              accessibilityLabel="Question explanation text"
-              accessibilityRole="text"
-            >
-              <Text
-                style={styles.explanationText}
-                accessible={true}
-                accessibilityLabel={currentQuestion.explanation}
-                accessibilityRole="text"
-              >
-                {currentQuestion.explanation}
-              </Text>
-            </ScrollView>
-
-            {/* Continue Button */}
-            <TouchableOpacity
-              style={[styles.continueButton, { paddingBottom: insets.bottom + Spacing.md }]}
-              onPress={handleCloseExplanation}
-              activeOpacity={0.8}
-              accessible={true}
-              accessibilityLabel="Continue to next question"
-              accessibilityHint="Double tap to continue with the quiz"
-              accessibilityRole="button"
-              testID="continue-after-video-button"
-            >
-              <Text style={styles.continueButtonText}>{quizCopy.buttons.gotIt}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
 
       {/* Quiz Error Modal */}
       <QuizErrorModal
@@ -2473,22 +2445,65 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: Spacing.md,
   },
-  videoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // Inline explanation text + YouTube video (feedback overlay) — mirrors
+  // onboarding Screen5. The video is rendered exactly like the course lesson
+  // page: a WebView embed with an "Open in YouTube App" fallback on error.
+  feedbackExplanation: {
+    width: '100%',
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: Typography.body.fontSize.regular * 1.5,
+    marginBottom: Spacing.md,
+  },
+  feedbackVideoWrap: {
+    width: '100%',
+    height: 200,
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+    backgroundColor: Colors.background.dark,
+    marginBottom: Spacing.md,
+  },
+  feedbackWebView: {
+    width: '100%',
+    height: 200,
+  },
+  feedbackVideoError: {
+    flex: 1,
+    backgroundColor: Colors.background.dark,
     justifyContent: 'center',
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.pill,
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+  feedbackVideoErrorText: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: Spacing.md,
+  },
+  feedbackVideoFallback: {
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.md,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
-    ...Shadows.medium,
+    marginBottom: Spacing.sm,
   },
-  videoButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
+  feedbackVideoFallbackText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '600',
-    color: Colors.primary,
-    marginLeft: Spacing.sm,
+  },
+  feedbackVideoRetry: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  feedbackVideoRetryText: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: '600',
   },
   nextButton: {
     backgroundColor: Colors.primary,
@@ -2529,70 +2544,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.regular,
     fontWeight: '600',
     color: Colors.text.secondary,
-  },
-  videoModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.9)',
-  },
-  videoModalContent: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  videoModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.md,
-    backgroundColor: Colors.background.secondary,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.ui.border,
-  },
-  videoModalClose: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.pill,
-    backgroundColor: Colors.background.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  videoModalTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-  },
-  videoModalSpacer: {
-    width: 36,
-  },
-  videoPlayerContainer: {
-    backgroundColor: Colors.background.dark,
-    aspectRatio: 16 / 9,
-  },
-  videoPlayer: {
-    flex: 1,
-  },
-  explanationTextContainer: {
-    flex: 1,
-    padding: Spacing.lg,
-  },
-  explanationText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.primary,
-    lineHeight: Typography.body.fontSize.large * 1.6,
-  },
-  continueButton: {
-    backgroundColor: Colors.primary,
-    margin: Spacing.md,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    alignItems: 'center',
-    ...Shadows.medium,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
   },
   soundControlButton: {
     width: 44,
