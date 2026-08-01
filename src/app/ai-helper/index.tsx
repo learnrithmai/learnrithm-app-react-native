@@ -38,6 +38,8 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
+import { useAuth } from '@/context/AuthContext';
+import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useConversations } from '@/context/ConversationContext';
@@ -88,6 +90,16 @@ export default function AIHelper() {
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
 
+  // Free vs. paid gating — the ad only shows to non-Pro users.
+  const { isPro } = useAuth();
+
+  // Frozen ad context — captured once per conversation so the ad loads with the
+  // opening message history and isn't rebuilt as the chat continues.
+  const [adContext, setAdContext] = useState<{
+    chatId: string;
+    messages: TpcMessage[];
+  } | null>(null);
+
   // Use global conversation context for instant loading
   const {
     conversations,
@@ -98,6 +110,9 @@ export default function AIHelper() {
   // Refs
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
+  const adInitializedRef = useRef(false);
+  // Stable local chat ID used for the ad context before the backend returns one.
+  const localChatIdRef = useRef<string>(`local-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
 
   // Filter chat sessions based on search
   const filteredSessions = conversations.filter((session) => {
@@ -105,17 +120,6 @@ export default function AIHelper() {
     const cleanSearchQuery = searchQuery.trim();
     const cleanTitle = title.trim();
     return cleanTitle.toLowerCase().includes(cleanSearchQuery.toLowerCase());
-  });
-
-  console.log('[AI Helper] Conversation render state:', {
-    conversationsArray: Array.isArray(conversations),
-    conversationsLength: conversations.length,
-    isLoadingConversations,
-    filteredSessionsLength: filteredSessions.length,
-    searchQuery,
-    showModal: showHistory,
-    'All conversation data': JSON.stringify(conversations),
-    'Filtered conversation data': JSON.stringify(filteredSessions)
   });
 
   useEffect(() => {
@@ -160,6 +164,30 @@ export default function AIHelper() {
       refreshConversations();
     }
   }, [showHistory, refreshConversations]);
+
+  // Capture the ad context ONCE per conversation — as soon as there is at least
+  // one message in the thread — so the ad loads with real conversation context
+  // and isn't rebuilt (no flicker) as the chat continues. We use the backend
+  // conversationId when available, but fall back to a stable local ID so the ad
+  // can render even during the very first exchange before the backend responds.
+  // Reset on new chat / delete so the next conversation captures a fresh snapshot.
+  useEffect(() => {
+    if (adInitializedRef.current) return;
+    if (messages.length === 0) return;
+
+    // Only fire once we have at least one user message so context is meaningful.
+    const hasUserMessage = messages.some((m) => m.sender === 'user');
+    if (!hasUserMessage) return;
+
+    adInitializedRef.current = true;
+    setAdContext({
+      chatId: currentConversationId ?? localChatIdRef.current,
+      messages: messages.map((m) => ({
+        role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+        content: m.content,
+      })),
+    });
+  }, [messages, currentConversationId]);
 
   const handleSend = async () => {
     if (isTyping) {
@@ -350,6 +378,10 @@ export default function AIHelper() {
     setMessages([]);
     setInputText('');
     setCurrentConversationId(null);
+    // Reset ad capture so the next conversation gets a fresh context snapshot.
+    adInitializedRef.current = false;
+    localChatIdRef.current = `local-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    setAdContext(null);
     setShowHistory(false);
     setSearchQuery('');
     inputRef.current?.focus();
@@ -401,6 +433,9 @@ export default function AIHelper() {
               if (currentConversationId === conversationId) {
                 setMessages([]);
                 setCurrentConversationId(null);
+                adInitializedRef.current = false;
+                localChatIdRef.current = `local-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+                setAdContext(null);
               }
               
               Alert.alert('Success', 'Chat deleted');
@@ -591,6 +626,11 @@ export default function AIHelper() {
           autoscrollToTopThreshold: 10,
         }}
       />
+
+      {/* Conversation-aware ad banner — free users only */}
+      {!isPro && adContext && (
+        <ChatAdBanner chatId={adContext.chatId} messages={adContext.messages} />
+      )}
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: isKeyboardVisible ? Spacing.md : insets.bottom + Spacing.md, marginBottom: isKeyboardVisible ? 0 : 0 }]}>

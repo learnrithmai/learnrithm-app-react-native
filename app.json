@@ -3,6 +3,14 @@
   "slug": "learnrithm",
   "version": "1.0.0",
   "scheme": "learnrithm",
+  "runtimeVersion": {
+    "policy": "fingerprint"
+  },
+  "updates": {
+    "url": "https://u.expo.dev/43c06f5d-8c86-447c-ba6e-d2f30a5a387e",
+    "checkAutomatically": "ON_LOAD",
+    "fallbackToCacheTimeout": 0
+  },
   "icon": "./icon.png",
   "plugins": [
     "expo-router",
