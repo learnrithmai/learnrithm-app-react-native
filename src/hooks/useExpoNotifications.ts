@@ -3,34 +3,20 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 
-// Import expo modules with better error handling
+// Dynamic imports to handle Expo Go gracefully
 let Notifications: any = null;
 let Device: any = null;
 
-// Try to load modules at module load time
 try {
-  // Use Expo's module loader
-  const expoNotifications = require('expo-notifications');
-  if (expoNotifications && typeof expoNotifications.getPermissionsAsync === 'function') {
-    Notifications = expoNotifications;
-    console.log('[Expo] ✅ expo-notifications loaded successfully');
-  } else {
-    console.log('[Expo] ❌ expo-notifications loaded but invalid');
-  }
+  Notifications = require('expo-notifications');
 } catch (error) {
-  console.log('[Expo] ❌ expo-notifications not available:', error?.message || error);
+  console.log('[Expo] expo-notifications not available (running in Expo Go or web)');
 }
 
 try {
-  const expoDevice = require('expo-device');
-  if (expoDevice && expoDevice.isDevice !== undefined) {
-    Device = expoDevice;
-    console.log('[Expo] ✅ expo-device loaded successfully');
-  } else {
-    console.log('[Expo] ❌ expo-device loaded but invalid');
-  }
+  Device = require('expo-device');
 } catch (error) {
-  console.log('[Expo] ❌ expo-device not available:', error?.message || error);
+  console.log('[Expo] expo-device not available (running in Expo Go or web)');
 }
 
 // TypeScript Interfaces
@@ -43,7 +29,7 @@ interface NotificationPermissions {
 interface PermissionResult {
   granted: boolean;
   token?: string;
-  reason?: 'simulator_not_supported' | 'user_denied' | 'permanently_denied' | 'token_generation_failed' | 'system_error';
+  reason?: 'simulator_not_supported' | 'user_denied' | 'token_generation_failed' | 'system_error';
   error?: string;
   canShowAgain?: boolean;
 }
@@ -76,11 +62,16 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
   // Store cleanup function for event listeners
   const cleanupRef = useRef<(() => void) | null>(null);
 
+  // Push capability is stripped from the native build when the app is built
+  // without the aps-environment entitlement (e.g. free Apple Developer account).
+  // In that mode any native push call throws, so we short-circuit everything.
+  const pushEnabled = Constants.expoConfig?.extra?.pushNotificationsEnabled !== false;
+
   /**
    * Set up Android notification channels
    */
   const setupAndroidChannel = useCallback(async () => {
-    if (!Notifications) return;
+    if (!Notifications) return; // Skip if expo-notifications not available
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
@@ -96,7 +87,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Set up notification handlers
    */
   const setupEventListeners = useCallback(() => {
-    if (!Notifications) return () => {};
+    if (!Notifications) return () => { }; // Return empty cleanup if not available
 
     // Set foreground notification handler
     Notifications.setNotificationHandler({
@@ -160,7 +151,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
    * Get current Expo token
    */
   const getExpoToken = useCallback(async (): Promise<string | null> => {
-    if (!Notifications) {
+    if (!Notifications || !pushEnabled) {
       console.log('[Expo] expo-notifications not available');
       return null;
     }
@@ -179,13 +170,13 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
       console.error('[Expo] Failed to get token:', error);
       return null;
     }
-  }, []);
+  }, [pushEnabled]);
 
   /**
    * Request notification permissions
    */
   const requestPermissions = useCallback(async (): Promise<PermissionResult> => {
-    if (!Notifications) {
+    if (!Notifications || !pushEnabled) {
       console.log('[Expo] expo-notifications not available');
       return {
         granted: false,
@@ -195,33 +186,22 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     }
 
     try {
-      // Skip Device.isDevice check - Device module may not load properly but user is on physical device
-      // User confirmed they're on a physical device, so proceed with permission request
-      console.log('[Expo] Requesting permissions (Device check bypassed)...');
-
-      // Check current status
-      const existingStatus = await Notifications.getPermissionsAsync();
-      console.log('[Expo] Current permission status:', existingStatus);
-
-      // Check if user previously permanently denied permissions
-      if ((existingStatus as any).status === 'denied') {
-        console.log('[Expo] Permissions previously permanently denied - cannot show native dialog again');
-        setError('Permissions permanently denied');
+      if (!Device || !Device.isDevice) {
+        console.warn('[Expo] Push notifications only work on physical devices');
         return {
           granted: false,
-          reason: 'permanently_denied',
-          error: 'You previously denied notifications. Please enable them in Settings.',
-          canShowAgain: false
+          reason: 'simulator_not_supported',
+          error: 'Push notifications only work on physical devices'
         };
       }
 
+      // Check current status
+      const existingStatus = await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
 
       // Request if not already granted
       if (!(existingStatus as NotificationPermissions).granted) {
-        console.log('[Expo] Requesting permissions from user...');
         finalStatus = await Notifications.requestPermissionsAsync();
-        console.log('[Expo] Permission request result:', finalStatus);
       }
 
       if (!(finalStatus as NotificationPermissions).granted) {
@@ -270,12 +250,19 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
         error: errorMessage
       };
     }
-  }, []);
+  }, [pushEnabled]);
 
   /**
    * Initialize Expo Notifications
    */
   const initialize = useCallback(async (): Promise<void> => {
+    // No-op when push capability is stripped from the native build
+    if (!pushEnabled) {
+      console.log('[Expo] Push notifications disabled in build config; skipping init');
+      setIsInitialized(true);
+      return;
+    }
+
     try {
       await setupAndroidChannel();
 
@@ -291,7 +278,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
     }
-  }, [setupAndroidChannel, setupEventListeners]);
+  }, [setupAndroidChannel, setupEventListeners, pushEnabled]);
 
   // Clean up event listeners when component unmounts
   useEffect(() => {

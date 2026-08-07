@@ -188,13 +188,30 @@ export const authService = {
       console.error('Login error:', error);
 
       if (error.response?.status === 401) {
-        throw new Error('Incorrect email or password. Please try again or reset your password.');
+        throw new Error(
+          'Incorrect email or password. Please try again or reset your password.'
+        );
       } else if (error.response?.status === 404) {
-        throw new Error('No account found with this email. Please check your email or create an account.');
+        throw new Error(
+          'No account found with this email. Please check your email or create an account.'
+        );
       } else if (error.code === 'NETWORK_ERROR' || !error.response) {
-        throw new Error('Network error. Please check your connection and try again.');
+        throw new Error(
+          'Network error. Please check your connection and try again.'
+        );
       } else {
-        throw new Error(error.response?.data?.error || 'Login failed. Please try again.');
+        // Prefer the backend's error message; surface a correlation id when the
+        // backend provided one so failures are traceable in server logs.
+        const backendError = error.response?.data?.error;
+        const correlationId = error.response?.data?.correlationId;
+        const message = backendError
+          ? correlationId
+            ? `${backendError} (ref: ${correlationId})`
+            : backendError
+          : correlationId
+            ? `Login failed. Please try again. (ref: ${correlationId})`
+            : 'Login failed. Please try again.';
+        throw new Error(message);
       }
     }
   },
@@ -217,13 +234,23 @@ export const authService = {
       console.error('Registration error:', error);
 
       if (error.response?.status === 409) {
-        throw new Error('An account with this email already exists. Please try logging in or use a different email.');
+        throw new Error(
+          'An account with this email already exists. Please try logging in or use a different email.'
+        );
       } else if (error.response?.status === 400) {
-        throw new Error(error.response?.data?.error || 'Invalid registration data. Please check your information and try again.');
+        throw new Error(
+          error.response?.data?.error ||
+            'Invalid registration data. Please check your information and try again.'
+        );
       } else if (error.code === 'NETWORK_ERROR' || !error.response) {
-        throw new Error('Network error. Please check your connection and try again.');
+        throw new Error(
+          'Network error. Please check your connection and try again.'
+        );
       } else {
-        throw new Error(error.response?.data?.error || 'Registration failed. Please try again.');
+        throw new Error(
+          error.response?.data?.error ||
+            'Registration failed. Please try again.'
+        );
       }
     }
   },
@@ -268,8 +295,14 @@ export const authService = {
       // Update stored tokens
       await Promise.all([
         AsyncStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, newTokens.access.token),
-        AsyncStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newTokens.refresh.token),
-        AsyncStorage.setItem(STORAGE_KEYS.TOKEN_EXPIRES, newTokens.access.expires),
+        AsyncStorage.setItem(
+          STORAGE_KEYS.REFRESH_TOKEN,
+          newTokens.refresh.token
+        ),
+        AsyncStorage.setItem(
+          STORAGE_KEYS.TOKEN_EXPIRES,
+          newTokens.access.expires
+        ),
       ]);
 
       return newTokens;
@@ -296,11 +329,18 @@ export const authService = {
       console.error('Forgot password error:', error);
 
       if (error.response?.status === 404) {
-        throw new Error('No account found with this email. Please check your email or create an account.');
+        throw new Error(
+          'No account found with this email. Please check your email or create an account.'
+        );
       } else if (error.code === 'NETWORK_ERROR' || !error.response) {
-        throw new Error('Network error. Please check your connection and try again.');
+        throw new Error(
+          'Network error. Please check your connection and try again.'
+        );
       } else {
-        throw new Error(error.response?.data?.error || 'Failed to send reset email. Please try again.');
+        throw new Error(
+          error.response?.data?.error ||
+            'Failed to send reset email. Please try again.'
+        );
       }
     }
   },
@@ -315,7 +355,10 @@ export const authService = {
       });
     } catch (error: any) {
       console.error('Reset password error:', error);
-      throw new Error(error.response?.data?.error || 'Failed to reset password. Please try again.');
+      throw new Error(
+        error.response?.data?.error ||
+          'Failed to reset password. Please try again.'
+      );
     }
   },
 
@@ -327,7 +370,10 @@ export const authService = {
       await apiClient.post('/auth/send-verification-email');
     } catch (error: any) {
       console.error('Send verification email error:', error);
-      throw new Error(error.response?.data?.error || 'Failed to send verification email. Please try again.');
+      throw new Error(
+        error.response?.data?.error ||
+          'Failed to send verification email. Please try again.'
+      );
     }
   },
 
@@ -339,7 +385,10 @@ export const authService = {
       await apiClient.post(`/auth/verify-email?token=${token}`);
     } catch (error: any) {
       console.error('Verify email error:', error);
-      throw new Error(error.response?.data?.error || 'Failed to verify email. Please try again.');
+      throw new Error(
+        error.response?.data?.error ||
+          'Failed to verify email. Please try again.'
+      );
     }
   },
 
@@ -387,7 +436,11 @@ export const authService = {
    * Get subscription status from backend
    * This provides a fallback source of truth from the database
    */
-  async getSubscriptionStatus(): Promise<{ isPro: boolean; subscriptionStatus?: string; subscriptionPlan?: string }> {
+  async getSubscriptionStatus(): Promise<{
+    isPro: boolean;
+    subscriptionStatus?: string;
+    subscriptionPlan?: string;
+  }> {
     try {
       const token = await this.getAccessToken();
       if (!token) {
@@ -411,18 +464,28 @@ export const authService = {
   /**
    * Update user profile (name, birthdate, etc.)
    */
-  async updateUser(userData: { id: string; name?: string; birthDate?: string }): Promise<AuthUser> {
+  async updateUser(userData: {
+    id: string;
+    name?: string;
+    birthDate?: string;
+  }): Promise<AuthUser> {
     try {
       const response = await apiClient.post('/user/update-info', userData);
       const updatedUser = response.data.user || response.data;
 
       // Update stored user data
-      await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(updatedUser));
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.USER_DATA,
+        JSON.stringify(updatedUser)
+      );
 
       return updatedUser;
     } catch (error: any) {
       console.error('Update user error:', error);
-      throw new Error(error.response?.data?.error || 'Failed to update profile. Please try again.');
+      throw new Error(
+        error.response?.data?.error ||
+          'Failed to update profile. Please try again.'
+      );
     }
   },
 };

@@ -20,7 +20,6 @@ import {
   StyleSheet,
   Alert,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,8 +33,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
-import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
-import { configureGoogleSignIn, signOutGoogle } from '@/services/googleSignInService';
+import {
+  storeAppleUserData,
+  getAppleUserData,
+} from '@/lib/utils/appleSecureStore';
 
 type AppleFullName = {
   givenName?: string;
@@ -46,45 +47,37 @@ type AppleFullName = {
   nickname?: string;
 };
 
-const normalizeAppleName = (fullName?: AppleFullName | string | null): string | null => {
+const normalizeAppleName = (
+  fullName?: AppleFullName | string | null
+): string | null => {
   if (!fullName) {
     return null;
   }
 
   // Handle string case
   if (typeof fullName === 'string') {
-    try {
-      const trimmed = fullName.trim();
-      return trimmed.length > 0 ? trimmed : null;
-    } catch (error) {
-      console.warn('[SignInScreen] Error processing string name:', error);
-      return null;
-    }
+    const trimmed = fullName.trim();
+    return trimmed.length > 0 ? trimmed : null;
   }
 
-  // Handle object case - add safety check
-  if (typeof fullName === 'object' && fullName !== null) {
-    try {
-      const parts = [
-        fullName.namePrefix,
-        fullName.givenName,
-        fullName.middleName,
-        fullName.familyName,
-        fullName.nameSuffix,
-      ].filter((part) => typeof part === 'string' && part.trim().length > 0) as string[];
+  // Handle object case
+  const parts = [
+    fullName.namePrefix,
+    fullName.givenName,
+    fullName.middleName,
+    fullName.familyName,
+    fullName.nameSuffix,
+  ].filter(
+    (part) => typeof part === 'string' && part.trim().length > 0
+  ) as string[];
 
-      if (parts.length > 0) {
-        return parts.join(' ');
-      }
+  if (parts.length > 0) {
+    return parts.join(' ');
+  }
 
-      // Fallback to nickname
-      if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
-        return fullName.nickname.trim();
-      }
-    } catch (error) {
-      console.warn('[SignInScreen] Error processing object name:', error);
-      return null;
-    }
+  // Fallback to nickname
+  if (typeof fullName.nickname === 'string' && fullName.nickname.trim()) {
+    return fullName.nickname.trim();
   }
 
   return null;
@@ -94,15 +87,33 @@ export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const { login, oauthLogin, isLoading, authError, clearError, fetchUserFromBackend } = useAuth();
+  const {
+    login,
+    oauthLogin,
+    isLoading,
+    authError,
+    clearError,
+    fetchUserFromBackend,
+    isAuthenticated,
+  } = useAuth();
   const { update, setAuthMethod } = useOnboarding();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
+    {}
+  );
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isAppleLoading, setIsAppleLoading] = useState(false);
+
+  // Redirect to dashboard as soon as the auth context reports a successful login.
+  // The AuthContext.login() updates `isAuthenticated` but does not navigate itself,
+  // and the / route guard only fires when the user is on /. Without this effect
+  // login silently succeeds and the screen stays put.
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace('/dashboard');
+    }
+  }, [isAuthenticated, router]);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -166,7 +177,6 @@ export default function SignInScreen() {
   const handleGoogleSignIn = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setIsGoogleLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {
@@ -178,26 +188,82 @@ export default function SignInScreen() {
         return;
       }
 
-      // Configure Google Sign-In
-      await configureGoogleSignIn();
+      // Try to dynamically import Google Sign-In
+      let GoogleSignin: any;
+      let statusCodes: any;
 
-      // Call the OAuth service to handle native Google Sign-In
-      const response = await oauthService.signInWithGoogleNative();
-
-      if (response.error) {
+      try {
+        const googleModule =
+          await import('@react-native-google-signin/google-signin');
+        GoogleSignin = googleModule.GoogleSignin;
+        statusCodes = googleModule.statusCodes;
+      } catch (importError) {
+        console.error('Failed to import Google Sign-In:', importError);
         Alert.alert(
-          'Google Sign-In Failed',
-          response.error,
+          'Google Sign-In Not Available',
+          'Google Sign-In requires a development build. Please create a development build with: npx expo run:ios or npx expo run:android',
           [{ text: 'OK' }]
         );
-        // Sign out from Google on error
-        try {
-          await signOutGoogle();
-        } catch (e) {
-          // Ignore sign-out errors
-        }
         return;
       }
+
+      // Check if Google Sign-In is available
+      if (!GoogleSignin) {
+        Alert.alert(
+          'Google Sign-In Not Available',
+          'Google Sign-In requires a development build. Please create a development build with: npx expo run:ios or npx expo run:android',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      // Try to configure Google Sign-In
+      try {
+        const googleWebClientId =
+          process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+          '290479659526-rf98v7p2fj24bglvso6br340gbvi7her.apps.googleusercontent.com';
+        const googleIOSClientId =
+          process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || googleWebClientId;
+
+        GoogleSignin.configure({
+          webClientId: googleWebClientId,
+          iosClientId: googleIOSClientId,
+          offlineAccess: true,
+        });
+      } catch (configError) {
+        console.error('Failed to configure Google Sign-In:', configError);
+        Alert.alert(
+          'Google Sign-In Configuration Error',
+          'Google Sign-In requires proper configuration. Please contact your developer to set up Google Sign-In for this app.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      // Check if device supports Google Play Services
+      try {
+        await GoogleSignin.hasPlayServices();
+      } catch (playServicesError) {
+        Alert.alert(
+          'Google Play Services Not Available',
+          'Please install Google Play Services to use Google Sign-In',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      // Sign in with Google
+      const userInfo = await GoogleSignin.signIn();
+
+      // Get the authorization code
+      const { serverAuthCode } = await GoogleSignin.getTokens();
+
+      if (!serverAuthCode) {
+        throw new Error('Failed to get authorization code from Google');
+      }
+
+      // Call backend to exchange code for tokens
+      const response = await oauthService.handleGoogleCallback(serverAuthCode);
 
       if (response.requiresAccountLinking) {
         Alert.alert(
@@ -207,7 +273,7 @@ export default function SignInScreen() {
         );
         // Sign out from Google
         try {
-          await signOutGoogle();
+          await GoogleSignin.signOut();
         } catch (e) {
           // Ignore sign-out errors
         }
@@ -240,32 +306,48 @@ export default function SignInScreen() {
         });
         return;
       }
-
-      // Name is valid, navigate to dashboard
-      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Google sign-in error:', error);
-      Alert.alert(
-        'Google Sign-In Failed',
-        error.message || 'An error occurred during Google sign-in',
-        [{ text: 'OK' }]
-      );
+
+      // Handle specific error codes if statusCodes is available
+      const knownErrors = [
+        'SIGN_IN_CANCELLED',
+        'IN_PROGRESS',
+        'PLAY_SERVICES_NOT_AVAILABLE',
+      ];
+
+      if (error.code && knownErrors.includes(error.code)) {
+        if (error.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
+          Alert.alert(
+            'Google Play Services Not Available',
+            'Please install Google Play Services to use Google Sign-In',
+            [{ text: 'OK' }]
+          );
+        }
+      } else {
+        Alert.alert(
+          'Google Sign-In Failed',
+          error.message || 'An error occurred during Google sign-in',
+          [{ text: 'OK' }]
+        );
+      }
 
       // Sign out from Google on error
       try {
-        await signOutGoogle();
+        const { GoogleSignin } =
+          await import('@react-native-google-signin/google-signin');
+        if (GoogleSignin) {
+          await GoogleSignin.signOut();
+        }
       } catch (signOutError) {
         console.error('Error signing out from Google:', signOutError);
       }
-    } finally {
-      setIsGoogleLoading(false);
     }
   };
 
   const handleAppleSignIn = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setIsAppleLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {
@@ -372,9 +454,6 @@ export default function SignInScreen() {
         });
         return;
       }
-
-      // Name is valid, navigate to dashboard
-      router.replace('/dashboard');
     } catch (error: any) {
       console.error('Apple sign-in error:', error);
 
@@ -396,8 +475,6 @@ export default function SignInScreen() {
           [{ text: 'OK' }]
         );
       }
-    } finally {
-      setIsAppleLoading(false);
     }
   };
 
@@ -412,11 +489,7 @@ export default function SignInScreen() {
           accessibilityLabel="Close"
           accessibilityRole="button"
         >
-          <Ionicons
-            name="close"
-            size={24}
-            color={Colors.text.primary}
-          />
+          <Ionicons name="close" size={24} color={Colors.text.primary} />
         </TouchableOpacity>
       </View>
 
@@ -439,7 +512,9 @@ export default function SignInScreen() {
           {/* Email Input */}
           <View style={styles.inputContainer}>
             <Text style={styles.inputLabel}>{copy.signIn.email}</Text>
-            <View style={[styles.inputWrapper, errors.email && styles.inputError]}>
+            <View
+              style={[styles.inputWrapper, errors.email && styles.inputError]}
+            >
               <TextInput
                 style={styles.input}
                 value={email}
@@ -461,7 +536,12 @@ export default function SignInScreen() {
           {/* Password Input */}
           <View style={styles.inputContainer}>
             <Text style={styles.inputLabel}>{copy.signIn.password}</Text>
-            <View style={[styles.inputWrapper, errors.password && styles.inputError]}>
+            <View
+              style={[
+                styles.inputWrapper,
+                errors.password && styles.inputError,
+              ]}
+            >
               <TextInput
                 style={styles.input}
                 value={password}
@@ -479,7 +559,7 @@ export default function SignInScreen() {
                 activeOpacity={0.6}
               >
                 <Ionicons
-                  name={showPassword ? "eye-off" : "eye"}
+                  name={showPassword ? 'eye-off' : 'eye'}
                   size={20}
                   color={Colors.text.tertiary}
                 />
@@ -496,7 +576,9 @@ export default function SignInScreen() {
             onPress={handleForgotPassword}
             activeOpacity={0.6}
           >
-            <Text style={styles.forgotPasswordText}>{copy.signIn.forgotPassword}</Text>
+            <Text style={styles.forgotPasswordText}>
+              {copy.signIn.forgotPassword}
+            </Text>
           </TouchableOpacity>
 
           {/* Auth Error Display */}
@@ -526,59 +608,35 @@ export default function SignInScreen() {
           {/* Apple - Only show on iOS */}
           {Platform.OS === 'ios' && (
             <TouchableOpacity
-              style={[styles.buttonApple, isAppleLoading && styles.buttonDisabled]}
+              style={styles.buttonApple}
               onPress={handleAppleSignIn}
               activeOpacity={0.8}
               accessibilityLabel={copy.social.apple}
-              disabled={isAppleLoading}
             >
-              {isAppleLoading ? (
-                <>
-                  <ActivityIndicator size="small" color={Colors.background.secondary} />
-                  <Text style={[styles.buttonAppleText, styles.loadingButtonText]}>
-                    Signing in...
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Ionicons
-                    name="logo-apple"
-                    size={20}
-                    color={Colors.background.secondary}
-                    style={styles.iconLeft}
-                  />
-                  <Text style={styles.buttonAppleText}>{copy.social.apple}</Text>
-                </>
-              )}
+              <Ionicons
+                name="logo-apple"
+                size={20}
+                color={Colors.background.secondary}
+                style={styles.iconLeft}
+              />
+              <Text style={styles.buttonAppleText}>{copy.social.apple}</Text>
             </TouchableOpacity>
           )}
 
           {/* Google */}
           <TouchableOpacity
-            style={[styles.buttonGoogle, isGoogleLoading && styles.buttonDisabled]}
+            style={styles.buttonGoogle}
             onPress={handleGoogleSignIn}
             activeOpacity={0.8}
             accessibilityLabel={copy.social.google}
-            disabled={isGoogleLoading}
           >
-            {isGoogleLoading ? (
-              <>
-                <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={[styles.buttonGoogleText, styles.loadingButtonText]}>
-                  Signing in...
-                </Text>
-              </>
-            ) : (
-              <>
-                <Ionicons
-                  name="logo-google"
-                  size={20}
-                  color={Colors.text.primary}
-                  style={styles.iconLeft}
-                />
-                <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
-              </>
-            )}
+            <Ionicons
+              name="logo-google"
+              size={20}
+              color={Colors.text.primary}
+              style={styles.iconLeft}
+            />
+            <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
           </TouchableOpacity>
         </Animated.View>
 
@@ -885,9 +943,5 @@ const styles = StyleSheet.create({
 
   buttonDisabled: {
     opacity: 0.5,
-  },
-
-  loadingButtonText: {
-    marginLeft: 8,
   },
 });
