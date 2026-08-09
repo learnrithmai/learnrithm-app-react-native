@@ -1,0 +1,118 @@
+name: iOS Production → TestFlight (local build)
+
+# -----------------------------------------------------------------------------
+# What this does: on every push to `main` (or manual run), it compiles the iOS
+# production build ON THE GITHUB RUNNER with `eas build --local`, then uploads
+# the .ipa to Apple TestFlight with `eas submit`.
+#
+# What touches EAS servers (honest summary): the heavy COMPILE never runs on
+# EAS cloud builders — it runs here, on this macOS runner. EAS is contacted
+# only to (a) verify the @petertest/learnrithm project exists, (b) download the
+# iOS distribution cert + provisioning profile (credentialsSource: remote), and
+# (c) fetch the App Store Connect API key used by `eas submit`. So this is
+# "compile-local, EAS-holds-credentials" — not zero EAS contact.
+# -----------------------------------------------------------------------------
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+# Don't cancel a build that's mid-upload to TestFlight.
+concurrency:
+  group: ios-testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-submit:
+    runs-on: macos-15
+    timeout-minutes: 75
+
+    env:
+      # --- EAS auth: build + submit run fully non-interactively with this token ---
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # --- App runtime config -------------------------------------------------
+      # EAS "Secret"-visibility env vars are NOT injected into --local builds,
+      # so everything the bundle needs at build time must be present in the
+      # runner environment. Mirror your EAS environment values into these
+      # GitHub secrets (non-sensitive ones can be moved to repo *Variables*).
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_APP_STORE_URL: ${{ secrets.EXPO_PUBLIC_APP_STORE_URL }}
+      EXPO_PUBLIC_PRIVACY_POLICY_URL: ${{ secrets.EXPO_PUBLIC_PRIVACY_POLICY_URL }}
+      EXPO_PUBLIC_TERMS_OF_SERVICE_URL: ${{ secrets.EXPO_PUBLIC_TERMS_OF_SERVICE_URL }}
+      EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY }}
+      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY }}
+      EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID: ${{ secrets.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID }}
+      EXPO_PUBLIC_ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
+      EXPO_PUBLIC_ONESIGNAL_REST_API_KEY: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_REST_API_KEY }}
+      EXPO_PUBLIC_APPSFLYER_APP_ID: ${{ secrets.EXPO_PUBLIC_APPSFLYER_APP_ID }}
+      EXPO_PUBLIC_APPSFLYER_DEV_KEY: ${{ secrets.EXPO_PUBLIC_APPSFLYER_DEV_KEY }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: ${{ secrets.EXPO_PUBLIC_SENTRY_ENVIRONMENT }}
+      EXPO_PUBLIC_SENTRY_RELEASE: ${{ secrets.EXPO_PUBLIC_SENTRY_RELEASE }}
+      EXPO_PUBLIC_SENTRY_DEBUG: ${{ secrets.EXPO_PUBLIC_SENTRY_DEBUG }}
+      EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${{ secrets.EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE }}
+      EXPO_PUBLIC_SENTRY_PROFILES_SAMPLE_RATE: ${{ secrets.EXPO_PUBLIC_SENTRY_PROFILES_SAMPLE_RATE }}
+      EXPO_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE: ${{ secrets.EXPO_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE }}
+      EXPO_PUBLIC_SENTRY_REPLAY_ERROR_SAMPLE_RATE: ${{ secrets.EXPO_PUBLIC_SENTRY_REPLAY_ERROR_SAMPLE_RATE }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # Each TestFlight upload needs a unique, monotonically increasing
+      # CFBundleVersion. We derive it from the workflow run number, plus an
+      # optional offset so the first CI build can start ABOVE any builds
+      # already uploaded to TestFlight. Set repo Variable IOS_BUILD_NUMBER_OFFSET
+      # (e.g. "100") if your existing TestFlight builds are already in the
+      # double/triple digits — otherwise the first upload may collide.
+      - name: Set unique iOS build number
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          OFFSET: ${{ vars.IOS_BUILD_NUMBER_OFFSET }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = 'app.json';
+          const app = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const offset = parseInt(process.env.OFFSET || '0', 10);
+          const buildNumber = offset + parseInt(process.env.RUN_NUMBER, 10);
+          app.ios = app.ios || {};
+          app.ios.buildNumber = String(buildNumber);
+          fs.writeFileSync(path, JSON.stringify(app, null, 2) + '\n');
+          console.log(`Set ios.buildNumber = ${buildNumber} (offset ${offset} + run ${process.env.RUN_NUMBER})`);
+          EOF
+
+      - name: Build iOS app locally
+        run: eas build --platform ios --profile production --local --non-interactive --output build.ipa
+
+      - name: Save .ipa as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: learnrithm-ios
+          path: build.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Submit to TestFlight
+        run: eas submit --platform ios --profile production --path build.ipa --non-interactive
