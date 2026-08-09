@@ -12,7 +12,16 @@
           "package_name": "com.learnrithmai.learnrithmaiteacher"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "614116649956-kns8cu15pm9hndimvu0ahrqmvloom120.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.learnrithmai.learnrithmaiteacher",
+            "certificate_hash": "d6217632806b565421a6a0edd160d9f9b60cf9b7"
+          }
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCo1BO_EduGK-nkfrysXpJeWDlqOWB7ahs"
