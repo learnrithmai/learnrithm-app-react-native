@@ -38,7 +38,6 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
-import { useAuth } from '@/context/AuthContext';
 import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -89,9 +88,6 @@ export default function AIHelper() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
-
-  // Free vs. paid gating — the ad only shows to non-Pro users.
-  const { isPro } = useAuth();
 
   // Frozen ad context — captured once per conversation so the ad loads with the
   // opening message history and isn't rebuilt as the chat continues.
@@ -627,8 +623,8 @@ export default function AIHelper() {
         }}
       />
 
-      {/* Conversation-aware ad banner — free users only */}
-      {!isPro && adContext && (
+      {/* Conversation-aware ad banner — shown to all users (free + paid) */}
+      {adContext && (
         <ChatAdBanner chatId={adContext.chatId} messages={adContext.messages} />
       )}
 
