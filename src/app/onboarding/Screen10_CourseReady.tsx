@@ -48,6 +48,7 @@ import {
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { isHardPaywall } from '@/services/remoteConfig';
 import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
 
 // Light + ember palette (warm paper, deep ink, ember accents).
@@ -139,10 +140,15 @@ export default function Screen10_CourseReady() {
 
   // Ensure onboarding is marked complete.
   // The ONBOARDING_COMPLETED analytics event MUST stay — it is keyed downstream.
+  // The completion FLAG is deferred in hard-paywall mode (it is set on the
+  // paywall screen after purchase/restore) so the gate stays enforced across
+  // app restarts.
   useEffect(() => {
     const markOnboardingComplete = async () => {
       try {
-        await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+        if (!isHardPaywall()) {
+          await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+        }
         await logOnboardingEvent('ONBOARDING_COMPLETED').catch(console.error);
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);

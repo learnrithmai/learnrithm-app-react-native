@@ -20,7 +20,15 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.learnrithm.learnrithmai"
+              }
+            }
+          ]
         }
       }
     }
