@@ -27,7 +27,7 @@
       "channel": "production",
       "ios": {
         "autoIncrement": false,
-        "credentialsSource": "local",
+        "credentialsSource": "remote",
         "env": {
           "EXPO_USE_PRECOMPILED_MODULES": "0"
         }
