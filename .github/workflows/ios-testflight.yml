@@ -14,8 +14,9 @@ name: iOS Production → TestFlight (local build)
 # -----------------------------------------------------------------------------
 
 on:
-  push:
-    branches: [main]
+  # Manual only — trigger from the Actions tab ("Run workflow") button or
+  # `gh workflow run ios-testflight.yml`. No build fires on push, so a macOS
+  # build only runs when you deliberately ask for one.
   workflow_dispatch: {}
 
 # Don't cancel a build that's mid-upload to TestFlight.
