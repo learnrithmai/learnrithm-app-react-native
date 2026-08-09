@@ -25,6 +25,7 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isInitialLoading: boolean;
   authError: string | null;
   isPro: boolean;
   usageStats: {
@@ -67,6 +68,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  // True only during the FIRST auth check (initializeAuth). login/register/oauth
+  // reuse `isLoading` for their own spinners, so the root gate must use this to
+  // avoid unmounting the app (white screen) during those operations.
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isPro, setIsPro] = useState(false);
   const [usageStats, setUsageStats] = useState<{
@@ -218,6 +223,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setIsAuthenticated(false);
     } finally {
       setIsLoading(false);
+      // Initial auth check complete — the root UI no longer needs to gate on
+      // isLoading (which login/register/oauth reuse).
+      setIsInitialLoading(false);
     }
   };
 
@@ -564,6 +572,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     user,
     isAuthenticated,
     isLoading,
+    isInitialLoading,
     authError,
     isPro,
     usageStats,
@@ -583,6 +592,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     user,
     isAuthenticated,
     isLoading,
+    isInitialLoading,
     authError,
     isPro,
     usageStats,

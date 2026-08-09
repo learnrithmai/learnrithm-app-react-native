@@ -22,6 +22,7 @@
       }
     ],
     "expo-image-picker",
+    ["expo-media-library", { "granularPermissions": ["audio"] }],
     "expo-video",
     "expo-apple-authentication",
     "expo-sharing",

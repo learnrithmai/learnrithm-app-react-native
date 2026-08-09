@@ -27,6 +27,7 @@ import { KeyboardNavigationProvider } from '@/context/KeyboardNavigationContext'
 import ConversationsInitializer from '@/components/ConversationsInitializer';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { remoteConfig } from '@/services/remoteConfig';
+import { Colors } from '@/styles/theme';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { registerExpoToken } from '@/services/notificationService';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
@@ -83,16 +84,18 @@ function ExpoNotificationsInitializer() {
 }
 
 function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const { isLoading: authLoading } = useAuth();
+  const { isInitialLoading } = useAuth();
 
-  // Hide the splash screen once fonts are loaded AND auth is ready
+  // Hide the splash screen once fonts are loaded AND the initial auth check is
+  // done. NOTE: gate on isInitialLoading (NOT isLoading) — login/register/oauth
+  // reuse isLoading, and gating on it unmounts the app (white screen) mid-login.
   useEffect(() => {
-    if (fontsLoaded && !authLoading) {
+    if (fontsLoaded && !isInitialLoading) {
       SplashScreen.hideAsync().catch((err) => {
         console.warn('[AppLayout] Failed to hide splash screen:', err);
       });
     }
-  }, [fontsLoaded, authLoading]);
+  }, [fontsLoaded, isInitialLoading]);
 
   // ADD NAVIGATION TRACKING
   useSentryNavigationTracking();
@@ -100,14 +103,20 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
   // Enable automatic screen tracking
   useAnalyticsTracking();
 
-  // If fonts or auth are not ready, keep the splash screen visible
-  if (!fontsLoaded || authLoading) {
+  // If fonts or the initial auth check are not ready, keep the splash visible.
+  if (!fontsLoaded || isInitialLoading) {
     return null;
   }
 
   return (
     <NotificationPermissionWrapper>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // Match the app background so screen transitions never flash white.
+          contentStyle: { backgroundColor: Colors.background.primary },
+        }}
+      >
         <Stack.Screen
           name="index"
           options={{ headerShown: false }}
