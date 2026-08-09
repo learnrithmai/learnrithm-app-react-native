@@ -44,6 +44,7 @@ import oauthService from '@/lib/api/oauthService';
 import ProBadge from '@/components/ProBadge';
 import { restorePurchases } from '@/services/revenuecat';
 import { logSubscriptionEvent } from '@/services/analytics';
+import { requestAppReview } from '@/services/appReview';
 
 export default function Settings() {
   const router = useRouter();
@@ -102,15 +103,18 @@ export default function Settings() {
     });
   };
 
-  const handleRateApp = () => {
+  const handleRateApp = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const appStoreUrl = process.env.EXPO_PUBLIC_APP_STORE_URL;
-    if (appStoreUrl) {
-      Linking.openURL(appStoreUrl).catch(err => {
-        Alert.alert('Error', 'Could not open App Store. Please search for Learnrithm AI in the App Store');
-      });
-    } else {
-      Alert.alert('Error', 'App Store URL not configured');
+    // Native in-app review dialog when available (user stays in the app),
+    // otherwise fall back to the store listing.
+    const result = await requestAppReview();
+    if (result === 'none') {
+      Alert.alert(
+        'Error',
+        `Could not open the store. Please search for Learnrithm AI in the ${
+          Platform.OS === 'android' ? 'Play Store' : 'App Store'
+        }`
+      );
     }
   };
 

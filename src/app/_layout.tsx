@@ -26,6 +26,7 @@ import { NetworkProvider } from '@/context/NetworkContext';
 import { KeyboardNavigationProvider } from '@/context/KeyboardNavigationContext';
 import ConversationsInitializer from '@/components/ConversationsInitializer';
 import { initializeRevenueCat } from '@/services/revenuecat';
+import { remoteConfig } from '@/services/remoteConfig';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { registerExpoToken } from '@/services/notificationService';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
@@ -184,6 +185,11 @@ export default function RootLayout() {
 
       // Initialize RevenueCat for subscription management
       initializeRevenueCat();
+
+      // Initialize Firebase Remote Config
+      remoteConfig.initialize().catch((err) => {
+        console.error('Failed to initialize Remote Config:', err);
+      });
     }
   }, []);
 

@@ -33,6 +33,7 @@ import {
   DEFAULT_BUNDLE_URL,
   DEFAULT_PAGE_BASE_URL,
   DEFAULT_PLACEMENT_ID,
+  FORCE_FILL_ADS,
   type TpcMessage,
   type TpcSettings,
 } from './chatAdHtml';
@@ -209,7 +210,12 @@ export default function ChatAdBanner({
   pageBaseUrl = DEFAULT_PAGE_BASE_URL,
 }: ChatAdBannerProps) {
   const html = useMemo(
-    () => buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, { settings, dev: __DEV__ }),
+    () =>
+      buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, {
+        settings,
+        dev: __DEV__,
+        forceFill: FORCE_FILL_ADS,
+      }),
     [placementId, bundleUrl, messages, chatId, userId, settings],
   );
 

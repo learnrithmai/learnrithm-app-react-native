@@ -33,7 +33,6 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
-import { useAuth } from '@/context/AuthContext';
 import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
 
 // Types
@@ -58,7 +57,6 @@ export default function ChatSession() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { chatId } = useLocalSearchParams();
-  const { isPro } = useAuth();
 
   // State
   const [messages, setMessages] = useState<Message[]>([]);
@@ -390,8 +388,8 @@ export default function ChatSession() {
         ListFooterComponentStyle={styles.listFooter}
       />
 
-      {/* Conversation-aware ad banner — free users only */}
-      {!isPro && adContext && (
+      {/* Conversation-aware ad banner — shown to all users (free + paid) */}
+      {adContext && (
         <ChatAdBanner chatId={adContext.chatId} messages={adContext.messages} />
       )}
 

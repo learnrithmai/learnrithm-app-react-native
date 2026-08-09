@@ -48,6 +48,7 @@ import { XPBar } from '@/components/XPBar';
 import { quizApi } from '@/lib/api/client';
 import type { OnboardingSampleQuestion } from '@/types/quizApi';
 import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { maybePromptReview } from '@/services/appReview';
 
 // "Focused Ember" tokens for the value-moment card. Kept local to this screen
 // (the rest of onboarding stays on the shared app palette).
@@ -204,6 +205,14 @@ export default function Screen5_ProductDemo() {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 5,
       [ANALYTICS_PARAMS.STEP_NAME]: 'ProductDemo',
     }).catch(console.error);
+
+    // After the demo quiz completes, gently ask for a rating via the native
+    // in-app dialog. Frequency-gated (once per version / 60-day cooldown),
+    // fire-and-forget — never blocks the funnel. Delayed so it doesn't collide
+    // with the screen-transition animation.
+    setTimeout(() => {
+      void maybePromptReview();
+    }, 1500);
 
     router.push(NEXT_ROUTE);
   };

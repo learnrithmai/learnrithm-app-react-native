@@ -29,8 +29,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { quizApi } from '@/lib/api/client';
+import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 
 const screenWidth = Dimensions.get('window').width;
+
+// Force-fill (see chatAdHtml.ts) overrides these so the banner always renders;
+// kept as a stable module-level reference to avoid re-mounting the WebView on
+// every dashboard render.
+const DASHBOARD_AD_MESSAGES: TpcMessage[] = [
+  { role: 'user', content: 'Learnrithm dashboard' },
+];
 
 export default function Dashboard() {
   // Protect this route - will redirect to login if not authenticated
@@ -381,6 +389,12 @@ export default function Dashboard() {
           />
         </View>
 
+        {/* Ad banner — always renders (force-fill); parked at the bottom of the
+            scroll so it never interrupts the primary dashboard content. */}
+        <View style={styles.adContainer}>
+          <ChatAdBanner messages={DASHBOARD_AD_MESSAGES} />
+        </View>
+
         {/* Spacer for bottom tabs */}
         <View style={styles.tabSpacer} />
       </ScrollView>
@@ -498,6 +512,10 @@ const styles = StyleSheet.create({
 
   section: {
     marginBottom: Spacing.xl,
+  },
+
+  adContainer: {
+    marginBottom: Spacing.sm,
   },
 
   sectionHeader: {

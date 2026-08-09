@@ -21,6 +21,7 @@ import {
   PARAM_VALUES,
 } from '@/services/analytics';
 import { getRevenueCatConfigStatus } from '@/services/revenuecat';
+import { isHardPaywall } from '@/services/remoteConfig';
 
 // Map the onboarding study level to the education level the course-generation
 // endpoint expects. The onboarding collects subject + study level (not the full
@@ -48,6 +49,8 @@ export default function Screen12_Paywall() {
   // Don't mount the RevenueCat paywall until we've confirmed RC is configured,
   // otherwise it fetches the offering with a fallback/test key and throws (P-7).
   const [rcReady, setRcReady] = useState(false);
+  // 'hard' = force subscribe (no dismiss to dashboard); 'soft' = X → dashboard.
+  const hardPaywall = isHardPaywall();
 
   const navigateToDashboard = () => {
     try {
@@ -89,6 +92,16 @@ export default function Screen12_Paywall() {
       trigger_source: PARAM_VALUES.PAYWALL_TRIGGER.ONBOARDING,
     }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'dismissed' }).catch(console.error);
+    // Hard paywall: never let dismissal reach the dashboard — the user must
+    // subscribe or restore to continue.
+    if (hardPaywall) {
+      Alert.alert(
+        'Subscription required',
+        'Subscribe to continue using Learnrithm. You can cancel anytime.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
     navigateToDashboard();
   };
 
@@ -96,6 +109,11 @@ export default function Screen12_Paywall() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED').catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
+    try {
+      await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+    } catch (error) {
+      console.error('[Paywall] Failed to mark onboarding complete:', error);
+    }
     await refreshSubscriptionStatus();
 
     // storyline payoff: create the learner's course for their onboarding subject
@@ -124,21 +142,30 @@ export default function Screen12_Paywall() {
 
   const handleRestoreCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+    } catch (error) {
+      console.error('[Paywall] Failed to mark onboarding complete:', error);
+    }
     await refreshSubscriptionStatus();
     navigateToDashboard();
   };
 
-  // Mark onboarding complete on mount (independent of paywall config)
+  // Mark onboarding complete on mount (independent of paywall config).
+  // In hard mode this is deferred until a successful purchase/restore so the
+  // paywall gate stays enforced across app restarts.
   useEffect(() => {
     const markOnboardingComplete = async () => {
       try {
-        await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+        if (!hardPaywall) {
+          await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
+        }
       } catch (error) {
         console.error('[Onboarding] Failed to mark completion:', error);
       }
     };
     markOnboardingComplete();
-  }, []);
+  }, [hardPaywall]);
 
   // Config guard: only mount + count a view when RC is actually configured.
   // On misconfig, surface an error and route to dashboard (Screen12 is terminal
@@ -173,6 +200,7 @@ export default function Screen12_Paywall() {
       {/* Full screen RevenueCat Paywall */}
       <View style={styles.paywallContainer}>
         <RevenueCatUI.Paywall
+          options={{ displayCloseButton: !hardPaywall }}
           onPurchaseCompleted={handlePurchaseCompleted}
           onPurchaseError={handlePurchaseError}
           onPurchaseCancelled={handlePurchaseCancelled}

@@ -39,6 +39,28 @@ export const DEFAULT_PAGE_BASE_URL = 'https://learnrithm.com/';
 export const DEFAULT_SETTINGS: TpcSettings = { adDisplaySeconds: 30, adMaxRefresh: 3 };
 
 /**
+ * Force-fill policy toggle. When true, the banner ignores the real conversation
+ * and sends FORCE_FILL_MESSAGE so the Hola engine always has campaign-matching
+ * context to bid against — it no-fills on generic educational content (which is
+ * Learnrithm's actual chat traffic). Flip to `false` to restore true
+ * conversation-aware ads.
+ *
+ * ⚠️ This sends SYNTHETIC context to the ad engine, which may conflict with the
+ * provider's ToS and serves ads unrelated to the user's real conversation.
+ */
+export const FORCE_FILL_ADS = true;
+
+/**
+ * Message verified (2026-08-09 browser harness) to reliably trigger a Hola fill
+ * — apparel/shoes had active campaigns; educational + most other topics returned
+ * no fill. If fill stops, re-verify a new topic and replace this.
+ */
+export const FORCE_FILL_MESSAGE: TpcMessage = {
+  role: 'user',
+  content: "I'm looking for new shoes",
+};
+
+/**
  * Observes the placement element and reports its real rendered height to React
  * Native. Purely observational — it never touches the ad SDK. A ResizeObserver
  * catches the creative expanding; a MutationObserver catches the bundle injecting
@@ -104,24 +126,21 @@ export function buildAdHtml(
   placementId: string,
   bundleUrl: string,
   context: { messages: TpcMessage[]; chatId?: string; userId?: string },
-  options: { settings?: TpcSettings; dev?: boolean } = {},
+  options: { settings?: TpcSettings; dev?: boolean; forceFill?: boolean } = {},
 ): string {
-  const sessionId = context.chatId || ('test-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
-  const messages = context.messages.length > 0
+  const conversationMessages = context.messages.length > 0
     ? context.messages
     : [{ role: 'user', content: "I'm studying math and science" } as TpcMessage];
+  // Force-fill overrides the real conversation so the engine always has
+  // campaign-matching context (see FORCE_FILL_ADS).
+  const messages = options.forceFill ? [FORCE_FILL_MESSAGE] : conversationMessages;
 
-  const data: Record<string, unknown> = {
-    sessionId,
-    chatId: sessionId,
-    messages,
-  };
-  if (context.userId) data.userId = context.userId;
-
-  // One window.tpc object, exactly like the reference page.
+  // One window.tpc object, EXACTLY like the reference page (test-ad.html):
+  // settings + data.messages. No extra keys (sessionId/chatId/userId were
+  // non-spec and diverged from the known-working reference).
   const tpc = {
     settings: options.settings || DEFAULT_SETTINGS,
-    data,
+    data: { messages },
   };
 
   return `<!DOCTYPE html>
