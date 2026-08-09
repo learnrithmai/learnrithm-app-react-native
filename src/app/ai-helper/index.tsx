@@ -625,7 +625,7 @@ export default function AIHelper() {
 
       {/* Conversation-aware ad banner — shown to all users (free + paid) */}
       {adContext && (
-        <ChatAdBanner chatId={adContext.chatId} messages={adContext.messages} />
+        <ChatAdBanner key={messages.length} chatId={adContext.chatId} messages={adContext.messages} />
       )}
 
       {/* Input Area */}
