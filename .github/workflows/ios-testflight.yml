@@ -66,6 +66,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history so `git rev-list --count` gives the real commit count,
+          # used as the iOS build number (monotonic, avoids TestFlight collisions).
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -92,27 +96,16 @@ jobs:
           xcode-version: latest-stable
 
       # Each TestFlight upload needs a unique, monotonically increasing
-      # CFBundleVersion. We derive it from the workflow run number, plus an
-      # optional offset so the first CI build can start ABOVE any builds
-      # already uploaded to TestFlight. Set repo Variable IOS_BUILD_NUMBER_OFFSET
-      # (e.g. "100") if your existing TestFlight builds are already in the
-      # double/triple digits — otherwise the first upload may collide.
+      # CFBundleVersion. We use the git commit count — it always increases per
+      # push, is unique per commit, and (at 182+) already sits well above any
+      # build previously uploaded to TestFlight, so there are no collisions and
+      # no manual offset to maintain.
       - name: Set unique iOS build number
-        env:
-          RUN_NUMBER: ${{ github.run_number }}
-          OFFSET: ${{ vars.IOS_BUILD_NUMBER_OFFSET }}
         run: |
-          node - <<'EOF'
-          const fs = require('fs');
-          const path = 'app.json';
-          const app = JSON.parse(fs.readFileSync(path, 'utf8'));
-          const offset = parseInt(process.env.OFFSET || '0', 10);
-          const buildNumber = offset + parseInt(process.env.RUN_NUMBER, 10);
-          app.ios = app.ios || {};
-          app.ios.buildNumber = String(buildNumber);
-          fs.writeFileSync(path, JSON.stringify(app, null, 2) + '\n');
-          console.log(`Set ios.buildNumber = ${buildNumber} (offset ${offset} + run ${process.env.RUN_NUMBER})`);
-          EOF
+          set -e
+          export BUILD_NUMBER=$(git rev-list --count HEAD)
+          echo "Using iOS build number: $BUILD_NUMBER (git commit count)"
+          node -e "const fs=require('fs');const p='app.json';const a=JSON.parse(fs.readFileSync(p,'utf8'));a.ios=a.ios||{};a.ios.buildNumber=String(process.env.BUILD_NUMBER);fs.writeFileSync(p,JSON.stringify(a,null,2)+'\n');console.log('Set ios.buildNumber =',a.ios.buildNumber)"
 
       - name: Build iOS app locally
         run: eas build --platform ios --profile production --local --non-interactive --output build.ipa
