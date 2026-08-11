@@ -596,12 +596,14 @@ export default function SignInScreen() {
           )}
         </Animated.View>
 
-        {/* Divider */}
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>{copy.signIn.or}</Text>
-          <View style={styles.dividerLine} />
-        </View>
+        {/* Divider — only when social auth (iOS) is shown */}
+        {Platform.OS === 'ios' && (
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>{copy.signIn.or}</Text>
+            <View style={styles.dividerLine} />
+          </View>
+        )}
 
         {/* Social Auth */}
         <Animated.View style={styles.socialAuth}>
@@ -623,21 +625,23 @@ export default function SignInScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Google */}
-          <TouchableOpacity
-            style={styles.buttonGoogle}
-            onPress={handleGoogleSignIn}
-            activeOpacity={0.8}
-            accessibilityLabel={copy.social.google}
-          >
-            <Ionicons
-              name="logo-google"
-              size={20}
-              color={Colors.text.primary}
-              style={styles.iconLeft}
-            />
-            <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
-          </TouchableOpacity>
+          {/* Google — iOS only (Android uses email auth) */}
+          {Platform.OS === 'ios' && (
+            <TouchableOpacity
+              style={styles.buttonGoogle}
+              onPress={handleGoogleSignIn}
+              activeOpacity={0.8}
+              accessibilityLabel={copy.social.google}
+            >
+              <Ionicons
+                name="logo-google"
+                size={20}
+                color={Colors.text.primary}
+                style={styles.iconLeft}
+              />
+              <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
+            </TouchableOpacity>
+          )}
         </Animated.View>
 
         {/* Create Account Link */}
