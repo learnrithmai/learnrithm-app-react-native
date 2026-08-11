@@ -36,6 +36,13 @@ import {
   GenerateProgressiveCourseRequest,
   OnboardingSampleQuestion,
 } from '../../types/quizApi';
+import {
+  UserProgress,
+  QuizResultGamification,
+  DailyTask,
+  DailyTaskType,
+  DailyTaskCompletionResult,
+} from '../../types/quizGamification';
 
 // Extended type for request config with metadata
 interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
@@ -623,8 +630,16 @@ export const quizApi = {
 
   /**
    * Save quiz result (solo quiz)
+   *
+   * The backend attaches gamification fields ({ xpEarned, coinsGained,
+   * leveledUp, newLevel, nextLevelThreshold, breakdown, balance }) to the
+   * response when XP is awarded. We surface them via the intersection type so
+   * callers in the quiz-completion path can drive the level-up modal, the
+   * +XP toast, and the local celebration notification.
    */
-  saveResult: async (data: SaveQuizResultRequest): Promise<SaveQuizResultResponse> => {
+  saveResult: async (
+    data: SaveQuizResultRequest
+  ): Promise<SaveQuizResultResponse & Partial<QuizResultGamification>> => {
     const response = await apiClient.post('/quiz/save-result', data);
     return response.data;
   },
@@ -682,6 +697,11 @@ export const quizApi = {
 
   /**
    * Get user progress statistics
+   *
+   * NOTE: this hits /progress/progress and returns COURSES-ONLY stats
+   * (coursesGenerated/quizzesGenerated/averageScore). It is NOT the XP
+   * endpoint. For XP/level/coins/streak use getUserProgress() below, which
+   * hits the XP-bearing /user/progress.
    */
   getProgress: async (): Promise<{
     success: boolean;
@@ -693,6 +713,93 @@ export const quizApi = {
   }> => {
     const response = await apiClient.get('/progress/progress');
     return response.data;
+  },
+
+  /**
+   * Get the unified XP/level/coins/streak state (GET /user/progress).
+   * Single XP read app-wide; consumed via src/hooks/useUserProgress.ts.
+   * Defensively normalizes the payload so a partial/alt-shaped response
+   * (e.g. wrapped in { progress }) still resolves to a usable UserProgress.
+   */
+  getUserProgress: async (): Promise<UserProgress> => {
+    const response = await apiClient.get('/user/progress');
+    const raw = response.data ?? {};
+    const p = raw.progress && typeof raw.progress === 'object' ? raw.progress : raw;
+    return {
+      currentXp: Number(p.currentXp ?? p.totalXP ?? p.xp ?? 0),
+      currentLevel: Number(p.currentLevel ?? p.level ?? 1),
+      nextLevelThreshold: Number(p.nextLevelThreshold ?? p.nextLevelXp ?? 0),
+      coins: Number(p.coins ?? p.coinBalance ?? 0),
+      currentStreak: Number(p.currentStreak ?? p.streak ?? 0),
+      bestStreak: Number(p.bestStreak ?? p.currentStreak ?? 0),
+      levelStartXp:
+        p.levelStartXp != null ? Number(p.levelStartXp) : undefined,
+      totalQuizzesCompleted: Number(p.totalQuizzesCompleted ?? 0),
+    };
+  },
+
+  /**
+   * Get today's daily tasks (GET /user/daily-tasks).
+   */
+  getDailyTasks: async (): Promise<{ success: boolean; tasks: DailyTask[] }> => {
+    try {
+      const response = await apiClient.get('/user/daily-tasks');
+      const rawTasks = Array.isArray(response.data?.tasks)
+        ? response.data.tasks
+        : Array.isArray(response.data)
+          ? response.data
+          : [];
+      const tasks: DailyTask[] = rawTasks.map((t: any) => ({
+        taskType: t.taskType as DailyTaskType,
+        completed: !!t.completed,
+        xpAwarded: Number(t.xpAwarded ?? t.xp ?? 0),
+      }));
+      return { success: response.data?.success ?? true, tasks };
+    } catch (error) {
+      console.error('Error getting daily tasks:', error);
+      return { success: false, tasks: [] };
+    }
+  },
+
+  /**
+   * Mark a daily task complete (POST /user/daily-tasks/:taskType/complete).
+   * Returns the XP/level delta awarded by the backend.
+   */
+  completeDailyTask: async (
+    taskType: DailyTaskType
+  ): Promise<{ success: boolean; result?: DailyTaskCompletionResult }> => {
+    const response = await apiClient.post(
+      `/user/daily-tasks/${taskType}/complete`
+    );
+    const data = response.data ?? {};
+    const result: DailyTaskCompletionResult | undefined =
+      data.result && typeof data.result === 'object'
+        ? {
+            xpEarned: Number(data.result.xpEarned ?? 0),
+            leveledUp: !!data.result.leveledUp,
+            newLevel: Number(data.result.newLevel ?? 0),
+            coinsGained: Number(data.result.coinsGained ?? 0),
+          }
+        : undefined;
+    return { success: data.success ?? true, result };
+  },
+
+  /**
+   * Get the global leaderboard (GET /leaderboard).
+   */
+  getGlobalLeaderboard: async (): Promise<{ success: boolean; leaderboard: any[] }> => {
+    try {
+      const response = await apiClient.get('/leaderboard');
+      const rows = Array.isArray(response.data?.leaderboard)
+        ? response.data.leaderboard
+        : Array.isArray(response.data)
+          ? response.data
+          : [];
+      return { success: response.data?.success ?? true, leaderboard: rows };
+    } catch (error) {
+      console.error('Error getting leaderboard:', error);
+      return { success: false, leaderboard: [] };
+    }
   },
 
   /**

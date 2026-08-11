@@ -30,6 +30,9 @@ import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { quizApi } from '@/lib/api/client';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
+import DailyTasksCard from '@/components/DailyTasksCard';
+import XpLevelHeader from '@/components/XpLevelHeader';
+import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -158,6 +161,12 @@ export default function Dashboard() {
     }
 
     fetchData();
+
+    // Schedule the daily-tasks morning reminder (idempotent — dedups via the
+    // stored notification id, so calling on every auth is safe).
+    scheduleDailyTasksReminder().catch((e) =>
+      console.error('Dashboard: scheduleDailyTasksReminder failed:', e)
+    );
   }, [isAuthLoading, isAuthenticated]);
 
   // Auto-refresh when screen comes into focus (e.g., after login)
@@ -325,6 +334,9 @@ export default function Dashboard() {
           </View>
         </View>
 
+        {/* XP / Level header */}
+        <XpLevelHeader />
+
         {/* Stats Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your Progress</Text>
@@ -332,6 +344,9 @@ export default function Dashboard() {
             {statItems.map((item, index) => renderStatCard(item, index))}
           </View>
         </View>
+
+        {/* Daily Tasks */}
+        <DailyTasksCard />
 
         {/* Recent Courses */}
         <View style={styles.section}>
