@@ -525,28 +525,30 @@ export default function AuthChoiceScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Google */}
-        <TouchableOpacity
-          style={[styles.buttonGoogle, isLoading && styles.buttonDisabled]}
-          onPress={handleGoogle}
-          activeOpacity={0.8}
-          accessibilityLabel={copy.social.google}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={Colors.text.primary} />
-          ) : (
-            <>
-              <Ionicons
-                name="logo-google"
-                size={20}
-                color={Colors.text.primary}
-                style={styles.iconLeft}
-              />
-              <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {/* Google — iOS only (Android uses email auth) */}
+        {Platform.OS === 'ios' && (
+          <TouchableOpacity
+            style={[styles.buttonGoogle, isLoading && styles.buttonDisabled]}
+            onPress={handleGoogle}
+            activeOpacity={0.8}
+            accessibilityLabel={copy.social.google}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={Colors.text.primary} />
+            ) : (
+              <>
+                <Ionicons
+                  name="logo-google"
+                  size={20}
+                  color={Colors.text.primary}
+                  style={styles.iconLeft}
+                />
+                <Text style={styles.buttonGoogleText}>{copy.social.google}</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           style={[styles.buttonEmail, isLoading && styles.buttonDisabled]}
