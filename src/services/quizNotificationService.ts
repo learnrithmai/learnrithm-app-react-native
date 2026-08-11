@@ -505,7 +505,10 @@ class QuizNotificationService {
         content: {
           title: content.title,
           body: content.body,
-          data: content.data,
+          // Inject `type` so tap-handler routing (useExpoNotifications) can
+          // deep-link. Without it, data.type is undefined and taps fall through
+          // to the default /dashboard route.
+          data: { ...content.data, type },
           sound: true,
           priority: Notifications.AndroidNotificationPriority.HIGH,
         },

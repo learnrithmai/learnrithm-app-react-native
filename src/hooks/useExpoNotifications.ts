@@ -44,9 +44,22 @@ interface UseExpoNotificationsReturn {
 }
 
 // Notification Types Enum
+//
+// These string values must match the `data.type` payload that notification
+// senders actually carry:
+//   - QUIZ ('quiz')            → backend OneSignal `notifyQuizGenerated`
+//                                 (backend/src/services/oneSignalService.ts)
+//   - QUIZ_AVAILABLE           → local `quizNotificationSchedule.ts`
+//                                 (scheduleQuizReadyNotification)
+//   - QUIZ_COMPLETION          → local `quizNotificationSchedule.ts`
+//                                 (scheduleQuizCompletionNotification)
+// Keep both QUIZ and QUIZ_AVAILABLE so backend pushes and locally scheduled
+// "new quiz" notifications both deep-link to the quiz screen.
 export enum NotificationType {
   COURSE = 'course',
   QUIZ = 'quiz',
+  QUIZ_AVAILABLE = 'quiz_available',
+  QUIZ_COMPLETION = 'quiz_completion',
   STREAK_REMINDER = 'streak_reminder',
   STREAK_MILESTONE = 'streak_milestone',
   WELCOME_PRO = 'welcome_pro',
@@ -116,11 +129,28 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
             }
             break;
 
+          case NotificationType.QUIZ_AVAILABLE:
+            // Locally scheduled "new quiz ready" notifications carry
+            // type='quiz_available'; backend OneSignal pushes carry 'quiz'.
+            // Both should land on the quiz screen.
           case NotificationType.QUIZ:
             if (data?.quizId) {
               router.push(`/quiz/${data.quizId}`);
             }
             break;
+
+          case NotificationType.QUIZ_COMPLETION: {
+            // Quiz-completion / results notifications. The local scheduler
+            // (quizNotificationSchedule.ts) only carries quizId — it does not
+            // know the backend resultId. Prefer resultId when present; fall
+            // back to quizId. The /quiz-result/[resultId] screen reconciles a
+            // non-matching id by landing on the user's most recent result.
+            const resultTarget = data?.resultId || data?.quizId;
+            if (resultTarget) {
+              router.push(`/quiz-result/${resultTarget}`);
+            }
+            break;
+          }
 
           case NotificationType.STREAK_REMINDER:
           case NotificationType.STREAK_MILESTONE:
