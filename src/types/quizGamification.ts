@@ -309,6 +309,106 @@ export interface GamificationActions {
   syncGamificationState: () => Promise<void>;
 }
 
+// ============================================================================
+// UNIFIED XP READ TYPES (single source of truth for XP/level/coins/streak)
+// ============================================================================
+
+/**
+ * Canonical user progress shape returned by GET /user/progress.
+ * This is the XP-bearing endpoint (NOT /progress/progress, which is
+ * courses-only statistics). Consumed app-wide via useUserProgress().
+ */
+export interface UserProgress {
+  currentXp: number;
+  currentLevel: number;
+  nextLevelThreshold: number;
+  coins: number;
+  currentStreak: number;
+  /** Optional XP baseline for the start of the current level. When absent,
+   *  useUserProgress falls back to a heuristic to compute levelProgressPct. */
+  levelStartXp?: number;
+  bestStreak?: number;
+  totalQuizzesCompleted?: number;
+}
+
+/**
+ * Gamification fields the backend attaches to the saveResult response.
+ * Intersected onto SaveQuizResultResponse at the API-client boundary.
+ */
+export interface QuizResultGamification {
+  xpEarned: number;
+  coinsGained: number;
+  leveledUp: boolean;
+  newLevel: number;
+  nextLevelThreshold: number;
+  breakdown?: XPBreakdown;
+  balance?: {
+    xp: number;
+    coins: number;
+    level: number;
+  };
+}
+
+// ============================================================================
+// DAILY TASK TYPES
+// ============================================================================
+
+export type DailyTaskType =
+  | 'daily_login'
+  | 'complete_quiz'
+  | 'get_80_percent'
+  | 'complete_lesson'
+  | 'maintain_streak';
+
+export interface DailyTask {
+  taskType: DailyTaskType;
+  completed: boolean;
+  xpAwarded: number;
+}
+
+export interface DailyTaskCompletionResult {
+  xpEarned: number;
+  leveledUp: boolean;
+  newLevel: number;
+  coinsGained: number;
+}
+
+// ============================================================================
+// syncGamificationState SEAM
+//
+// Declared on GamificationActions above but never implemented. This is the
+// runtime seam: a single registered handler (wired by useUserProgress) that
+// forces a refresh of the unified XP state. Non-component callers (services,
+// offline-sync) can call syncGamificationState() without a React context.
+// ============================================================================
+
+let _gamificationSyncHandler: (() => Promise<void>) | null = null;
+
+/**
+ * Register the function that refreshes the app-wide XP/level state.
+ * Called once by useUserProgress(); pass null to unregister.
+ */
+export function registerGamificationStateSyncHandler(
+  fn: (() => Promise<void>) | null
+): void {
+  _gamificationSyncHandler = fn;
+}
+
+/**
+ * Force a refresh of the unified gamification state. Wired to
+ * useUserProgress().refresh() when a component mounts. Safe to call from
+ * anywhere (no-op if no handler is registered yet).
+ */
+export async function syncGamificationState(): Promise<void> {
+  if (_gamificationSyncHandler) {
+    try {
+      await _gamificationSyncHandler();
+    } catch (error) {
+      console.error('[syncGamificationState] refresh handler failed:', error);
+    }
+  }
+}
+
 export interface QuizResult {
   quizId: string;
   score: number;

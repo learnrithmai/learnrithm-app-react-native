@@ -19,6 +19,7 @@ import { progressTracking, QuizCompletionRecord } from '@/services/progressTrack
 import { quizErrorHandler, QuizError } from '@/utils/quizErrorHandler';
 import { useQuizProgressSync } from '@/hooks/useQuizErrorHandling';
 import { useQuizGamification } from '@/hooks/useQuizGamification';
+import { useUserProgress } from '@/hooks/useUserProgress';
 import QuizErrorModal from '@/components/QuizErrorModal';
 import QuizGamificationBar from '@/components/QuizGamificationBar';
 import QuizGamificationPanel from '@/components/QuizGamificationPanel';
@@ -91,6 +92,11 @@ export default function QuizScreen() {
     dismissAchievements,
     startDailyChallenge,
   } = useQuizGamification();
+
+  // Unified XP read — replaces the previously-hardcoded zeros (totalXP:0,
+  // currentLevel:1, levelProgress:0, currentStreak:0, ...) fed to
+  // QuizGamificationPanel. Single XP source app-wide.
+  const userProgress = useUserProgress();
 
   // Use progress sync hook
   const { syncProgress, error: progressError } = useQuizProgressSync(
@@ -773,9 +779,14 @@ export default function QuizScreen() {
       <QuizGamificationPanel
         visible={showGamificationPanel}
         state={{
-          totalXP: 0,
-          currentLevel: 1,
-          levelProgress: 0,
+          // XP/level/streak now come from the unified useUserProgress() read
+          // (GET /user/progress) instead of the previous hardcoded zeros.
+          totalXP: userProgress.currentXp,
+          currentLevel: userProgress.currentLevel,
+          levelProgress: userProgress.levelProgressPct,
+          currentStreak: userProgress.currentStreak,
+          bestStreak: userProgress.bestStreak ?? userProgress.currentStreak,
+          totalQuizzesCompleted: userProgress.totalQuizzesCompleted ?? 0,
           xpHistory: [],
           achievements: [],
           recentlyUnlocked: achievements.map(a => a.achievement),
@@ -788,10 +799,7 @@ export default function QuizScreen() {
           },
           leaderboardPosition: null,
           leaderboardComparison: null,
-          currentStreak: 0,
-          bestStreak: 0,
           lastQuizDate: null,
-          totalQuizzesCompleted: 0,
           totalCorrectAnswers: 0,
           totalQuestionsAnswered: 0,
           averageAccuracy: 0,

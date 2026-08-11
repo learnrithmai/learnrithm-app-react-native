@@ -83,6 +83,13 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import {} from '@/utils/accessibility/quizAccessibility';
 import { useQuizSession } from '@/hooks/useQuizErrorHandling';
+import { useUserProgress } from '@/hooks/useUserProgress';
+import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
+import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
+import {
+  LevelUpCelebration,
+  DailyTaskType,
+} from '@/types/quizGamification';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -223,6 +230,20 @@ export default function QuizTakingScreen() {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({}); // Track all user answers
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Unified XP read (single source of truth app-wide) — refreshed after a quiz
+  // result so the level-up modal and +XP toast reflect the server's award.
+  const { refresh: refreshUserProgress } = useUserProgress();
+
+  // Gamification UI state driven by the saveResult response.
+  const [levelUpCelebration, setLevelUpCelebration] = useState<LevelUpCelebration | null>(null);
+  const [xpToastValue, setXpToastValue] = useState<number | null>(null);
+  const xpToastAnim = useRef(new Animated.Value(0)).current;
+  const xpToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const postCompletionNavTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Holds the result of the just-saved solo quiz so the deferred navigation
+  // (after the level-up modal closes) still runs with the right payload.
+  const pendingCompletionRef = useRef<{ results: any; totalTime: number } | null>(null);
 
   // Shuffle state
   const [shuffleResult, setShuffleResult] = useState<ShuffleResult | null>(null);
@@ -1101,6 +1122,183 @@ export default function QuizTakingScreen() {
     }
   };
 
+  // Run the post-completion navigation (lesson-context vs results screen).
+  // Extracted from completeQuiz so the level-up modal can defer it until the
+  // user dismisses the celebration.
+  const runPostCompletionNavigation = useCallback(
+    async (results: any, totalTime: number) => {
+      try {
+        if (
+          lessonContext.shouldReturnToLesson &&
+          lessonContext.returnWithResults
+        ) {
+          await storeQuizResultsForLesson(results, lessonContext);
+          if (lessonContext.hasNextTopic) {
+            await storeNextLessonData(lessonContext);
+          }
+          router.replace('/course/lesson');
+        } else {
+          const params = new URLSearchParams();
+          params.set('mode', mode === 'string' ? mode : 'solo');
+          params.set('quizType', quizMetadata.quizType);
+          params.set('timeTaken', totalTime.toString());
+          if (quizMetadata.topicsCovered.length > 0) {
+            params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
+          }
+          router.push(`/quiz/${quizId}/results?${params.toString()}`);
+        }
+      } catch (error) {
+        console.error('Error handling navigation:', error);
+        const params = new URLSearchParams();
+        params.set('mode', mode === 'string' ? mode : 'solo');
+        params.set('quizType', quizMetadata.quizType);
+        params.set('timeTaken', totalTime.toString());
+        if (quizMetadata.topicsCovered.length > 0) {
+          params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
+        }
+        router.push(`/quiz/${quizId}/results?${params.toString()}`);
+      }
+    },
+    [lessonContext, mode, quizMetadata, quizId, router]
+  );
+
+  // Brief "+N XP" toast overlay.
+  const showXpToast = useCallback(
+    (xp: number) => {
+      if (xp <= 0) return;
+      setXpToastValue(xp);
+      xpToastAnim.setValue(0);
+      Animated.timing(xpToastAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+      if (xpToastTimerRef.current) {
+        clearTimeout(xpToastTimerRef.current);
+      }
+      xpToastTimerRef.current = setTimeout(() => {
+        Animated.timing(xpToastAnim, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }).start(() => setXpToastValue(null));
+      }, 2200);
+    },
+    [xpToastAnim]
+  );
+
+  // Process the XP/level-up award attached to the saveResult response:
+  // refresh unified XP, fire a local celebration notification, credit daily
+  // tasks, show the toast, and (if leveled up) the modal — deferring
+  // navigation until the celebration is dismissed.
+  const handleGamificationAward = useCallback(
+    (params: {
+      xpEarned: number;
+      leveledUp: boolean;
+      newLevel: number;
+      nextLevelThreshold: number;
+      totalXp: number;
+      results: any;
+      totalTime: number;
+      percentage: number;
+    }) => {
+      const {
+        xpEarned,
+        leveledUp,
+        newLevel,
+        nextLevelThreshold,
+        totalXp,
+        results,
+        totalTime,
+        percentage,
+      } = params;
+
+      // Refresh the unified XP state (non-blocking) so every surface updates.
+      refreshUserProgress().catch((e) =>
+        console.error('[completeQuiz] refreshUserProgress failed:', e)
+      );
+
+      // Fire a local celebration notification for meaningful awards.
+      scheduleXpCelebrationNotification({
+        xpEarned,
+        leveledUp,
+        newLevel,
+      }).catch(console.error);
+
+      // Always show the +XP toast.
+      showXpToast(xpEarned);
+
+      // Credit quiz-based daily tasks (best-effort, non-blocking). Backend is
+      // idempotent for today, so firing on every completion is safe.
+      const tasksToCredit: DailyTaskType[] = ['complete_quiz'];
+      if (percentage >= 80) {
+        tasksToCredit.push('get_80_percent');
+      }
+      tasksToCredit.forEach((taskType) => {
+        quizApi.completeDailyTask(taskType).catch((e) =>
+          console.error(`[completeQuiz] daily task ${taskType} failed:`, e)
+        );
+      });
+
+      if (leveledUp) {
+        // Mirrors the DEFAULT_GAMIFICATION_CONFIG 500-XP-per-level curve to
+        // derive a presentable progress percentage for the celebration modal.
+        const levelStartApprox = Math.max(0, (newLevel - 1) * 500);
+        const span = nextLevelThreshold - levelStartApprox;
+        const progressPct =
+          span > 0
+            ? Math.min(
+                100,
+                Math.max(0, ((totalXp - levelStartApprox) / span) * 100)
+              )
+            : 0;
+
+        setLevelUpCelebration({
+          previousLevel: Math.max(1, newLevel - 1),
+          newLevel,
+          totalXP: totalXp,
+          xpForNextLevel: nextLevelThreshold,
+          progressPercentage: progressPct,
+          rewards: [],
+          animationType:
+            newLevel > 0 && newLevel % 25 === 0
+              ? 'legendary'
+              : newLevel % 10 === 0
+                ? 'epic'
+                : 'standard',
+          unlockedAtLevel: [],
+        });
+        pendingCompletionRef.current = { results, totalTime };
+        // Navigation deferred until the modal closes (handleLevelUpModalClose).
+      } else {
+        if (postCompletionNavTimerRef.current) {
+          clearTimeout(postCompletionNavTimerRef.current);
+        }
+        postCompletionNavTimerRef.current = setTimeout(() => {
+          runPostCompletionNavigation(results, totalTime);
+        }, 900);
+      }
+    },
+    [refreshUserProgress, showXpToast, runPostCompletionNavigation]
+  );
+
+  const handleLevelUpModalClose = useCallback(() => {
+    setLevelUpCelebration(null);
+    const pending = pendingCompletionRef.current;
+    pendingCompletionRef.current = null;
+    if (pending) {
+      runPostCompletionNavigation(pending.results, pending.totalTime);
+    }
+  }, [runPostCompletionNavigation]);
+
+  // Clear timers on unmount.
+  useEffect(() => {
+    return () => {
+      if (xpToastTimerRef.current) clearTimeout(xpToastTimerRef.current);
+      if (postCompletionNavTimerRef.current) clearTimeout(postCompletionNavTimerRef.current);
+    };
+  }, []);
+
   // Complete quiz and show results
   const completeQuiz = async () => {
     const totalTime = Math.round((Date.now() - startTime) / 1000);
@@ -1136,6 +1334,15 @@ export default function QuizTakingScreen() {
       });
 
       let quizResults: any;
+      // Gamification award captured from the solo saveResult response (null for
+      // group quizzes, which don't award XP via submitSession).
+      let gamificationAward: {
+        xpEarned: number;
+        leveledUp: boolean;
+        newLevel: number;
+        nextLevelThreshold: number;
+        totalXp: number;
+      } | null = null;
 
       if (isSoloQuiz) {
         // For solo quizzes, use save-result API
@@ -1163,6 +1370,17 @@ export default function QuizTakingScreen() {
           topicsCovered: quizMetadata.topicsCovered,
           timeLimit,
           timeout: quizTimeout,
+        };
+
+        // Capture the XP/level-up award attached to the saveResult response.
+        // Defensive: the backend always sends these, but older builds / partial
+        // payloads shouldn't break the flow.
+        gamificationAward = {
+          xpEarned: Number(response.xpEarned ?? 0),
+          leveledUp: !!response.leveledUp,
+          newLevel: Number(response.newLevel ?? 1),
+          nextLevelThreshold: Number(response.nextLevelThreshold ?? 0),
+          totalXp: Number(response.balance?.xp ?? 0),
         };
       } else {
         // For group quizzes, use submitSession API
@@ -1219,49 +1437,26 @@ export default function QuizTakingScreen() {
         [ANALYTICS_PARAMS.TOPICS_COVERED]: quizMetadata.topicsCovered.length,
       }).catch(console.error);
 
-      // Handle navigation based on lesson context
-      setTimeout(async () => {
-        try {
-          // If returning to lesson screen with callback
-          if (lessonContext.shouldReturnToLesson && lessonContext.returnWithResults) {
-            // Store quiz results for lesson callback
-            await storeQuizResultsForLesson(quizResults, lessonContext);
-
-            // Store next lesson data if available
-            if (lessonContext.hasNextTopic) {
-              await storeNextLessonData(lessonContext);
-            }
-
-            // Navigate back to lesson
-            router.replace('/course/lesson');
-          } else {
-            // Navigate to results screen
-            const params = new URLSearchParams();
-            params.set('mode', mode === 'string' ? mode : 'solo');
-            params.set('quizType', quizMetadata.quizType);
-            params.set('timeTaken', totalTime.toString());
-
-            if (quizMetadata.topicsCovered.length > 0) {
-              params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
-            }
-
-            router.push(`/quiz/${quizId}/results?${params.toString()}`);
-          }
-        } catch (error) {
-          console.error('Error handling navigation:', error);
-          // Fallback to results screen
-          const params = new URLSearchParams();
-          params.set('mode', mode === 'string' ? mode : 'solo');
-          params.set('quizType', quizMetadata.quizType);
-          params.set('timeTaken', totalTime.toString());
-
-          if (quizMetadata.topicsCovered.length > 0) {
-            params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
-          }
-
-          router.push(`/quiz/${quizId}/results?${params.toString()}`);
+      // Handle gamification award + navigation.
+      if (gamificationAward) {
+        // Solo quiz with an XP award: drive the level-up modal / toast /
+        // notification and let handleGamificationAward schedule (or defer)
+        // navigation.
+        handleGamificationAward({
+          ...gamificationAward,
+          results: quizResults,
+          totalTime,
+          percentage: quizResults.percentage,
+        });
+      } else {
+        // Group quiz (no XP award): navigate after the original short delay.
+        if (postCompletionNavTimerRef.current) {
+          clearTimeout(postCompletionNavTimerRef.current);
         }
-      }, 500);
+        postCompletionNavTimerRef.current = setTimeout(() => {
+          runPostCompletionNavigation(quizResults, totalTime);
+        }, 500);
+      }
 
     } catch (error) {
       console.error('Failed to submit quiz:', error);
@@ -2104,6 +2299,38 @@ export default function QuizTakingScreen() {
         timeLimit={timeLimit || undefined}
       />
 
+      {/* Level-up celebration — shown when the saveResult response credits a
+          level-up. Navigation is deferred until the user dismisses this. */}
+      <LevelUpCelebrationModal
+        visible={!!levelUpCelebration}
+        levelUp={levelUpCelebration!}
+        onClose={handleLevelUpModalClose}
+      />
+
+      {/* +XP toast overlay */}
+      {xpToastValue !== null && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.xpToast,
+            {
+              opacity: xpToastAnim,
+              transform: [
+                {
+                  translateY: xpToastAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-20, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Ionicons name="star" size={18} color="#FFFFFF" />
+          <Text style={styles.xpToastText}>+{xpToastValue} XP</Text>
+        </Animated.View>
+      )}
+
     </View>
   );
 }
@@ -2112,6 +2339,32 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.background.primary,
+  },
+  xpToast: {
+    position: 'absolute',
+    top: 64,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    backgroundColor: Colors.secondary,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    zIndex: 9999,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+  },
+  xpToastText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+    marginLeft: 6,
   },
   loadingContainer: {
     flex: 1,

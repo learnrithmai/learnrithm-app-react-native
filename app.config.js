@@ -25,6 +25,14 @@
 const enablePush =
   process.env.EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS !== 'false';
 
+// Dev builds (local Metro via `npm start`, and `eas build --profile
+// development`) skip OTA entirely and use the fast `appVersion` runtime
+// policy, so the dev-server manifest resolves instantly instead of
+// recomputing the fingerprint on every request (which was timing the
+// device out). Production keeps `fingerprint` + EAS Update untouched.
+// `APP_VARIANT=development` is set in package.json (start) and eas.json.
+const isDev = process.env.APP_VARIANT === 'development';
+
 export default ({ config }) => {
   const iosConfig = { ...config.ios };
 
@@ -49,6 +57,15 @@ export default ({ config }) => {
   return {
     ...config,
     ios: iosConfig,
+    // Dev: no EAS Update (loads straight from Metro) + appVersion runtime
+    // policy (fast manifest). Production falls through to app.json
+    // (fingerprint + updates).
+    ...(isDev
+      ? {
+          runtimeVersion: { policy: 'appVersion' },
+          updates: { enabled: false },
+        }
+      : {}),
     // Expose a runtime flag so JS code can detect the disabled state and skip
     // the native push-token calls (which would otherwise throw or no-op).
     extra: {
