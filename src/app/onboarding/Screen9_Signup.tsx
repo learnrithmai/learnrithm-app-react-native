@@ -479,23 +479,25 @@ export default function Screen9_Signup() {
           </View>
         ) : (
           <>
-            {/* Google */}
-            <TouchableOpacity
-              style={styles.buttonGoogle}
-              onPress={handleGoogleSignIn}
-              activeOpacity={0.8}
-              accessibilityLabel={ONBOARDING_COPY.screen9.google}
-            >
-              <Ionicons
-                name="logo-google"
-                size={20}
-                color={Colors.text.primary}
-                style={styles.iconLeft}
-              />
-              <Text style={styles.buttonGoogleText}>
-                {ONBOARDING_COPY.screen9.google}
-              </Text>
-            </TouchableOpacity>
+            {/* Google — iOS only (Android uses email auth) */}
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity
+                style={styles.buttonGoogle}
+                onPress={handleGoogleSignIn}
+                activeOpacity={0.8}
+                accessibilityLabel={ONBOARDING_COPY.screen9.google}
+              >
+                <Ionicons
+                  name="logo-google"
+                  size={20}
+                  color={Colors.text.primary}
+                  style={styles.iconLeft}
+                />
+                <Text style={styles.buttonGoogleText}>
+                  {ONBOARDING_COPY.screen9.google}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {/* Apple - iOS only */}
             {Platform.OS === 'ios' && (

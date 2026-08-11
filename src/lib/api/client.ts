@@ -928,7 +928,20 @@ export const courseApi = {
               ? t.title
               : `Topic ${index + 1}`,
           subtopics:
-            t && Array.isArray(t.subtopics) ? t.subtopics.map(String) : undefined,
+            t && Array.isArray(t.subtopics)
+              ? t.subtopics
+                  .map((s: any) =>
+                    // Backend returns subtopics as `{ title }` objects (and
+                    // sometimes plain strings); extract a clean title either way
+                    // so we never render "[object Object]".
+                    typeof s === 'string'
+                      ? s.trim()
+                      : s && typeof s === 'object' && typeof s.title === 'string'
+                        ? s.title.trim()
+                        : ''
+                  )
+                  .filter((s: string) => s.length > 0)
+              : undefined,
         }))
       : [];
 
