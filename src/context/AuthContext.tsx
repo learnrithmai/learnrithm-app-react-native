@@ -109,13 +109,24 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       }
 
       // API_URL already includes /api/v2, so just add /subscriptions/verify
-      const backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${accessToken}`,
-        },
-      });
+      // Timeout the request so a hung connection (server holds the socket open
+      // without responding) can never block startup. try/catch only catches
+      // rejections, not a fetch that never settles.
+      const verifyController = new AbortController();
+      const verifyTimeout = setTimeout(() => verifyController.abort(), 10000);
+      let backendResponse: Response;
+      try {
+        backendResponse = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/subscriptions/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`,
+          },
+          signal: verifyController.signal,
+        });
+      } finally {
+        clearTimeout(verifyTimeout);
+      }
 
       if (backendResponse.ok) {
         const backendData = await backendResponse.json();
@@ -177,41 +188,29 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         setUser(userData);
         setIsAuthenticated(true);
 
-        // Identify to RevenueCat using your DB user ID and user details
-        try {
-          await identifyRevenueCatUser(userData.id, {
-            email: userData.email,
-            name: userData.name,
+        // IMPORTANT: clear the initial-loading gate as soon as we KNOW the auth
+        // state (right after autoLogin), BEFORE the secondary refreshes.
+        // Subscription / usage / analytics refreshes are non-critical and must
+        // NOT gate rendering — if one hangs (e.g. a backend endpoint that holds
+        // the connection open), awaiting it here leaves `isInitialLoading` true
+        // forever and the app shows a permanent blank/splash screen.
+        setIsLoading(false);
+        setIsInitialLoading(false);
+
+        // Fire post-login refreshes in the background (best-effort, never block).
+        Promise.allSettled([
+          identifyRevenueCatUser(userData.id, { email: userData.email, name: userData.name }),
+          identifyFirebaseUser(userData.id, { email: userData.email, name: userData.name }),
+          refreshSubscriptionStatus(),
+          refreshUsageStats(),
+        ]).then((results) => {
+          const names = ['RevenueCat', 'Firebase', 'subscription', 'usage'];
+          results.forEach((r, i) => {
+            if (r.status === 'rejected') {
+              console.warn(`[Auth] Non-fatal startup refresh failed (${names[i]}):`, r.reason);
+            }
           });
-        } catch (err) {
-          // Non-fatal — don't block auto-login if RevenueCat identification fails
-          console.warn('[Auth] RevenueCat identification failed during auto-login:', err);
-        }
-
-        // Identify to Firebase Analytics
-        try {
-          await identifyFirebaseUser(userData.id, {
-            email: userData.email,
-            name: userData.name,
-          });
-        } catch (err) {
-          // Non-fatal — don't block auto-login if Firebase identification fails
-          console.warn('[Auth] Firebase Analytics identification failed during auto-login:', err);
-        }
-
-        // Refresh subscription status after successful auto-login - wrap in try/catch to prevent blocking startup on network error
-        try {
-          await refreshSubscriptionStatus();
-        } catch (subErr) {
-          console.warn('[Auth] Non-fatal subscription refresh error during startup:', subErr);
-        }
-
-        // Refresh usage stats - wrap in try/catch to prevent blocking startup on network error
-        try {
-          await refreshUsageStats();
-        } catch (usageErr) {
-          console.warn('[Auth] Non-fatal usage stats refresh error during startup:', usageErr);
-        }
+        });
       } else if (needsReauth) {
         // User needs to re-authenticate
         setUser(null);
