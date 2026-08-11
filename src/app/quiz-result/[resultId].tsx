@@ -69,6 +69,14 @@ export default function QuizResultDetailsScreen() {
 
           if (result) {
             setQuizResult(result);
+          } else if (response.quizResults.length > 0) {
+            // Deep-link fallback: notification payloads carry a quizId, not a
+            // backend resultId (quiz-completion notifications only know the
+            // quizId of the quiz the user just finished). The results list is
+            // returned most-recent-first, so when the param doesn't match any
+            // result id we land on the newest result — which is the one the
+            // completion notification is celebrating.
+            setQuizResult(response.quizResults[0]);
           } else {
             setError('Quiz result not found');
           }
