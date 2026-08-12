@@ -12,13 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
@@ -49,15 +43,29 @@ const TASK_ORDER: DailyTaskType[] = [
   'maintain_streak',
 ];
 
+// Fixed XP per task type (matches backend DAILY_TASK_XP in xpLeveling.ts).
+const TASK_XP: Record<DailyTaskType, number> = {
+  daily_login: 10,
+  complete_quiz: 25,
+  get_80_percent: 30,
+  complete_lesson: 20,
+  maintain_streak: 15,
+};
+
 export default function DailyTasksCard() {
   const { refresh } = useUserProgress();
   const [tasks, setTasks] = useState<DailyTask[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [completing, setCompleting] = useState<DailyTaskType | null>(null);
+  const [hasError, setHasError] = useState(false);
 
   const loadTasks = useCallback(async () => {
-    const response = await quizApi.getDailyTasks();
-    if (response.success) {
+    try {
+      setHasError(false);
+      const response = await quizApi.getDailyTasks();
+      if (!response.success) {
+        setHasError(true);
+        return;
+      }
       // Index by taskType and project into the canonical display order so the
       // card is stable regardless of how the backend orders its response.
       const byType = new Map<DailyTaskType, DailyTask>();
@@ -67,38 +75,11 @@ export default function DailyTasksCard() {
         return serverTask ?? { taskType, completed: false, xpAwarded: 0 };
       });
       setTasks(ordered);
+    } catch (error) {
+      console.error('[DailyTasksCard] loadTasks failed:', error);
+      setHasError(true);
     }
   }, []);
-
-  const completeTask = useCallback(
-    async (taskType: DailyTaskType) => {
-      setCompleting(taskType);
-      try {
-        const result = await quizApi.completeDailyTask(taskType);
-        if (result.success) {
-          // Optimistically flip the task, then refresh the shared XP state so
-          // the dashboard XP/level surfaces update immediately.
-          setTasks((prev) =>
-            prev.map((t) =>
-              t.taskType === taskType
-                ? {
-                    ...t,
-                    completed: true,
-                    xpAwarded: result.result?.xpEarned ?? t.xpAwarded,
-                  }
-                : t
-            )
-          );
-          await refresh();
-        }
-      } catch (error) {
-        console.error(`[DailyTasksCard] complete ${taskType} failed:`, error);
-      } finally {
-        setCompleting(null);
-      }
-    },
-    [refresh]
-  );
 
   useEffect(() => {
     let mounted = true;
@@ -129,8 +110,10 @@ export default function DailyTasksCard() {
   }, []);
 
   const completedCount = tasks.filter((t) => t.completed).length;
-  const totalXp = tasks.reduce(
-    (sum, t) => sum + (t.completed ? t.xpAwarded : 0),
+  // Show the TOTAL XP available across today's tasks so users can see what
+  // they stand to earn, not just what's already banked.
+  const totalAvailableXp = tasks.reduce(
+    (sum, t) => sum + (TASK_XP[t.taskType] ?? 0),
     0
   );
 
@@ -139,35 +122,38 @@ export default function DailyTasksCard() {
       <View style={styles.headerRow}>
         <Text style={styles.title}>Today&apos;s Tasks</Text>
         <Text style={styles.subtitle}>
-          {completedCount}/{tasks.length} · +{totalXp} XP
+          {completedCount}/{tasks.length} · +{totalAvailableXp} XP
         </Text>
       </View>
 
       <View style={styles.card}>
         {isLoading ? (
-          <ActivityIndicator
-            color={Colors.primary}
-            style={styles.loader}
-          />
-        ) : tasks.length === 0 ? (
-          <Text style={styles.emptyText}>No tasks available today.</Text>
+          // Lightweight skeleton that mirrors the task-row layout so the card
+          // doesn't jump in height once data resolves.
+          TASK_ORDER.map((taskType) => (
+            <View key={taskType} style={styles.taskRow}>
+              <View style={styles.skeletonIcon} />
+              <View style={styles.skeletonLabel} />
+              <View style={styles.skeletonXp} />
+            </View>
+          ))
+        ) : hasError || tasks.length === 0 ? (
+          <Text style={styles.emptyText}>
+            No tasks available right now. Check back later!
+          </Text>
         ) : (
           tasks.map((task) => {
             const meta = TASK_META[task.taskType];
-            const isCompleting = completing === task.taskType;
+            const xp = task.completed
+              ? task.xpAwarded
+              : TASK_XP[task.taskType] ?? 0;
             return (
-              <TouchableOpacity
+              <View
                 key={task.taskType}
                 style={[
                   styles.taskRow,
                   task.completed && styles.taskRowCompleted,
                 ]}
-                disabled={task.completed || isCompleting}
-                // Manual complete is a fallback; most tasks auto-complete via
-                // their owning flow (quiz/lesson/login). Tapping still lets the
-                // user nudge a task the backend hasn't credited yet.
-                onPress={() => completeTask(task.taskType)}
-                activeOpacity={0.7}
               >
                 <View
                   style={[
@@ -195,9 +181,9 @@ export default function DailyTasksCard() {
                     task.completed && styles.taskXpCompleted,
                   ]}
                 >
-                  {`+${task.xpAwarded} XP`}
+                  {`+${xp} XP`}
                 </Text>
-              </TouchableOpacity>
+              </View>
             );
           })
         )}
@@ -234,8 +220,24 @@ const styles = StyleSheet.create({
     borderColor: Colors.ui.border,
     padding: Spacing.md,
   },
-  loader: {
-    paddingVertical: Spacing.lg,
+  skeletonIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.gray[100],
+    marginRight: Spacing.md,
+  },
+  skeletonLabel: {
+    flex: 1,
+    height: 14,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.gray[100],
+  },
+  skeletonXp: {
+    width: 48,
+    height: 14,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.gray[100],
   },
   emptyText: {
     ...Typography.body,

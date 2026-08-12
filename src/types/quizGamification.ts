@@ -328,6 +328,14 @@ export interface UserProgress {
    *  useUserProgress falls back to a heuristic to compute levelProgressPct. */
   levelStartXp?: number;
   bestStreak?: number;
+  /** Longest streak ever achieved. Populated from the backend's `maxStreak`
+   *  field; falls back to `bestStreak` for older payloads. */
+  maxStreak?: number;
+  /** Number of streak-freeze shields currently equipped (0-2). */
+  streakFreezeCount?: number;
+  /** ISO timestamp of the user's last streak-bearing activity. Used by the
+   *  streak UI to dim the flame when the streak is in danger of being lost. */
+  lastActive?: string | null;
   totalQuizzesCompleted?: number;
 }
 

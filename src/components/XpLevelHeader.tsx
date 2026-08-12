@@ -32,9 +32,9 @@ export default function XpLevelHeader() {
         </View>
 
         <View style={styles.toNext}>
-          <Ionicons name="flame" size={15} color={GOLD} />
+          <Ionicons name="flame" size={13} color={GOLD} />
           <Text style={styles.toNextText}>
-            {Number(xpToNextLevel || 0).toLocaleString()} XP to L{(currentLevel || 1) + 1}
+            {Number(xpToNextLevel || 0).toLocaleString()} to L{(currentLevel || 1) + 1}
           </Text>
         </View>
       </View>
@@ -42,7 +42,6 @@ export default function XpLevelHeader() {
       <View style={styles.barBg}>
         <View style={[styles.barFill, { width: `${pct}%` }]} />
       </View>
-      <Text style={styles.barCaption}>{pct}% to next level</Text>
     </View>
   );
 }
@@ -50,50 +49,50 @@ export default function XpLevelHeader() {
 const styles = StyleSheet.create({
   card: {
     marginHorizontal: 16,
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: 'rgba(124, 92, 252, 0.10)',
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#161228',
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 252, 0.28)',
+    borderColor: 'rgba(124, 92, 252, 0.45)',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   levelBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: ACCENT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   levelStar: {
     position: 'absolute',
-    top: 6,
+    top: 4,
     color: GOLD,
-    fontSize: 11,
+    fontSize: 9,
   },
   levelNum: {
     color: '#fff',
     fontWeight: '800',
-    fontSize: 20,
-    marginTop: 4,
+    fontSize: 16,
+    marginTop: 3,
   },
   info: {
-    marginLeft: 14,
+    marginLeft: 10,
     flex: 1,
   },
   levelLabel: {
     color: Colors.text?.primary || '#fff',
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: 14,
   },
   xpText: {
     color: Colors.text?.secondary || '#B0B0C0',
-    fontSize: 13,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 1,
   },
   toNext: {
     flexDirection: 'row',
@@ -101,26 +100,20 @@ const styles = StyleSheet.create({
   },
   toNextText: {
     color: GOLD,
-    fontSize: 12,
-    marginLeft: 4,
+    fontSize: 11,
+    marginLeft: 3,
     fontWeight: '600',
   },
   barBg: {
-    height: 9,
-    borderRadius: 5,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: 'rgba(255,255,255,0.12)',
-    marginTop: 14,
+    marginTop: 10,
     overflow: 'hidden',
   },
   barFill: {
-    height: 9,
-    borderRadius: 5,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: ACCENT,
-  },
-  barCaption: {
-    color: Colors.text?.secondary || '#B0B0C0',
-    fontSize: 11,
-    marginTop: 6,
-    textAlign: 'right',
   },
 });
