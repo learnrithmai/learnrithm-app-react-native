@@ -135,6 +135,8 @@ export default function LevelUpCelebrationModal({
     }
   };
 
+  if (!levelUp) return null;
+
   return (
     <Modal
       visible={visible}

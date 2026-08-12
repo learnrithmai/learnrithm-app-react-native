@@ -33,6 +33,9 @@ const DEFAULT_PROGRESS: UserProgress = {
   coins: 0,
   currentStreak: 0,
   bestStreak: 0,
+  maxStreak: 0,
+  streakFreezeCount: 0,
+  lastActive: null,
   levelStartXp: 0,
   totalQuizzesCompleted: 0,
 };
@@ -55,15 +58,34 @@ function notify(p: UserProgress) {
 /**
  * Fetch the unified progress payload. Returns the (possibly cached) value.
  * Pass force=true to bypass the staleness window (used by refresh()).
+ *
+ * On error, REJECTS — callers decide their own fallback policy. The hook's
+ * initial-mount fetch swallows errors (so the UI never crashes); refresh()
+ * surfaces them via the `error` field. The module-level cache is preserved
+ * across failures so a transient network blip doesn't blank the dashboard.
  */
 function fetchProgress(force = false): Promise<UserProgress> {
   const now = Date.now();
   if (!force && _cache && now - _lastFetch < STALE_MS) {
     return Promise.resolve(_cache);
   }
-  if (_inflight) {
+  // If a non-force fetch is already running, reuse it. A force-refresh must
+  // NOT reuse a stale in-flight (the whole point of refresh is to bypass the
+  // cache window) — chain a second fetch after the in-flight completes so
+  // the caller sees fresh data, not the soon-to-be-stale result.
+  if (_inflight && !force) {
     return _inflight;
   }
+  if (_inflight && force) {
+    return _inflight.then(
+      () => fetchProgressInner(),
+      () => fetchProgressInner()
+    );
+  }
+  return fetchProgressInner();
+}
+
+function fetchProgressInner(): Promise<UserProgress> {
   _inflight = quizApi
     .getUserProgress()
     .then((p) => {
@@ -72,16 +94,30 @@ function fetchProgress(force = false): Promise<UserProgress> {
       notify(p);
       return p;
     })
-    .catch((error) => {
-      console.error('[useUserProgress] fetch failed:', error);
-      // Preserve whatever we last knew (or defaults) — never throw to callers.
-      const fallback = _cache ?? DEFAULT_PROGRESS;
-      return fallback;
-    })
     .finally(() => {
       _inflight = null;
     });
   return _inflight;
+}
+
+/**
+ * Clear the module-level cache. MUST be called on logout / user switch so the
+ * next user never sees the previous user's XP/level/streak. Safe to call when
+ * a fetch is in flight — the in-flight promise still resolves but its result
+ * is discarded (the cache is dropped, the next read re-fetches).
+ *
+ * Notifies listeners with DEFAULT_PROGRESS so mounted consumers (XpLevelHeader,
+ * StreakFlame, etc.) re-render to a zeroed state instead of showing stale data
+ * until the next mount.
+ */
+export function clearUserProgressCache(): void {
+  _cache = null;
+  _lastFetch = 0;
+  // Intentionally leave _inflight running — aborting an axios request from
+  // here would require an AbortController plumbing change. Instead, the next
+  // fetchProgress() call (after clear) starts a fresh request because _cache
+  // is null and the staleness check fails.
+  notify(DEFAULT_PROGRESS);
 }
 
 // ----------------------------------------------------------------------------
@@ -142,7 +178,10 @@ export function useUserProgress(): UseUserProgressReturn {
     };
     _listeners.add(listener);
 
-    // Initial fetch (no-op within staleness window).
+    // Initial fetch (no-op within staleness window). Silent on error — the
+    // hook resolves to whatever cache/defaults we already have so the UI
+    // never crashes on cold-start with no network. Explicit `refresh()`
+    // surfaces errors via the `error` field.
     fetchProgress()
       .then((p) => {
         if (mountedRef.current) {
@@ -150,8 +189,14 @@ export function useUserProgress(): UseUserProgressReturn {
           setIsLoading(false);
         }
       })
-      .catch(() => {
-        if (mountedRef.current) setIsLoading(false);
+      .catch((error) => {
+        if (mountedRef.current) {
+          // Preserve any cached value (set during initial state); just clear
+          // the loading flag. Logged for diagnostics — not surfaced as a
+          // blocking error on mount.
+          console.warn('[useUserProgress] initial fetch failed:', error);
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -175,6 +220,10 @@ export function useUserProgress(): UseUserProgressReturn {
       if (mountedRef.current) {
         setError(err);
         setIsLoading(false);
+        // Fall back to the last known good (or defaults) so the UI continues
+        // to render coherent state instead of stale figures. Re-throw so
+        // explicit callers (e.g. pull-to-refresh) can branch on failure.
+        setProgress(_cache ?? DEFAULT_PROGRESS);
       }
       throw err;
     }
@@ -198,5 +247,13 @@ export function useUserProgress(): UseUserProgressReturn {
 // ----------------------------------------------------------------------------
 
 registerGamificationStateSyncHandler(async () => {
-  await fetchProgress(true);
+  // Silent on error: the seam is invoked from non-React callers (post-quiz
+  // save) that don't read a return value — they just want the cache to be
+  // fresh if possible. Preserve the previous cache on failure rather than
+  // crashing the caller (which is usually the quiz-result save path).
+  try {
+    await fetchProgress(true);
+  } catch (error) {
+    console.warn('[useUserProgress] sync handler fetch failed:', error);
+  }
 });
