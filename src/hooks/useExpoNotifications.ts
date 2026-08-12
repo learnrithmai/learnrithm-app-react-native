@@ -62,6 +62,10 @@ export enum NotificationType {
   QUIZ_COMPLETION = 'quiz_completion',
   STREAK_REMINDER = 'streak_reminder',
   STREAK_MILESTONE = 'streak_milestone',
+  // Backend streak pushes carry one of these two `data.type` values:
+  //   streak_extended  → fired after a quiz bump that extended the streak
+  //   streak_reminder  → ambient "keep your streak" nudge
+  STREAK_EXTENDED = 'streak_extended',
   WELCOME_PRO = 'welcome_pro',
   LIMIT_WARNING = 'limit_warning',
   LIMIT_REACHED = 'limit_reached',
@@ -152,6 +156,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
             break;
           }
 
+          case NotificationType.STREAK_EXTENDED:
           case NotificationType.STREAK_REMINDER:
           case NotificationType.STREAK_MILESTONE:
           case NotificationType.WELCOME_PRO:

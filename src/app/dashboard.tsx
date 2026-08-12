@@ -32,6 +32,7 @@ import { quizApi } from '@/lib/api/client';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import XpLevelHeader from '@/components/XpLevelHeader';
+import StreakBadge from '@/components/StreakBadge';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 
 const screenWidth = Dimensions.get('window').width;
@@ -314,6 +315,8 @@ export default function Dashboard() {
                 <Ionicons name="person" size={20} color={Colors.primary} />
               </View>
             </TouchableOpacity>
+            {/* Compact streak pill (hidden until streak > 0) */}
+            <StreakBadge />
             <TouchableOpacity
               style={styles.upgradeButton}
               onPress={handleUpgradeToPro}

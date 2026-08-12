@@ -1,6 +1,7 @@
 import { Stack, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import {
   useFonts,
   DMSans_400Regular,
@@ -110,41 +111,43 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   return (
     <NotificationPermissionWrapper>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          // Match the app background so screen transitions never flash white.
-          contentStyle: { backgroundColor: Colors.background.primary },
-        }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="dashboard"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="courses"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="profile"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="settings"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="pricing"
-          options={{
-            title: 'Pricing',
-            presentation: 'modal',
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            // Match the app background so screen transitions never flash white.
+            contentStyle: { backgroundColor: Colors.background.primary },
           }}
-        />
-      </Stack>
+        >
+          <Stack.Screen
+            name="index"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="dashboard"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="courses"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="profile"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="pricing"
+            options={{
+              title: 'Pricing',
+              presentation: 'modal',
+            }}
+          />
+        </Stack>
+      </View>
     </NotificationPermissionWrapper>
   );
 }

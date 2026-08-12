@@ -59,6 +59,19 @@ const API_TIMEOUT = 90000; // 90 seconds - increased for AI operations that can 
 // Storage key for access token
 const ACCESS_TOKEN_KEY = 'auth_access_token';
 
+/**
+ * Coerce a backend response field to a finite number, falling back when the
+ * value is missing OR parses to NaN/Infinity. Prevents NaN from propagating
+ * into the UI when the server returns a non-numeric value (string, null in
+ * unexpected places, serialization glitch). Use for every numeric field
+ * unpacked from a response payload.
+ */
+function safeNum(v: unknown, fallback: number): number {
+  if (v == null) return fallback;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 // Usage statistics
 export const getUserUsage = async (): Promise<{
   coursesGenerated: number;
@@ -720,21 +733,72 @@ export const quizApi = {
    * Single XP read app-wide; consumed via src/hooks/useUserProgress.ts.
    * Defensively normalizes the payload so a partial/alt-shaped response
    * (e.g. wrapped in { progress }) still resolves to a usable UserProgress.
+   *
+   * NOTE: this method throws on network/HTTP errors — the caller (useUserProgress)
+   * owns the fallback policy (preserve last cache, surface error to UI).
    */
   getUserProgress: async (): Promise<UserProgress> => {
     const response = await apiClient.get('/user/progress');
     const raw = response.data ?? {};
-    const p = raw.progress && typeof raw.progress === 'object' ? raw.progress : raw;
+    // Response shape: {success: true, data: {currentStreak, currentXp, ...}}
+    // Unwrap the `data` field; fall back to raw for legacy shapes.
+    const p = (raw.data && typeof raw.data === 'object')
+      ? raw.data
+      : (raw.progress && typeof raw.progress === 'object' ? raw.progress : raw);
     return {
-      currentXp: Number(p.currentXp ?? p.totalXP ?? p.xp ?? 0),
-      currentLevel: Number(p.currentLevel ?? p.level ?? 1),
-      nextLevelThreshold: Number(p.nextLevelThreshold ?? p.nextLevelXp ?? 0),
-      coins: Number(p.coins ?? p.coinBalance ?? 0),
-      currentStreak: Number(p.currentStreak ?? p.streak ?? 0),
-      bestStreak: Number(p.bestStreak ?? p.currentStreak ?? 0),
+      currentXp: safeNum(p.currentXp ?? p.totalXP ?? p.xp, 0),
+      currentLevel: safeNum(p.currentLevel ?? p.level, 1),
+      nextLevelThreshold: safeNum(p.nextLevelThreshold ?? p.nextLevelXp, 0),
+      coins: safeNum(p.coins ?? p.coinBalance, 0),
+      currentStreak: safeNum(p.currentStreak ?? p.streak, 0),
+      // Backend ships `maxStreak`; keep `bestStreak` populated too so legacy
+      // consumers keep working regardless of which field they read.
+      maxStreak: safeNum(p.maxStreak ?? p.bestStreak ?? p.currentStreak, 0),
+      bestStreak: safeNum(p.bestStreak ?? p.maxStreak ?? p.currentStreak, 0),
+      streakFreezeCount: safeNum(p.streakFreezeCount, 0),
+      lastActive: p.lastActive != null ? String(p.lastActive) : null,
       levelStartXp:
-        p.levelStartXp != null ? Number(p.levelStartXp) : undefined,
-      totalQuizzesCompleted: Number(p.totalQuizzesCompleted ?? 0),
+        p.levelStartXp != null ? safeNum(p.levelStartXp, 0) : undefined,
+      totalQuizzesCompleted: safeNum(p.totalQuizzesCompleted, 0),
+    };
+  },
+
+  /**
+   * Purchase a streak-freeze shield (POST /user/streak-freeze/purchase).
+   * Deducts coins server-side; returns the updated freeze count + coin balance.
+   * Caller should follow with useUserProgress().refresh() to re-render.
+   */
+  purchaseStreakFreeze: async (): Promise<{
+    success: boolean;
+    streakFreezeCount?: number;
+    coins?: number;
+  }> => {
+    const response = await apiClient.post('/user/streak-freeze/purchase');
+    const data = response.data ?? {};
+    return {
+      success: data.success ?? true,
+      streakFreezeCount:
+        data.streakFreezeCount != null
+          ? safeNum(data.streakFreezeCount, 0)
+          : undefined,
+      coins: data.coins != null ? safeNum(data.coins, 0) : undefined,
+    };
+  },
+
+  /**
+   * Restore a lost streak (POST /user/streak/restore). Returns the restored
+   * streak count. Caller should follow with useUserProgress().refresh().
+   */
+  restoreStreak: async (): Promise<{
+    success: boolean;
+    currentStreak?: number;
+  }> => {
+    const response = await apiClient.post('/user/streak/restore');
+    const data = response.data ?? {};
+    return {
+      success: data.success ?? true,
+      currentStreak:
+        data.currentStreak != null ? safeNum(data.currentStreak, 0) : undefined,
     };
   },
 
@@ -752,7 +816,7 @@ export const quizApi = {
       const tasks: DailyTask[] = rawTasks.map((t: any) => ({
         taskType: t.taskType as DailyTaskType,
         completed: !!t.completed,
-        xpAwarded: Number(t.xpAwarded ?? t.xp ?? 0),
+        xpAwarded: safeNum(t.xpAwarded ?? t.xp, 0),
       }));
       return { success: response.data?.success ?? true, tasks };
     } catch (error) {
@@ -775,10 +839,10 @@ export const quizApi = {
     const result: DailyTaskCompletionResult | undefined =
       data.result && typeof data.result === 'object'
         ? {
-            xpEarned: Number(data.result.xpEarned ?? 0),
+            xpEarned: safeNum(data.result.xpEarned, 0),
             leveledUp: !!data.result.leveledUp,
-            newLevel: Number(data.result.newLevel ?? 0),
-            coinsGained: Number(data.result.coinsGained ?? 0),
+            newLevel: safeNum(data.result.newLevel, 0),
+            coinsGained: safeNum(data.result.coinsGained, 0),
           }
         : undefined;
     return { success: data.success ?? true, result };
