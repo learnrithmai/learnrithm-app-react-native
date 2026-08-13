@@ -1,22 +1,53 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import {
+  deregisterExpoToken as deregisterExpoTokenService,
+  reportNotificationOpen,
+  registerExpoToken as registerExpoTokenService,
+} from '@/services/notificationService';
 
-// Dynamic imports to handle Expo Go gracefully
+// Dynamic imports to handle Expo Go / web / stripped builds gracefully. Any of
+// these native modules may be absent (no native entitlement, Expo Go, jest); we
+// short-circuit the related code paths when they are.
 let Notifications: any = null;
 let Device: any = null;
+// analytics is optional — if firebase/appsflyer isn't wired (e.g. in tests),
+// we simply skip the analytics fire on tap.
+let logAnalyticsEvent:
+  | ((name: string, params?: Record<string, string | number | boolean>) => void)
+  | null = null;
 
 try {
   Notifications = require('expo-notifications');
-} catch (error) {
+} catch {
   console.log('[Expo] expo-notifications not available (running in Expo Go or web)');
 }
 
 try {
   Device = require('expo-device');
-} catch (error) {
+} catch {
   console.log('[Expo] expo-device not available (running in Expo Go or web)');
+}
+
+try {
+  // Relative require so this resolves identically under Metro and jest without
+  // relying on the `@/` alias being configured for raw requires.
+  const analytics = require('../services/analytics');
+  if (analytics && typeof analytics.logEvent === 'function') {
+    // Wrap so the analytics call itself can never throw into the tap handler.
+    logAnalyticsEvent = (name, params) => {
+      try {
+        Promise.resolve(analytics.logEvent(name, params)).catch(() => {});
+      } catch {
+        /* ignore */
+      }
+    };
+  }
+} catch {
+  logAnalyticsEvent = null;
 }
 
 // TypeScript Interfaces
@@ -34,6 +65,12 @@ interface PermissionResult {
   canShowAgain?: boolean;
 }
 
+interface RegisterResult {
+  success: boolean;
+  error?: string;
+  hasPendingUpload?: boolean;
+}
+
 interface UseExpoNotificationsReturn {
   isInitialized: boolean;
   token: string | null;
@@ -41,48 +78,204 @@ interface UseExpoNotificationsReturn {
   initialize: () => Promise<void>;
   requestPermissions: () => Promise<PermissionResult>;
   getExpoToken: () => Promise<string | null>;
+  /** Store + register the token with the backend. Records it for deregistration. */
+  registerExpoToken: (token: string, userId: string) => Promise<RegisterResult>;
+  /** Best-effort deregistration of the last known token (logout). Never throws. */
+  deregisterToken: () => Promise<void>;
 }
 
-// Notification Types Enum
-//
-// These string values must match the `data.type` payload that notification
-// senders actually carry:
-//   - QUIZ ('quiz')            → backend OneSignal `notifyQuizGenerated`
-//                                 (backend/src/services/oneSignalService.ts)
-//   - QUIZ_AVAILABLE           → local `quizNotificationSchedule.ts`
-//                                 (scheduleQuizReadyNotification)
-//   - QUIZ_COMPLETION          → local `quizNotificationSchedule.ts`
-//                                 (scheduleQuizCompletionNotification)
-// Keep both QUIZ and QUIZ_AVAILABLE so backend pushes and locally scheduled
-// "new quiz" notifications both deep-link to the quiz screen.
-export enum NotificationType {
-  COURSE = 'course',
-  QUIZ = 'quiz',
-  QUIZ_AVAILABLE = 'quiz_available',
-  QUIZ_COMPLETION = 'quiz_completion',
-  STREAK_REMINDER = 'streak_reminder',
-  STREAK_MILESTONE = 'streak_milestone',
-  // Backend streak pushes carry one of these two `data.type` values:
-  //   streak_extended  → fired after a quiz bump that extended the streak
-  //   streak_reminder  → ambient "keep your streak" nudge
-  STREAK_EXTENDED = 'streak_extended',
-  WELCOME_PRO = 'welcome_pro',
-  LIMIT_WARNING = 'limit_warning',
-  LIMIT_REACHED = 'limit_reached',
+/**
+ * Notification payload carried in `content.data`. The backend deep-link contract
+ * is `{ type, reason, notificationId, destination, courseId?, topicId?, quizId?,
+ * resultId?, streak?, milestone? }`.
+ */
+export type NotificationData = Record<string, unknown>;
+
+/**
+ * Resolve a router path from a notification payload. PURE — no router / side
+ * effects — so it is unit-testable in isolation.
+ *
+ * Routing priority:
+ *   1. Explicit `data.destination` — already a full router path (e.g.
+ *      `/course/<id>`). Returned as-is; we prepend nothing.
+ *   2. `data.type` → path switch using the id fields. Matches the deep-link
+ *      contract: course / lesson / quiz / quiz_result / streak_* /
+ *      welcome_pro|dashboard / limit_*.
+ *   3. Anything unresolved (unknown type, missing id fields, null data) falls
+ *      back to `/dashboard` so a tap never dead-ends.
+ */
+export function resolveDestination(data: NotificationData | null | undefined): string {
+  if (!data || typeof data !== 'object') return '/dashboard';
+
+  // 1. Explicit destination override wins.
+  const dest =
+    typeof data.destination === 'string' ? (data.destination as string).trim() : '';
+  if (dest) return dest;
+
+  const type = typeof data.type === 'string' ? (data.type as string) : '';
+  const courseId = data.courseId == null ? '' : String(data.courseId);
+  const topicId = data.topicId == null ? '' : String(data.topicId);
+  const quizId = data.quizId == null ? '' : String(data.quizId);
+  const resultId = data.resultId == null ? '' : String(data.resultId);
+
+  // 2. type → path fallback.
+  if (type === 'course') {
+    return courseId ? `/course/${courseId}` : '/dashboard';
+  }
+
+  if (type === 'lesson') {
+    if (courseId && topicId) return `/course/${courseId}/lesson/${topicId}`;
+    if (courseId) return `/course/${courseId}`;
+    return '/dashboard';
+  }
+
+  // Backend OneSignal pushes carry type='quiz'; locally scheduled "new quiz"
+  // notifications carry 'quiz_available'. Both land on the quiz screen.
+  if (type === 'quiz' || type === 'quiz_available') {
+    return quizId ? `/quiz/${quizId}` : '/dashboard';
+  }
+
+  // Quiz-completion / results. The local scheduler only knows quizId; prefer
+  // resultId when present and fall back to quizId. The /quiz-result screen
+  // reconciles a non-matching id by landing on the most recent result.
+  if (type === 'quiz_result' || type === 'quiz_completion') {
+    const resultTarget = resultId || quizId;
+    return resultTarget ? `/quiz-result/${resultTarget}` : '/dashboard';
+  }
+
+  if (type.startsWith('streak')) {
+    return '/streak';
+  }
+
+  if (type === 'welcome_pro' || type === 'dashboard') {
+    return '/dashboard';
+  }
+
+  if (type.startsWith('limit_')) {
+    return '/pricing';
+  }
+
+  // 3. Unknown / missing type.
+  return '/dashboard';
 }
+
+/**
+ * Real expo-router subpaths under /course/ (the course detail screen lives at
+ * /course/detail/[id], NOT /course/[id]). The backend deep-link contract emits
+ * the canonical `/course/<courseId>`; this set lets us tell a bare course id
+ * apart from a named route segment so we only rewrite the former.
+ */
+const COURSE_NAMED_SUBPATHS = new Set([
+  'detail',
+  'create',
+  'quiz',
+  'quiz-results',
+  'certificate',
+  'download',
+  'comprehensive-quiz',
+  'lesson',
+]);
+
+/**
+ * Map a canonical deep-link path (what the backend emits + what
+ * `resolveDestination` returns) onto the ACTUAL expo-router route in this app.
+ *
+ * Kept separate from `resolveDestination` so the contract stays canonical and a
+ * route rename is a one-place fix here, not a backend change.
+ *
+ *  - `/course/<id>`  → `/course/detail/<id>`  (detail screen is /course/detail/[id])
+ *  - named subpaths (`/course/create`, `/course/quiz`, …) pass through untouched
+ *  - everything else passes through with a guaranteed leading '/'
+ */
+export function normalizeAppRoute(path: string): string {
+  let p = (path ?? '').trim();
+  if (!p) return '/dashboard';
+  if (!p.startsWith('/')) p = '/' + p;
+
+  const courseMatch = p.match(/^\/course\/([^/]+)(?:\/.*)?$/);
+  if (courseMatch) {
+    const firstSeg = courseMatch[1];
+    if (!COURSE_NAMED_SUBPATHS.has(firstSeg)) {
+      // Bare course id → the detail screen. Drop any trailing /lesson/.. since
+      // the lesson route isn't a clean file path in this app.
+      return `/course/detail/${firstSeg}`;
+    }
+  }
+  return p;
+}
+
+export interface HandleResponseOptions {
+  /** Use router.replace instead of router.push (cold-start launch). */
+  replace?: boolean;
+}
+
+/**
+ * Centralized notification-response router. Consumed by both the live
+ * foreground/warm-tap listener (inside the hook) and the cold-start launch
+ * response (useColdStartNotification) so there is exactly ONE place that maps a
+ * notification payload to a destination.
+ *
+ * Side effects:
+ *   - navigates via expo-router (push by default; replace for cold-start)
+ *   - fires best-effort POST /notifications/open for analytics attribution
+ *   - emits a best-effort analytics event when the analytics util is present
+ *
+ * Never throws — all side effects are wrapped.
+ */
+export function handleNotificationResponse(
+  response: unknown,
+  options?: HandleResponseOptions
+): void {
+  if (!response) return;
+  try {
+    const resp = response as any;
+    const data: NotificationData | undefined =
+      resp?.notification?.request?.content?.data;
+
+    const path = normalizeAppRoute(resolveDestination(data));
+
+    if (path) {
+      try {
+        if (options?.replace) router.replace(path);
+        else router.push(path);
+      } catch (navError) {
+        console.error('[Expo] Notification navigation error:', navError);
+      }
+    }
+
+    // Best-effort open attribution + analytics. Never blocks navigation.
+    const rawId = data?.notificationId;
+    if (rawId != null && rawId !== '') {
+      Promise.resolve(reportNotificationOpen(String(rawId))).catch(() => {});
+    }
+    if (logAnalyticsEvent) {
+      logAnalyticsEvent('notification_opened', {
+        type: typeof data?.type === 'string' ? (data.type as string) : '',
+        destination: path,
+      });
+    }
+  } catch (error) {
+    console.error('[Expo] Notification response handling error:', error);
+  }
+}
+
+/**
+ * Push capability is stripped from the native build when the app is built
+ * without the aps-environment entitlement (e.g. free Apple Developer account).
+ * In that mode any native push call throws, so every entry point short-circuits.
+ * Computed once at module load — stable across hook instances.
+ */
+const pushEnabled = Constants.expoConfig?.extra?.pushNotificationsEnabled !== false;
 
 export function useExpoNotifications(): UseExpoNotificationsReturn {
   const [isInitialized, setIsInitialized] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Store cleanup function for event listeners
+  // Store cleanup function for event listeners.
   const cleanupRef = useRef<(() => void) | null>(null);
-
-  // Push capability is stripped from the native build when the app is built
-  // without the aps-environment entitlement (e.g. free Apple Developer account).
-  // In that mode any native push call throws, so we short-circuit everything.
-  const pushEnabled = Constants.expoConfig?.extra?.pushNotificationsEnabled !== false;
+  // Last token we registered (or null). Used for best-effort deregistration.
+  const registeredTokenRef = useRef<string | null>(null);
 
   /**
    * Set up Android notification channels
@@ -101,80 +294,48 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
   }, []);
 
   /**
-   * Set up notification handlers
+   * Set up foreground handler + response (tap) listener. Tap routing is
+   * delegated to the centralized `handleNotificationResponse`.
    */
   const setupEventListeners = useCallback(() => {
-    if (!Notifications) return () => { }; // Return empty cleanup if not available
+    if (!Notifications) return () => {
+      /* no-op cleanup when expo-notifications unavailable */
+    };
 
-    // Set foreground notification handler
+    // Foreground handler — show the notification; do NOT auto-navigate.
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
+        shouldShowAlert: true,
         shouldPlaySound: true,
         shouldSetBadge: true,
-        shouldShowBanner: true,
-        shouldShowList: true,
       }),
     });
 
-    // Listen for notifications received
-    const notificationListener = Notifications.addNotificationReceivedListener((notification) => {
-      console.log('[Expo] Notification received:', notification);
-    });
-
-    // Listen for notification responses
-    const responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
-      try {
-        const data = response.notification.request.content.data as Record<string, string>;
-
-        switch (data?.type) {
-          case NotificationType.COURSE:
-            if (data?.courseId) {
-              router.push(`/course/detail/${data.courseId}`);
-            }
-            break;
-
-          case NotificationType.QUIZ_AVAILABLE:
-            // Locally scheduled "new quiz ready" notifications carry
-            // type='quiz_available'; backend OneSignal pushes carry 'quiz'.
-            // Both should land on the quiz screen.
-          case NotificationType.QUIZ:
-            if (data?.quizId) {
-              router.push(`/quiz/${data.quizId}`);
-            }
-            break;
-
-          case NotificationType.QUIZ_COMPLETION: {
-            // Quiz-completion / results notifications. The local scheduler
-            // (quizNotificationSchedule.ts) only carries quizId — it does not
-            // know the backend resultId. Prefer resultId when present; fall
-            // back to quizId. The /quiz-result/[resultId] screen reconciles a
-            // non-matching id by landing on the user's most recent result.
-            const resultTarget = data?.resultId || data?.quizId;
-            if (resultTarget) {
-              router.push(`/quiz-result/${resultTarget}`);
-            }
-            break;
+    // Foreground receipt: no navigation. Cheap best-effort badge sync if the
+    // payload carries an explicit badge count.
+    const notificationListener = Notifications.addNotificationReceivedListener(
+      (notification: any) => {
+        try {
+          const data = notification?.request?.content?.data;
+          const badge = data?.badge;
+          if (
+            typeof badge === 'number' &&
+            typeof Notifications.setBadgeCountAsync === 'function'
+          ) {
+            Promise.resolve(Notifications.setBadgeCountAsync(badge)).catch(() => {});
           }
-
-          case NotificationType.STREAK_EXTENDED:
-          case NotificationType.STREAK_REMINDER:
-          case NotificationType.STREAK_MILESTONE:
-          case NotificationType.WELCOME_PRO:
-            router.push('/dashboard');
-            break;
-
-          case NotificationType.LIMIT_WARNING:
-          case NotificationType.LIMIT_REACHED:
-            router.push('/pricing');
-            break;
-
-          default:
-            router.push('/dashboard');
+        } catch {
+          /* ignore */
         }
-      } catch (error) {
-        console.error('[Expo] Navigation error:', error);
       }
-    });
+    );
+
+    // Warm-tap response (app was foregrounded/backgrounded, not cold-started).
+    const responseListener = Notifications.addNotificationResponseReceivedListener(
+      (response: any) => {
+        handleNotificationResponse(response, { replace: false });
+      }
+    );
 
     return () => {
       notificationListener.remove();
@@ -201,11 +362,11 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
 
       const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
       return token || null;
-    } catch (error) {
-      console.error('[Expo] Failed to get token:', error);
+    } catch (err) {
+      console.error('[Expo] Failed to get token:', err);
       return null;
     }
-  }, [pushEnabled]);
+  }, []);
 
   /**
    * Request notification permissions
@@ -216,7 +377,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
       return {
         granted: false,
         reason: 'system_error',
-        error: 'expo-notifications not available in this environment'
+        error: 'expo-notifications not available in this environment',
       };
     }
 
@@ -226,7 +387,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
         return {
           granted: false,
           reason: 'simulator_not_supported',
-          error: 'Push notifications only work on physical devices'
+          error: 'Push notifications only work on physical devices',
         };
       }
 
@@ -244,7 +405,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
         return {
           granted: false,
           reason: 'user_denied',
-          canShowAgain: true
+          canShowAgain: true,
         };
       }
 
@@ -256,7 +417,7 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
         return {
           granted: false,
           reason: 'token_generation_failed',
-          error: 'Missing EAS project ID in app.config.js'
+          error: 'Missing EAS project ID in app.config.js',
         };
       }
 
@@ -269,29 +430,37 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
         return {
           granted: false,
           reason: 'token_generation_failed',
-          error: 'Failed to get Expo token'
+          error: 'Failed to get Expo token',
         };
       }
 
       setToken(expoToken);
-      return { granted: true, token: expoToken };
+      // Persist so the logout path can deregister the right token even if the
+      // hook never saw a registerExpoToken() call (e.g. _layout registered via
+      // the service directly).
+      try {
+        await AsyncStorage.setItem('expo_token', expoToken);
+      } catch {
+        /* ignore */
+      }
 
+      return { granted: true, token: expoToken };
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
       return {
         granted: false,
         reason: 'system_error',
-        error: errorMessage
+        error: errorMessage,
       };
     }
-  }, [pushEnabled]);
+  }, []);
 
   /**
    * Initialize Expo Notifications
    */
   const initialize = useCallback(async (): Promise<void> => {
-    // No-op when push capability is stripped from the native build
+    // No-op when push capability is stripped from the native build.
     if (!pushEnabled) {
       console.log('[Expo] Push notifications disabled in build config; skipping init');
       setIsInitialized(true);
@@ -301,21 +470,73 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     try {
       await setupAndroidChannel();
 
-      // Clean up previous listeners if any
+      // Clean up previous listeners if any.
       if (cleanupRef.current) {
         cleanupRef.current();
       }
 
-      // Store cleanup function for later use
+      // Store cleanup function for later use.
       cleanupRef.current = setupEventListeners();
       setIsInitialized(true);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
     }
-  }, [setupAndroidChannel, setupEventListeners, pushEnabled]);
+  }, [setupAndroidChannel, setupEventListeners]);
 
-  // Clean up event listeners when component unmounts
+  /**
+   * Register the token with the backend (POST /notifications/expo-token).
+   * Records the token so deregisterToken() can remove it on logout. Delegates
+   * the network call to the notification service (which uses the shared axios
+   * client). _layout may also call the service directly — we persist expo_token
+   * in requestPermissions() so deregistration works either way.
+   */
+  const registerExpoToken = useCallback(
+    async (tok: string, userId: string): Promise<RegisterResult> => {
+      registeredTokenRef.current = tok;
+      try {
+        await AsyncStorage.setItem('expo_token', tok);
+      } catch {
+        /* ignore */
+      }
+      return registerExpoTokenService(tok, userId);
+    },
+    []
+  );
+
+  /**
+   * Best-effort deregistration of the last known token (DELETE
+   * /notifications/expo-token). Called on logout. Resolves the token from the
+   * ref or AsyncStorage, fires the deregister call, then clears local storage.
+   * Never throws.
+   */
+  const deregisterToken = useCallback(async (): Promise<void> => {
+    let tok = registeredTokenRef.current;
+    if (!tok) {
+      try {
+        tok = await AsyncStorage.getItem('expo_token');
+      } catch {
+        tok = null;
+      }
+    }
+    registeredTokenRef.current = null;
+
+    if (tok) {
+      try {
+        await deregisterExpoTokenService(tok);
+      } catch {
+        /* ignore — best-effort */
+      }
+    }
+
+    try {
+      await AsyncStorage.multiRemove(['expo_token', 'pending_token_upload']);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Clean up event listeners when component unmounts.
   useEffect(() => {
     return () => {
       if (cleanupRef.current) {
@@ -332,5 +553,54 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     initialize,
     requestPermissions,
     getExpoToken,
+    registerExpoToken,
+    deregisterToken,
   } as UseExpoNotificationsReturn;
+}
+
+/**
+ * Consume the launch notification response (the tap that cold-started the app
+ * from a killed state). Without this, a killed-app tap drops on /dashboard
+ * because the response listener registered in initialize() runs only AFTER the
+ * launch response has already fired.
+ *
+ * Uses getLastNotificationResponseAsync() on mount with a ref guard so the
+ * launch response is consumed EXACTLY once, then routes via the centralized
+ * handler with router.replace (cold-start should replace the initial route, not
+ * push onto it).
+ *
+ * COORDINATOR: mount this once at the root (e.g. inside ExpoNotificationsInitializer
+ * in _layout.tsx). It is a no-op when expo-notifications is unavailable or push
+ * is disabled in the build config.
+ */
+export function useColdStartNotification(): void {
+  const consumedRef = useRef(false);
+
+  useEffect(() => {
+    if (!Notifications || !pushEnabled) return;
+    if (consumedRef.current) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const lastResponse =
+          typeof Notifications.getLastNotificationResponseAsync === 'function'
+            ? await Notifications.getLastNotificationResponseAsync()
+            : null;
+
+        if (cancelled || consumedRef.current) return;
+        if (!lastResponse) return;
+
+        consumedRef.current = true;
+        handleNotificationResponse(lastResponse, { replace: true });
+      } catch (error) {
+        console.warn('[Expo] Cold-start notification consume failed:', error);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 }

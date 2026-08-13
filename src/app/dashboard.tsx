@@ -33,6 +33,7 @@ import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
+import XpBadge from '@/components/XpBadge';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 
 const screenWidth = Dimensions.get('window').width;
@@ -299,9 +300,9 @@ export default function Dashboard() {
           <View style={styles.welcomeContainer}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xs }}>
               <Logo size={24} showWordmark={false} />
-              <Text style={[styles.welcomeText, { marginLeft: 8, marginBottom: 0 }]}>Welcome back,</Text>
+              <Text style={[styles.welcomeText, { marginLeft: 8, marginBottom: 0 }]}>Hello,</Text>
             </View>
-            <Text style={styles.userName}>{userName}!</Text>
+            <Text style={styles.userName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{userName}</Text>
           </View>
 
           {/* Profile and Settings */}
@@ -317,6 +318,7 @@ export default function Dashboard() {
             </TouchableOpacity>
             {/* Compact streak pill (hidden until streak > 0) */}
             <StreakBadge />
+            <XpBadge />
             <TouchableOpacity
               style={styles.upgradeButton}
               onPress={handleUpgradeToPro}
@@ -463,9 +465,9 @@ const styles = StyleSheet.create({
 
   userName: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 32,
+    fontSize: 26,
     color: Colors.text.primary,
-    lineHeight: 40,
+    lineHeight: 32,
   },
 
   headerActions: {

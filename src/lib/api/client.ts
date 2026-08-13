@@ -705,7 +705,7 @@ export const quizApi = {
    */
   analyzeQuizResults: async (data: QuizAnalysisRequest): Promise<QuizAnalysisResponse> => {
     const response = await apiClient.post('/ai/analyze-quiz-results', data);
-    return response;
+    return response.data;
   },
 
   /**
@@ -808,11 +808,13 @@ export const quizApi = {
   getDailyTasks: async (): Promise<{ success: boolean; tasks: DailyTask[] }> => {
     try {
       const response = await apiClient.get('/user/daily-tasks');
-      const rawTasks = Array.isArray(response.data?.tasks)
-        ? response.data.tasks
-        : Array.isArray(response.data)
-          ? response.data
-          : [];
+      const rawTasks = Array.isArray(response.data?.data?.tasks)
+        ? response.data.data.tasks
+        : Array.isArray(response.data?.tasks)
+          ? response.data.tasks
+          : Array.isArray(response.data?.data)
+            ? response.data.data
+            : [];
       const tasks: DailyTask[] = rawTasks.map((t: any) => ({
         taskType: t.taskType as DailyTaskType,
         completed: !!t.completed,
@@ -854,12 +856,20 @@ export const quizApi = {
   getGlobalLeaderboard: async (): Promise<{ success: boolean; leaderboard: any[] }> => {
     try {
       const response = await apiClient.get('/leaderboard');
-      const rows = Array.isArray(response.data?.leaderboard)
-        ? response.data.leaderboard
-        : Array.isArray(response.data)
-          ? response.data
-          : [];
-      return { success: response.data?.success ?? true, leaderboard: rows };
+      // Backend GET /leaderboard returns { success, data: { entries, ... } }.
+      // Accept several shapes defensively so a backend envelope change doesn't
+      // silently empty the list (the prior bug → "couldn't load leaderboard").
+      const body = response.data;
+      const rows = Array.isArray(body?.data?.entries)
+        ? body.data.entries
+        : Array.isArray(body?.entries)
+          ? body.entries
+          : Array.isArray(body?.leaderboard)
+            ? body.leaderboard
+            : Array.isArray(body)
+              ? body
+              : [];
+      return { success: body?.success ?? true, leaderboard: rows };
     } catch (error) {
       console.error('Error getting leaderboard:', error);
       return { success: false, leaderboard: [] };
