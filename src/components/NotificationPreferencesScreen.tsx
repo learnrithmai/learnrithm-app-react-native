@@ -29,6 +29,7 @@ import {
   setQuietHours,
   disableQuietHours,
   resetNotificationPreferences,
+  loadPreferencesFromBackend,
   NotificationPreferences,
 } from '@/services/notificationPreferencesService';
 import * as Haptics from 'expo-haptics';
@@ -47,6 +48,9 @@ export default function NotificationPreferencesScreen() {
     try {
       const prefs = await getNotificationPreferences();
       setPreferences(prefs);
+      // Best-effort: seed the backend with the local snapshot so server-pushed
+      // notifications converge with device settings. Non-blocking.
+      loadPreferencesFromBackend().catch(() => {});
     } catch (error) {
       console.error('Failed to load preferences:', error);
       Alert.alert('Error', 'Failed to load notification preferences');
@@ -163,6 +167,44 @@ export default function NotificationPreferencesScreen() {
       }
     } catch (error) {
       console.error('Failed to update quiet hours:', error);
+      Alert.alert('Error', 'Failed to update quiet hours');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuietHoursStartChange = async (newStart: number) => {
+    if (!preferences) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      setSaving(true);
+      const end = preferences.quietHours.end;
+      await setQuietHours(newStart, end);
+      setPreferences({
+        ...preferences,
+        quietHours: { enabled: true, start: newStart, end },
+      });
+    } catch (error) {
+      console.error('Failed to update quiet hours start:', error);
+      Alert.alert('Error', 'Failed to update quiet hours');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuietHoursEndChange = async (newEnd: number) => {
+    if (!preferences) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      setSaving(true);
+      const start = preferences.quietHours.start;
+      await setQuietHours(start, newEnd);
+      setPreferences({
+        ...preferences,
+        quietHours: { enabled: true, start, end: newEnd },
+      });
+    } catch (error) {
+      console.error('Failed to update quiet hours end:', error);
       Alert.alert('Error', 'Failed to update quiet hours');
     } finally {
       setSaving(false);
@@ -344,7 +386,7 @@ export default function NotificationPreferencesScreen() {
               <Text style={styles.sectionTitle}>Quiet Hours</Text>
               <Text style={styles.sectionDescription}>
                 {preferences.quietHours.enabled
-                  ? `${preferences.quietHours.start}:00 - ${preferences.quietHours.end}:00`
+                  ? `${formatHour(preferences.quietHours.start)} – ${formatHour(preferences.quietHours.end)}`
                   : 'Disabled'}
               </Text>
             </View>
@@ -359,6 +401,37 @@ export default function NotificationPreferencesScreen() {
           <Text style={styles.sectionDescription}>
             Temporarily disable notifications during specific hours
           </Text>
+
+          {preferences.quietHours.enabled && (
+            <View style={styles.quietHoursPickers}>
+              <HourStepper
+                label="Start"
+                value={preferences.quietHours.start}
+                onDecrement={() =>
+                  handleQuietHoursStartChange(
+                    (preferences.quietHours.start + 23) % 24
+                  )
+                }
+                onIncrement={() =>
+                  handleQuietHoursStartChange(
+                    (preferences.quietHours.start + 1) % 24
+                  )
+                }
+                disabled={!preferences.enabled || saving}
+              />
+              <HourStepper
+                label="End"
+                value={preferences.quietHours.end}
+                onDecrement={() =>
+                  handleQuietHoursEndChange((preferences.quietHours.end + 23) % 24)
+                }
+                onIncrement={() =>
+                  handleQuietHoursEndChange((preferences.quietHours.end + 1) % 24)
+                }
+                disabled={!preferences.enabled || saving}
+              />
+            </View>
+          )}
         </View>
 
         {/* Reset Button */}
@@ -399,6 +472,54 @@ function PreferenceRow({ label, description, value, onValueChange, disabled }: P
         trackColor={{ false: Colors.border, true: Colors.primary }}
         thumbColor={value ? Colors.primary : Colors.text.secondary}
       />
+    </View>
+  );
+}
+
+/**
+ * Format an hour (0-23) as a 12-hour clock string, e.g. 22 -> "10:00 PM".
+ */
+function formatHour(hour: number): string {
+  const period = hour < 12 ? 'AM' : 'PM';
+  const display = hour % 12 === 0 ? 12 : hour % 12;
+  return `${display}:00 ${period}`;
+}
+
+/**
+ * Hour stepper control — +/- buttons around the formatted hour value.
+ * Keeps the UI native and lightweight (no platform time-picker dependency).
+ */
+interface HourStepperProps {
+  label: string;
+  value: number;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  disabled?: boolean;
+}
+
+function HourStepper({ label, value, onDecrement, onIncrement, disabled }: HourStepperProps) {
+  return (
+    <View style={styles.hourStepper}>
+      <Text style={styles.hourStepperLabel}>{label}</Text>
+      <View style={styles.hourStepperControls}>
+        <TouchableOpacity
+          onPress={onDecrement}
+          disabled={disabled}
+          style={[styles.hourStepperButton, disabled && styles.hourStepperButtonDisabled]}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="remove" size={20} color={disabled ? Colors.text.secondary : Colors.primary} />
+        </TouchableOpacity>
+        <Text style={styles.hourStepperValue}>{formatHour(value)}</Text>
+        <TouchableOpacity
+          onPress={onIncrement}
+          disabled={disabled}
+          style={[styles.hourStepperButton, disabled && styles.hourStepperButtonDisabled]}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="add" size={20} color={disabled ? Colors.text.secondary : Colors.primary} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -504,5 +625,49 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  quietHoursPickers: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  hourStepper: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  hourStepperLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.text.secondary,
+    marginBottom: Spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  hourStepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  hourStepperButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hourStepperButtonDisabled: {
+    opacity: 0.4,
+  },
+  hourStepperValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginHorizontal: Spacing.sm,
+    fontFamily: 'monospace',
+    minWidth: 92,
+    textAlign: 'center',
   },
 });

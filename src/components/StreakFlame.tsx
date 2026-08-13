@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.6,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.5)',
+    color: '#777777',
     marginTop: 2,
   },
   prompt: {

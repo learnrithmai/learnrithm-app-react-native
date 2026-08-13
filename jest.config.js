@@ -11,6 +11,10 @@ module.exports = {
           esModuleInterop: true,
           allowSyntheticDefaultImports: true,
           skipLibCheck: true,
+          // Required so ts-jest can resolve the jest globals (describe/it/expect/
+          // jest.Mock). Without this, EVERY test file fails to compile with
+          // "Cannot find name 'describe'".
+          types: ['jest'],
         },
       },
     ],
@@ -36,6 +40,6 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testTimeout: 10000,
   transformIgnorePatterns: [
-    'node_modules/(?!(@expo/vector-icons|@expo|react-native|expo-asset|expo-constants|expo-font|expo-image|expo-modules-core|expo-splash-screen|expo-status-bar|react-native-reanimated|react-native-safe-area-context|react-native-screens|react-native-web|react-native)/)',
+    'node_modules/(?!(@expo/vector-icons|@expo|react-native|expo-asset|expo-constants|expo-font|expo-image|expo-modules-core|expo-splash-screen|expo-status-bar|react-native-reanimated|react-native-safe-area-context|react-native-screens|react-native-web|react-native|@sentry|@sentry/react-native)/)',
   ],
 };

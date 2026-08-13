@@ -55,18 +55,18 @@ export const streakTokens = {
 
   // Page surfaces (solid dark, stacked) — never low-alpha tints, which read
   // muddy on a dark canvas.
-  PAGE_BG: '#0D0D14', // near-black canvas — lets the flame halo bloom
-  SURFACE: '#1A1A2E', // stat cards / calendar well / freeze button bg
-  BORDER: '#E5E5E5', // hairline card border (rendered at 0.5px width)
+  PAGE_BG: '#F7F7F7', // light canvas (Duolingo polar gray)
+  SURFACE: '#FFFFFF', // white stat cards
+  BORDER: '#E5E5E5', // hairline card border
   DIVIDER: 'rgba(255,255,255,0.06)', // subtle header/section separators
 
   // Stat numbers (animate idle → active on load via reanimated interpolateColor)
-  VALUE_IDLE: '#4B4B4B', // resting dim, before the value arrives or when 0
-  VALUE_ACTIVE: '#FFFFFF', // resolved bright white once the value renders
+  VALUE_IDLE: '#AFAFAF', // resting dim (light gray — for 0 values on white)
+  VALUE_ACTIVE: '#4B4B4B', // resolved dark (readable on white cards)
 
   // Uppercase micro-labels under each stat
   LABEL_IDLE: '#777777', // idle
-  LABEL_ACTIVE: '#9CA3AF', // active (more contrast against SURFACE)
+  LABEL_ACTIVE: '#777777', // medium gray — readable on white
 
   // Freeze theme (Duolingo blue) — same shade StreakFlame already uses
   FREEZE_BLUE: '#1CB0F6',

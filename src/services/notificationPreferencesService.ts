@@ -9,11 +9,17 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '../lib/api/client';
 
 /**
  * Storage key
  */
 const PREFERENCES_STORAGE_KEY = '@notification_preferences';
+
+/**
+ * Backend preferences endpoint (relative to API_BASE_URL).
+ */
+const BACKEND_PREFERENCES_ENDPOINT = '/notifications/preferences';
 
 /**
  * Default preferences
@@ -57,6 +63,12 @@ export type NotificationPreferenceType =
 /**
  * Notification preferences interface
  */
+
+/** Recursively-optional T — for partial updates of nested preference groups. */
+export type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K];
+};
+
 export interface NotificationPreferences {
   enabled: boolean;
   quizNotifications: {
@@ -102,12 +114,20 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
  * Update notification preferences
  */
 export async function updateNotificationPreferences(
-  updates: Partial<NotificationPreferences>
+  updates: DeepPartial<NotificationPreferences>
 ): Promise<void> {
   try {
     const currentPreferences = await getNotificationPreferences();
     const newPreferences = deepMerge(currentPreferences, updates);
     await AsyncStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(newPreferences));
+
+    // Best-effort sync to the backend so server-pushed notifications respect
+    // the user's preferences. AWAITED so callers (and tests) can rely on the
+    // PATCH having been attempted once updateNotificationPreferences resolves;
+    // syncPreferencesToBackend swallows its own errors, so this never throws
+    // (the local store stays the fast-path source of truth regardless).
+    await syncPreferencesToBackend(newPreferences);
+
     console.log('[NotificationPreferences] Preferences updated');
   } catch (error) {
     console.error('[NotificationPreferences] Failed to update preferences:', error);
@@ -297,4 +317,89 @@ export async function updateNotificationCategory(
   await updateNotificationPreferences({
     [category]: updates,
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Backend synchronization                                                    */
+/* -------------------------------------------------------------------------- */
+//
+// The local AsyncStorage store is the fast-path for local notification
+// scheduling (isNotificationTypeEnabled / isInQuietHours read it synchronously
+// on the device). The backend, however, drives server-pushed notifications and
+// needs the same preferences. Every local write therefore also fires a
+// best-effort PATCH /notifications/preferences with the mappable subset of
+// fields. The PATCH is idempotent (a full snapshot of the mappable fields), so
+// repeated sends are safe and naturally self-heal after a transient failure.
+
+/**
+ * Build the backend PATCH payload from the local preference snapshot.
+ *
+ * The local model is more granular than the backend's category booleans, so we
+ * aggregate sub-toggles into the backend's coarser categories:
+ *  - quizReminders      ← any quiz availability/pending/deadline toggle on
+ *  - milestones         ← any achievement/streak-milestone/completion toggle on
+ *  - learningReminders  ← daily challenge availability
+ *  - streakReminders    ← streak expiry warnings
+ */
+function buildBackendPatch(prefs: NotificationPreferences): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    enabled: prefs.enabled,
+    quizReminders:
+      prefs.quizNotifications.quizAvailable ||
+      prefs.quizNotifications.pendingReminders ||
+      prefs.quizNotifications.deadlineWarnings,
+    streakReminders: prefs.streakNotifications.streakExpiryWarnings,
+    milestones:
+      prefs.quizNotifications.achievementCelebrations ||
+      prefs.streakNotifications.streakMilestones ||
+      prefs.dailyChallengeNotifications.completionCelebrations,
+    learningReminders: prefs.dailyChallengeNotifications.challengeAvailable,
+    quietHoursEnabled: prefs.quietHours.enabled,
+    quietHoursStart: prefs.quietHours.start,
+    quietHoursEnd: prefs.quietHours.end,
+  };
+
+  // preferredLocalHour: when quiet hours are enabled, surface the end hour as a
+  // hint for the backend's preferred-local-hour scheduling. Best-effort only.
+  if (prefs.quietHours.enabled) {
+    patch.preferredLocalHour = prefs.quietHours.end;
+  }
+
+  return patch;
+}
+
+/**
+ * Sync (best-effort) the given preferences to the backend.
+ *
+ * Never throws — callers fire this detached from the local write path so a
+ * network failure cannot block or break the local preference update.
+ */
+export async function syncPreferencesToBackend(
+  prefs: NotificationPreferences
+): Promise<void> {
+  try {
+    const patch = buildBackendPatch(prefs);
+    await apiClient.patch(BACKEND_PREFERENCES_ENDPOINT, patch);
+  } catch (error) {
+    // Intentionally swallowed: best-effort sync. The next successful local
+    // update will re-attempt with a fresh idempotent snapshot.
+    console.warn('[NotificationPreferences] Backend sync failed (non-fatal):', error);
+  }
+}
+
+/**
+ * Push the current local preferences to the backend.
+ *
+ * Used on first launch / screen mount to seed server-side defaults: the backend
+ * computes defaults when no row exists, but an explicit push guarantees the
+ * server's view converges with whatever the user has configured locally.
+ * Best-effort; never throws.
+ */
+export async function loadPreferencesFromBackend(): Promise<void> {
+  try {
+    const prefs = await getNotificationPreferences();
+    await syncPreferencesToBackend(prefs);
+  } catch {
+    /* best-effort — intentionally swallowed */
+  }
 }

@@ -2,6 +2,18 @@
  * Jest Setup File - Simplified version without out-of-scope variables
  */
 
+// Mock @sentry/react-native — the real module accesses NativeModules.RNSentry
+// which doesn't exist in the jsdom/Node test env. A recursive Proxy returns a
+// jest.fn() for ANY property access (Sentry.init, Sentry.captureException,
+// Sentry.ReactNative.*, etc.) so anything that imports it (e.g. lib/api/client)
+// works in tests without the native module.
+jest.mock('@sentry/react-native', () => {
+  const handler = {
+    get: () => new Proxy(jest.fn(), handler),
+  };
+  return new Proxy({}, handler);
+});
+
 // Mock React Native
 jest.mock('react-native', () => ({
   View: 'View',
@@ -30,6 +42,9 @@ jest.mock('react-native', () => ({
     Version: '0.0.1',
     isTesting: true,
   },
+  // react-native exposes a Performance observer in newer RN; performanceMonitoring.ts
+  // imports it. Stub it so the import resolves in the test env.
+  Performance: function MockPerformance() {},
   StyleSheet: {
     create: jest.fn((styles) => styles),
     flatten: jest.fn((style) => style),

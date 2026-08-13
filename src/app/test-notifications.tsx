@@ -16,7 +16,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Colors } from '@/styles/theme';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 
 // Dynamic imports for testing
 let Notifications: any = null;
@@ -54,6 +54,11 @@ export default function TestNotificationsPage() {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [debugInfo, setDebugInfo] = useState<any>({});
+
+  // Gate the entire dev-only test screen out of production builds.
+  if (!__DEV__) {
+    return <Redirect href="/" />;
+  }
 
   const checkModuleAvailability = () => {
     const info = {
