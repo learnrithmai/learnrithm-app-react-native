@@ -29,7 +29,7 @@ import ConversationsInitializer from '@/components/ConversationsInitializer';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { remoteConfig } from '@/services/remoteConfig';
 import { Colors } from '@/styles/theme';
-import { useExpoNotifications } from '@/hooks/useExpoNotifications';
+import { useExpoNotifications, useColdStartNotification } from '@/hooks/useExpoNotifications';
 import { registerExpoToken } from '@/services/notificationService';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
 import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
@@ -47,7 +47,11 @@ SplashScreen.preventAutoHideAsync();
 // Expo Notifications initialization wrapper
 function ExpoNotificationsInitializer() {
   const { user, isAuthenticated } = useAuth();
-  const { initialize, requestPermissions } = useExpoNotifications();
+  const { initialize, requestPermissions, deregisterToken } = useExpoNotifications();
+
+  // Consume the launch notification response exactly once so a tap on a push
+  // that cold-starts the app routes to the deep destination instead of /dashboard.
+  useColdStartNotification();
 
   useEffect(() => {
     if (Constants.appOwnership !== 'expo') {
@@ -69,7 +73,11 @@ function ExpoNotificationsInitializer() {
             await registerExpoToken(result.token, user.id);
           }
         } else if (!isAuthenticated) {
-          // Handle logout - clear local token storage
+          // Handle logout — deregister this device's push token server-side so the
+          // previous user no longer receives pushes here, then clear local storage.
+          await deregisterToken().catch((e: unknown) =>
+            console.warn('[AppLayout] token deregister failed:', e)
+          );
           await AsyncStorage.removeItem('expo_token');
           await AsyncStorage.removeItem('pending_token_upload');
         }

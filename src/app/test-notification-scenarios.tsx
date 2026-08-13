@@ -1,13 +1,13 @@
 /**
  * Notification Test Scenarios Page
  *
- * Comprehensive testing page for all quiz notification scenarios:
- * - Quiz available notifications
- * - Pending quiz reminders
- * - Deadline approaching warnings
- * - Achievement celebrations
- * - Streak milestones
+ * Comprehensive testing page for notification scenarios:
+ * - Pending quiz reminders (reminder scheduler)
  * - Permission handling
+ * - Notification preferences sync
+ * - Direct local notifications
+ *
+ * DEV-ONLY: unreachable in production builds (guarded by __DEV__).
  *
  * Access via: Navigate to /test-notification-scenarios
  */
@@ -23,25 +23,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Colors } from '@/styles/theme';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  scheduleQuizNotifications,
-  scheduleAchievementNotification,
-  cancelQuizNotifications,
-  getNotificationStats,
-} from '@/services/quizNotificationService';
 import {
   scheduleSmartReminders,
   cancelQuizReminders,
 } from '@/services/reminderScheduler';
-import {
-  onQuizStarted,
-  onQuizCompleted,
-  onQuizAbandoned,
-  onQuizPaused,
-} from '@/services/quizNotificationIntegration';
 import {
   getNotificationPreferences,
   updateNotificationPreferences,
@@ -57,6 +45,11 @@ export default function TestNotificationScenariosPage() {
   const [results, setResults] = useState<string[]>([]);
   const [testQuizId] = useState('test-quiz-' + Date.now());
 
+  // Gate the entire dev-only test screen out of production builds.
+  if (!__DEV__) {
+    return <Redirect href="/" />;
+  }
+
   const addResult = (message: string) => {
     const timestamp = new Date().toLocaleTimeString();
     setResults(prev => [`[${timestamp}] ${message}`, ...prev]);
@@ -66,34 +59,11 @@ export default function TestNotificationScenariosPage() {
     setResults([]);
   };
 
-  // Test 1: Quiz Available Notification
-  const testQuizAvailableNotification = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 1: Quiz Available Notification');
-
-      const result = await scheduleQuizNotifications({
-        quizId: testQuizId,
-        quizTitle: 'Test Quiz - Math Chapter 1',
-        quizType: 'topic',
-        topicsCovered: ['Algebra', 'Geometry'],
-      });
-
-      addResult(`✅ Quiz available: ${result.successful} scheduled, ${result.failed} failed`);
-      Alert.alert('Success', `Scheduled ${result.successful} quiz available notifications`);
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 2: Pending Quiz Reminders
+  // Test 1: Pending Quiz Reminders
   const testPendingReminders = async () => {
     try {
       setLoading(true);
-      addResult('🧪 Test 2: Pending Quiz Reminders');
+      addResult('🧪 Test 1: Pending Quiz Reminders');
 
       await scheduleSmartReminders(
         testQuizId,
@@ -112,144 +82,11 @@ export default function TestNotificationScenariosPage() {
     }
   };
 
-  // Test 3: Deadline Approaching Warning
-  const testDeadlineWarning = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 3: Deadline Approaching Warning');
-
-      const deadline = new Date(Date.now() + 25 * 60 * 60 * 1000); // 25 hours from now
-      const result = await scheduleQuizNotifications({
-        quizId: testQuizId,
-        quizTitle: 'Test Quiz - History',
-        quizType: 'solo',
-        deadline,
-        remindBeforeDeadline: [24, 6, 1],
-      });
-
-      addResult(`✅ Deadline warnings: ${result.successful} scheduled`);
-      Alert.alert('Success', `Scheduled ${result.successful} deadline warnings`);
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 4: Achievement Celebration
-  const testAchievementCelebration = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 4: Achievement Celebration');
-
-      const result = await scheduleAchievementNotification({
-        quizId: testQuizId,
-        quizTitle: 'Test Quiz - English',
-        quizType: 'solo',
-        achievementData: {
-          score: 85,
-          accuracy: 90,
-          streak: 5,
-          achievement: 'Great Performance!',
-        },
-        topicsCovered: ['Literature', 'Writing'],
-      });
-
-      if (result.success) {
-        addResult('✅ Achievement celebration scheduled');
-        Alert.alert('Success', 'Achievement celebration scheduled');
-      } else {
-        addResult(`❌ Failed: ${result.error}`);
-        Alert.alert('Failed', result.error);
-      }
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 5: Streak Milestone
-  const testStreakMilestone = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 5: Streak Milestone');
-
-      const result = await scheduleAchievementNotification({
-        quizId: testQuizId,
-        quizTitle: 'Test Quiz - Geography',
-        quizType: 'solo',
-        achievementData: {
-          score: 95,
-          accuracy: 100,
-          streak: 10, // 10 quizzes in a row!
-          achievement: '10 Quiz Streak!',
-        },
-        topicsCovered: ['Maps', 'Capitals'],
-      });
-
-      if (result.success) {
-        addResult('✅ Streak milestone scheduled');
-        Alert.alert('Success', 'Streak milestone notification scheduled');
-      } else {
-        addResult(`❌ Failed: ${result.error}`);
-        Alert.alert('Failed', result.error);
-      }
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 6: Quiz Integration Flow
-  const testQuizIntegrationFlow = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 6: Full Quiz Integration Flow');
-
-      // Simulate quiz started
-      await onQuizStarted(
-        testQuizId,
-        'Integration Test Quiz',
-        'solo',
-        new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-      );
-      addResult('✅ Quiz started notification sent');
-
-      // Wait a bit
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Simulate quiz completed
-      await onQuizCompleted({
-        quizId: testQuizId,
-        quizTitle: 'Integration Test Quiz',
-        quizType: 'solo',
-        score: 88,
-        accuracy: 92,
-        streak: 3,
-        achievement: 'Perfect Score!',
-        topicsCovered: ['Math', 'Science'],
-      });
-      addResult('✅ Quiz completed notification sent');
-
-      Alert.alert('Success', 'Full quiz integration flow completed');
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 7: Permission Handling
+  // Test 2: Permission Handling
   const testPermissionHandling = async () => {
     try {
       setLoading(true);
-      addResult('🧪 Test 7: Permission Handling');
+      addResult('🧪 Test 2: Permission Handling');
 
       // Check if should show permission request
       const shouldShow = await shouldShowPermissionRequest();
@@ -272,17 +109,17 @@ export default function TestNotificationScenariosPage() {
     }
   };
 
-  // Test 8: Notification Preferences
+  // Test 3: Notification Preferences (exercises the backend sync path)
   const testNotificationPreferences = async () => {
     try {
       setLoading(true);
-      addResult('🧪 Test 8: Notification Preferences');
+      addResult('🧪 Test 3: Notification Preferences');
 
       // Get current preferences
       const currentPrefs = await getNotificationPreferences();
       addResult(`📋 Current prefs: ${JSON.stringify(currentPrefs, null, 2)}`);
 
-      // Update preferences
+      // Update preferences (this also fires a best-effort PATCH to the backend)
       await updateNotificationPreferences({
         enabled: true,
         quizNotifications: {
@@ -292,7 +129,7 @@ export default function TestNotificationScenariosPage() {
           achievementCelebrations: true,
         },
       });
-      addResult('✅ Preferences updated');
+      addResult('✅ Preferences updated (backend sync attempted)');
 
       // Get updated preferences
       const updatedPrefs = await getNotificationPreferences();
@@ -307,50 +144,11 @@ export default function TestNotificationScenariosPage() {
     }
   };
 
-  // Test 9: Cancel Notifications
-  const testCancelNotifications = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 9: Cancel Notifications');
-
-      await cancelQuizNotifications(testQuizId);
-      await cancelQuizReminders(testQuizId);
-
-      addResult('✅ All notifications cancelled');
-      Alert.alert('Success', 'All notifications cancelled successfully');
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 10: Notification Stats
-  const testNotificationStats = async () => {
-    try {
-      setLoading(true);
-      addResult('🧪 Test 10: Notification Statistics');
-
-      const stats = getNotificationStats();
-      addResult(`📊 Total notifications: ${stats.total}`);
-      addResult(`📊 By type: ${JSON.stringify(stats.byType)}`);
-      addResult(`📊 By quiz: ${JSON.stringify(stats.byQuiz)}`);
-
-      Alert.alert('Stats', `Total: ${stats.total} notifications`);
-    } catch (error: any) {
-      addResult(`❌ Error: ${error.message}`);
-      Alert.alert('Error', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Test 11: Direct Local Notification
+  // Test 4: Direct Local Notification
   const testDirectLocalNotification = async () => {
     try {
       setLoading(true);
-      addResult('🧪 Test 11: Direct Local Notification');
+      addResult('🧪 Test 4: Direct Local Notification');
 
       await Notifications.scheduleNotificationAsync({
         content: {
@@ -372,14 +170,31 @@ export default function TestNotificationScenariosPage() {
     }
   };
 
-  // Test 12: Reset All Data
+  // Test 5: Cancel Notifications (uses the surviving reminderScheduler only)
+  const testCancelNotifications = async () => {
+    try {
+      setLoading(true);
+      addResult('🧪 Test 5: Cancel Notifications');
+
+      await cancelQuizReminders(testQuizId);
+
+      addResult('✅ Reminder notifications cancelled');
+      Alert.alert('Success', 'Reminder notifications cancelled successfully');
+    } catch (error: any) {
+      addResult(`❌ Error: ${error.message}`);
+      Alert.alert('Error', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Test 6: Reset All Data
   const testResetAllData = async () => {
     try {
       setLoading(true);
-      addResult('🧪 Test 12: Reset All Test Data');
+      addResult('🧪 Test 6: Reset All Test Data');
 
-      // Cancel notifications
-      await cancelQuizNotifications(testQuizId);
+      // Cancel reminders
       await cancelQuizReminders(testQuizId);
 
       // Clear storage
@@ -414,51 +229,29 @@ export default function TestNotificationScenariosPage() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>📚 Quiz Notifications</Text>
-          <TouchableOpacity style={styles.button} onPress={testQuizAvailableNotification} disabled={loading}>
-            <Text style={styles.buttonText}>Test Quiz Available</Text>
-          </TouchableOpacity>
+          <Text style={styles.sectionTitle}>📚 Reminders</Text>
           <TouchableOpacity style={styles.button} onPress={testPendingReminders} disabled={loading}>
             <Text style={styles.buttonText}>Test Pending Reminders</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={testDeadlineWarning} disabled={loading}>
-            <Text style={styles.buttonText}>Test Deadline Warning</Text>
+          <TouchableOpacity style={[styles.button, styles.warningButton]} onPress={testCancelNotifications} disabled={loading}>
+            <Text style={styles.buttonText}>Cancel Reminders</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🎉 Achievement Notifications</Text>
-          <TouchableOpacity style={[styles.button, styles.successButton]} onPress={testAchievementCelebration} disabled={loading}>
-            <Text style={styles.buttonText}>Test Achievement</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.button, styles.successButton]} onPress={testStreakMilestone} disabled={loading}>
-            <Text style={styles.buttonText}>Test Streak Milestone</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔄 Integration Flow</Text>
-          <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={testQuizIntegrationFlow} disabled={loading}>
-            <Text style={styles.buttonText}>Test Full Flow</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={testPermissionHandling} disabled={loading}>
+          <Text style={styles.sectionTitle}>🔄 Integration & Permissions</Text>
+          <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={testPermissionHandling} disabled={loading}>
             <Text style={styles.buttonText}>Test Permissions</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.button} onPress={testDirectLocalNotification} disabled={loading}>
+            <Text style={styles.buttonText}>Test Direct Notification</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>⚙️ Settings & Management</Text>
           <TouchableOpacity style={styles.button} onPress={testNotificationPreferences} disabled={loading}>
-            <Text style={styles.buttonText}>Test Preferences</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={testNotificationStats} disabled={loading}>
-            <Text style={styles.buttonText}>Test Statistics</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={testDirectLocalNotification} disabled={loading}>
-            <Text style={styles.buttonText}>Test Direct Notification</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.button, styles.warningButton]} onPress={testCancelNotifications} disabled={loading}>
-            <Text style={styles.buttonText}>Cancel Notifications</Text>
+            <Text style={styles.buttonText}>Test Preferences (sync)</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.button, styles.dangerButton]} onPress={testResetAllData} disabled={loading}>
             <Text style={styles.buttonText}>Reset All Data</Text>
@@ -551,9 +344,6 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: '#3B82F6',
-  },
-  successButton: {
-    backgroundColor: '#10B981',
   },
   warningButton: {
     backgroundColor: '#F59E0B',

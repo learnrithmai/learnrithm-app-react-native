@@ -32,9 +32,9 @@ export default function XpLevelHeader() {
         </View>
 
         <View style={styles.toNext}>
-          <Ionicons name="flame" size={13} color={GOLD} />
+          <Ionicons name="trending-up" size={13} color={ACCENT} />
           <Text style={styles.toNextText}>
-            {Number(xpToNextLevel || 0).toLocaleString()} to L{(currentLevel || 1) + 1}
+            {Number(xpToNextLevel || 0).toLocaleString()} XP to Level {(currentLevel || 1) + 1}
           </Text>
         </View>
       </View>
@@ -52,9 +52,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: '#161228',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 252, 0.45)',
+    borderColor: 'rgba(124, 92, 252, 0.3)',
   },
   row: {
     flexDirection: 'row',
@@ -85,12 +85,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   levelLabel: {
-    color: Colors.text?.primary || '#fff',
+    color: '#4B4B4B',
     fontWeight: '700',
     fontSize: 14,
   },
   xpText: {
-    color: Colors.text?.secondary || '#B0B0C0',
+    color: '#777777',
     fontSize: 12,
     marginTop: 1,
   },
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toNextText: {
-    color: GOLD,
+    color: ACCENT,
     fontSize: 11,
     marginLeft: 3,
     fontWeight: '600',
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   barBg: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: '#E5E5E5',
     marginTop: 10,
     overflow: 'hidden',
   },
