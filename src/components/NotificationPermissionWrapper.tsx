@@ -96,6 +96,10 @@ export function NotificationPermissionWrapper({ children }: { children: React.Re
       console.log('[Expo] Permission granted, token:', token);
       setPermissionStatus('granted');
       setShowPermissionModal(false);
+      // Persist the granted status so shouldShowPermissionRequest() stops re-showing the modal
+      import('@/services/notificationPermissionManager')
+        .then(({ recordPermissionGranted }) => recordPermissionGranted())
+        .catch((e) => console.error('[NotificationWrapper] Failed to record granted status:', e));
     }
   }, [token]);
 

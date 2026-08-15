@@ -297,15 +297,14 @@ export default function Dashboard() {
       >
         {/* Welcome Header with Profile and Settings */}
         <View style={styles.header}>
-          <View style={styles.welcomeContainer}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xs }}>
-              <Logo size={24} showWordmark={false} />
-              <Text style={[styles.welcomeText, { marginLeft: 8, marginBottom: 0 }]}>Hello,</Text>
-            </View>
-            <Text style={styles.userName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{userName}</Text>
+          {/* Top row: logo + Hello name (full width, no overflow) */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm }}>
+            <Logo size={28} showWordmark={false} />
+            <Text style={[styles.welcomeText, { marginLeft: 10, marginBottom: 0, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              Hello, <Text style={styles.userName}>{userName}</Text>
+            </Text>
           </View>
-
-          {/* Profile and Settings */}
+          {/* Second row: action buttons (no overlap) */}
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={styles.headerActionButton}
@@ -316,7 +315,6 @@ export default function Dashboard() {
                 <Ionicons name="person" size={20} color={Colors.primary} />
               </View>
             </TouchableOpacity>
-            {/* Compact streak pill (hidden until streak > 0) */}
             <StreakBadge />
             <XpBadge />
             <TouchableOpacity
@@ -445,15 +443,13 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: Spacing.xl,
+    flexDirection: 'column',
+    paddingVertical: Spacing.lg,
     marginBottom: Spacing.md,
   },
 
   welcomeContainer: {
-    flex: 1,
+    flex: 0,
   },
 
   welcomeText: {
