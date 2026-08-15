@@ -1,1022 +1,337 @@
 /**
- * Assignment Detail Page
- *
- * Shows assignment details and allows users to:
- * - View quiz information and start/retake quiz
- * - View theoretical questions and submit answers
- * - See previous submissions and scores
+ * Assignment Detail — Professor Jerry question-based flow.
+ * Fetches questions, renders by type (MCQ / true_false / numeric / short_answer),
+ * collects answers, submits, polls for deterministic grade, shows results.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  ActivityIndicator,
-  Animated,
+  View, Text, TouchableOpacity, ScrollView, StyleSheet, TextInput,
+  ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Colors,
-  Spacing,
-  BorderRadius,
-  Shadows,
-  Typography,
-} from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
-import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
+  assignmentApi,
+  Assignment as ApiAssignment,
+  AssignmentQuestion,
+} from '@/lib/api/client';
+import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 
-// Transform backend assignment to frontend display format
-const transformAssignment = (apiAssignment: ApiAssignment) => {
-  // Check if assignment has a submission (this means it's completed)
-  const hasSubmission = !!apiAssignment.submission;
-  const isCompleted = hasSubmission || apiAssignment.status === 'graded' || apiAssignment.status === 'expired';
-  const score = apiAssignment.submission?.grade?.score;
-  const grade = apiAssignment.submission?.grade;
-
-  // Calculate XP reward based on assignment complexity
-  const xpReward = Math.round(
-    (apiAssignment.instructions?.length || 100) / 10 +
-    (apiAssignment.maxWords ? apiAssignment.maxWords / 10 : 0)
-  ) || 50;
-
-  // Determine assignment type based on submission type and content
-  const isTheoretical = apiAssignment.submissionType === 'text' ||
-                       apiAssignment.instructions?.toLowerCase().includes('write') ||
-                       apiAssignment.instructions?.toLowerCase().includes('essay') ||
-                       apiAssignment.instructions?.toLowerCase().includes('explain');
-
-  return {
-    id: apiAssignment.id,
-    type: isTheoretical ? 'theoretical' as const : 'quiz' as const,
-    title: apiAssignment.title,
-    subject: apiAssignment.courseSubject || apiAssignment.courseName,
-    dueDate: apiAssignment.dueDate,
-    status: isCompleted ? 'completed' as const : 'pending' as const,
-    xpReward,
-    wordLimit: isTheoretical ? (apiAssignment.maxWords ? `${Math.round(apiAssignment.maxWords * 0.8)}-${apiAssignment.maxWords} words` : 'No limit') : undefined,
-    questionCount: !isTheoretical ? 10 : undefined, // Default for quiz type
-    timeLimit: !isTheoretical ? 30 : undefined,
-    instructions: apiAssignment.instructions,
-    score,
-    submittedAt: apiAssignment.submission?.submittedAt,
-    previousAnswer: apiAssignment.submission?.textContent,
-    grade, // Include full grade object with all AI feedback
-  };
+const REASON_HUMAN: Record<string, string> = {
+  PERSISTENT_WEAKNESS: "I noticed you've been finding this topic a bit tricky lately, so I made this one specially for you.",
+  RECENT_FAILURE: "You had some trouble with this recently — this will help it click.",
+  SPACED_REVIEW: "It's been a while since you practiced this. Let's make sure it stuck.",
+  REINFORCEMENT: "A bit more practice and this will really lock in.",
+  MASTERY_CHALLENGE: "You're doing great with this topic — here's a challenge to push you further.",
+  DIAGNOSTIC: "I want to see where you are with this topic.",
 };
 
-interface QuizAssignment {
-  id: string;
-  type: 'quiz';
-  title: string;
-  subject: string;
-  dueDate: string;
-  status: 'pending' | 'completed';
-  xpReward: number;
-  questionCount: number;
-  score?: number;
-  timeLimit?: number;
-  instructions?: string;
-}
-
-interface TheoreticalAssignment {
-  id: string;
-  type: 'theoretical';
-  title: string;
-  subject: string;
-  dueDate: string;
-  status: 'pending' | 'completed';
-  xpReward: number;
-  wordLimit: string;
-  instructions: string;
-  submittedAt?: string;
-  previousAnswer?: string;
-  grade?: any; // Include AI grade and feedback
-}
-
-type Assignment = QuizAssignment | TheoreticalAssignment;
-
-export default function AssignmentDetail() {
+export default function AssignmentDetailScreen() {
+  const { assignmentId } = useLocalSearchParams<{ assignmentId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { assignmentId } = useLocalSearchParams();
 
-  const [assignment, setAssignment] = useState<Assignment | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [assignment, setAssignment] = useState<ApiAssignment | null>(null);
+  const [questions, setQuestions] = useState<AssignmentQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [grade, setGrade] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [scaleAnimation] = useState(new Animated.Value(0));
 
-  useEffect(() => {
-    loadAssignment();
+  const loadData = useCallback(async () => {
+    if (!assignmentId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [detailRes, questionsRes] = await Promise.all([
+        assignmentApi.getAssignment(assignmentId),
+        assignmentApi.getAssignmentQuestions(assignmentId).catch(() => ({ success: false, questions: [] })),
+      ]);
+      setAssignment(detailRes.assignment);
+      setQuestions(questionsRes.questions || []);
+      if (detailRes.assignment?.grade) setGrade(detailRes.assignment.grade);
+    } catch (e: any) {
+      setError(e.message || 'Failed to load assignment');
+    } finally {
+      setLoading(false);
+    }
   }, [assignmentId]);
 
-  useEffect(() => {
-    if (showSuccess) {
-      Animated.spring(scaleAnimation, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 50,
-        friction: 7,
-      }).start();
-    }
-  }, [showSuccess]);
+  useEffect(() => { loadData(); }, [loadData]);
 
-  const loadAssignment = async () => {
+  const isEssayOnly = questions.length === 0;
+  const essayText = answers['_essay'] || '';
+  const allAnswered = isEssayOnly
+    ? essayText.trim().length > 0
+    : questions.every(q => { const a = answers[q.id]; return a !== undefined && a !== ''; });
+
+  const handleSubmit = async () => {
+    if (!assignmentId || !allAnswered) return;
+    setSubmitting(true);
+    setError(null);
     try {
-      setIsLoading(true);
-      setError(null);
-
-      const response = await assignmentApi.getAssignment(assignmentId as string);
-
-      if (response.success && response.assignment) {
-        const transformedAssignment = transformAssignment(response.assignment);
-        setAssignment(transformedAssignment);
-
-        // Load previous answer if exists
-        if (transformedAssignment.type === 'theoretical' && transformedAssignment.previousAnswer) {
-          setAnswer(transformedAssignment.previousAnswer);
-        }
+      if (isEssayOnly) {
+        // Old essay assignment: submit as text
+        await assignmentApi.submitAssignment(assignmentId, {
+          submissionType: 'text',
+          textContent: essayText.trim(),
+        } as any);
       } else {
-        setError('Assignment not found');
+        // New question-based assignment: submit answers
+        const answerArray = questions.map(q => ({ questionId: q.id, answer: answers[q.id] }));
+        await assignmentApi.submitAssignment(assignmentId, {
+          submissionType: 'text',
+          answers: answerArray,
+        } as any);
       }
-    } catch (err) {
-      console.error('Error loading assignment:', err);
-      setError('Failed to load assignment. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      router.back();
-    } catch (error) {
-      console.error('Navigation error:', error);
-      router.replace('/dashboard');
-    }
-  };
-
-  const handleStartQuiz = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (assignment && assignment.type === 'quiz') {
-      // Navigate to quiz page (this would connect to your quiz system)
-      router.push(`/quiz/${assignment.id}?questionCount=${assignment.questionCount}`);
-    }
-  };
-
-  const handleSubmitAnswer = async () => {
-    if (!answer.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Please enter your answer', 'Your answer cannot be empty.');
-      return;
-    }
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsSubmitting(true);
-
-    try {
-      const response = await assignmentApi.submitAssignment(assignmentId as string, {
-        assignmentId: assignmentId as string,
-        submissionType: 'text',
-        textContent: answer.trim(),
-      });
-
-      if (response.success) {
-        setShowSuccess(true);
-        setTimeout(() => {
-          setShowSuccess(false);
-          router.back();
-        }, 2000);
-      } else {
-        Alert.alert('Submission Failed', response.message || 'Please try again.');
-      }
-    } catch (err: any) {
-      console.error('Error submitting assignment:', err);
-
-      // Better error handling
-      let errorMessage = 'Failed to submit your answer. Please try again.';
-      let showDetails = false;
-
-      if (err.response) {
-        const status = err.response.status;
-        const data = err.response.data;
-
-        if (status === 400) {
-          if (data?.message?.includes('already submitted')) {
-            errorMessage = 'You have already submitted this assignment.';
-            showDetails = true;
-
-            // Provide submission details if available
-            const details = [];
-            if (data.submissionStatus) {
-              details.push(`Status: ${data.submissionStatus}`);
-            }
-            if (data.submittedAt) {
-              details.push(`Submitted: ${new Date(data.submittedAt).toLocaleString()}`);
-            }
-            if (data.gradeScore !== undefined) {
-              details.push(`Grade: ${data.gradeScore}%`);
-            }
-
-            if (details.length > 0) {
-              errorMessage += '\n\n' + details.join('\n');
-            }
-          } else {
-            errorMessage = data?.message || 'Invalid submission data. Please check your answer and try again.';
+      // Poll for grade
+      for (let i = 0; i < 20; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        try {
+          const results = await assignmentApi.getResults(assignmentId);
+          if (results?.grade || results?.submission?.grade) {
+            setGrade(results.grade || results.submission?.grade);
+            break;
           }
-        } else if (status === 403) {
-          errorMessage = 'You are not authorized to submit this assignment.';
-        } else if (status === 404) {
-          errorMessage = 'Assignment not found.';
-        } else if (status === 409) {
-          errorMessage = 'You have already submitted this assignment.';
-        }
-      } else if (err.message) {
-        errorMessage = err.message;
+        } catch {}
       }
-
-      Alert.alert(
-        'Submission Failed',
-        errorMessage,
-        showDetails ? [
-          {
-            text: 'View All Assignments',
-            onPress: () => router.push('/assignments'),
-          },
-          {
-            text: 'Contact Support',
-          },
-        ] : undefined
-      );
+    } catch (e: any) {
+      setError(e.message || 'Failed to submit');
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const getWordCount = () => {
-    return answer.trim().split(/\s+/).filter(word => word.length > 0).length;
-  };
+  const setAnswer = (qid: string, val: string) => setAnswers(prev => ({ ...prev, [qid]: val }));
 
-  if (isLoading) {
+  // ─── Loading ─────────────────────────────────────────────────────────────
+  if (loading) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading assignment...</Text>
-        </View>
+      <View style={[S.wrap, S.center]}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+        <Text style={S.muted}>Loading assignment...</Text>
       </View>
     );
   }
 
   if (error || !assignment) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle" size={64} color={Colors.warning} />
-          <Text style={styles.errorText}>{error || 'Assignment not found'}</Text>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleBack}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.backButtonText}>Go Back</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={[S.wrap, S.center]}>
+        <Ionicons name="alert-circle-outline" size={48} color={Colors.error} />
+        <Text style={S.errorText}>{error || 'Assignment not found'}</Text>
+        <TouchableOpacity style={S.btn} onPress={() => router.back()}>
+          <Text style={S.btnText}>Go Back</Text>
+        </TouchableOpacity>
       </View>
     );
   }
 
-  const isQuiz = assignment.type === 'quiz';
-  const isCompleted = assignment.status === 'completed';
+  const isGraded = !!grade;
+  const score = grade?.score ?? 0;
+  const correctCount = grade?.questionResults?.filter((r: any) => r.correct === true).length ?? 0;
+  const totalCount = grade?.questionResults?.length ?? questions.length;
+  const reasonText = assignment.reason ? (REASON_HUMAN[assignment.reason] || '') : '';
 
   return (
     <KeyboardAvoidingView
-      style={[styles.screen, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={handleBack}
-          activeOpacity={0.6}
-        >
-          <Ionicons name="arrow-back" size={24} color={Colors.text.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Assignment Details</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Hero Section */}
-        <View style={styles.hero}>
-          <View style={[
-            styles.typeBadge,
-            { backgroundColor: isQuiz ? Colors.primary + '15' : Colors.warning + '15' }
-          ]}>
-            <Ionicons
-              name={isQuiz ? 'list' : 'document-text'}
-              size={20}
-              color={isQuiz ? Colors.primary : Colors.warning}
-            />
-            <Text style={[
-              styles.typeBadgeText,
-              { color: isQuiz ? Colors.primary : Colors.warning }
-            ]}>
-              {isQuiz ? 'Quiz' : 'Written Answer'}
-            </Text>
+      <ScrollView style={S.wrap} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
+        {/* ─── Header ─── */}
+        <View style={S.header}>
+          <Text style={S.title}>{assignment.title}</Text>
+          {assignment.courseSubject ? (
+            <Text style={S.subject}>{assignment.courseSubject}</Text>
+          ) : null}
+          <View style={S.metaRow}>
+            {assignment.estimatedMinutes ? (
+              <View style={S.chip}><Ionicons name="time-outline" size={14} color={Colors.muted} /><Text style={S.chipText}>~{assignment.estimatedMinutes} min</Text></View>
+            ) : null}
+            {assignment.difficulty ? (
+              <View style={S.chip}><Ionicons name="bar-chart-outline" size={14} color={Colors.muted} /><Text style={S.chipText}>{assignment.difficulty}</Text></View>
+            ) : null}
+            <View style={S.chip}><Ionicons name="calendar-outline" size={14} color={Colors.muted} /><Text style={S.chipText}>Due {new Date(assignment.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</Text></View>
           </View>
-
-          <Text style={styles.title}>{assignment.title}</Text>
-          <Text style={styles.subject}>{assignment.subject}</Text>
         </View>
 
-        {/* Status Card */}
-        <View style={styles.statusCard}>
-          <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>Status</Text>
-            <View style={[
-              styles.statusBadge,
-              { backgroundColor: isCompleted ? Colors.secondary + '15' : Colors.warning + '15' }
-            ]}>
-              <Text style={[
-                styles.statusText,
-                { color: isCompleted ? Colors.secondary : Colors.warning }
-              ]}>
-                {isCompleted ? 'Completed' : 'Pending'}
-              </Text>
-            </View>
+        {/* ─── Why this assignment? ─── */}
+        {reasonText ? (
+          <View style={S.reasonCard}>
+            <Text style={S.reasonLabel}>Why Professor Jerry gave you this</Text>
+            <Text style={S.reasonText}>{reasonText}</Text>
           </View>
+        ) : null}
 
-          <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>Due Date</Text>
-            <Text style={styles.statusValue}>
-              {new Date(assignment.dueDate).toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </Text>
+        {/* ─── Results (if graded) ─── */}
+        {isGraded ? (
+          <View style={S.gradeCard}>
+            <Text style={S.scoreText}>{correctCount}/{totalCount} correct</Text>
+            <Text style={[S.scorePct, score >= 80 ? { color: '#10b981' } : score >= 50 ? { color: '#f59e0b' } : { color: '#ef4444' }]}>{score}%</Text>
+            {grade?.questionResults?.map((qr: any, i: number) => {
+              const q = questions.find(x => x.id === qr.questionId) || { prompt: `Question ${i + 1}` };
+              return (
+                <View key={i} style={S.qrItem}>
+                  <Ionicons
+                    name={qr.correct === true ? 'checkmark-circle' : qr.correct === false ? 'close-circle' : 'help-circle'}
+                    size={20}
+                    color={qr.correct === true ? '#10b981' : qr.correct === false ? '#ef4444' : '#9ca3af'}
+                  />
+                  <Text style={S.qrText}>{q.prompt?.slice(0, 60)}{q.prompt?.length > 60 ? '...' : ''}</Text>
+                </View>
+              );
+            })}
           </View>
+        ) : null}
 
-          <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>XP Reward</Text>
-            <Text style={styles.xpReward}>+{assignment.xpReward} XP</Text>
-          </View>
-
-          {isQuiz && 'score' in assignment && assignment.score !== undefined && (
-            <View style={styles.statusRow}>
-              <Text style={styles.statusLabel}>Your Score</Text>
-              <Text style={styles.score}>{assignment.score}%</Text>
-            </View>
-          )}
-
-          {isQuiz && 'timeLimit' in assignment && assignment.timeLimit && (
-            <View style={styles.statusRow}>
-              <Text style={styles.statusLabel}>Time Limit</Text>
-              <Text style={styles.statusValue}>{assignment.timeLimit} minutes</Text>
-            </View>
-          )}
-
-          {!isQuiz && 'wordLimit' in assignment && (
-            <View style={styles.statusRow}>
-              <Text style={styles.statusLabel}>Word Limit</Text>
-              <Text style={styles.statusValue}>{assignment.wordLimit}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Instructions Card */}
-        <View style={styles.instructionsCard}>
-          <Text style={styles.instructionsTitle}>Instructions</Text>
-          <Text style={styles.instructionsText}>
-            {assignment.instructions}
-          </Text>
-        </View>
-
-        {/* Quiz Specific Info */}
-        {isQuiz && (
-          <View style={styles.infoCard}>
-            <Ionicons name="information-circle" size={20} color={Colors.primary} />
-            <Text style={styles.infoText}>
-              This quiz contains {assignment.questionCount} questions. Make sure you have studied before starting.
-            </Text>
-          </View>
-        )}
-
-        {/* Answer Input for Theoretical Questions */}
-        {!isQuiz && !isCompleted && (
-          <View style={styles.answerSection}>
-            <Text style={styles.answerLabel}>Your Answer</Text>
-            <TextInput
-              style={styles.answerInput}
-              placeholder="Type your answer here..."
-              placeholderTextColor={Colors.text.tertiary}
-              value={answer}
-              onChangeText={setAnswer}
-              multiline
-              numberOfLines={8}
-              textAlignVertical="top"
-            />
-            <View style={styles.wordCountContainer}>
-              <Text style={[
-                styles.wordCountText,
-                getWordCount() > 0 && styles.wordCountTextActive
-              ]}>
-                {getWordCount()} words
-              </Text>
-              {assignment.wordLimit !== 'No limit' && (
-                <Text style={styles.wordLimitText}>
-                  ({assignment.wordLimit})
+        {/* ─── Questions ─── */}
+        {!isGraded && questions.length > 0 ? (
+          <View style={S.questionsWrap}>
+            {questions.map((q, idx) => (
+              <View key={q.id} style={S.questionCard}>
+                <Text style={S.qPrompt}>
+                  <Text style={S.qNumber}>Q{idx + 1}</Text>  {q.prompt}
                 </Text>
-              )}
-            </View>
+
+                {/* MCQ */}
+                {q.type === 'mcq' && q.options?.map((opt, oi) => {
+                  const selected = answers[q.id] === opt;
+                  return (
+                    <TouchableOpacity
+                      key={oi}
+                      style={[S.optionBtn, selected && S.optionSelected]}
+                      onPress={() => setAnswer(q.id, opt)}
+                    >
+                      <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? Colors.primary : Colors.muted} />
+                      <Text style={[S.optionText, selected && { color: Colors.primary, fontWeight: '600' }]}>{opt}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                {/* True / False */}
+                {q.type === 'true_false' ? (
+                  <View style={S.tfRow}>
+                    {['true', 'false'].map(val => {
+                      const selected = answers[q.id] === val;
+                      return (
+                        <TouchableOpacity
+                          key={val}
+                          style={[S.tfBtn, selected && S.optionSelected]}
+                          onPress={() => setAnswer(q.id, val)}
+                        >
+                          <Text style={[S.tfText, selected && { color: Colors.primary, fontWeight: '600' }]}>
+                            {val === 'true' ? 'True' : 'False'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {/* Numeric */}
+                {q.type === 'numeric' ? (
+                  <TextInput
+                    style={S.input}
+                    keyboardType="numeric"
+                    placeholder="Enter a number"
+                    value={answers[q.id] || ''}
+                    onChangeText={v => setAnswer(q.id, v)}
+                  />
+                ) : null}
+
+                {/* Short answer */}
+                {q.type === 'short_answer' ? (
+                  <TextInput
+                    style={[S.input, S.inputMulti]}
+                    multiline
+                    placeholder="Type your answer..."
+                    value={answers[q.id] || ''}
+                    onChangeText={v => setAnswer(q.id, v)}
+                  />
+                ) : null}
+              </View>
+            ))}
           </View>
-        )}
+        ) : null}
 
-        {/* Previous Submission Display */}
-        {!isQuiz && isCompleted && 'previousAnswer' in assignment && assignment.previousAnswer && (
-          <View style={styles.previousSubmissionCard}>
-            <Text style={styles.previousSubmissionTitle}>Your Previous Answer</Text>
-            <Text style={styles.previousSubmissionText}>
-              {assignment.previousAnswer}
-            </Text>
-            <Text style={styles.submittedDate}>
-              Submitted on {new Date(assignment.submittedAt!).toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </Text>
+        {/* ─── Fallback: essay (no questions) ─── */}
+        {!isGraded && questions.length === 0 ? (
+          <View style={S.essayWrap}>
+            <Text style={S.muted}>This is a writing assignment. Write your response below.</Text>
+            <TextInput
+              style={[S.input, S.inputMulti, { minHeight: 200 }]}
+              multiline
+              placeholder="Write your answer..."
+              value={answers['_essay'] || ''}
+              onChangeText={v => setAnswer('_essay', v)}
+            />
           </View>
-        )}
-
-        {/* Grade and AI Feedback Display */}
-        {!isQuiz && isCompleted && assignment.grade && (
-          <View style={styles.gradeCard}>
-            <View style={styles.gradeHeader}>
-              <Ionicons name="trophy" size={24} color={Colors.secondary} />
-              <Text style={styles.gradeTitle}>Grade & Feedback</Text>
-            </View>
-
-            <View style={styles.gradeScoreContainer}>
-              <Text style={styles.gradeLabel}>Your Score</Text>
-              <Text style={[
-                styles.gradeScore,
-                assignment.grade.score >= 70 ? styles.gradeScoreHigh : assignment.grade.score >= 50 ? styles.gradeScoreMedium : styles.gradeScoreLow
-              ]}>
-                {assignment.grade.score}/100
-              </Text>
-            </View>
-
-            <View style={styles.gradeSection}>
-              <Text style={styles.gradeSectionTitle}>💪 Strengths</Text>
-              {assignment.grade.strengths && assignment.grade.strengths.length > 0 ? (
-                assignment.grade.strengths.map((strength, index) => (
-                  <Text key={index} style={styles.gradeItem}>• {strength}</Text>
-                ))
-              ) : (
-                <Text style={styles.gradeItem}>• No significant strengths identified</Text>
-              )}
-            </View>
-
-            <View style={styles.gradeSection}>
-              <Text style={styles.gradeSectionTitle}>📈 Areas for Improvement</Text>
-              {assignment.grade.improvements && assignment.grade.improvements.length > 0 ? (
-                assignment.grade.improvements.map((improvement, index) => (
-                  <Text key={index} style={styles.gradeItem}>• {improvement}</Text>
-                ))
-              ) : (
-                <Text style={styles.gradeItem}>• Keep practicing!</Text>
-              )}
-            </View>
-
-            {assignment.grade.whereWentWrong && assignment.grade.whereWentWrong.length > 0 && (
-              <View style={styles.gradeSection}>
-                <Text style={styles.gradeSectionTitle}>❌ Where You Went Wrong</Text>
-                {assignment.grade.whereWentWrong.map((mistake, index) => (
-                  <Text key={index} style={styles.gradeItemError}>• {mistake}</Text>
-                ))}
-              </View>
-            )}
-
-            {assignment.grade.correctAnswer && (
-              <View style={styles.gradeSection}>
-                <Text style={styles.gradeSectionTitle}>✅ Correct Answer</Text>
-                <Text style={styles.correctAnswerText}>{assignment.grade.correctAnswer}</Text>
-              </View>
-            )}
-
-            {assignment.grade.aiSuggestions && assignment.grade.aiSuggestions.length > 0 && (
-              <View style={styles.gradeSection}>
-                <Text style={styles.gradeSectionTitle}>🎯 AI Suggestions</Text>
-                {assignment.grade.aiSuggestions.map((suggestion, index) => (
-                  <Text key={index} style={styles.gradeItem}>• {suggestion}</Text>
-                ))}
-              </View>
-            )}
-
-            {assignment.grade.detailedFeedback && (
-              <View style={styles.gradeSection}>
-                <Text style={styles.gradeSectionTitle}>📝 Detailed Feedback</Text>
-                <Text style={styles.detailedFeedbackText}>{assignment.grade.detailedFeedback}</Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Bottom Spacer */}
-        <View style={{ height: 120 }} />
+        ) : null}
       </ScrollView>
 
-      {/* Success Modal */}
-      {showSuccess && (
-        <View style={styles.successOverlay}>
-          <Animated.View style={[
-            styles.successModal,
-            {
-              transform: [{ scale: scaleAnimation }]
-            }
-          ]}>
-            <View style={styles.successIconContainer}>
-              <Ionicons name="checkmark-circle" size={64} color={Colors.secondary} />
+      {/* ─── Submit bar ─── */}
+      {!isGraded ? (
+        <View style={[S.submitBar, { paddingBottom: insets.bottom + Spacing.sm }]}>
+          {submitting ? (
+            <View style={S.submittingRow}>
+              <ActivityIndicator color={Colors.primary} />
+              <Text style={S.muted}>Grading...</Text>
             </View>
-            <Text style={styles.successTitle}>Submitted!</Text>
-            <Text style={styles.successMessage}>
-              You earned +{assignment.xpReward} XP
-            </Text>
-          </Animated.View>
-        </View>
-      )}
-
-      {/* Bottom Action Bar */}
-      {!showSuccess && (
-        <View style={[styles.actionBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-          {isQuiz ? (
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={handleStartQuiz}
-              activeOpacity={0.8}
-            >
-              <Ionicons name={isCompleted ? 'refresh' : 'play'} size={20} color="#FFFFFF" />
-              <Text style={styles.actionButtonText}>
-                {isCompleted ? 'Retake Quiz' : 'Start Quiz'}
-              </Text>
-            </TouchableOpacity>
           ) : (
-            !isCompleted && (
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  (!answer.trim() || isSubmitting) && styles.actionButtonDisabled,
-                ]}
-                onPress={handleSubmitAnswer}
-                disabled={!answer.trim() || isSubmitting}
-                activeOpacity={0.8}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="send" size={20} color="#FFFFFF" />
-                    <Text style={styles.actionButtonText}>Submit Answer</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )
+            <TouchableOpacity
+              style={[S.btn, (!allAnswered && questions.length > 0) && S.btnDisabled]}
+              disabled={!allAnswered && questions.length > 0}
+              onPress={handleSubmit}
+            >
+              <Text style={S.btnText}>Submit Assignment</Text>
+            </TouchableOpacity>
           )}
+          {error ? <Text style={S.errorText}>{error}</Text> : null}
         </View>
-      )}
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.secondary,
-    marginTop: Spacing.md,
-  },
-  errorContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xl,
-  },
-  errorText: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  backButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.pill,
-  },
-  backButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.background.secondary,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.ui.border,
-  },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.pill,
-    backgroundColor: Colors.background.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-    marginLeft: Spacing.md,
-  },
-  headerSpacer: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: Spacing.md,
-  },
-  hero: {
-    marginBottom: Spacing.lg,
-  },
-  typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.md,
-  },
-  typeBadgeText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
-    fontWeight: '600',
-    marginLeft: Spacing.xs,
-  },
-  title: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.hero,
-    color: Colors.text.primary,
-    marginBottom: Spacing.xs,
-  },
-  subject: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.secondary,
-  },
-  statusCard: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    ...Shadows.medium,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.ui.divider,
-  },
-  statusLabel: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.secondary,
-  },
-  statusValue: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    fontWeight: '600',
-  },
-  statusBadge: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: BorderRadius.md,
-  },
-  statusText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
-    fontWeight: '700',
-  },
-  xpReward: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.secondary,
-    fontWeight: '700',
-  },
-  score: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  instructionsCard: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    ...Shadows.medium,
-  },
-  instructionsTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.subtitle,
-    color: Colors.text.primary,
-    marginBottom: Spacing.md,
-    fontWeight: '700',
-  },
-  instructionsText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    lineHeight: 24,
-  },
-  infoCard: {
-    flexDirection: 'row',
-    backgroundColor: Colors.primary + '10',
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    alignItems: 'flex-start',
-  },
-  infoText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    marginLeft: Spacing.sm,
-    flex: 1,
-    lineHeight: 22,
-  },
-  answerSection: {
-    marginBottom: Spacing.lg,
-  },
-  answerLabel: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    fontWeight: '600',
-    marginBottom: Spacing.sm,
-  },
-  answerInput: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 2,
-    borderColor: Colors.ui.border,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    minHeight: 200,
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-  },
-  wordCountContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: Spacing.sm,
-  },
-  wordCountText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
-    color: Colors.text.tertiary,
-  },
-  wordCountTextActive: {
-    color: Colors.primary,
-    fontWeight: '600',
-  },
-  wordLimitText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
-    color: Colors.text.tertiary,
-    marginLeft: Spacing.xs,
-  },
-  previousSubmissionCard: {
-    backgroundColor: Colors.secondary + '10',
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 2,
-    borderColor: Colors.secondary,
-  },
-  previousSubmissionTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.subtitle,
-    color: Colors.secondary,
-    marginBottom: Spacing.md,
-    fontWeight: '700',
-  },
-  previousSubmissionText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    lineHeight: 24,
-    marginBottom: Spacing.md,
-  },
-  submittedDate: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.small,
-    color: Colors.text.secondary,
-    fontStyle: 'italic',
-  },
-  actionBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: Colors.background.secondary,
-    borderTopWidth: 1,
-    borderTopColor: Colors.ui.border,
-    padding: Spacing.md,
-    ...Shadows.medium,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
-    minHeight: 56,
-    ...Shadows.medium,
-  },
-  actionButtonDisabled: {
-    opacity: 0.5,
-  },
-  actionButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  successOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successModal: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.xl,
-    alignItems: 'center',
-    ...Shadows.large,
-  },
-  successIconContainer: {
-    marginBottom: Spacing.md,
-  },
-  successTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-    fontWeight: '700',
-    marginBottom: Spacing.sm,
-  },
-  successMessage: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.secondary,
-    fontWeight: '700',
-  },
-  // Grade Display Styles
-  gradeCard: {
-    backgroundColor: Colors.secondary + '10',
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 2,
-    borderColor: Colors.secondary,
-    ...Shadows.medium,
-  },
-  gradeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  gradeTitle: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.subtitle,
-    color: Colors.secondary,
-    marginLeft: Spacing.sm,
-    fontWeight: '700',
-  },
-  gradeScoreContainer: {
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.background.secondary + '50',
-    borderRadius: BorderRadius.lg,
-  },
-  gradeLabel: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.secondary,
-    marginBottom: Spacing.xs,
-  },
-  gradeScore: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    fontWeight: '700',
-  },
-  gradeScoreHigh: {
-    color: Colors.secondary,
-  },
-  gradeScoreMedium: {
-    color: '#F59E0B', // Orange
-  },
-  gradeScoreLow: {
-    color: '#EF4444', // Red
-  },
-  gradeSection: {
-    marginBottom: Spacing.md,
-  },
-  gradeSectionTitle: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.text.primary,
-    marginBottom: Spacing.sm,
-  },
-  gradeItem: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    lineHeight: 22,
-    marginBottom: Spacing.xs,
-  },
-  gradeItemError: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: '#EF4444',
-    lineHeight: 22,
-    marginBottom: Spacing.xs,
-  },
-  correctAnswerText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    lineHeight: 24,
-    backgroundColor: Colors.primary + '10',
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    marginTop: Spacing.sm,
-  },
-  detailedFeedbackText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    lineHeight: 24,
-  },
+// ─── Styles ─────────────────────────────────────────────────────────────────
+const S = StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: '#f9fafb' },
+  center: { justifyContent: 'center', alignItems: 'center', padding: Spacing.lg },
+  header: { padding: Spacing.lg, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  title: { ...Typography.heading2, marginBottom: 4 },
+  subject: { fontSize: 14, color: Colors.muted, marginBottom: 12 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f3f4f6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: BorderRadius.sm },
+  chipText: { fontSize: 12, color: Colors.muted },
+  reasonCard: { margin: Spacing.lg, padding: Spacing.md, backgroundColor: '#eef2ff', borderRadius: BorderRadius.md },
+  reasonLabel: { fontSize: 12, fontWeight: '700', color: '#4f46e5', marginBottom: 6, textTransform: 'uppercase' },
+  reasonText: { fontSize: 15, color: '#3730a3', lineHeight: 21 },
+  gradeCard: { margin: Spacing.lg, padding: Spacing.lg, backgroundColor: '#fff', borderRadius: BorderRadius.lg, alignItems: 'center' },
+  scoreText: { fontSize: 24, fontWeight: '700', color: Colors.text },
+  scorePct: { fontSize: 40, fontWeight: '800', marginBottom: 16 },
+  qrItem: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, alignSelf: 'stretch' },
+  qrText: { fontSize: 14, color: Colors.muted, flex: 1 },
+  questionsWrap: { padding: Spacing.lg, gap: 16 },
+  questionCard: { backgroundColor: '#fff', borderRadius: BorderRadius.md, padding: Spacing.md },
+  qPrompt: { fontSize: 16, fontWeight: '500', marginBottom: 12, lineHeight: 22, color: Colors.text },
+  qNumber: { fontWeight: '700', color: Colors.primary },
+  optionBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: BorderRadius.sm, marginBottom: 4, borderWidth: 1.5, borderColor: '#e5e7eb' },
+  optionSelected: { borderColor: Colors.primary, backgroundColor: '#eef2ff' },
+  optionText: { fontSize: 15, color: Colors.text, flex: 1 },
+  tfRow: { flexDirection: 'row', gap: 12 },
+  tfBtn: { flex: 1, paddingVertical: 14, borderRadius: BorderRadius.sm, alignItems: 'center', borderWidth: 1.5, borderColor: '#e5e7eb' },
+  tfText: { fontSize: 16, fontWeight: '600', color: Colors.text },
+  input: { borderWidth: 1.5, borderColor: '#e5e7eb', borderRadius: BorderRadius.sm, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, backgroundColor: '#fff', color: Colors.text },
+  inputMulti: { minHeight: 80, textAlignVertical: 'top' },
+  essayWrap: { padding: Spacing.lg },
+  muted: { fontSize: 14, color: Colors.muted, marginTop: 8 },
+  submitBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: '#f0f0f0' },
+  submittingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 14 },
+  btn: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: BorderRadius.md, alignItems: 'center' },
+  btnDisabled: { opacity: 0.4 },
+  btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  errorText: { color: Colors.error, fontSize: 14, marginTop: 8, textAlign: 'center' },
 });

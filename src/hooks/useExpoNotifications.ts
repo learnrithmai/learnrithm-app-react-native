@@ -333,6 +333,16 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     // Warm-tap response (app was foregrounded/backgrounded, not cold-started).
     const responseListener = Notifications.addNotificationResponseReceivedListener(
       (response: any) => {
+        // Deep-link: navigate to the assignment when a push is tapped
+        const dest = response?.notification?.request?.content?.data?.destination;
+        if (dest) {
+          try {
+            const { router } = require('expo-router');
+            router.push(`/${dest}`);
+          } catch (e) {
+            console.log('[Notifications] deep-link navigation failed', e);
+          }
+        }
         handleNotificationResponse(response, { replace: false });
       }
     );

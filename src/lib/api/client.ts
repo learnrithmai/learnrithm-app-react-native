@@ -1160,7 +1160,13 @@ export interface Assignment {
   reminder3DaysAt?: string;
   reminder1DayAt?: string;
   reminderDueAt?: string;
-  status: 'pending' | 'sent' | 'submitted' | 'graded' | 'expired';
+  status: 'pending' | 'sent' | 'submitted' | 'grading' | 'graded' | 'assigned' | 'in_progress' | 'passed' | 'failed' | 'overdue' | 'expired';
+  assignmentType?: string;
+  reason?: string;
+  difficulty?: string;
+  estimatedMinutes?: number;
+  learningObjective?: string;
+  conceptIds?: string[];
   submission?: AssignmentSubmission;
   grade?: AssignmentGrade;
 }
@@ -1208,6 +1214,27 @@ export interface SubmitAssignmentRequest {
   fileUrl?: string;
   fileName?: string;
   fileSize?: number;
+  answers?: Array<{ questionId: string; answer: string }>;
+}
+
+export interface AssignmentQuestion {
+  id: string;
+  type: 'mcq' | 'true_false' | 'numeric' | 'short_answer' | 'essay';
+  prompt: string;
+  options?: string[];
+  points: number;
+  difficulty?: string;
+  explanation?: string;
+  order: number;
+}
+
+export interface AssignmentQuestionResult {
+  questionId: string;
+  correct?: boolean | null;
+  earnedPoints: number;
+  possiblePoints: number;
+  gradingMethod: string;
+  studentAnswer?: string;
 }
 
 export interface AssignmentListResponse {
@@ -1240,6 +1267,11 @@ export const assignmentApi = {
   /**
    * Get a single assignment by ID
    */
+  getAssignmentQuestions: async (id: string): Promise<{ success: boolean; questions: AssignmentQuestion[] }> => {
+    const response = await apiClient.get(`/assignments/${id}/questions`);
+    return response.data;
+  },
+
   getAssignment: async (id: string): Promise<AssignmentDetailResponse> => {
     const response = await apiClient.get(`/assignments/${id}`);
     return response.data;
