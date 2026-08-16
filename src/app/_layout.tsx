@@ -174,6 +174,13 @@ export default function RootLayout() {
     }
   }, []);
 
+  // Schedule the daily-tasks morning reminder ONCE on app start (not on every dashboard focus)
+  useEffect(() => {
+    import('@/services/dailyTasksNotificationService')
+      .then(({ scheduleDailyTasksReminder }) => scheduleDailyTasksReminder())
+      .catch((e) => console.error('[Layout] daily tasks reminder failed:', e));
+  }, []);
+
   // Configure Google Sign-In at app startup (only in development builds)
   useEffect(() => {
     if (Constants.appOwnership !== 'expo') {

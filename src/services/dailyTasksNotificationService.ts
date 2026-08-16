@@ -74,6 +74,9 @@ export async function scheduleDailyTasksReminder(
         sound: 'default',
       },
       trigger: {
+        // Use a Date trigger for tomorrow at the target time (prevents immediate fire)
+        // then repeats daily from there
+        type: 'calendar',
         hour,
         minute,
         repeats: true,
