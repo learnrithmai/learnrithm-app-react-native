@@ -169,21 +169,60 @@ export default function AssignmentDetailScreen() {
         {/* ─── Results (if graded) ─── */}
         {isGraded ? (
           <View style={S.gradeCard}>
-            <Text style={S.scoreText}>{correctCount}/{totalCount} correct</Text>
+            <Text style={S.scoreLabel}>Your Score</Text>
             <Text style={[S.scorePct, score >= 80 ? { color: '#10b981' } : score >= 50 ? { color: '#f59e0b' } : { color: '#ef4444' }]}>{score}%</Text>
-            {grade?.questionResults?.map((qr: any, i: number) => {
-              const q = questions.find(x => x.id === qr.questionId) || { prompt: `Question ${i + 1}` };
-              return (
-                <View key={i} style={S.qrItem}>
-                  <Ionicons
-                    name={qr.correct === true ? 'checkmark-circle' : qr.correct === false ? 'close-circle' : 'help-circle'}
-                    size={20}
-                    color={qr.correct === true ? '#10b981' : qr.correct === false ? '#ef4444' : '#9ca3af'}
-                  />
-                  <Text style={S.qrText}>{q.prompt?.slice(0, 60)}{q.prompt?.length > 60 ? '...' : ''}</Text>
-                </View>
-              );
-            })}
+            <Text style={S.scoreText}>{correctCount} out of {totalCount} correct</Text>
+
+            {/* AI feedback */}
+            {grade?.strengths?.length ? (
+              <View style={S.feedbackSection}>
+                <Text style={S.feedbackTitle}>What you did well</Text>
+                {grade.strengths.map((s: string, i: number) => (
+                  <View key={i} style={S.feedbackItem}>
+                    <Ionicons name="checkmark-circle" size={16} color="#10b981" />
+                    <Text style={S.feedbackText}>{s}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {grade?.improvements?.length ? (
+              <View style={S.feedbackSection}>
+                <Text style={S.feedbackTitle}>Areas to improve</Text>
+                {grade.improvements.map((s: string, i: number) => (
+                  <View key={i} style={S.feedbackItem}>
+                    <Ionicons name="arrow-up-circle" size={16} color="#f59e0b" />
+                    <Text style={S.feedbackText}>{s}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {grade?.detailedFeedback ? (
+              <View style={S.feedbackSection}>
+                <Text style={S.feedbackTitle}>Professor Jerry's feedback</Text>
+                <Text style={S.detailedFeedback}>{grade.detailedFeedback}</Text>
+              </View>
+            ) : null}
+
+            {grade?.questionResults?.length ? (
+              <View style={S.feedbackSection}>
+                <Text style={S.feedbackTitle}>Question breakdown</Text>
+                {grade.questionResults.map((qr: any, i: number) => {
+                  const q = questions.find(x => x.id === qr.questionId) || { prompt: `Question ${i + 1}` };
+                  return (
+                    <View key={i} style={S.qrItem}>
+                      <Ionicons
+                        name={qr.correct === true ? 'checkmark-circle' : qr.correct === false ? 'close-circle' : 'help-circle'}
+                        size={20}
+                        color={qr.correct === true ? '#10b981' : qr.correct === false ? '#ef4444' : '#9ca3af'}
+                      />
+                      <Text style={S.qrText}>{q.prompt?.slice(0, 80)}{q.prompt?.length > 80 ? '...' : ''}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -310,8 +349,14 @@ const S = StyleSheet.create({
   reasonLabel: { fontSize: 12, fontWeight: '700', color: '#4f46e5', marginBottom: 6, textTransform: 'uppercase' },
   reasonText: { fontSize: 15, color: '#3730a3', lineHeight: 21 },
   gradeCard: { margin: Spacing.lg, padding: Spacing.lg, backgroundColor: '#fff', borderRadius: BorderRadius.lg, alignItems: 'center' },
-  scoreText: { fontSize: 24, fontWeight: '700', color: Colors.text },
-  scorePct: { fontSize: 40, fontWeight: '800', marginBottom: 16 },
+  scoreLabel: { fontSize: 12, fontWeight: '600', color: Colors.muted, textTransform: 'uppercase', marginBottom: 4 },
+  scoreText: { fontSize: 18, fontWeight: '600', color: Colors.text, marginBottom: 16 },
+  scorePct: { fontSize: 48, fontWeight: '800', marginBottom: 4 },
+  feedbackSection: { alignSelf: 'stretch', marginTop: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f0f0f0' },
+  feedbackTitle: { fontSize: 14, fontWeight: '700', color: Colors.text, marginBottom: 10 },
+  feedbackItem: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  feedbackText: { fontSize: 14, color: Colors.text, flex: 1 },
+  detailedFeedback: { fontSize: 15, color: Colors.text, lineHeight: 22 },
   qrItem: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, alignSelf: 'stretch' },
   qrText: { fontSize: 14, color: Colors.muted, flex: 1 },
   questionsWrap: { padding: Spacing.lg, gap: 16 },
