@@ -163,12 +163,8 @@ export default function Dashboard() {
     }
 
     fetchData();
-
-    // Schedule the daily-tasks morning reminder (idempotent — dedups via the
-    // stored notification id, so calling on every auth is safe).
-    scheduleDailyTasksReminder().catch((e) =>
-      console.error('Dashboard: scheduleDailyTasksReminder failed:', e)
-    );
+    // Daily tasks reminder is scheduled in _layout.tsx (once on app start),
+    // not here — scheduling on every dashboard focus causes notification spam.
   }, [isAuthLoading, isAuthenticated]);
 
   // Auto-refresh when screen comes into focus (e.g., after login)

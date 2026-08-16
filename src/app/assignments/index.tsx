@@ -33,9 +33,14 @@ import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
 // Transform backend assignment to frontend display format
 const transformAssignment = (apiAssignment: ApiAssignment): Assignment => {
-  // Check if assignment has a submission (this means it's completed)
+  // Check if assignment has a submission or is graded (any of these = completed)
   const hasSubmission = !!apiAssignment.submission;
-  const isCompleted = hasSubmission || apiAssignment.status === 'graded' || apiAssignment.status === 'expired';
+  const isCompleted = hasSubmission
+    || apiAssignment.status === 'graded'
+    || apiAssignment.status === 'passed'
+    || apiAssignment.status === 'submitted'
+    || (hasSubmission && (apiAssignment as any).submission?.status === 'graded')
+    || apiAssignment.status === 'expired';
   const score = apiAssignment.grade?.score;
 
   // Calculate XP reward based on assignment complexity
