@@ -25,10 +25,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, StyleSheet } from 'react-native';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
 import {
+  ANDROID_ADS_ENABLED,
   buildAdHtml,
   DEFAULT_BUNDLE_URL,
   DEFAULT_PAGE_BASE_URL,
@@ -218,6 +219,10 @@ export default function ChatAdBanner({
       }),
     [placementId, bundleUrl, messages, chatId, userId, settings],
   );
+
+  // Android kill-switch (see ANDROID_ADS_ENABLED). Returns before the WebView
+  // mounts, so no ad request is ever made there. iOS and web are unaffected.
+  if (Platform.OS === 'android' && !ANDROID_ADS_ENABLED) return null;
 
   // key=html remounts the WebView for each new conversation context, giving every
   // ad request a fresh sizing lifecycle without resetting state in an effect.

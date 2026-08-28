@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,9 @@ import {
   I18nManager,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
-import { QuestionExplanationModal } from './QuestionExplanationModal';
 import { QuizTimer } from './QuizTimer';
 import {
   validateSkipPermission,
@@ -23,6 +24,23 @@ import {
   SkipValidationContext,
 } from '@/utils/quizSkipValidation';
 import { formatPercentage, formatTimeRemaining, formatNumberPerTotal } from '@/utils/i18n/quizFormatters';
+import { QuizQuestionExperience } from './quiz/QuizQuestionExperience';
+import { calculatePoints } from '@/constants/quizData';
+
+// correctAnswer arrives in several shapes depending on the generator:
+// number index, option TEXT, or a LETTER ("B"). Resolve to an index that
+// works for all three so the comparison is shape-proof.
+const resolveCorrectIndex = (q: any): number => {
+  const opts = q.options || [];
+  const ca = q.correctAnswer;
+  if (typeof ca === 'number') return ca;
+  if (typeof ca !== 'string') return 0;
+  const textIdx = opts.indexOf(ca);
+  if (textIdx >= 0) return textIdx;
+  const letterIdx = 'ABCDEFGH'.indexOf(ca.trim().toUpperCase());
+  if (letterIdx >= 0 && letterIdx < opts.length) return letterIdx;
+  return 0;
+};
 
 interface QuizModalProps {
   visible: boolean;
@@ -48,11 +66,17 @@ type QuizState = {
   showSkipConfirmation: boolean;
   skipValidationErrors: string[];
   skipValidationWarnings: string[];
-  showExplanation: boolean;
-  selectedAnswerForExplanation: any;
   timeLimit: number | null;
   isTimerPaused: boolean;
   quizTimeout: boolean;
+  /** Answer feedback: selection + tap lock for the shared question experience */
+  selectedAnswerIndex: number | null;
+  isAnswerLocked: boolean;
+  showFeedback: boolean;
+  isCorrect: boolean;
+  /** Points/streak shown by the shared feedback overlay (checkpoint-local) */
+  score: number;
+  streak: number;
 };
 
 export const QuizModal: React.FC<QuizModalProps> = ({
@@ -74,16 +98,30 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     showSkipConfirmation: false,
     skipValidationErrors: [],
     skipValidationWarnings: [],
-    showExplanation: false,
-    selectedAnswerForExplanation: null,
     timeLimit: null,
     isTimerPaused: false,
     quizTimeout: false,
+    selectedAnswerIndex: null,
+    isAnswerLocked: false,
+    showFeedback: false,
+    isCorrect: false,
+    score: 0,
+    streak: 0,
   });
 
   const updateState = useCallback((updates: Partial<QuizState>) => {
     setState((prev) => ({ ...prev, ...updates }));
   }, []);
+  // When the current question was first shown — drives the answer speed bonus
+  // in calculatePoints. Kept in a ref (not state) because it never renders.
+  const questionStartRef = useRef<number>(0);
+
+  // Start the clock when the modal opens and again on every question change.
+  useEffect(() => {
+    if (visible) {
+      questionStartRef.current = Date.now();
+    }
+  }, [visible, state.currentQuestion]);
 
   useEffect(() => {
     if (visible && quizConfig) {
@@ -101,11 +139,15 @@ export const QuizModal: React.FC<QuizModalProps> = ({
         showSkipConfirmation: false,
         skipValidationErrors: [],
         skipValidationWarnings: [],
-        showExplanation: false,
-        selectedAnswerForExplanation: null,
         timeLimit: null,
         isTimerPaused: false,
         quizTimeout: false,
+        selectedAnswerIndex: null,
+        isAnswerLocked: false,
+        showFeedback: false,
+        isCorrect: false,
+        score: 0,
+        streak: 0,
       });
     }
   }, [visible, quizConfig]);
@@ -147,9 +189,14 @@ export const QuizModal: React.FC<QuizModalProps> = ({
   }, []);
 
   const handleAnswer = (answerIndex: number) => {
+    if (state.selectedAnswerIndex !== null && state.isAnswerLocked) return; // ignore double-taps
     const currentQ = state.quiz?.questions[state.currentQuestion];
-    const isCorrect = answerIndex === currentQ.correctAnswer;
-    const selectedAnswer = currentQ.options[answerIndex];
+    if (!currentQ) return;
+
+    const correctIndex = resolveCorrectIndex(currentQ);
+    const isCorrect = answerIndex === correctIndex;
+    const timeSpent = (Date.now() - questionStartRef.current) / 1000;
+    const pointsEarned = calculatePoints(state.streak, currentQ.points || 10, timeSpent);
 
     const newAnswers = [
       ...state.answers,
@@ -158,42 +205,41 @@ export const QuizModal: React.FC<QuizModalProps> = ({
         selectedAnswer: answerIndex,
         correctAnswer: currentQ.correctAnswer,
         isCorrect,
-        timeSpent: 0,
+        timeSpent,
       },
     ];
 
-    updateState({ answers: newAnswers });
-
-    // Show explanation for incorrect answers
-    if (!isCorrect && (currentQ.explanation || currentQ.explanationVideo)) {
-      updateState({
-        showExplanation: true,
-        selectedAnswerForExplanation: {
-          question: currentQ,
-          userAnswer: selectedAnswer,
-          isCorrect,
-        },
-      });
-      return;
-    }
-
-    // Move to next question or show results
-    if (state.currentQuestion < state.quiz.questions.length - 1) {
-      updateState({ currentQuestion: state.currentQuestion + 1 });
-    } else {
-      updateState({ showResults: true });
-    }
+    // Lock in the choice and show the shared feedback overlay. Explanations
+    // render inline in the overlay (for correct answers too) and the quiz
+    // advances through its explicit Next button — same as the /quiz screen.
+    updateState({
+      answers: newAnswers,
+      selectedAnswerIndex: answerIndex,
+      isAnswerLocked: true,
+      showFeedback: true,
+      isCorrect,
+      streak: isCorrect ? state.streak + 1 : 0,
+      score: isCorrect ? state.score + pointsEarned : state.score,
+    });
   };
 
-  const handleCloseExplanation = () => {
-    updateState({ showExplanation: false, selectedAnswerForExplanation: null });
-
-    // Move to next question or show results after closing explanation
-    if (state.currentQuestion < state.quiz.questions.length - 1) {
-      updateState({ currentQuestion: state.currentQuestion + 1 });
-    } else {
-      updateState({ showResults: true });
-    }
+  // Closure-safe: functional setState so it works from the shared overlay's
+  // Next button and the timer timeout, regardless of when this was created.
+  const advanceQuestion = () => {
+    setState((prev) => {
+      if (!prev.quiz?.questions?.length) return prev;
+      if (prev.currentQuestion < prev.quiz.questions.length - 1) {
+        return {
+          ...prev,
+          currentQuestion: prev.currentQuestion + 1,
+          selectedAnswerIndex: null,
+          isAnswerLocked: false,
+          showFeedback: false,
+          isCorrect: false,
+        };
+      }
+      return { ...prev, showResults: true };
+    });
   };
 
   const handleComplete = async () => {
@@ -434,6 +480,33 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     </Modal>
   );
 
+  // Resolve the current question into the shape the shared experience expects:
+  // correctAnswer normalized to a numeric option index up front (the /quiz
+  // screen does the same normalization as it loads its questions).
+  const currentQ = state.quiz?.questions?.[state.currentQuestion];
+  const experienceQuestion = currentQ
+    ? {
+        question: String(currentQ.question ?? ''),
+        options: Array.isArray(currentQ.options) ? currentQ.options : [],
+        correctAnswer: resolveCorrectIndex(currentQ),
+        explanation: currentQ.explanation || '',
+        explanationVideo: currentQ.explanationVideo,
+        points: currentQ.points || 10,
+      }
+    : null;
+
+  // Results-screen derived values (mirrors /quiz results computations)
+  const resultsCorrect = state.answers.filter((a) => a.isCorrect).length;
+  const resultsPercentage =
+    state.answers.length > 0 ? Math.round((resultsCorrect / state.answers.length) * 100) : 0;
+  const getResultsMessage = (): string => {
+    if (resultsPercentage >= 90) return 'Outstanding!';
+    if (resultsPercentage >= 70) return 'Great work!';
+    if (resultsPercentage >= 60) return 'Good effort!';
+    if (resultsPercentage >= 40) return 'Keep practicing!';
+    return 'Room for improvement';
+  };
+
   return (
     <>
       <Modal visible={visible} animationType="slide">
@@ -461,22 +534,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                 duration={state.timeLimit}
                 onTimeout={handleTimerTimeout}
                 onWarning={handleTimerWarning}
-                isPaused={state.isTimerPaused || state.showExplanation}
+                isPaused={state.isTimerPaused || state.showFeedback}
                 enableHaptics={true}
               />
-            )}
-
-            {(initialCanSkip || state.quiz?.metadata?.allowSkip) && (
-              <TouchableOpacity
-                onPress={handleSkipRequest}
-                style={styles.skipButton}
-                accessible={true}
-                accessibilityLabel="Skip quiz"
-                accessibilityHint="Exit the quiz without completing it"
-                accessibilityRole="button"
-              >
-                <Text style={styles.skipText}>Skip Quiz</Text>
-              </TouchableOpacity>
             )}
           </View>
 
@@ -486,93 +546,155 @@ export const QuizModal: React.FC<QuizModalProps> = ({
               <Text style={styles.loadingText}>Loading quiz...</Text>
             </View>
           ) : state.showResults ? (
-            <View style={styles.resultsContainer}>
-              <Text style={styles.resultsTitle}>Quiz Complete!</Text>
-
-              {/* Timeout message */}
-              {state.quizTimeout && (
-                <View style={styles.timeoutMessage}>
-                  <Text style={styles.timeoutMessageText}>
-                    ⏰ Time's up! You had {Math.floor(state.timeLimit / 60)} minutes
-                  </Text>
+            <View style={styles.resultsLayout}>
+            <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsScrollContent} showsVerticalScrollIndicator={false}>
+              {/* Score Card — mirrors /quiz results design */}
+              <View style={styles.scoreCard}>
+                <View style={styles.circularProgress}>
+                  <Text style={styles.circularProgressText}>{resultsPercentage}%</Text>
                 </View>
-              )}
-
-              <View
-                style={[
-                  styles.scoreBox,
-                  state.answers.filter((a) => a.isCorrect).length / state.answers.length >= 0.7
-                    ? styles.passedBox
-                    : styles.failedBox,
-                ]}
-              >
-                <Text style={styles.scoreText}>
-                  Score:{' '}
-                  {Math.round((state.answers.filter((a) => a.isCorrect).length / state.answers.length) * 100)}%
-                </Text>
-                <Text style={styles.scoreDetails}>
-                  {state.answers.filter((a) => a.isCorrect).length} / {state.answers.length} Correct
-                </Text>
-              </View>
-              {state.answers.filter((a) => a.isCorrect).length / state.answers.length >= 0.7 ? (
-                <Text style={styles.passedText}>✓ Passed! Lesson completed.</Text>
-              ) : (
-                <Text style={styles.failedText}>! Keep practicing - you can retake this quiz.</Text>
-              )}
-              <TouchableOpacity
-                onPress={handleComplete}
-                disabled={state.completing}
-                style={[
-                  styles.continueButton,
-                  state.completing && styles.continueButtonDisabled,
-                ]}
-              >
-                {state.completing && <ActivityIndicator size="small" color="white" />}
-                <Text style={styles.continueButtonText}>
-                  {state.completing ? 'Saving Progress...' : 'Continue to Next Lesson'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : state.quiz && state.quiz.questions[state.currentQuestion] ? (
-            <View style={styles.questionContainer}>
-              <Text style={styles.questionProgress}>
-                Question {state.currentQuestion + 1}/{state.quiz.questions.length}
-              </Text>
-              <Text style={styles.questionText}>
-                {state.quiz.questions[state.currentQuestion].question}
-              </Text>
-              <View style={styles.optionsContainer}>
-                {state.quiz.questions[state.currentQuestion].options.map(
-                  (option: string, index: number) => (
-                    <TouchableOpacity
-                      key={index}
-                      onPress={() => handleAnswer(index)}
-                      style={styles.optionButton}
-                    >
-                      <Text style={styles.optionText}>{option}</Text>
-                    </TouchableOpacity>
-                  )
+                <View style={styles.performanceSection}>
+                  <Text style={styles.performanceMessage}>{getResultsMessage()}</Text>
+                  <Text style={styles.pointsEarned}>+{state.score} points</Text>
+                </View>
+                {state.quizTimeout && (
+                  <View style={styles.resultsTimeoutMessage}>
+                    <Text style={styles.resultsTimeoutText}>
+                      ⏰ Time's up! You had {Math.floor((state.timeLimit ?? 0) / 60)} minutes
+                    </Text>
+                  </View>
                 )}
               </View>
+
+              {/* Stats Grid */}
+              <View style={styles.statsGrid}>
+                <View style={styles.statCard}>
+                  <Ionicons name="checkmark-circle" size={24} color={Colors.secondary} />
+                  <Text style={styles.statValue}>{resultsCorrect}</Text>
+                  <Text style={styles.statLabel}>Correct</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <Ionicons name="close-circle" size={24} color={Colors.warning} />
+                  <Text style={styles.statValue}>{state.answers.length - resultsCorrect}</Text>
+                  <Text style={styles.statLabel}>Incorrect</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <Ionicons name="flame" size={24} color={Colors.warning} />
+                  <Text style={styles.statValue}>{state.streak}</Text>
+                  <Text style={styles.statLabel}>Best Streak</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <Ionicons name="school" size={24} color={Colors.primary} />
+                  <Text style={styles.statValue}>{resultsPercentage >= 70 ? '✓' : '—'}</Text>
+                  <Text style={styles.statLabel}>{resultsPercentage >= 70 ? 'Passed' : 'Retake'}</Text>
+                </View>
+              </View>
+
+              {/* Question Review with explanations — mirrors /quiz results */}
+              <Text style={styles.reviewSectionTitle}>Review</Text>
+              {state.answers.map((a, index) => {
+                const q = a.question || {};
+                const correctText =
+                  typeof q.correctAnswer === 'number'
+                    ? (q.options || [])[q.correctAnswer] ?? String(q.correctAnswer)
+                    : String(q.correctAnswer ?? '');
+                const yourText =
+                  typeof a.selectedAnswer === 'number'
+                    ? (q.options || [])[a.selectedAnswer] ?? String(a.selectedAnswer)
+                    : String(a.selectedAnswer ?? '');
+                return (
+                  <View key={index} style={styles.questionReviewItem}>
+                    <View
+                      style={[
+                        styles.questionReviewHeader,
+                        a.isCorrect
+                          ? styles.questionReviewHeaderCorrect
+                          : styles.questionReviewHeaderIncorrect,
+                      ]}
+                    >
+                      <Ionicons
+                        name={a.isCorrect ? 'checkmark-circle' : 'close-circle'}
+                        size={20}
+                        color={a.isCorrect ? Colors.secondary : Colors.warning}
+                      />
+                      <Text style={styles.questionNumber}>Question {index + 1}</Text>
+                    </View>
+                    <Text style={styles.reviewQuestionText}>{q.question}</Text>
+                    <View style={styles.answerReview}>
+                      <View style={styles.answerRow}>
+                        <Text style={styles.answerLabel}>Your Answer:</Text>
+                        <Text style={[styles.answerValue, !a.isCorrect && styles.answerValueIncorrect]}>
+                          {yourText || 'Not answered'}
+                        </Text>
+                      </View>
+                      {!a.isCorrect && (
+                        <View style={styles.correctAnswerRow}>
+                          <Text style={styles.answerLabel}>Correct Answer:</Text>
+                          <Text style={styles.answerValueCorrect}>{correctText}</Text>
+                        </View>
+                      )}
+                      {q.explanation ? (
+                        <View style={styles.explanationContainer}>
+                          <Text style={styles.explanationLabel}>Explanation:</Text>
+                          <Text style={styles.explanationText}>{q.explanation}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            {/* Continue button — pinned OUTSIDE the scroll so it is always
+                visible without scrolling to the end of the review list. */}
+            <TouchableOpacity
+              onPress={handleComplete}
+              disabled={state.completing}
+              style={[styles.continueButton, state.completing && styles.continueButtonDisabled]}
+            >
+              {state.completing && <ActivityIndicator size="small" color="white" />}
+              <Text style={styles.continueButtonText}>
+                {state.completing ? 'Saving Progress...' : 'Continue to Next Lesson'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          ) : experienceQuestion ? (
+            <View style={styles.questionContainer}>
+              <QuizQuestionExperience
+                question={experienceQuestion}
+                questionIndex={state.currentQuestion}
+                totalQuestions={state.quiz.questions.length}
+                selectedAnswer={state.selectedAnswerIndex}
+                showFeedback={state.showFeedback}
+                isCorrect={state.isCorrect}
+                streak={state.streak}
+                onSelectAnswer={handleAnswer}
+                onNext={advanceQuestion}
+                isLastQuestion={state.currentQuestion >= state.quiz.questions.length - 1}
+              />
             </View>
           ) : (
             <Text style={styles.noQuizText}>No quiz available</Text>
+          )}
+
+          {/* Skip Quiz — bottom bar (below the question area, like /quiz) */}
+          {!state.loading && !state.showResults && (initialCanSkip || state.quiz?.metadata?.allowSkip) && (
+            <TouchableOpacity
+              onPress={handleSkipRequest}
+              style={styles.skipBar}
+              accessible={true}
+              accessibilityLabel="Skip quiz"
+              accessibilityHint="Exit the quiz without completing it"
+              accessibilityRole="button"
+            >
+              <Text style={styles.skipBarText}>Skip Quiz</Text>
+            </TouchableOpacity>
           )}
         </View>
       </Modal>
 
       {renderSkipWarningModal()}
       {renderSkipConfirmationModal()}
-
-      {/* Question Explanation Modal */}
-      {state.showExplanation && state.selectedAnswerForExplanation && (
-        <QuestionExplanationModal
-          visible={state.showExplanation}
-          question={state.selectedAnswerForExplanation.question}
-          userAnswer={state.selectedAnswerForExplanation.userAnswer}
-          onClose={handleCloseExplanation}
-        />
-      )}
     </>
   );
 };
@@ -595,12 +717,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  skipButton: {
-    padding: 10,
+  // Skip bar — bottom position (was a cramped third item in the header row)
+  skipBar: {
+    marginTop: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    alignSelf: 'center',
   },
-  skipText: {
+  skipBarText: {
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
-    color: '#2196F3',
+    color: Colors.primary,
     fontWeight: '600',
   },
   loadingContainer: {
@@ -613,72 +739,225 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  resultsContainer: {
+  // ── Results screen — mirrors /quiz/[quizId]/results.tsx design ──────────
+  // Column layout: the review list scrolls, the Continue button stays pinned.
+  resultsLayout: {
     flex: 1,
-    justifyContent: 'center',
+  },
+  resultsScroll: {
+    flex: 1,
+  },
+  resultsScrollContent: {
+    paddingVertical: Spacing.md,
+  },
+  scoreCard: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
     alignItems: 'center',
-    paddingVertical: 20,
+    marginBottom: Spacing.xl,
+    shadowColor: 'rgba(26, 95, 159, 0.15)',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 8,
   },
-  resultsTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 10,
+  circularProgress: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderWidth: 8,
+    borderColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.lg,
   },
-  timeoutMessage: {
+  circularProgressText: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 36,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  performanceSection: {
+    alignItems: 'center',
+  },
+  performanceMessage: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  pointsEarned: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.secondary,
+  },
+  resultsTimeoutMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     backgroundColor: '#FEE2E2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 15,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: '#FECACA',
   },
-  timeoutMessageText: {
+  resultsTimeoutText: {
+    fontFamily: 'DMSans_400Regular',
     fontSize: 14,
-    color: '#DC2626',
+    color: Colors.error,
     fontWeight: '600',
     textAlign: 'center',
   },
-  scoreBox: {
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 20,
-    minWidth: 200,
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.xl,
+  },
+  statCard: {
+    width: '48%',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  statValue: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    color: Colors.text.primary,
+    fontWeight: '700',
+    marginVertical: Spacing.xs,
+  },
+  statLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  reviewSectionTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 22,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+  },
+  questionReviewItem: {
+    backgroundColor: Colors.background.primary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  questionReviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  questionReviewHeaderCorrect: {
+    backgroundColor: Colors.secondary + '10',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    alignSelf: 'flex-start',
+  },
+  questionReviewHeaderIncorrect: {
+    backgroundColor: Colors.warning + '10',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    alignSelf: 'flex-start',
+  },
+  questionNumber: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+  },
+  reviewQuestionText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+    lineHeight: 22,
+  },
+  answerReview: {
+    gap: Spacing.sm,
+  },
+  answerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  passedBox: {
-    backgroundColor: '#4CAF50',
+  correctAnswerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  failedBox: {
-    backgroundColor: '#FF9800',
-  },
-  scoreText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  scoreDetails: {
-    color: 'white',
+  answerLabel: {
+    fontFamily: 'DMSans_400Regular',
     fontSize: 14,
+    color: Colors.text.secondary,
   },
-  passedText: {
-    color: '#4CAF50',
-    fontSize: 16,
-    marginBottom: 20,
+  answerValue: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: Spacing.sm,
   },
-  failedText: {
-    color: '#FF9800',
-    fontSize: 16,
-    marginBottom: 20,
+  answerValueIncorrect: {
+    color: Colors.warning,
   },
+  answerValueCorrect: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.secondary,
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: Spacing.sm,
+  },
+  explanationContainer: {
+    backgroundColor: Colors.ui.divider,
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  explanationLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginBottom: Spacing.xs,
+  },
+  explanationText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    lineHeight: 20,
+  },
+  // Pinned primary action — /quiz button language (primary fill, pill, shadow)
   continueButton: {
-    backgroundColor: '#2196F3',
-    padding: 15,
-    borderRadius: 8,
-    minWidth: 200,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.pill,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 10,
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    ...Shadows.medium,
   },
   continueButtonDisabled: {
     backgroundColor: '#BDBDBD',
@@ -690,29 +969,6 @@ const styles = StyleSheet.create({
   },
   questionContainer: {
     flex: 1,
-  },
-  questionProgress: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 10,
-  },
-  questionText: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 20,
-  },
-  optionsContainer: {
-    gap: 10,
-  },
-  optionButton: {
-    padding: 15,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  optionText: {
-    fontSize: 16,
   },
   noQuizText: {
     fontSize: 16,

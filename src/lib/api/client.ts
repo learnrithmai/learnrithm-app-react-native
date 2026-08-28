@@ -35,6 +35,9 @@ import {
   GeneratePersonalizedCourseRequest,
   GenerateProgressiveCourseRequest,
   OnboardingSampleQuestion,
+  CourseReportResponse,
+  AdaptiveRemediationResponse,
+  NextRecommendationResponse,
 } from '../../types/quizApi';
 import {
   UserProgress,
@@ -657,6 +660,41 @@ export const quizApi = {
     return response.data;
   },
 
+  // ─── Adaptive learning engine (personalized course intelligence) ─────────
+
+  /**
+   * End-of-course personalized report — evidence-based summary of what the
+   * learner learned well, improved on, and should review (with a spaced-review
+   * plan). Cached server-side once real evidence exists.
+   */
+  getCourseReport: async (courseId: string): Promise<CourseReportResponse> => {
+    const response = await apiClient.get(`/course/${courseId}/report`);
+    return response.data;
+  },
+
+  /**
+   * Micro-lesson (remediation) for the learner's weakest verified concept in a
+   * subject — short explanation, worked example, and 3 practice questions.
+   */
+  getAdaptiveRemediation: async (subject: string, parentLessonTitle?: string): Promise<AdaptiveRemediationResponse> => {
+    const response = await apiClient.post('/course/adaptive/remediation', {
+      subject,
+      ...(parentLessonTitle ? { parentLessonTitle } : {}),
+    });
+    return response.data;
+  },
+
+  /**
+   * Next-step recommendation for a concept: CONTINUE / REVIEW / RETEACH /
+   * PRACTICE / CHALLENGE with a plain-language reason (mastery-driven).
+   */
+  getNextRecommendation: async (subject: string, concept?: string): Promise<NextRecommendationResponse> => {
+    const params = new URLSearchParams({ subject });
+    if (concept) params.append('concept', concept);
+    const response = await apiClient.get(`/course/adaptive/next-recommendation?${params.toString()}`);
+    return response.data;
+  },
+
   /**
    * Generate quiz questions using AI
    */
@@ -1013,8 +1051,11 @@ export const quizApi = {
   /**
    * Get next step in learning flow for a topic
    */
-  getNextStep: async (topicId: string): Promise<NextStepResponse> => {
-    const response = await apiClient.get(`/topic/${topicId}/next-step`);
+  getNextStep: async (topicId: string, courseId?: string): Promise<NextStepResponse> => {
+    // courseId is REQUIRED by the backend — without it the call 400s and the
+    // lesson screen silently falls back to plain navigation (no checkpoint quiz).
+    const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : '';
+    const response = await apiClient.get(`/topic/${topicId}/next-step${query}`);
     return response.data;
   },
 
@@ -1054,7 +1095,10 @@ export const quizApi = {
       topicsCovered: [],
       theoryContent: theoryContent // Send theory content directly if provided
     });
-    return response.data;
+    // Backend wraps the quiz in { success, data: { questions, ... } } — unwrap
+    // so consumers get the quiz object directly (state.quiz.questions etc.).
+    const payload = response.data;
+    return (payload?.data ?? payload) as QuizGenerationResponse;
   },
 
   /**
@@ -1066,7 +1110,9 @@ export const quizApi = {
       topicId: null,
       topicsCovered: topicIds
     });
-    return response.data;
+    // Same { success, data } envelope as generateTopicQuiz — unwrap it.
+    const payload = response.data;
+    return (payload?.data ?? payload) as ComprehensiveQuizGenerationResponse;
   },
 };
 

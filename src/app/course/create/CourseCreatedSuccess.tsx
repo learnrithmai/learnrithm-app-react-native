@@ -196,7 +196,13 @@ export default function CourseCreatedSuccess() {
       // Handle different response structures from backend
       let topics: GeneratedTopic[] = [];
       let courseName = state.courseSubject || 'My Course';
-      let description = `AI-generated course focused on ${state.focusAreas.join(', ')}`;
+      // Prefer the backend's real AI-generated description (the adaptive
+      // engine's personalized courseGoal for this learner) over any template.
+      let description =
+        (aiResult as any).description
+        || (aiResult as any).adaptive?.courseGoal
+        || (aiResult as any).metadata?.description
+        || '';
 
       // Check if result matches the expected GeneratedCourse structure
       if (aiResult.topics && Array.isArray(aiResult.topics)) {
@@ -204,7 +210,7 @@ export default function CourseCreatedSuccess() {
         if (aiResult.metadata?.courseName) {
           courseName = aiResult.metadata.courseName;
         }
-        if (aiResult.metadata?.description) {
+        if (!description && aiResult.metadata?.description) {
           description = aiResult.metadata.description;
         }
       }
@@ -235,6 +241,12 @@ export default function CourseCreatedSuccess() {
 
       if (topics.length === 0) {
         throw new Error('No topics found in AI-generated content');
+      }
+
+      // Last-resort fallback only if the backend somehow sent no goal — still
+      // per-course, never the old generic "AI-generated course" template.
+      if (!description) {
+        description = `A personalized ${state.difficultyLevel?.toLowerCase() || 'intermediate'} course on ${courseName}, built around your selected focus areas.`;
       }
 
       // Transform AI-generated content into course format
@@ -331,6 +343,9 @@ export default function CourseCreatedSuccess() {
           ? state.selectedSubtopics.map(t => t.name).join(', ') // Use selected topic names
           : state.focusAreas.join(', '), // Fallback to focus areas
         educationLevel: state.educationLevel || 'High School',
+        // Difficulty (Step 4 selection) now reaches the adaptive engine — it
+        // drives planner target level, vocabulary, and pacing.
+        selectedLevel: state.difficultyLevel || 'Intermediate',
         language: 'English',
         // Only include topicCount if user didn't make selections
         ...(hasUserSelections ? {} : { topicCount: 5 }),
