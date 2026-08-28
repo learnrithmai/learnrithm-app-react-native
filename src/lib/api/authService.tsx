@@ -170,11 +170,26 @@ export const authService = {
    */
   async login(credentials: LoginRequest): Promise<AuthResponse> {
     try {
+      // Resolve the device timezone once (lazy — expo-localization is a
+      // native module import). Persisted by the backend so schedulers
+      // (daily assignments, streak reminders) can fire at the learner's
+      // LOCAL morning instead of UTC.
+      let deviceTimezone: string | undefined;
+      try {
+        const Localization = require('expo-localization');
+        deviceTimezone = Localization?.getCalendars?.()?.[0]?.timeZone
+          || Localization?.timezone
+          || undefined;
+      } catch {
+        /* timezone stays undefined — backend falls back to its default */
+      }
+
       const response = await apiClient.post('/auth/login', {
         email: credentials.email,
         password: credentials.password,
         method: credentials.method || 'normal',
         dontRememberMe: credentials.dontRememberMe || false,
+        ...(deviceTimezone ? { timezone: deviceTimezone } : {}),
       });
 
       // Handle both response formats: direct or wrapped in userData

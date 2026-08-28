@@ -15,6 +15,10 @@ export interface NextStepResponse {
   nextTopicId?: string;
   nextTopicTitle?: string;
   nextTopicContent?: string;
+  /** The lesson the quiz actually covers (the one just completed). */
+  quizTopicId?: string;
+  quizTopicTitle?: string;
+  quizTopicContent?: string;
   step?: {
     type: 'lesson' | 'quiz' | 'video' | 'activity' | 'complete';
     title: string;
@@ -189,6 +193,62 @@ export interface SaveQuizResultResponse {
     timeSpent?: number;
     completedAt: string;
   };
+}
+
+// ─── Adaptive learning engine responses ─────────────────────────────────────
+
+/** Evidence-based end-of-course report (GET /course/:id/report). */
+export interface CourseReportResponse {
+  success: boolean;
+  cached?: boolean;
+  report?: CourseReport;
+}
+
+export interface CourseReport {
+  generatedAt: string;
+  courseGoal?: string;
+  headline: string;
+  journey: string;
+  learnedWell: Array<{ concept: string; evidence: string }>;
+  improved: Array<{ concept: string; evidence: string }>;
+  shouldReview: Array<{ concept: string; evidence: string }>;
+  strongestArea?: string;
+  biggestChallenge?: string;
+  quizPerformance?: { firstScore?: number; latestScore?: number; count: number };
+  recommendations: Array<{ concept: string; reviewInDays: number; reason: string }>;
+  evidenceNote?: string;
+}
+
+/** Micro-lesson remediation (POST /course/adaptive/remediation). */
+export interface AdaptiveRemediationResponse {
+  success: boolean;
+  message?: string;
+  remediation?: {
+    conceptId: string;
+    conceptTitle: string;
+    reason: string;
+    reasonDetail: string;
+    payload: {
+      title: string;
+      explanation: string;
+      workedExample: string;
+      practiceQuestions: Array<{
+        question: string;
+        options: string[];
+        correctAnswer: string;
+        explanation: string;
+      }>;
+      estimatedMinutes: number;
+    };
+  };
+}
+
+/** Next-step recommendation (GET /course/adaptive/next-recommendation). */
+export interface NextRecommendationResponse {
+  success: boolean;
+  action: 'CONTINUE' | 'REVIEW' | 'RETEACH' | 'PRACTICE' | 'CHALLENGE';
+  reason: string;
+  mastery: { mastery: number; attempts: number; trend?: string | null; confidence: number } | null;
 }
 
 /**

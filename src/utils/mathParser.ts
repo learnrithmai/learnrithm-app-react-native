@@ -45,12 +45,30 @@ export function parseContent(content: string): Segment[] {
       return;
     }
 
-    // Add markdown before math
+    // Add markdown before math. Inline math often sits mid-sentence or even
+    // inside a list item ("1. Solve $x+1$ for x") — cutting exactly at the
+    // math start would leave the FOLLOWING segment beginning mid-line
+    // (" for x\n2. ..."), which markdown-it then can't parse as a list.
+    // Fix: for INLINE math, cut at the start of the containing LINE so each
+    // markdown segment starts at column 0. Block math ($$) is always its own
+    // block — safe to cut exactly.
     if (mathMatch.index > lastIndex) {
-      segments.push({
-        type: 'markdown',
-        content: content.substring(lastIndex, mathMatch.index)
-      });
+      let cutAt = mathMatch.index;
+      if (mathMatch.type === 'inline') {
+        const lineStart = content.lastIndexOf('\n', mathMatch.index - 1) + 1;
+        // Only move the cut if the math isn't already at the line start AND
+        // the text before the line start belongs to this same segment.
+        if (lineStart > lastIndex && lineStart < mathMatch.index) {
+          cutAt = lineStart;
+        }
+      }
+      if (cutAt > lastIndex) {
+        segments.push({
+          type: 'markdown',
+          content: content.substring(lastIndex, cutAt)
+        });
+        lastIndex = cutAt;
+      }
     }
 
     // Add math segment

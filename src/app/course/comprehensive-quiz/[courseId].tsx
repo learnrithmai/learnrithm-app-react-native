@@ -127,11 +127,14 @@ export default function ComprehensiveQuizScreen() {
 
         const course = courseResponse.course;
 
-        // Generate comprehensive quiz questions (5 per topic)
+        // Generate REAL comprehensive questions from the course's actual
+        // lesson content (previously this fabricated placeholder questions
+        // with random correct answers).
         const questions = await generateComprehensiveQuestions(
           courseId as string,
           course.title || 'Course',
-          topicsData
+          topicsData,
+          course.content
         );
 
         setQuizData({
@@ -158,37 +161,132 @@ export default function ComprehensiveQuizScreen() {
     loadQuizData();
   }, [courseId]);
 
-  // Generate comprehensive quiz questions
+  // Generate comprehensive quiz questions from REAL course content via the
+  // backend. The course content JSON carries every lesson's theory; we build
+  // a combined corpus (per-lesson excerpt) so the AI generates questions that
+  // span the whole course. Falls back to per-topic generation if the combined
+  // call fails — never to placeholder questions.
   const generateComprehensiveQuestions = async (
     courseId: string,
     courseName: string,
-    topicsData: TopicProgress[]
+    topicsData: TopicProgress[],
+    courseContentJson?: string
   ): Promise<QuizQuestion[]> => {
-    // In production, these would be fetched from the API
-    // For now, generate sample questions for each topic
-    const allQuestions: QuizQuestion[] = [];
+    // Collect each lesson's theory from the course content (both shapes:
+    // {sections:[...]} legacy and {<mainTopic>:[...]} adaptive).
+    const excerpts: string[] = [];
+    let maxOrder = 0;
+    try {
+      if (courseContentJson) {
+        const parsed = JSON.parse(courseContentJson);
+        const moduleLists: any[][] = Array.isArray(parsed?.sections)
+          ? parsed.sections
+          : Object.values(parsed).filter((v: any) => Array.isArray(v) && v?.[0]?.subtopics);
+        for (const modules of moduleLists) {
+          for (const module of modules || []) {
+            for (const sub of module?.subtopics || []) {
+              if (sub?.title && sub?.theory) {
+                excerpts.push(`### ${sub.title}\n${String(sub.theory).slice(0, 900)}`);
+                maxOrder++;
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // unparseable content — fall through to topic titles only
+    }
 
-    for (const topic of topicsData.slice(0, 5)) {
-      // Generate 5 questions per topic
-      for (let i = 0; i < 5; i++) {
-        allQuestions.push({
-          id: `${topic.id}-q${i + 1}`,
-          question: `Comprehensive question ${i + 1} about ${topic.title}`,
-          options: [
-            `Option A for ${topic.title}`,
-            `Option B for ${topic.title}`,
-            `Option C for ${topic.title}`,
-            `Option D for ${topic.title}`,
-          ],
-          correctAnswer: Math.floor(Math.random() * 4),
-          explanation: `Detailed explanation for question ${i + 1} in ${topic.title}`,
-          topicId: topic.id,
-          topicName: topic.title,
-        });
+    // Fallback corpus: lesson titles when no theory was recoverable
+    if (excerpts.length === 0) {
+      for (const t of topicsData.slice(0, 10)) {
+        excerpts.push(`### ${t.title}`);
       }
     }
 
-    return allQuestions;
+    const combinedTheory = `You are generating a comprehensive final exam for the course "${courseName}". ` +
+      `The course covered these lessons:\n\n${excerpts.join('\n\n')}\n\n` +
+      `Create questions that span the whole course, testing the most important concepts from across the lessons.`;
+
+    const questions: QuizQuestion[] = [];
+
+    // Primary: one comprehensive generation over the whole corpus
+    try {
+      const response = await quizApi.generateTopicQuiz('comprehensive-final', combinedTheory);
+      const raw = (response as any)?.questions || [];
+      for (let i = 0; i < raw.length; i++) {
+        const q = raw[i];
+        // Normalize correctAnswer (letter/text/number) to a numeric index,
+        // same as the /quiz screen's load path.
+        const opts: string[] = Array.isArray(q.options) ? q.options : [];
+        let correctIndex = 0;
+        const ca = q.correctAnswer;
+        if (typeof ca === 'number') correctIndex = ca;
+        else if (typeof ca === 'string') {
+          const textIdx = opts.indexOf(ca);
+          if (textIdx >= 0) correctIndex = textIdx;
+          else {
+            const letterIdx = 'ABCDEFGH'.indexOf(ca.trim().toUpperCase());
+            if (letterIdx >= 0 && letterIdx < opts.length) correctIndex = letterIdx;
+          }
+        }
+        const owner = topicsData[i % Math.max(topicsData.length, 1)];
+        questions.push({
+          id: q.id ?? `final-q${i + 1}`,
+          question: q.question,
+          options: opts,
+          correctAnswer: correctIndex,
+          explanation: q.explanation || '',
+          topicId: owner?.id,
+          topicName: owner?.title,
+        });
+      }
+    } catch (err) {
+      console.error('[ComprehensiveQuiz] combined generation failed, trying per-topic:', err);
+    }
+
+    // Fallback: generate per-topic (still REAL content — topic titles + any
+    // theory we recovered), 2 questions per topic, capped.
+    if (questions.length === 0) {
+      for (const topic of topicsData.slice(0, 4)) {
+        try {
+          const per = await quizApi.generateTopicQuiz(
+            topic.id,
+            `### ${topic.title}\n${excerpts.find((e) => e.includes(topic.title))?.split('\n').slice(1).join('\n') || `Review the key concepts of ${topic.title}.`}`
+          );
+          const raw = (per as any)?.questions || [];
+          for (let i = 0; i < Math.min(2, raw.length); i++) {
+            const q = raw[i];
+            const opts: string[] = Array.isArray(q.options) ? q.options : [];
+            let correctIndex = 0;
+            const ca = q.correctAnswer;
+            if (typeof ca === 'number') correctIndex = ca;
+            else if (typeof ca === 'string') {
+              const t2 = opts.indexOf(ca);
+              const l2 = 'ABCDEFGH'.indexOf(ca.trim().toUpperCase());
+              correctIndex = t2 >= 0 ? t2 : l2 >= 0 && l2 < opts.length ? l2 : 0;
+            }
+            questions.push({
+              id: q.id ?? `${topic.id}-q${i}`,
+              question: q.question,
+              options: opts,
+              correctAnswer: correctIndex,
+              explanation: q.explanation || '',
+              topicId: topic.id,
+              topicName: topic.title,
+            });
+          }
+        } catch {
+          // skip this topic
+        }
+      }
+    }
+
+    if (questions.length === 0) {
+      throw new Error('Could not generate final quiz questions. Please check your connection and try again.');
+    }
+
+    return questions;
   };
 
   // Animation functions

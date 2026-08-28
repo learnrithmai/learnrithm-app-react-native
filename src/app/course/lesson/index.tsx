@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Modal } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Modal, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -48,6 +48,9 @@ export default function CourseLessonScreen() {
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [nextStep, setNextStep] = useState<NextStepResponse | null>(null);
   const [showQuizModal, setShowQuizModal] = useState(false);
+  /** Set when a checkpoint quiz finished and the next lesson is ready to open.
+   *  Shows an explicit "Continue" button instead of a silent auto-jump. */
+  const [pendingNextLesson, setPendingNextLesson] = useState<{ id: string; title: string; content: string } | null>(null);
   const [loadingNextStep, setLoadingNextStep] = useState(false);
   const [completionStatus, setCompletionStatus] = useState<'idle' | 'completing' | 'completed' | 'error'>('idle');
   const [completionError, setCompletionError] = useState<string | null>(null);
@@ -339,8 +342,10 @@ export default function CourseLessonScreen() {
       setCompletionStatus('completing');
       setCompletionError(null);
 
-      // First, call the next-step API to determine what to do next
-      const response = await quizApi.getNextStep(lesson.id);
+      // First, call the next-step API to determine what to do next.
+      // courseId is REQUIRED — omitting it 400s and the fallback below skips
+      // the checkpoint quiz entirely.
+      const response = await quizApi.getNextStep(lesson.id, lesson.courseId);
 
       // Check if next lesson requires a quiz
       if (response && response.action === 'quiz') {
@@ -608,7 +613,8 @@ export default function CourseLessonScreen() {
         // Continue anyway - local progress is already updated
       }
 
-      setQuizCompleted(true);
+      // (setQuizCompleted was removed — it referenced an undeclared setter and
+      // threw at runtime; completion status below drives the UI instead.)
       setCompletionStatus('completed');
 
       // Hide quiz modal
@@ -621,23 +627,41 @@ export default function CourseLessonScreen() {
         console.log('! Quiz completed but not passed. Score:', score);
       }
 
-      // Navigate to next topic after a short delay to show completion
-      setTimeout(async () => {
-        if (nextStep?.nextTopicId) {
-          const nextLessonData = {
-            id: nextStep.nextTopicId,
-            courseId: lesson.courseId,
-            title: nextStep.nextTopicTitle || 'Next Lesson',
-            content: nextStep.nextTopicContent || '',
-          };
-          await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
-          router.replace('/course/lesson');
-        } else {
-          // No next topic - maybe show course completion
-          console.log('No next topic available - course may be completed');
-          setCompletionStatus('idle');
+      // ── Adaptive branch on a FAILED checkpoint ──
+      // The concept didn't stick. Instead of silently advancing, ask the
+      // adaptive engine what to do (REVIEW / RETEACH / …) and surface its
+      // recommendation. Advisory only: any failure falls through to normal
+      // navigation so the lesson flow is never blocked.
+      if (!passed) {
+        try {
+          const subject = (lesson as any).mainTopic || (lesson as any).subject || lesson.title;
+          const rec = await quizApi.getNextRecommendation(subject, lesson.title);
+          if (rec?.success && (rec.action === 'RETEACH' || rec.action === 'REVIEW')) {
+            Alert.alert(
+              'Let\'s make this stick',
+              rec.reason,
+              [{ text: 'Continue', style: 'cancel' }],
+            );
+            // Fall through to normal navigation below — the alert is advisory.
+          }
+        } catch {
+          /* recommendation is optional enrichment */
         }
-      }, 1500); // 1.5 second delay to show completion status
+      }
+
+      // ── Post-quiz navigation: explicit "Continue" button ──
+      // Replaces the old silent 1.5s auto-jump. When a next lesson exists, the
+      // learner sees their quiz outcome and taps Continue when ready; when the
+      // quiz was the final lesson's, the course-completion flow takes over.
+      if (nextStep?.nextTopicId) {
+        setPendingNextLesson({
+          id: nextStep.nextTopicId,
+          title: nextStep.nextTopicTitle || 'Next Lesson',
+          content: nextStep.nextTopicContent || '',
+        });
+      } else {
+        console.log('[Lesson] Quiz was the final checkpoint — course completion flow takes over');
+      }
 
     } catch (error) {
       console.error('Error completing quiz:', error);
@@ -655,6 +679,16 @@ export default function CourseLessonScreen() {
         setCompletionError(null);
       }, 100);
     }
+  };
+
+  /** Open the lesson waiting behind a finished checkpoint quiz (explicit tap). */
+  const handleContinueToNextLesson = async () => {
+    if (!pendingNextLesson || !lesson?.courseId) return;
+    const nextLessonData = { ...pendingNextLesson, courseId: lesson.courseId };
+    await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
+    setPendingNextLesson(null);
+    setNextStep(null);
+    router.replace('/course/lesson');
   };
 
   const handleQuizClose = async () => {
@@ -1050,33 +1084,41 @@ export default function CourseLessonScreen() {
           <TouchableOpacity
             style={[
               styles.enhancedNavButton,
-              (!nextLesson || loadingNextStep) && styles.navButtonDisabled,
+              loadingNextStep && styles.navButtonDisabled,
               completionStatus === 'error' && styles.navButtonError,
-              (nextLesson && !loadingNextStep) && styles.nextButtonActive
+              !loadingNextStep && styles.nextButtonActive
             ]}
             onPress={handleNextLesson}
-            disabled={!nextLesson || loadingNextStep}
+            disabled={loadingNextStep}
             activeOpacity={0.8}
-            accessibilityLabel={loadingNextStep ? "Completing lesson" : completionStatus === 'error' ? "Error completing lesson" : "Go to next lesson"}
+            accessibilityLabel={loadingNextStep ? "Completing lesson" : completionStatus === 'error' ? "Error completing lesson" : !nextLesson ? "Finish course" : "Go to next lesson"}
             accessibilityHint={
               loadingNextStep ? "Lesson is being marked as complete, please wait" :
               completionStatus === 'error' ? "Failed to complete lesson. Please try again" :
-              !nextLesson ? "No next lesson available" :
+              !nextLesson ? "Complete the final lesson's checkpoint quiz and finish the course" :
               "Mark current lesson as complete and navigate to the next lesson"
             }
             accessibilityRole="button"
-            accessibilityState={{ disabled: !nextLesson || loadingNextStep }}
+            accessibilityState={{ disabled: loadingNextStep }}
           >
-            <Text style={[styles.enhancedNavButtonText, (!nextLesson || loadingNextStep) && styles.navButtonTextDisabled]}>
+            <Text
+              style={[
+                styles.enhancedNavButtonText,
+                // Active button has a solid blue background — text goes white.
+                !loadingNextStep && styles.nextButtonTextActive,
+                loadingNextStep && styles.navButtonTextDisabled,
+              ]}
+            >
               {loadingNextStep ? 'Completing...' :
                completionStatus === 'completed' ? 'Completed' :
                completionStatus === 'error' ? 'Error' :
+               !nextLesson ? 'Finish' :
                'Next'}
             </Text>
             <Ionicons
               name="chevron-forward"
               size={20}
-              color={(nextLesson && !loadingNextStep) ? Colors.primary : Colors.text.tertiary}
+              color={!loadingNextStep ? Colors.text.inverse : Colors.text.tertiary}
             />
           </TouchableOpacity>
         </Animated.View>
@@ -1103,13 +1145,34 @@ export default function CourseLessonScreen() {
           </Animated.View>
         )}
 
-        {completionStatus === 'completed' && (
+        {completionStatus === 'completed' && !pendingNextLesson && (
           <Animated.View
             style={styles.enhancedCompletionSuccessContainer}
             entering={FadeInUp.duration(300)}
           >
             <Ionicons name="checkmark-circle" size={18} color={Colors.secondary} />
             <Text style={styles.completionSuccessText}>Lesson completed!</Text>
+          </Animated.View>
+        )}
+
+        {/* Post-quiz Continue: explicit navigation to the next lesson */}
+        {pendingNextLesson && (
+          <Animated.View
+            entering={FadeInUp.duration(300)}
+            style={styles.postQuizContinueContainer}
+          >
+            <TouchableOpacity
+              style={styles.postQuizContinueButton}
+              onPress={handleContinueToNextLesson}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Continue to next lesson"
+            >
+              <Ionicons name="arrow-forward-circle" size={22} color={Colors.text.inverse} />
+              <Text style={styles.postQuizContinueButtonText}>
+                Continue: {pendingNextLesson.title}
+              </Text>
+            </TouchableOpacity>
           </Animated.View>
         )}
       </Animated.View>
@@ -1300,9 +1363,12 @@ export default function CourseLessonScreen() {
           nextStep
             ? {
                 quizType: 'topic',
-                topicId: nextStep.nextTopicId || lesson?.id || null,
+                // Quiz the lesson JUST COMPLETED (quizTopic*), not the next one.
+                // Older backends don't send quizTopicContent — fall back to the
+                // current lesson's own theory so the quiz is never on unseen material.
+                topicId: nextStep.quizTopicId || lesson?.id || null,
                 topicsCovered: [],
-                theoryContent: nextStep.nextTopicContent || lesson?.theory || '',
+                theoryContent: nextStep.quizTopicContent || lesson?.theory || lesson?.content || '',
               }
             : null
         }
@@ -1690,6 +1756,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     ...Shadows.sm,
   },
+  // White text variant for the solid-blue active Next/Finish button
+  nextButtonTextActive: {
+    color: Colors.text.inverse,
+  },
   enhancedNavButtonText: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.regular,
@@ -1750,6 +1820,27 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     gap: Spacing.xs,
     ...Shadows.sm,
+  },
+  postQuizContinueContainer: {
+    marginTop: Spacing.md,
+    width: '100%',
+  },
+  postQuizContinueButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    ...Shadows.medium,
+  },
+  postQuizContinueButtonText: {
+    color: Colors.text.inverse,
+    fontSize: 15,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   navButton: {
     backgroundColor: Colors.primary,

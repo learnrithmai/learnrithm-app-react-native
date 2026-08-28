@@ -31,9 +31,7 @@ import {
   ActivityIndicator,
   Alert,
   AccessibilityInfo,
-  Linking,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,6 +66,7 @@ import { useQuizHints } from '@/hooks/useQuizHints';
 import { QuizHint as QuizHintType, HintConfig } from '@/types/quizHints';
 import { QuizBookmarkButton } from '@/components/quiz/QuizBookmarkButton';
 import { useQuizBookmarks } from '@/hooks/useQuizBookmarks';
+import { QuizQuestionExperience } from '@/components/quiz/QuizQuestionExperience';
 import {
   shuffleQuizQuestions,
   deshuffleQuizAnswers,
@@ -92,18 +91,6 @@ import {
 } from '@/types/quizGamification';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const getYouTubeId = (value?: string): string | null => {
-  if (!value || typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^&?/\s]{6,})/
-  );
-  if (match && match[1]) return match[1];
-  if (/^[a-zA-Z0-9_-]{6,12}$/.test(trimmed)) return trimmed;
-  return null;
-};
 
 // Bookmark Button Wrapper Component
 
@@ -221,10 +208,6 @@ export default function QuizTakingScreen() {
   const [questionStartTime, setQuestionStartTime] = useState(Date.now());
   const [completed, setCompleted] = useState(false);
   const [results, setResults] = useState<any>(null);
-  // Inline YouTube explanation error state (mirrors onboarding Screen5).
-  // When set, we render the "Open in YouTube App" fallback instead of the
-  // in-app WebView embed. Reset on Next.
-  const [videoError, setVideoError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadingMessage, setLoadingMessage] = useState(quizCopy.loading.loadingQuestions);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -391,21 +374,12 @@ export default function QuizTakingScreen() {
   });
 
   // Animation values
-  const shakeAnimation = useRef(new Animated.Value(0)).current;
-  const confettiScale = useRef(new Animated.Value(0)).current;
-  const feedbackOpacity = useRef(new Animated.Value(0)).current;
   const progressWidth = useRef(new Animated.Value(0)).current;
   const scoreScale = useRef(new Animated.Value(1)).current;
   const streakPulse = useRef(new Animated.Value(1)).current;
 
   const currentQuestion = questions[currentQuestionIndex];
 
-  // Normalize the per-question explanation video (raw ID or full YouTube URL)
-  // down to a bare video ID for the embed URL — mirrors onboarding Screen5.
-  // null means "no video" (we render the text explanation only, if any).
-  const explanationVideoId = currentQuestion
-    ? getYouTubeId(currentQuestion.explanationVideo)
-    : null;
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
 
   // Load questions
@@ -769,65 +743,6 @@ export default function QuizTakingScreen() {
     ]).start();
   };
 
-  // Confetti animation
-  const triggerConfetti = () => {
-    confettiScale.setValue(0);
-    Animated.sequence([
-      Animated.timing(confettiScale, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.timing(confettiScale, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  // Show feedback overlay animation
-  const showFeedbackAnimation = () => {
-    feedbackOpacity.setValue(0);
-    Animated.timing(feedbackOpacity, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  // Shake animation for wrong answer
-  const triggerShake = () => {
-    shakeAnimation.setValue(0);
-    Animated.sequence([
-      Animated.timing(shakeAnimation, {
-        toValue: 10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(shakeAnimation, {
-        toValue: -10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(shakeAnimation, {
-        toValue: 5,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(shakeAnimation, {
-        toValue: -5,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(shakeAnimation, {
-        toValue: 0,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
   // Handle answer selection with shuffle support
   const handleAnswerSelect = async (answerIndex: number) => {
     if (selectedAnswer !== null || showFeedback) return;
@@ -858,7 +773,6 @@ export default function QuizTakingScreen() {
 
     setIsCorrect(correct);
     setShowFeedback(true);
-    showFeedbackAnimation();
 
     // Update persistence
     const quizState: QuizState = {
@@ -902,7 +816,6 @@ export default function QuizTakingScreen() {
         AccessibilityInfo.announceForAccessibility(announcement);
       }
 
-      triggerConfetti();
       setScore((prev) => {
         const newScore = prev + pointsEarned;
         animateScoreUpdate();
@@ -935,7 +848,6 @@ export default function QuizTakingScreen() {
         AccessibilityInfo.announceForAccessibility(announcement);
       }
 
-      triggerShake();
       setStreak(0);
     }
   };
@@ -949,7 +861,6 @@ export default function QuizTakingScreen() {
     // Update persistence
     await skipQuestion(currentQuestionIndex);
 
-    feedbackOpacity.setValue(0);
     handleNextQuestion();
   };
 
@@ -979,9 +890,6 @@ export default function QuizTakingScreen() {
       setShowFeedback(false);
       setIsCorrect(false);
       setQuestionStartTime(Date.now());
-      feedbackOpacity.setValue(0);
-      // Clear the inline explanation-video error for the next question.
-      setVideoError(null);
     } else {
       // Quiz complete
       await completeQuiz();
@@ -1573,24 +1481,6 @@ export default function QuizTakingScreen() {
     return milestones.includes(currentQuestionIndex + 1);
   };
 
-  // Get correct feedback message
-  const getCorrectFeedback = () => {
-    const messages = quizCopy.feedback.correct;
-    return messages[Math.floor(Math.random() * messages.length)];
-  };
-
-  // Get incorrect feedback message
-  const getIncorrectFeedback = () => {
-    const messages = quizCopy.feedback.incorrect;
-    return messages[Math.floor(Math.random() * messages.length)];
-  };
-
-  // Get streak message
-  const getStreakMessage = () => {
-    const messages = quizCopy.feedback.streak;
-    return messages[Math.floor(Math.random() * messages.length)].replace('{count}', streak.toString());
-  };
-
   if (isLoading) {
     return (
       <View
@@ -1885,39 +1775,24 @@ export default function QuizTakingScreen() {
           </View>
         </View>
 
-        {/* Question Card */}
-        <Animated.View
-          style={[
-            styles.questionCard,
-            {
-              transform: [{ translateX: shakeAnimation }],
-            },
-          ]}
-          accessible={true}
-          accessibilityLabel={`Question ${currentQuestionIndex + 1} of ${questions.length}`}
-          accessibilityRole="region"
-          accessibilityLiveRegion="polite"
-        >
-          <View
-            style={styles.questionHeader}
-            accessible={true}
-            accessibilityRole="region"
-          >
-            <Text
-              style={styles.questionText}
-              accessible={true}
-              accessibilityLabel={`Question ${currentQuestionIndex + 1}: ${currentQuestion.question}`}
-              accessibilityRole="text"
-              accessibilityLiveRegion="polite"
-            >
-              {currentQuestion.question}
-            </Text>
-            <View
-              style={styles.headerActions}
-              accessible={true}
-              accessibilityLabel="Question actions"
-              accessibilityRole="toolbar"
-            >
+        {/* Question card, answer options, feedback overlay + confetti.
+            Extracted into QuizQuestionExperience so the in-course checkpoint
+            quiz (QuizModal) renders this exact surface. */}
+        <QuizQuestionExperience
+          question={currentQuestion}
+          questionIndex={currentQuestionIndex}
+          totalQuestions={questions.length}
+          selectedAnswer={selectedAnswer}
+          showFeedback={showFeedback}
+          isCorrect={isCorrect}
+          streak={streak}
+          onSelectAnswer={handleAnswerSelect}
+          onNext={handleNextQuestion}
+          isLastQuestion={currentQuestionIndex >= questions.length - 1}
+          enableVibration={false}
+          reduceMotionEnabled={reduceMotionEnabled}
+          headerRight={
+            <>
               {/* Bookmark Button */}
               {currentQuestion && (
                 <QuizBookmarkButtonWrapper
@@ -1944,302 +1819,9 @@ export default function QuizTakingScreen() {
                   disabled={selectedAnswer !== null || showFeedback}
                 />
               )}
-            </View>
-          </View>
-        </Animated.View>
-
-        {/* Answer Options */}
-        <View
-          style={styles.answersContainer}
-          accessible={true}
-          accessibilityLabel={`Answer options for question ${currentQuestionIndex + 1}`}
-          accessibilityRole="radiogroup"
-          importantForAccessibility="yes"
-        >
-          {currentQuestion.options.map((option, index) => {
-            const isSelected = selectedAnswer === index;
-            const isCorrectAnswer = index === currentQuestion.correctAnswer;
-            const showCorrect = showFeedback && isCorrectAnswer;
-            const showIncorrect = showFeedback && isSelected && !isCorrectAnswer;
-
-            return (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.answerOption,
-                  isSelected && styles.answerSelected,
-                  showCorrect && styles.answerCorrect,
-                  showIncorrect && styles.answerIncorrect,
-                ]}
-                onPress={() => handleAnswerSelect(index)}
-                disabled={selectedAnswer !== null}
-                activeOpacity={0.8}
-                accessible={true}
-                accessibilityLabel={`Option ${String.fromCharCode(65 + index)}: ${option}${isSelected ? '. Selected' : ''}${showCorrect ? '. Correct answer' : ''}${showIncorrect ? '. Incorrect answer' : ''}`}
-                accessibilityHint={`Double tap to select ${String.fromCharCode(65 + index)}${isSelected ? ' (currently selected)' : ''}`}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: isSelected,
-                  disabled: selectedAnswer !== null,
-                }}
-                accessibilityLiveRegion={showFeedback ? 'polite' : 'none'}
-                testID={`quiz-answer-option-${index}`}
-              >
-                <View
-                  style={[
-                    styles.answerIndicator,
-                    isSelected && styles.answerIndicatorSelected,
-                    showCorrect && styles.answerIndicatorCorrect,
-                    showIncorrect && styles.answerIndicatorIncorrect,
-                  ]}
-                  accessible={true}
-                  accessibilityLabel={showCorrect ? 'Correct answer indicator' : showIncorrect ? 'Incorrect answer indicator' : `Answer option ${String.fromCharCode(65 + index)}`}
-                  accessibilityRole="text"
-                >
-                  {showCorrect ? (
-                    <Ionicons
-                      name="checkmark"
-                      size={20}
-                      color={Colors.background.secondary}
-                      accessible={true}
-                      accessibilityLabel="Correct answer checkmark"
-                    />
-                  ) : showIncorrect ? (
-                    <Ionicons
-                      name="close"
-                      size={20}
-                      color={Colors.background.secondary}
-                      accessible={true}
-                      accessibilityLabel="Incorrect answer cross"
-                    />
-                  ) : (
-                    <Text
-                      style={styles.answerIndicatorText}
-                      accessible={true}
-                      accessibilityLabel={`Option ${String.fromCharCode(65 + index)}`}
-                    >
-                      {String.fromCharCode(65 + index)}
-                    </Text>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.answerText,
-                    isSelected && styles.answerTextSelected,
-                    showCorrect && styles.answerTextCorrect,
-                    showIncorrect && styles.answerTextIncorrect,
-                  ]}
-                >
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Feedback Overlay */}
-        {showFeedback && (
-          <Animated.View
-            style={[
-              styles.feedbackOverlay,
-              {
-                opacity: feedbackOpacity.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, 1],
-                }),
-              },
-            ]}
-            accessible={true}
-            accessibilityLabel={isCorrect ? 'Correct answer feedback' : 'Incorrect answer feedback'}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            importantForAccessibility="yes"
-          >
-            {isCorrect ? (
-              <View
-                style={styles.correctFeedback}
-                accessible={true}
-                accessibilityLabel={`Correct! ${getCorrectFeedback()}. ${streak >= 3 ? getStreakMessage() : `You earned ${currentQuestion.points} points`}`}
-                accessibilityRole="text"
-              >
-                <Text
-                  style={styles.feedbackTitle}
-                  accessible={true}
-                  accessibilityLabel={getCorrectFeedback()}
-                  accessibilityRole="text"
-                >
-                  {getCorrectFeedback()}
-                </Text>
-                <Text
-                  style={styles.feedbackSubtitle}
-                  accessible={true}
-                  accessibilityLabel={streak >= 3 ? getStreakMessage() : `You earned ${currentQuestion.points} points`}
-                  accessibilityRole="text"
-                >
-                  {streak >= 3 ? getStreakMessage() : `+${currentQuestion.points} points`}
-                </Text>
-              </View>
-            ) : (
-              <View
-                style={styles.incorrectFeedback}
-                accessible={true}
-                accessibilityLabel={`Incorrect. ${getIncorrectFeedback()}. The correct answer is ${currentQuestion.options[currentQuestion.correctAnswer]}`}
-                accessibilityRole="alert"
-              >
-                <Text
-                  style={styles.feedbackTitle}
-                  accessible={true}
-                  accessibilityLabel={getIncorrectFeedback()}
-                  accessibilityRole="text"
-                >
-                  {getIncorrectFeedback()}
-                </Text>
-                <Text
-                  style={styles.feedbackSubtitle}
-                  accessible={true}
-                  accessibilityLabel={`The correct answer is ${currentQuestion.options[currentQuestion.correctAnswer]}`}
-                  accessibilityRole="text"
-                >
-                  The correct answer is: {currentQuestion.options[currentQuestion.correctAnswer]}
-                </Text>
-              </View>
-            )}
-
-            {/* Explanation + inline YouTube video — mirrors onboarding Screen5.
-                Shown for EVERY answered question that has an explanationVideo,
-                correct or wrong. Text explanation first (when present), then the
-                in-app WebView embed with an "Open in YouTube App" fallback. */}
-            {currentQuestion.explanation ? (
-              <Text
-                style={styles.feedbackExplanation}
-                accessible={true}
-                accessibilityLabel={`Explanation: ${currentQuestion.explanation}`}
-                accessibilityRole="text"
-              >
-                {currentQuestion.explanation}
-              </Text>
-            ) : null}
-            {explanationVideoId && (
-              <View style={styles.feedbackVideoWrap}>
-                {videoError ? (
-                  <View style={styles.feedbackVideoError}>
-                    <Text style={styles.feedbackVideoErrorText}>
-                      Unable to play video in-app
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.feedbackVideoFallback}
-                      activeOpacity={0.85}
-                      onPress={() =>
-                        Linking.openURL(`https://www.youtube.com/watch?v=${explanationVideoId}`)
-                      }
-                      accessible={true}
-                      accessibilityLabel="Open explanation video in YouTube"
-                      accessibilityHint="Double tap to open this explanation in the YouTube app"
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.feedbackVideoFallbackText}>
-                        📺 Open in YouTube App
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.feedbackVideoRetry}
-                      activeOpacity={0.85}
-                      onPress={() => setVideoError(null)}
-                      accessible={true}
-                      accessibilityLabel="Retry in-app video player"
-                      accessibilityHint="Double tap to retry loading the in-app video"
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.feedbackVideoRetryText}>
-                        Retry In-App Player
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <WebView
-                    style={styles.feedbackWebView}
-                    source={{
-                      uri: `https://www.youtube.com/embed/${explanationVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
-                      headers: {
-                        Referer: 'com.learnrithm.learnrithmai',
-                      },
-                    }}
-                    allowsFullscreenVideo={true}
-                    javaScriptEnabled={true}
-                    domStorageEnabled={true}
-                    mediaPlaybackRequiresUserAction={false}
-                    allowsInlineMediaPlayback={true}
-                    scalesPageToFit={true}
-                    bounces={false}
-                    onError={() => setVideoError('Unable to load video.')}
-                    onLoad={() => setVideoError(null)}
-                    onHttpError={() =>
-                      setVideoError('Video not available or embed restricted.')
-                    }
-                  />
-                )}
-              </View>
-            )}
-
-            {/* Action Buttons */}
-            <View
-              style={styles.feedbackActions}
-              accessible={true}
-              accessibilityLabel="Quiz feedback actions"
-              accessibilityRole="region"
-            >
-              <TouchableOpacity
-                style={styles.nextButton}
-                onPress={handleNextQuestion}
-                activeOpacity={0.8}
-                accessible={true}
-                accessibilityLabel={currentQuestionIndex < questions.length - 1
-                  ? `Next question. Go to question ${currentQuestionIndex + 2} of ${questions.length}`
-                  : `Finish quiz. Submit all answers and see results`}
-                accessibilityHint={currentQuestionIndex < questions.length - 1
-                  ? 'Double tap to continue to next question'
-                  : 'Double tap to complete quiz and view results'}
-                accessibilityRole="button"
-                testID="quiz-next-button"
-              >
-                <Text style={styles.nextButtonText}>
-                  {currentQuestionIndex < questions.length - 1
-                    ? quizCopy.quizTaking.nextButton
-                    : quizCopy.quizTaking.finishButton}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </Animated.View>
-        )}
-
-        {/* Confetti Effect */}
-        {showFeedback && isCorrect && !reduceMotionEnabled && (
-          <Animated.View
-            style={[
-              styles.confetti,
-              {
-                opacity: confettiScale.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, 1],
-                }),
-                transform: [
-                  {
-                    scale: confettiScale.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.5, 1.2],
-                    }),
-                  },
-                ],
-              },
-            ]}
-            accessible={true}
-            accessibilityLabel="Celebration animation"
-            accessibilityRole="image"
-            importantForAccessibility="no"
-          >
-            <Text style={styles.confettiEmoji} accessibilityLabel="Celebration emoji">🎉</Text>
-          </Animated.View>
-        )}
+            </>
+          }
+        />
       </ScrollView>
 
       {/* Skip Button */}
@@ -2568,218 +2150,6 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     backgroundColor: Colors.primary,
-  },
-  questionCard: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.xl,
-    ...Shadows.large,
-  },
-  questionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  questionText: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-    lineHeight: Typography.display.fontSize.title * 1.3,
-    flex: 1,
-    textAlign: 'left',
-    alignSelf: 'flex-start',
-  },
-  answersContainer: {
-    gap: Spacing.md,
-  },
-  answerOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    ...Shadows.medium,
-  },
-  answerSelected: {
-    borderColor: Colors.primary,
-    borderWidth: 2,
-  },
-  answerCorrect: {
-    borderColor: Colors.secondary,
-    borderWidth: 2,
-    backgroundColor: Colors.secondary + '10',
-  },
-  answerIncorrect: {
-    borderColor: Colors.warning,
-    borderWidth: 2,
-    backgroundColor: Colors.warning + '10',
-  },
-  answerIndicator: {
-    width: 40,
-    height: 40,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.background.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: Spacing.md,
-  },
-  answerIndicatorSelected: {
-    backgroundColor: Colors.primary,
-  },
-  answerIndicatorCorrect: {
-    backgroundColor: Colors.secondary,
-  },
-  answerIndicatorIncorrect: {
-    backgroundColor: Colors.warning,
-  },
-  answerIndicatorText: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
-    color: Colors.text.primary,
-    fontWeight: '700',
-  },
-  answerText: {
-    flex: 1,
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.primary,
-    lineHeight: Typography.body.fontSize.large * 1.4,
-  },
-  answerTextSelected: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  answerTextCorrect: {
-    color: Colors.secondary,
-    fontWeight: '700',
-  },
-  answerTextIncorrect: {
-    color: Colors.warning,
-  },
-  feedbackOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(253, 248, 240, 0.95)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.xl,
-  },
-  correctFeedback: {
-    alignItems: 'center',
-  },
-  incorrectFeedback: {
-    alignItems: 'center',
-  },
-  feedbackTitle: {
-    ...Typography.display,
-    fontSize: 32,
-    color: Colors.text.primary,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
-  },
-  feedbackSubtitle: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: Spacing.xl,
-  },
-  feedbackActions: {
-    width: '100%',
-    gap: Spacing.md,
-  },
-  // Inline explanation text + YouTube video (feedback overlay) — mirrors
-  // onboarding Screen5. The video is rendered exactly like the course lesson
-  // page: a WebView embed with an "Open in YouTube App" fallback on error.
-  feedbackExplanation: {
-    width: '100%',
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: Typography.body.fontSize.regular * 1.5,
-    marginBottom: Spacing.md,
-  },
-  feedbackVideoWrap: {
-    width: '100%',
-    height: 200,
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
-    backgroundColor: Colors.background.dark,
-    marginBottom: Spacing.md,
-  },
-  feedbackWebView: {
-    width: '100%',
-    height: 200,
-  },
-  feedbackVideoError: {
-    flex: 1,
-    backgroundColor: Colors.background.dark,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.md,
-  },
-  feedbackVideoErrorText: {
-    color: Colors.text.secondary,
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: Spacing.md,
-  },
-  feedbackVideoFallback: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    marginBottom: Spacing.sm,
-  },
-  feedbackVideoFallbackText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  feedbackVideoRetry: {
-    backgroundColor: Colors.ui.divider,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-  },
-  feedbackVideoRetryText: {
-    color: Colors.text.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  nextButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    ...Shadows.medium,
-  },
-  nextButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
-  },
-  confetti: {
-    position: 'absolute',
-    top: '20%',
-    left: '50%',
-    transform: [{ translateX: -40 }],
-  },
-  confettiEmoji: {
-    fontSize: 80,
   },
   skipButton: {
     position: 'absolute',

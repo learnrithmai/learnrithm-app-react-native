@@ -96,34 +96,42 @@ const markdownStyles = StyleSheet.create({
     color: Colors.text.primary,
   },
 
-  // Lists
+  // Lists — library-default structure with the library's canonical style keys
+  // (bullet_list_icon / bullet_list_content / ordered_list_icon / …) so the
+  // custom look actually applies instead of being ignored.
   bullet_list: {
     marginBottom: Spacing.md,
+    marginTop: Spacing.xs,
   },
   ordered_list: {
     marginBottom: Spacing.md,
+    marginTop: Spacing.xs,
   },
-  listItem: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    color: Colors.text.primary,
-    marginBottom: Spacing.sm,
+  list_item: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: Spacing.sm,
+    paddingRight: Spacing.md,
   },
-  listItemBullet: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.primary,
-    marginTop: Typography.body.fontSize.regular * 0.8 - 4,
-    marginRight: Spacing.sm,
-  },
-  listItemNumber: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
+  bullet_list_icon: {
     color: Colors.primary,
-    marginRight: Spacing.sm,
+    fontSize: Typography.body.fontSize.regular,
+    lineHeight: Typography.body.fontSize.regular * 1.5,
+    marginRight: Spacing.xs,
+  },
+  bullet_list_content: {
+    flex: 1,
+  },
+  ordered_list_icon: {
+    color: Colors.primary,
+    fontWeight: '600' as const,
+    fontSize: Typography.body.fontSize.regular,
+    lineHeight: Typography.body.fontSize.regular * 1.5,
+    marginRight: Spacing.xs,
+    minWidth: 18,
+  },
+  ordered_list_content: {
+    flex: 1,
   },
 
   // Blockquotes
@@ -214,33 +222,11 @@ export const MarkdownMathRenderer: React.FC<MarkdownMathRendererProps> = ({
     );
   },
 
-  // Lists with custom bullets
-  bullet_list: (node: any, children: any, parent: any, styles: any) => {
-    return (
-      <View key={node.key} style={styles.bullet_list}>
-        {children.map((child: any, index: number) => (
-          <View key={index} style={styles.listItem}>
-            <View style={styles.listItemBullet} />
-            {child}
-          </View>
-        ))}
-      </View>
-    );
-  },
-
-  // Ordered lists
-  ordered_list: (node: any, children: any, parent: any, styles: any) => {
-    return (
-      <View key={node.key} style={styles.ordered_list}>
-        {children.map((child: any, index: number) => (
-          <View key={index} style={styles.listItem}>
-            <Text style={styles.listItemNumber}>{index + 1}.</Text>
-            {child}
-          </View>
-        ))}
-      </View>
-    );
-  },
+  // Lists (bullet + ordered): the library's default rules already render
+  // bullets/numbers and handle nesting correctly. The previous custom rules
+  // wrapped each already-rendered list-item subtree in ANOTHER row with its
+  // own bullet/number — double markers and broken nested lists. Styles below
+  // carry the look.
 
   // Blockquotes
   blockquote: (node: any, children: any, parent: any, styles: any) => {

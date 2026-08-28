@@ -394,7 +394,7 @@ export const QuestionExplanationModal: React.FC<QuestionExplanationModalProps> =
 
               {/* Learning Tip */}
               <View style={styles.learningTip}>
-                <Ionicons name="lightbulb" size={16} color={Colors.warning} />
+                <Ionicons name="bulb-outline" size={16} color={Colors.warning} />
                 <Text style={styles.learningTipText}>
                   {isCorrect
                     ? 'Great job! You got this question right.'
