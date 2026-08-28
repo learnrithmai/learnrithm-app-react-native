@@ -51,6 +51,13 @@ export const DEFAULT_SETTINGS: TpcSettings = { adDisplaySeconds: 30, adMaxRefres
 export const FORCE_FILL_ADS = true;
 
 /**
+ * Android kill-switch for the Hola banner. When false, ChatAdBanner renders
+ * nothing on Android (iOS and web are unaffected). Flip to `true` to serve
+ * Hola ads to Android users again — no other change needed.
+ */
+export const ANDROID_ADS_ENABLED = false;
+
+/**
  * Message verified (2026-08-09 browser harness) to reliably trigger a Hola fill
  * — apparel/shoes had active campaigns; educational + most other topics returned
  * no fill. If fill stops, re-verify a new topic and replace this.
