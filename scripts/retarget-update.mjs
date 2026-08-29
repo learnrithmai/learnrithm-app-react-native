@@ -45,23 +45,27 @@ const toAsset = (a) => ({
 });
 
 const PUBLISH_MUTATION = `
-mutation PublishAndroid($branchId: String!, $rv: String!, $manifest: PartialManifest!) {
+mutation PublishAndroid($branchId: String!, $rv: String!, $manifest: PartialManifest!, $msg: String, $commit: String) {
   updateBranch {
     publishUpdateGroups(publishUpdateGroupsInput: [{
       branchId: $branchId
       runtimeVersion: $rv
       updateInfoGroup: { android: $manifest }
+      message: $msg
+      gitCommitHash: $commit
     }]) { id platform runtimeVersion }
   }
 }`;
 
 const PUBLISH_MUTATION_IOS = `
-mutation PublishIos($branchId: String!, $rv: String!, $manifest: PartialManifest!) {
+mutation PublishIos($branchId: String!, $rv: String!, $manifest: PartialManifest!, $msg: String, $commit: String) {
   updateBranch {
     publishUpdateGroups(publishUpdateGroupsInput: [{
       branchId: $branchId
       runtimeVersion: $rv
       updateInfoGroup: { ios: $manifest }
+      message: $msg
+      gitCommitHash: $commit
     }]) { id platform runtimeVersion }
   }
 }`;
@@ -81,7 +85,7 @@ async function main() {
   // build carries it, but real devices run it). Union both sources.
   const updatesData = await gql(
     `query { app { byId(appId: "${APP_ID}") {
-      updates(offset: 0, limit: 60) { id platform runtime { version } group manifestFragment }
+      updates(offset: 0, limit: 60) { id platform runtime { version } group manifestFragment message gitCommitHash }
     } } }`
   );
   const updates = updatesData.app.byId.updates;
@@ -90,7 +94,12 @@ async function main() {
   ];
 
   for (const platform of ['android', 'ios']) {
-    const mine = updates.find((u) => u.platform === platform);
+    const platformUpdates = updates.filter((u) => u.platform === platform);
+    // Prefer the newest update that CARRIES a message+commit (the real
+    // source published by `eas update`). Message-less retarget copies can
+    // end up newest — copying from them would strip provenance forever.
+    const mine = platformUpdates.find((u) => u.message && u.gitCommitHash)
+      ?? platformUpdates[0];
     if (!mine) {
       console.log(`\n[${platform}] no update on branch — skipping`);
       continue;
@@ -133,7 +142,11 @@ async function main() {
       }
       try {
         const mutation = platform === 'ios' ? PUBLISH_MUTATION_IOS : PUBLISH_MUTATION;
-        const out = await gql(mutation, { branchId, rv, manifest });
+        const out = await gql(mutation, {
+          branchId, rv, manifest,
+          msg: mine.message ?? undefined,
+          commit: mine.gitCommitHash ?? undefined,
+        });
         const created = out.updateBranch.publishUpdateGroups[0];
         console.log(`  → ${rv.slice(0, 8)}: PUBLISHED (update ${String(created.id).slice(0, 8)})`);
       } catch (err) {
