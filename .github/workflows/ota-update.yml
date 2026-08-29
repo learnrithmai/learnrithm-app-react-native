@@ -48,6 +48,12 @@ jobs:
       - name: Install EAS CLI
         run: npm install -g eas-cli
 
+      # The action's exec'd `eas` child process does NOT reliably inherit
+      # job/step env ("An Expo user account is required") — writing to
+      # $GITHUB_ENV exports it for EVERY subsequent step and all children.
+      - name: Export EAS token to runner environment
+        run: echo "EAS_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
+
       - name: Publish fingerprint-matched EAS Update
         uses: expo/expo-github-action/continuous-deploy-fingerprint@main
         with:
