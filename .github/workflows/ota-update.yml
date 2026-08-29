@@ -1,0 +1,53 @@
+name: OTA Update (fingerprint-matched)
+
+# -----------------------------------------------------------------------------
+# What this does: publishes an EAS Update whose runtime fingerprint MATCHES
+# the builds EAS produces — because the fingerprint is computed ON CI from a
+# clean checkout with the same tooling EAS uses, NOT on a local machine
+# (local node_modules state diverges: post-install mutations, re-resolved
+# caret versions, etc. — which stranded every OTA pushed from the Mac).
+#
+# Flow per platform: compute fingerprint → look for an EAS build with that
+# fingerprint → if none exists, start one → publish the update.
+#
+# Manual trigger (like ios-testflight) so updates only ship deliberately:
+#   Actions tab → "Run workflow", or: gh workflow run ota-update.yml
+# -----------------------------------------------------------------------------
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ota-update-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out clean copy
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies (lockfile-exact)
+        run: npm ci
+
+      - name: Publish fingerprint-matched EAS Update
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@main
+        with:
+          profile: production
+          branch: production
+          platform: all
+        env:
+          EAS_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Summary
+        run: |
+          echo "### OTA Update published" >> $GITHUB_STEP_SUMMARY
+          echo "Updates land on the fingerprint CI computed — guaranteed to match the next EAS build from the same commit." >> $GITHUB_STEP_SUMMARY
