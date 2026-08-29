@@ -38,6 +38,11 @@ jobs:
       - name: Install dependencies (lockfile-exact)
         run: npm ci
 
+      # The continuous-deploy action shells out to the `eas` CLI for
+      # build lookups/creation — it is NOT bundled with the action.
+      - name: Install EAS CLI
+        run: npm install -g eas-cli
+
       - name: Publish fingerprint-matched EAS Update
         uses: expo/expo-github-action/continuous-deploy-fingerprint@main
         with:
