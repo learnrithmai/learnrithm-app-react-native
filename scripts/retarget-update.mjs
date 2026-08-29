@@ -75,13 +75,19 @@ async function main() {
   if (!branchId) throw new Error(`branch ${BRANCH_NAME} not found`);
   console.log(`branch ${BRANCH_NAME}: ${branchId}`);
 
-  // 2. Latest updates per platform (newest first).
+  // 2. Latest updates per platform (newest first) + ALL runtimes ever seen on
+  // updates. Devices can run runtimes whose builds were deleted/expired —
+  // those runtimes survive only in update history (e.g. ios 27323d0: no live
+  // build carries it, but real devices run it). Union both sources.
   const updatesData = await gql(
     `query { app { byId(appId: "${APP_ID}") {
-      updates(offset: 0, limit: 25) { id platform runtime { version } group manifestFragment }
+      updates(offset: 0, limit: 60) { id platform runtime { version } group manifestFragment }
     } } }`
   );
   const updates = updatesData.app.byId.updates;
+  const runtimesFromUpdates = (platform) => [
+    ...new Set(updates.filter((u) => u.platform === platform).map((u) => u.runtime.version)),
+  ];
 
   for (const platform of ['android', 'ios']) {
     const mine = updates.find((u) => u.platform === platform);
@@ -104,13 +110,10 @@ async function main() {
       console.error(`  build:list failed (${err.message.slice(0, 80)}) — no runtimes to target`);
       continue;
     }
-    const runtimes = [
-      ...new Set(
-        builds
-          .map((b) => b.fingerprint?.hash ?? b.runtime?.version ?? b.runtimeVersion)
-          .filter(Boolean)
-      ),
-    ];
+    const buildRuntimes = builds
+      .map((b) => b.fingerprint?.hash ?? b.runtime?.version ?? b.runtimeVersion)
+      .filter(Boolean);
+    const runtimes = [...new Set([...buildRuntimes, ...runtimesFromUpdates(platform)])];
     console.log(`  build runtimes in the wild: ${runtimes.map((r) => r.slice(0, 8)).join(', ') || '(none)'}`);
 
     // manifestFragment arrives double-JSON-encoded.
