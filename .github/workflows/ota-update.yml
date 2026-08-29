@@ -26,9 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # JOB-level so every child process (the action's spawned `eas` CLI
-      # included) inherits it — step-level env did not propagate to the
-      # exec'd eas binary ("Either log in with eas login or set EXPO_TOKEN").
+      # The spawned `eas` CLI reads EXPO_TOKEN (NOT EAS_TOKEN — that's the
+      # action's own var but the CLI ignores it). Set both so the action
+      # internals and every child process authenticate.
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EAS_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - name: Check out clean copy
@@ -48,11 +49,13 @@ jobs:
       - name: Install EAS CLI
         run: npm install -g eas-cli
 
-      # The action's exec'd `eas` child process does NOT reliably inherit
-      # job/step env ("An Expo user account is required") — writing to
-      # $GITHUB_ENV exports it for EVERY subsequent step and all children.
+      # Belt & braces: export under BOTH names to $GITHUB_ENV so every
+      # subsequent step and child process (the action's exec'd eas CLI)
+      # carries a token it recognizes.
       - name: Export EAS token to runner environment
-        run: echo "EAS_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
+        run: |
+          echo "EXPO_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
+          echo "EAS_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
 
       - name: Publish fingerprint-matched EAS Update
         uses: expo/expo-github-action/continuous-deploy-fingerprint@main
