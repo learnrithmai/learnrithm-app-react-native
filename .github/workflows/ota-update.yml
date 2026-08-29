@@ -25,6 +25,11 @@ jobs:
   publish-update:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # JOB-level so every child process (the action's spawned `eas` CLI
+      # included) inherits it — step-level env did not propagate to the
+      # exec'd eas binary ("Either log in with eas login or set EXPO_TOKEN").
+      EAS_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - name: Check out clean copy
         uses: actions/checkout@v4
@@ -49,8 +54,6 @@ jobs:
           profile: production
           branch: production
           platform: all
-        env:
-          EAS_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Summary
         run: |
