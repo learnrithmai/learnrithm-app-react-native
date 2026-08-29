@@ -1,16 +1,23 @@
 name: OTA Update (fingerprint-matched)
 
 # -----------------------------------------------------------------------------
-# What this does: publishes an EAS Update whose runtime fingerprint MATCHES
-# the builds EAS produces — because the fingerprint is computed ON CI from a
-# clean checkout with the same tooling EAS uses, NOT on a local machine
-# (local node_modules state diverges: post-install mutations, re-resolved
-# caret versions, etc. — which stranded every OTA pushed from the Mac).
+# What this does: publishes an EAS Update from CI and fans it out to EVERY
+# runtime version that existing builds already run — the same approach that
+# successfully delivered the Android update manually.
 #
-# Flow per platform: compute fingerprint → look for an EAS build with that
-# fingerprint → if none exists, start one → publish the update.
+# It NEVER creates new builds (the official continuous-deploy-fingerprint
+# action starts builds when fingerprints don't match — wasteful of EAS
+# minutes). Instead:
+#   1. clean checkout + npm ci (lockfile-exact deps)
+#   2. `eas update` → publishes on the CI-computed fingerprint
+#   3. scripts/retarget-update.mjs → copies that update group onto every
+#      runtime found among recent production builds (GraphQL
+#      publishUpdateGroups, reusing the already-uploaded assets)
 #
-# Manual trigger (like ios-testflight) so updates only ship deliberately:
+# Result: every device in the wild gets the update on its own runtime.
+# Zero builds created, zero EAS build minutes spent.
+#
+# Manual trigger so updates only ship deliberately:
 #   Actions tab → "Run workflow", or: gh workflow run ota-update.yml
 # -----------------------------------------------------------------------------
 
@@ -24,11 +31,10 @@ concurrency:
 jobs:
   publish-update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
-      # The spawned `eas` CLI reads EXPO_TOKEN (NOT EAS_TOKEN — that's the
-      # action's own var but the CLI ignores it). Set both so the action
-      # internals and every child process authenticate.
+      # The `eas` CLI reads EXPO_TOKEN (NOT EAS_TOKEN). Set both so the CLI
+      # and any internals that look for EAS_TOKEN authenticate.
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EAS_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
@@ -44,27 +50,21 @@ jobs:
       - name: Install dependencies (lockfile-exact)
         run: npm ci
 
-      # The continuous-deploy action shells out to the `eas` CLI for
-      # build lookups/creation — it is NOT bundled with the action.
       - name: Install EAS CLI
         run: npm install -g eas-cli
 
-      # Belt & braces: export under BOTH names to $GITHUB_ENV so every
-      # subsequent step and child process (the action's exec'd eas CLI)
-      # carries a token it recognizes.
-      - name: Export EAS token to runner environment
+      - name: Publish EAS Update (CI fingerprint)
         run: |
-          echo "EXPO_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
-          echo "EAS_TOKEN=${{ secrets.EXPO_TOKEN }}" >> "$GITHUB_ENV"
+          git_msg=$(git log -1 --pretty=%B | head -1)
+          eas update --branch production --platform all \
+            --environment production \
+            --message "${git_msg:-OTA update}" \
+            --non-interactive
 
-      - name: Publish fingerprint-matched EAS Update
-        uses: expo/expo-github-action/continuous-deploy-fingerprint@main
-        with:
-          profile: production
-          branch: production
-          platform: all
+      - name: Retarget update to all build runtimes (no new builds)
+        run: node scripts/retarget-update.mjs
 
       - name: Summary
         run: |
-          echo "### OTA Update published" >> $GITHUB_STEP_SUMMARY
-          echo "Updates land on the fingerprint CI computed — guaranteed to match the next EAS build from the same commit." >> $GITHUB_STEP_SUMMARY
+          echo "### OTA Update published + retargeted" >> $GITHUB_STEP_SUMMARY
+          echo "Published on the CI fingerprint, then copied to every runtime existing builds run. No builds created." >> $GITHUB_STEP_SUMMARY
