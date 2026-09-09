@@ -65,8 +65,10 @@ export default function CourseLessonScreen() {
   const {
     topics: topicProgress,
     courseProgress,
+    refreshProgress,
   } = useProgressTracking({
     courseId: course?.id,
+    autoLoad: true,
   });
 
   // Streak tracker hook for quiz streak tracking
@@ -337,6 +339,26 @@ export default function CourseLessonScreen() {
   const handleNextLesson = async () => {
     if (!lesson?.id) return;
 
+    // Guard: this lesson's checkpoint quiz already passed → the "Completed"
+    // button must NOT re-run the next-step flow (that would reopen the quiz).
+    // Route to the course detail page (lesson selection) instead.
+    // quizStatus is the authoritative signal; the lessonCompleted fallback
+    // covers re-entry where the API marks the lesson done but quizStatus
+    // hasn't hydrated yet (computed-topic courses don't return quizStatus).
+    const currentProgress = topicProgress.find(t => t.id === lesson.id);
+    const quizAlreadyPassed =
+      currentProgress?.quizStatus === 'passed' ||
+      (currentProgress?.lessonCompleted === true &&
+        currentProgress?.quizRequired !== true);
+    if (quizAlreadyPassed || currentProgress?.status === 'completed') {
+      if (lesson.courseId) {
+        router.push(`/course/detail/${lesson.courseId}`);
+      } else {
+        router.back();
+      }
+      return;
+    }
+
     try {
       setLoadingNextStep(true);
       setCompletionStatus('completing');
@@ -389,11 +411,19 @@ export default function CourseLessonScreen() {
 
       // Navigate directly to next topic
       if (response && response.nextTopicId) {
+        // Enrich the API's title+content payload with the video id from the
+        // locally loaded topics list — without this, lessons entered via the
+        // Next button lose their YouTube video (text-only rendering).
+        const nextFromTopics = courseModules
+          .flatMap(m => m.lessons)
+          .find(l => l.id === response.nextTopicId);
         const nextLessonData = {
           id: response.nextTopicId,
           courseId: lesson.courseId,
           title: response.nextTopicTitle || 'Next Lesson',
           content: response.nextTopicContent || '',
+          youtubeVideoId: nextFromTopics?.youtubeVideoId || '',
+          videoUrl: nextFromTopics?.videoUrl || '',
         };
         await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
         router.replace('/course/lesson');
@@ -600,6 +630,13 @@ export default function CourseLessonScreen() {
         passed
       );
 
+      // Re-sync the hook's topic state so the "Completed" button guard (and
+      // the topics sheet badges) see quizStatus === 'passed' immediately —
+      // without this, topicProgress stays stale until the next screen mount.
+      await refreshProgress().catch((refreshError) => {
+        console.warn('[Lesson] Progress refresh after quiz failed:', refreshError);
+      });
+
       // Mark lesson as completed on backend
       await progressTracking.completeLesson(lesson.id, lesson.courseId);
 
@@ -654,10 +691,18 @@ export default function CourseLessonScreen() {
       // learner sees their quiz outcome and taps Continue when ready; when the
       // quiz was the final lesson's, the course-completion flow takes over.
       if (nextStep?.nextTopicId) {
+        // The next-step API returns only title+content — enrich with the
+        // video id (and any other display fields) from the locally loaded
+        // topics list, so the next lesson renders its video.
+        const nextFromTopics = courseModules
+          .flatMap(m => m.lessons)
+          .find(l => l.id === nextStep.nextTopicId);
         setPendingNextLesson({
           id: nextStep.nextTopicId,
           title: nextStep.nextTopicTitle || 'Next Lesson',
           content: nextStep.nextTopicContent || '',
+          youtubeVideoId: nextFromTopics?.youtubeVideoId || '',
+          videoUrl: nextFromTopics?.videoUrl || '',
         });
       } else {
         console.log('[Lesson] Quiz was the final checkpoint — course completion flow takes over');
@@ -1110,7 +1155,7 @@ export default function CourseLessonScreen() {
               ]}
             >
               {loadingNextStep ? 'Completing...' :
-               completionStatus === 'completed' ? 'Completed' :
+               completionStatus === 'completed' ? ((topicProgress.find(t => t.id === lesson?.id)?.quizStatus === 'passed' || topicProgress.find(t => t.id === lesson?.id)?.status === 'completed') && !nextLesson ? 'Back to Course' : 'Completed') :
                completionStatus === 'error' ? 'Error' :
                !nextLesson ? 'Finish' :
                'Next'}
