@@ -17,6 +17,7 @@ import {
   Text,
   Animated,
   TouchableOpacity,
+  ScrollView,
   Dimensions,
   Platform,
   StyleSheet,
@@ -30,8 +31,12 @@ import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
 import { logOnboardingEvent } from '@/services/analytics';
 import { attService } from '@/services/att';
+import { syncFacebookAdvertiserTracking } from '@/services/facebook';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Compact layout for short screens (e.g. iPhone SE: 667pt)
+const isCompact = SCREEN_HEIGHT < 700;
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -95,6 +100,10 @@ export default function WelcomeScreen() {
           try {
             const status = await attService.requestPermission();
             console.log('[WelcomeScreen] ATT permission status:', status);
+            // Re-sync Facebook ATE with the fresh ATT decision.
+            syncFacebookAdvertiserTracking().catch((error) => {
+              console.warn('[WelcomeScreen] Facebook ATE sync failed:', error);
+            });
           } catch (error) {
             console.warn('[WelcomeScreen] ATT request failed:', error);
           }
@@ -103,6 +112,10 @@ export default function WelcomeScreen() {
         // Permission already determined or previously requested
         const currentStatus = await attService.getStatus();
         console.log('[WelcomeScreen] ATT already set:', currentStatus);
+        // ATT was answered in a previous session — sync Facebook ATE now.
+        syncFacebookAdvertiserTracking().catch((error) => {
+          console.warn('[WelcomeScreen] Facebook ATE sync failed:', error);
+        });
       }
     } catch (error) {
       console.warn('[WelcomeScreen] ATT check failed:', error);
@@ -128,7 +141,14 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom + Spacing.xl }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.screenContent,
+        { paddingBottom: insets.bottom + Spacing.xl },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Illustration Zone - Unexpected generous spacing */}
       <Animated.View
         style={[
@@ -235,18 +255,24 @@ export default function WelcomeScreen() {
           </Text>
         </TouchableOpacity>
       </Animated.View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    // Transparent so the shared AppBackground (site grid + glow) shows through.
+    backgroundColor: 'transparent',
+  },
+
+  screenContent: {
+    flexGrow: 1,
+    paddingBottom: Spacing.xl,
   },
 
   illustrationContainer: {
-    height: '45%',
+    height: isCompact ? 200 : Math.min(SCREEN_HEIGHT * 0.45, 320),
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.xl,
@@ -287,7 +313,7 @@ const styles = StyleSheet.create({
   },
 
   wordmark: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 32,
     color: Colors.primary,
     textAlign: 'center',
@@ -300,11 +326,11 @@ const styles = StyleSheet.create({
   },
 
   heroText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 42,
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: isCompact ? 32 : 42,
     color: Colors.text.primary,
     textAlign: 'center',
-    lineHeight: 48,
+    lineHeight: isCompact ? 38 : 48,
     letterSpacing: -1,
   },
 
@@ -314,11 +340,11 @@ const styles = StyleSheet.create({
   },
 
   subtitleText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 18,
+    fontFamily: 'Syne_400Regular',
+    fontSize: isCompact ? 15 : 18,
     color: Colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 26,
+    lineHeight: isCompact ? 22 : 26,
   },
 
   spacer: {
@@ -341,7 +367,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 56,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowColor: 'rgba(2, 105, 224, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 12,
@@ -349,7 +375,7 @@ const styles = StyleSheet.create({
   },
 
   buttonPrimaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.background.secondary,
     fontWeight: '700',
@@ -364,7 +390,7 @@ const styles = StyleSheet.create({
   },
 
   buttonSecondaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.primary,
     fontWeight: '600',

@@ -82,11 +82,22 @@
       {
         "appId": "id6764579820",
         "devKey": "ouQXRg3EBRSevMTVrQEiD6",
-        "isDebug": true,
+        "isDebug": false,
         "onInstallConversionFailureListener": true,
         "onDeepLinkListener": true,
         "timeToWaitForATTUserAuthorization": 60,
         "waitForATTUserAuthorization": false
+      }
+    ],
+    [
+      "react-native-fbsdk-next",
+      {
+        "appID": "1786170116142034",
+        "clientToken": "3e82b6a6dd5b4c8af795f079eb119583",
+        "displayName": "Learnrithm Ai",
+        "advertiserIDCollectionEnabled": true,
+        "autoLogAppEventsEnabled": true,
+        "isAutoInitEnabled": true
       }
     ],
     "@react-native-firebase/app",
@@ -140,7 +151,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 11,
+    "versionCode": 12,
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",

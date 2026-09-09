@@ -4,11 +4,13 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import {
   useFonts,
-  DMSans_400Regular,
-} from '@expo-google-fonts/dm-sans';
+  Syne_400Regular,
+  Syne_500Medium,
+} from '@expo-google-fonts/syne';
 import {
-  PlayfairDisplay_700Bold,
-} from '@expo-google-fonts/playfair-display';
+  Urbanist_600SemiBold,
+  Urbanist_700Bold,
+} from '@expo-google-fonts/urbanist';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { OnboardingProvider } from '@/context/OnboardingContext';
@@ -26,6 +28,7 @@ import { QuizThemeProvider } from '@/contexts/QuizThemeContext';
 import { NetworkProvider } from '@/context/NetworkContext';
 import { KeyboardNavigationProvider } from '@/context/KeyboardNavigationContext';
 import ConversationsInitializer from '@/components/ConversationsInitializer';
+import AppBackground from '@/components/AppBackground';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { remoteConfig } from '@/services/remoteConfig';
 import { Colors } from '@/styles/theme';
@@ -35,6 +38,8 @@ import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
 import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeQuizNotificationManager } from '@/services/quizNotificationManager';
+import { initializeAppsFlyer } from '@/services/appsflyer';
+import { initializeFacebook } from '@/services/facebook';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -57,6 +62,20 @@ function ExpoNotificationsInitializer() {
     if (Constants.appOwnership !== 'expo') {
       const setupNotifications = async () => {
         const cleanup = await initialize();
+
+        // Initialize AppsFlyer attribution SDK (fire-and-forget, non-blocking).
+        // Without this every appsFlyerService event silently no-ops — the SDK
+        // guards all logging behind isInitialized, which is never set otherwise.
+        initializeAppsFlyer().catch((error) => {
+          console.warn('[AppLayout] AppsFlyer initialization failed:', error);
+        });
+
+        // Initialize Facebook SDK for App Events (auto install/launch/session)
+        // + ad attribution. Native auto-init already ran; this completes the
+        // JS-side init and syncs ATE from ATT. Purchases stay backend-CAPI-only.
+        initializeFacebook().catch((error) => {
+          console.warn('[AppLayout] Facebook initialization failed:', error);
+        });
 
         // Initialize quiz notification manager
         try {
@@ -92,19 +111,29 @@ function ExpoNotificationsInitializer() {
   return null;
 }
 
-function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
+function RootLayoutNav({
+  fontsLoaded,
+  fontError,
+}: {
+  fontsLoaded: boolean;
+  fontError: Error | null;
+}) {
   const { isInitialLoading } = useAuth();
 
   // Hide the splash screen once fonts are loaded AND the initial auth check is
   // done. NOTE: gate on isInitialLoading (NOT isLoading) — login/register/oauth
   // reuse isLoading, and gating on it unmounts the app (white screen) mid-login.
+  // fontError also passes the gate: a failed font load falls back to system
+  // fonts rather than hanging on the splash forever.
+  const fontsReady = fontsLoaded || !!fontError;
+
   useEffect(() => {
-    if (fontsLoaded && !isInitialLoading) {
+    if (fontsReady && !isInitialLoading) {
       SplashScreen.hideAsync().catch((err) => {
         console.warn('[AppLayout] Failed to hide splash screen:', err);
       });
     }
-  }, [fontsLoaded, isInitialLoading]);
+  }, [fontsReady, isInitialLoading]);
 
   // ADD NAVIGATION TRACKING
   useSentryNavigationTracking();
@@ -113,18 +142,20 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
   useAnalyticsTracking();
 
   // If fonts or the initial auth check are not ready, keep the splash visible.
-  if (!fontsLoaded || isInitialLoading) {
+  if (!fontsReady || isInitialLoading) {
     return null;
   }
 
   return (
     <NotificationPermissionWrapper>
       <View style={{ flex: 1 }}>
+        <AppBackground />
         <Stack
           screenOptions={{
             headerShown: false,
-            // Match the app background so screen transitions never flash white.
-            contentStyle: { backgroundColor: Colors.background.primary },
+            // Keep screen containers transparent so the shared AppBackground
+            // (site-style grid + top glow) shows through.
+            contentStyle: { backgroundColor: 'transparent' },
           }}
         >
           <Stack.Screen
@@ -161,9 +192,11 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    DMSans_400Regular,
-    PlayfairDisplay_700Bold,
+  const [fontsLoaded, fontError] = useFonts({
+    Syne_400Regular,
+    Syne_500Medium,
+    Urbanist_600SemiBold,
+    Urbanist_700Bold,
   });
 
   // ADD SENTRY INITIALIZATION - MUST BE FIRST
@@ -239,7 +272,10 @@ export default function RootLayout() {
                               <QuizNavigationProvider>
                                 <QuizProgressProvider>
                                   <QuizThemeProvider>
-                                    <RootLayoutNav fontsLoaded={fontsLoaded} />
+                                    <RootLayoutNav
+                                      fontsLoaded={fontsLoaded}
+                                      fontError={fontError ?? null}
+                                    />
                                   </QuizThemeProvider>
                                 </QuizProgressProvider>
                               </QuizNavigationProvider>
