@@ -98,9 +98,11 @@ export default function Dashboard() {
 
         // Transform backend course data to match dashboard format
         const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
-          // Calculate number of lessons from course content
-          let lessonCount = 0;
-          if (course.content) {
+          // Lesson count comes from the backend now (Topic table count) — the
+          // dashboard endpoint deliberately excludes `content`, so parsing it
+          // here always produced 0. Legacy fallback parses content if present.
+          let lessonCount = course.totalLessons ?? 0;
+          if (!lessonCount && course.content) {
             try {
               const content = typeof course.content === 'string' ? JSON.parse(course.content) : course.content;
               if (content.sections && Array.isArray(content.sections)) {
@@ -207,8 +209,8 @@ export default function Dashboard() {
 
   const statItems = [
     { label: 'Courses', value: stats.coursesGenerated || 0, icon: 'book' as any, color: Colors.primary },
-    { label: 'Quizzes', value: stats.quizzesGenerated || 0, icon: 'create' as any, color: '#10B981' },
-    { label: 'Avg Score', value: (stats.averageScore || 0) + '%', icon: 'trending-up' as any, color: '#F59E0B' },
+    { label: 'Quizzes', value: stats.quizzesGenerated || 0, icon: 'create' as any, color: '#198754' },
+    { label: 'Avg Score', value: (stats.averageScore || 0) + '%', icon: 'trending-up' as any, color: '#FFC107' },
   ];
 
   const renderStatCard = (item: {
@@ -254,7 +256,7 @@ export default function Dashboard() {
       onPress={() => handleNavigate(`/quiz-result/${item.id}`)}
     >
       <View style={styles.recentIcon}>
-        <Ionicons name="create" size={24} color="#10B981" />
+        <Ionicons name="create" size={24} color="#198754" />
       </View>
       <View style={styles.recentContent}>
         <Text style={styles.recentTitle} numberOfLines={2}>
@@ -426,7 +428,8 @@ export default function Dashboard() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    // Transparent so the shared AppBackground (site grid + glow) shows through.
+    backgroundColor: 'transparent',
   },
 
   scrollView: {
@@ -449,14 +452,14 @@ const styles = StyleSheet.create({
   },
 
   welcomeText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
   },
 
   userName: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 26,
     color: Colors.text.primary,
     lineHeight: 32,
@@ -475,7 +478,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowColor: 'rgba(2, 105, 224, 0.08)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 1,
     shadowRadius: 4,
@@ -506,7 +509,7 @@ const styles = StyleSheet.create({
   },
 
   upgradeButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
     fontWeight: '700',
@@ -535,7 +538,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
@@ -555,7 +558,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: Colors.ui.border,
-    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowColor: 'rgba(2, 105, 224, 0.08)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 1,
     shadowRadius: 8,
@@ -572,14 +575,14 @@ const styles = StyleSheet.create({
   },
 
   statValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
 
   statLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -615,7 +618,7 @@ const styles = StyleSheet.create({
   },
 
   recentTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -623,7 +626,7 @@ const styles = StyleSheet.create({
   },
 
   recentSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -640,7 +643,7 @@ const styles = StyleSheet.create({
   },
 
   emptyText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -655,7 +658,7 @@ const styles = StyleSheet.create({
   },
 
   emptyButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.background.secondary,
     fontWeight: '600',
@@ -698,7 +701,7 @@ const styles = StyleSheet.create({
   },
 
   tabLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,

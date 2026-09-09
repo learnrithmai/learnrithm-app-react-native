@@ -982,6 +982,20 @@ export const quizApi = {
   },
 
   /**
+   * Enable public sharing for a course (generates the shareable publicId).
+   * Returns the publicId used to build the web share URL:
+   *   https://app.learnrithm.com/course/share/{publicId}
+   */
+  toggleCourseShare: async (courseId: string, isPublic: boolean): Promise<{
+    success: boolean;
+    course?: { id: string; isPublic: boolean | null; publicId: string | null };
+    message?: string;
+  }> => {
+    const response = await apiClient.post(`/course/${courseId}/share`, { isPublic });
+    return response.data;
+  },
+
+  /**
    * List all courses for the authenticated user
    */
   listCourses: async (): Promise<{
