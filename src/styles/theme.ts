@@ -19,48 +19,48 @@ import { scaleFont, scaleHorizontal, scaleVertical, getAdaptiveSpacing } from '@
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Color Palette
+// Color Palette — aligned to the Learnrithm landing site (learnrithm-new style.css)
 export const Colors = {
-  // Primary - Deep Learning Blue
-  primary: '#0E5F9F',
-  primaryLight: '#E8F2FF',
-  primaryDark: '#0A3A5F',
+  // Primary - Brand Blue (site --ss-primary)
+  primary: '#0269E0',
+  primaryLight: '#E8F1FC',
+  primaryDark: '#0254B3',
 
-  // Secondary - Success Green
-  secondary: '#22C55E',
-  secondaryLight: '#4ADE7B',
-  secondaryDark: '#19833A',
+  // Secondary - Success Green (site --ss-success)
+  secondary: '#198754',
+  secondaryLight: '#3FA36D',
+  secondaryDark: '#146643',
 
-  // Warning - Warm Orange
-  warning: '#FF8C42',
-  warningLight: '#FFAD70',
-  warningDark: '#CC5F00',
+  // Warning - Site yellow (use warningDark for text — yellow on cream is low contrast)
+  warning: '#FFC107',
+  warningLight: '#FFD24D',
+  warningDark: '#CC9A06',
 
-  // Error - Red
-  error: '#EF4444',
+  // Error - Red (site --ss-danger)
+  error: '#DC3545',
 
   // Backgrounds
   background: {
-    primary: '#FDF8F0', // Warm Cream
+    primary: '#FAF9F6', // Site light bg
     secondary: '#FFFFFF', // Pure White
-    dark: '#1A1A1A', // Rich Dark
+    dark: '#0A0910', // Site dark
   },
 
   // Text
   text: {
-    primary: '#1A1A1A', // Rich Dark
-    secondary: '#6B7280', // Soft Gray
-    tertiary: '#A8B5C4', // Muted Gray
+    primary: '#0A0910', // Site heading color
+    secondary: '#6C6B70', // Site body text
+    tertiary: '#98979D', // Muted neutral
     inverse: '#FFFFFF', // On dark backgrounds
   },
 
   // UI Elements
   ui: {
-    border: '#E5E7EB',
-    divider: '#F0F2F5',
-    shadow: 'rgba(26, 95, 159, 0.08)',
-    cardShadow: 'rgba(26, 95, 159, 0.12)',
-    error: '#EF4444',
+    border: '#E1E1E2',
+    divider: '#ECECEE',
+    shadow: 'rgba(0, 0, 0, 0.06)',
+    cardShadow: 'rgba(0, 0, 0, 0.10)',
+    error: '#DC3545',
   },
 
   // Social Auth
@@ -89,16 +89,16 @@ export const Colors = {
 
   // Convenience aliases for backwards compatibility
   white: '#FFFFFF',
-  black: '#1A1A1A',
+  black: '#0A0910',
 };
 
 // Typography
 export const Typography = {
-  // Display - Elegant serif for headlines
+  // Display - Urbanist headings (matches landing site)
   display: {
     fontFamily: Platform.select({
-      ios: 'PlayfairDisplay_700Bold',
-      android: 'PlayfairDisplay_700Bold',
+      ios: 'Urbanist_600SemiBold',
+      android: 'Urbanist_600SemiBold',
     }),
     fontSize: {
       hero: 36,
@@ -107,11 +107,11 @@ export const Typography = {
     },
   },
 
-  // Body - Clean sans for readability
+  // Body - Syne for readability (matches landing site)
   body: {
     fontFamily: Platform.select({
-      ios: 'DMSans_400Regular',
-      android: 'DMSans_400Regular',
+      ios: 'Syne_400Regular',
+      android: 'Syne_400Regular',
     }),
     fontSize: {
       small: 14,
@@ -237,8 +237,8 @@ export const createResponsiveTypography = (responsive: ResponsiveState) => {
   return {
     display: {
       fontFamily: Platform.select({
-        ios: 'PlayfairDisplay_700Bold',
-        android: 'PlayfairDisplay_700Bold',
+        ios: 'Urbanist_600SemiBold',
+        android: 'Urbanist_600SemiBold',
       }),
       fontSize: scaleFont(Typography.display.fontSize.hero, screenWidth),
       lineHeight: scaleFont(Typography.display.fontSize.hero, screenWidth) * 1.2,
@@ -247,8 +247,8 @@ export const createResponsiveTypography = (responsive: ResponsiveState) => {
     },
     title: {
       fontFamily: Platform.select({
-        ios: 'PlayfairDisplay_700Bold',
-        android: 'PlayfairDisplay_700Bold',
+        ios: 'Urbanist_600SemiBold',
+        android: 'Urbanist_600SemiBold',
       }),
       fontSize: scaleFont(Typography.display.fontSize.title, screenWidth),
       lineHeight: scaleFont(Typography.display.fontSize.title, screenWidth) * 1.2,

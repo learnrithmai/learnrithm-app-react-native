@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     right: 20,
   },
   xpFloatText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: Colors.secondary,
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.lg,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     lineHeight: 32,
   },
   infoText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     flex: 1,
@@ -334,14 +334,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryDark,
   },
   continueButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.background.secondary,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   continueButtonArrow: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 20,
     color: Colors.background.secondary,
     fontWeight: '700',

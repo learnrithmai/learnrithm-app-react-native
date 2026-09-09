@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     borderBottomColor: T.DIVIDER,
   },
   title: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 17,
     fontWeight: '700',
     color: T.VALUE_ACTIVE,
@@ -330,13 +330,13 @@ const styles = StyleSheet.create({
     borderColor: T.BORDER,
   },
   statValue: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 24,
     fontWeight: '800',
     color: T.VALUE_ACTIVE,
   },
   statLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     fontWeight: '700',
     color: T.LABEL_ACTIVE,
@@ -358,14 +358,14 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   freezeBtnText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '700',
     color: T.FREEZE_TEXT,
     letterSpacing: 0.2,
   },
   info: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     lineHeight: 20,
     color: T.BODY,

@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     right: Spacing.md,
   },
   xpFloatText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '700',
     color: Colors.secondary,
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '600',
     color: Colors.text.primary,
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   optionSublabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.sm,
   },
   recommendedText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     fontWeight: '700',
     color: Colors.background.secondary,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   streakText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     textAlign: 'center',

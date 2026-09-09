@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   xpCelebrationText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 32,
     fontWeight: '700',
     color: Colors.secondary,
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
   subtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   buttonGoogleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   buttonAppleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '600',
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   buttonEmailText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.primary,
     fontWeight: '600',
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   legalText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     textAlign: 'center',

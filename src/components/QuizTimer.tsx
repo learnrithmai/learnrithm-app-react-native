@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   timeText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: 0.5,

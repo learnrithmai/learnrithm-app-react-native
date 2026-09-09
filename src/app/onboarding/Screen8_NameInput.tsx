@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     right: Spacing.md,
   },
   xpFloatText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '700',
     color: Colors.secondary,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   subtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.primary,
     minHeight: 56,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   buildingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryDark,
   },
   continueButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     color: Colors.text.tertiary,
   },
   buildingButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '600',

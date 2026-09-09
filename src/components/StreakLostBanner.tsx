@@ -151,19 +151,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: M.titleSize,
     fontWeight: '700',
     color: C.red,
   },
   copy: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: M.copySize,
     color: C.copy,
     marginTop: 4,
   },
   window: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: M.windowSize,
     fontWeight: '600',
     color: C.red,
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.ctaGreenPressed,
   },
   restoreText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '800',
     color: C.ctaText,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   laterText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: C.dismiss,

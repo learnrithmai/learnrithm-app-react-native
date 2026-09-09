@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   label: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '600',
     color: Colors.text.primary,
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     color: Colors.text.tertiary,
   },
   sublabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },

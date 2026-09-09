@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.primary,
     minHeight: 56,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   trendingLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginBottom: Spacing.sm,
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   trendingChipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     fontWeight: '500',
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.ui.divider,
   },
   continueButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

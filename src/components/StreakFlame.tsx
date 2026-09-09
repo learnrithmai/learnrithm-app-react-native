@@ -4,7 +4,7 @@
  * A large 🔥 centered in a dark card, flickering organically via Reanimated.
  * Four visual states derived from useUserProgress():
  *   - Active:    ~2s irregular flicker loop (scale 0.96↔1.07, opacity 0.9↔1.0),
- *                amber halo, streak number in PlayfairDisplay #FF9600 below.
+ *                amber halo, streak number in Urbanist #FF9600 below.
  *   - At-risk:   0.8s (faster) flicker loop + red #FF4B4B halo tint + the
  *                loss-aversion prompt "🔥 Don't lose your N-day streak!".
  *   - Zero/cold: flame dimmed to a static 30% opacity, "Light your streak
@@ -184,7 +184,7 @@ export default function StreakFlame() {
         )}
       </View>
 
-      {/* Streak number (PlayfairDisplay 48px/700, duo-orange) */}
+      {/* Streak number (Urbanist 48px, duo-orange) */}
       <Text style={styles.streakNumber} allowFontScaling={false}>
         {streak}
       </Text>
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     // fontSize + lineHeight come from inline style (size scales with streak).
   },
   streakNumber: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 48,
     lineHeight: 56,
     fontWeight: '700',
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   streakUnit: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     letterSpacing: 1.6,
     fontWeight: '700',
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   prompt: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     fontWeight: '600',
     color: StreakColors.foxOrange,
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     borderColor: StreakColors.beeYellow,
   },
   milestoneText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     fontWeight: '700',
     color: StreakColors.beeYellow,

@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   analyticsButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.primary,
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   widgetTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
   },
@@ -290,13 +290,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   widgetStatValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   widgetStatLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
   },
   widgetButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.background.secondary,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   sectionToggleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   placeholderText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
   },

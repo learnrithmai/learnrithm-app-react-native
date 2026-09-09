@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
   },
 
   pictureActionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     marginLeft: Spacing.sm,
@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
   },
 
   pictureNote: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
 
   infoText: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
   },
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
   },
 
   infoLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.tertiary,
     marginBottom: 2,
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
 
   proIndicatorText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#FFFFFF',
     fontWeight: '600',
@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
   },
 
   actionTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   },
 
   actionSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
   },
@@ -888,7 +888,7 @@ const styles = StyleSheet.create({
   },
 
   privacyTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 15,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
   },
 
   privacyDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
   },
@@ -906,7 +906,7 @@ const styles = StyleSheet.create({
   },
 
   versionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     borderWidth: 1,
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
   },
 
   birthdateSaveButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.background.secondary,
     fontWeight: '600',
@@ -1024,7 +1024,7 @@ const styles = StyleSheet.create({
   },
 
   birthdateCancelButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     fontWeight: '600',
