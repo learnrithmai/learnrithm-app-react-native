@@ -285,9 +285,25 @@ export default function CourseDetailScreen() {
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
+      // The share must point at the PUBLIC web page (app.learnrithm.com/
+      // course/share/{publicId}) — that's the URL recipients without the
+      // app can open. The old hard-coded learnrithm.com/course/{id} link
+      // 404s. Ensure the course is public + has a publicId first.
+      let publicId = course.publicId ?? null;
+      if (!publicId) {
+        const shareResponse = await quizApi.toggleCourseShare(course.id, true);
+        if (shareResponse.success && shareResponse.course?.publicId) {
+          publicId = shareResponse.course.publicId;
+        }
+      }
+
+      const shareUrl = publicId
+        ? `https://app.learnrithm.com/course/share/${publicId}`
+        : null;
+
       await Share.share({
-        message: `Check out this course: ${course.title}\n\n${course.description}`,
-        url: `https://learnrithm.com/course/${course.id}`,
+        message: `Check out this course: ${course.title}\n\n${course.description || ''}${shareUrl ? `\n\n${shareUrl}` : ''}`,
+        ...(shareUrl ? { url: shareUrl } : {}),
       });
     } catch (error) {
       Alert.alert('Share Failed', 'Unable to share this course. Please try again.');
@@ -813,7 +829,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   upgradeButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: '#D97706',
     fontWeight: '700',
