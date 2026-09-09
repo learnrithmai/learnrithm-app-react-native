@@ -12,11 +12,14 @@
     "lint": "expo lint",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "postinstall": "node ./scripts/patch-rn-xcode-check.js"
   },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/playfair-display": "^0.4.1",
+    "@expo-google-fonts/syne": "^0.4.2",
+    "@expo-google-fonts/urbanist": "^0.4.2",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/netinfo": "^12.0.1",
@@ -71,6 +74,7 @@
     "react-i18next": "^17.0.8",
     "react-native": "0.86.2",
     "react-native-appsflyer": "^6.18.0",
+    "react-native-fbsdk-next": "^13.4.3",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-katex": "^1.3.0",
     "react-native-markdown-display": "^7.0.2",
