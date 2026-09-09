@@ -55,7 +55,7 @@ import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
 // Ember is defined locally — the shared Colors theme is intentionally untouched.
 const Ember = '#E8480C';
 const EmberTint = '#E8480C20'; // 12.5% ember for icon backgrounds
-const Ink = Colors.text.primary; // #1A1A1A deep ink
+const Ink = Colors.text.primary; // #0A0910 deep ink
 
 // Shape consumed by the TopicsSelection-style accordion. The roadmap payload
 // (`RoadmapTopic`) uses `title` + `subtopics: string[]`; we map it into the
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   chipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     fontWeight: '600',
     color: Ember,
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   // Slightly smaller than the topics `headline` — the Page A sentence is
   // longer and would crowd at 30px. Keeps the hero feel without wrapping tall.
   introHeadline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 26,
     lineHeight: 34,
     letterSpacing: -0.4,
@@ -531,12 +531,12 @@ const styles = StyleSheet.create({
     textAlign: 'left',
   },
   headlineSubject: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontStyle: 'italic',
     color: Ember,
   },
   introSubtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 15,
     lineHeight: 22,
     color: Colors.text.secondary,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   loadingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   scoreChipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12.5,
     fontWeight: '600',
     color: Ink,
@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   eyebrow: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12.5,
     fontWeight: '700',
     color: Ember,
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     lineHeight: 34,
     letterSpacing: -0.4,
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14.5,
     lineHeight: 20,
     color: Colors.text.secondary,
@@ -640,7 +640,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   topicIconText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     fontWeight: '700',
     color: Ember,
@@ -650,14 +650,14 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.sm,
   },
   topicName: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: Ink,
     marginBottom: 2,
   },
   topicSubtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   },
   subtopicText: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14.5,
     color: Ink,
   },
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   createButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 17,
     color: '#FFFFFF',
     fontWeight: '700',

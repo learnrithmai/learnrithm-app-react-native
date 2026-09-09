@@ -33,6 +33,7 @@ const testResults = {
 
 describe('AppsFlyer Configuration Tests', () => {
   let ReactNativeAppsFlyer: any;
+  let service: typeof appsFlyerService;
 
   beforeEach(() => {
     // Reset mocks
@@ -43,11 +44,13 @@ describe('AppsFlyer Configuration Tests', () => {
     process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY = mockDevKey;
     process.env.EXPO_PUBLIC_APPSFLYER_APP_ID = mockAppId;
 
-    // Import after setting env vars
+    // Import after setting env vars — must re-require BOTH the mock target
+    // and the service so they share one module registry instance
     ReactNativeAppsFlyer = require('react-native-appsflyer');
+    service = require('../appsflyer').appsFlyerService;
 
     // Reset service instance
-    (appsFlyerService as any).isInitialized = false;
+    (service as any).isInitialized = false;
   });
 
   afterEach(() => {
@@ -58,7 +61,7 @@ describe('AppsFlyer Configuration Tests', () => {
   describe('Environment Variables', () => {
     it('should have DEV_KEY configured', () => {
       expect(process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY).toBeDefined();
-      expect(process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY).toHaveLengthGreaterThan(10);
+      expect(process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY!.length).toBeGreaterThan(10);
     });
 
     it('should have APP_ID configured', () => {
@@ -71,7 +74,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should initialize AppsFlyer SDK successfully', async () => {
       ReactNativeAppsFlyer.initSdk.mockResolvedValue(true);
 
-      const result = await appsFlyerService.initialize();
+      const result = await service.initialize();
 
       expect(ReactNativeAppsFlyer.initSdk).toHaveBeenCalledWith({
         devKey: mockDevKey,
@@ -83,23 +86,23 @@ describe('AppsFlyer Configuration Tests', () => {
         manualStart: false,
       });
       expect(result).toBe(true);
-      expect(appsFlyerService.isReady()).toBe(true);
+      expect(service.isReady()).toBe(true);
     });
 
     it('should handle initialization errors gracefully', async () => {
       ReactNativeAppsFlyer.initSdk.mockRejectedValue(new Error('Init failed'));
 
-      const result = await appsFlyerService.initialize();
+      const result = await service.initialize();
 
       expect(result).toBe(false);
-      expect(appsFlyerService.isReady()).toBe(false);
+      expect(service.isReady()).toBe(false);
     });
 
     it('should not initialize twice', async () => {
       ReactNativeAppsFlyer.initSdk.mockResolvedValue(true);
 
-      await appsFlyerService.initialize();
-      await appsFlyerService.initialize();
+      await service.initialize();
+      await service.initialize();
 
       expect(ReactNativeAppsFlyer.initSdk).toHaveBeenCalledTimes(1);
     });
@@ -108,13 +111,13 @@ describe('AppsFlyer Configuration Tests', () => {
   describe('User Identification', () => {
     beforeEach(async () => {
       ReactNativeAppsFlyer.initSdk.mockResolvedValue(true);
-      await appsFlyerService.initialize();
+      await service.initialize();
     });
 
     it('should set customer user ID', async () => {
       ReactNativeAppsFlyer.setCustomerUserId.mockResolvedValue(true);
 
-      await appsFlyerService.setCustomerUserId('user-123');
+      await service.setCustomerUserId('user-123');
 
       expect(ReactNativeAppsFlyer.setCustomerUserId).toHaveBeenCalledWith('user-123');
     });
@@ -122,15 +125,15 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should unset customer user ID on logout', async () => {
       ReactNativeAppsFlyer.setCustomerUserId.mockResolvedValue(true);
 
-      await appsFlyerService.unsetCustomerUserId();
+      await service.unsetCustomerUserId();
 
       expect(ReactNativeAppsFlyer.setCustomerUserId).toHaveBeenCalledWith('');
     });
 
     it('should skip operations if not initialized', async () => {
-      (appsFlyerService as any).isInitialized = false;
+      (service as any).isInitialized = false;
 
-      await appsFlyerService.setCustomerUserId('user-123');
+      await service.setCustomerUserId('user-123');
 
       expect(ReactNativeAppsFlyer.setCustomerUserId).not.toHaveBeenCalled();
     });
@@ -139,13 +142,13 @@ describe('AppsFlyer Configuration Tests', () => {
   describe('Event Logging', () => {
     beforeEach(async () => {
       ReactNativeAppsFlyer.initSdk.mockResolvedValue(true);
-      await appsFlyerService.initialize();
+      await service.initialize();
     });
 
     it('should log custom events', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logEvent('custom_event', { param1: 'value1' });
+      await service.logEvent('custom_event', { param1: 'value1' });
 
       expect(ReactNativeAppsFlyer.logEvent).toHaveBeenCalledWith(
         'custom_event',
@@ -156,7 +159,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log registration event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logRegistration('user-123', 'email');
+      await service.logRegistration('user-123', 'email');
 
       expect(ReactNativeAppsFlyer.logEvent).toHaveBeenCalledWith(
         APPSFLYER_EVENTS.COMPLETE_REGISTRATION,
@@ -170,7 +173,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log purchase event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logPurchase({
+      await service.logPurchase({
         transactionId: 'txn-123',
         amount: 9.99,
         currency: 'USD',
@@ -192,7 +195,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log subscription event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logSubscription({
+      await service.logSubscription({
         transactionId: 'sub-123',
         amount: 19.99,
         currency: 'USD',
@@ -213,7 +216,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log lesson completed event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logLessonCompleted('lesson-1', 'Introduction to AI');
+      await service.logLessonCompleted('lesson-1', 'Introduction to AI');
 
       expect(ReactNativeAppsFlyer.logEvent).toHaveBeenCalledWith(
         APPSFLYER_EVENTS.LESSON_COMPLETED,
@@ -227,7 +230,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log achievement unlocked event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logAchievement('badge-1', 'First Quiz');
+      await service.logAchievement('badge-1', 'First Quiz');
 
       expect(ReactNativeAppsFlyer.logEvent).toHaveBeenCalledWith(
         APPSFLYER_EVENTS.ACHIEVEMENT_UNLOCKED,
@@ -241,7 +244,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log tutorial completed event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logTutorialCompleted({
+      await service.logTutorialCompleted({
         tutorialId: 'onboarding-1',
         success: true,
         content: 'onboarding',
@@ -259,7 +262,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log exercise completed event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logCompleteExercise({
+      await service.logCompleteExercise({
         courseName: 'AI Fundamentals',
         exerciseName: 'Quiz 1',
       });
@@ -276,7 +279,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log course completed event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logCourseCompleted({
+      await service.logCourseCompleted({
         courseName: 'AI Fundamentals',
         completed: true,
       });
@@ -293,7 +296,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should log certificate issued event', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.logCertificateIssued({
+      await service.logCertificateIssued({
         courseName: 'AI Fundamentals',
         received: true,
       });
@@ -311,11 +314,11 @@ describe('AppsFlyer Configuration Tests', () => {
   describe('Utility Functions', () => {
     beforeEach(async () => {
       ReactNativeAppsFlyer.initSdk.mockResolvedValue(true);
-      await appsFlyerService.initialize();
+      await service.initialize();
     });
 
     it('should get AppsFlyer UID', async () => {
-      const uid = await appsFlyerService.getAppsFlyerUID();
+      const uid = await service.getAppsFlyerUID();
 
       expect(uid).toBe('test-uid-123');
       expect(ReactNativeAppsFlyer.getAppsFlyerUID).toHaveBeenCalled();
@@ -324,7 +327,7 @@ describe('AppsFlyer Configuration Tests', () => {
     it('should record milestones', async () => {
       ReactNativeAppsFlyer.logEvent.mockResolvedValue(true);
 
-      await appsFlyerService.recordMilestone('registration');
+      await service.recordMilestone('registration');
 
       expect(ReactNativeAppsFlyer.logEvent).toHaveBeenCalledWith(
         APPSFLYER_EVENTS.COMPLETE_REGISTRATION,
@@ -333,7 +336,7 @@ describe('AppsFlyer Configuration Tests', () => {
     });
 
     it('should check if SDK is ready', () => {
-      expect(appsFlyerService.isReady()).toBe(true);
+      expect(service.isReady()).toBe(true);
     });
   });
 
@@ -365,7 +368,7 @@ describe('AppsFlyer Configuration Tests', () => {
       const mockCallback = jest.fn();
       appsFlyerService.onConversionData(mockCallback);
 
-      await appsFlyerService.initialize();
+      await service.initialize();
 
       expect(ReactNativeAppsFlyer.onInstallConversionData).toHaveBeenCalled();
     });
@@ -376,7 +379,7 @@ describe('AppsFlyer Configuration Tests', () => {
       const mockCallback = jest.fn();
       appsFlyerService.onDeepLink(mockCallback);
 
-      await appsFlyerService.initialize();
+      await service.initialize();
 
       expect(ReactNativeAppsFlyer.onDeepLink).toHaveBeenCalled();
     });

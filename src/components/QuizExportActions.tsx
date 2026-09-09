@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   exportButtonText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 14,
     color: Colors.background.secondary,
     fontWeight: '500',
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.ui.border,
   },
   modalTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 20,
     color: Colors.text.primary,
   },
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   modalDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginBottom: Spacing.lg,
@@ -457,13 +457,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   exportOptionTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
   },
   exportOptionDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   },
   infoBoxText: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -505,7 +505,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   progressTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginTop: Spacing.md,
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   progressMessage: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',

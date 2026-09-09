@@ -44,9 +44,9 @@ const getStrength = (pwd: string): PasswordStrength => {
 };
 
 const strengthConfig = {
-  weak: { color: '#EF4444', width: '33%', label: copy.signup.step2.weak },
-  fair: { color: '#F59E0B', width: '66%', label: copy.signup.step2.fair },
-  strong: { color: '#10B981', width: '100%', label: copy.signup.step2.strong },
+  weak: { color: '#DC3545', width: '33%', label: copy.signup.step2.weak },
+  fair: { color: '#FFC107', width: '66%', label: copy.signup.step2.fair },
+  strong: { color: '#198754', width: '100%', label: copy.signup.step2.strong },
 };
 
 export default function SignupStepPassword() {
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   },
 
   progressText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 22,
     color: Colors.text.primary,
     lineHeight: 28,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   },
 
   inputLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     minHeight: 48,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   },
 
   inputErrorText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.warning,
     marginTop: Spacing.xs,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
 
   strengthText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowColor: 'rgba(2, 105, 224, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 12,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
 
   buttonPrimaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

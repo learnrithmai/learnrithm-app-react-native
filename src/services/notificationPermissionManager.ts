@@ -89,6 +89,18 @@ export async function shouldShowPermissionRequest(): Promise<boolean> {
     return false;
   }
 
+  // Check native OS permissions directly
+  try {
+    const Notifications = require('expo-notifications');
+    if (Notifications?.getPermissionsAsync) {
+      const perms = await Notifications.getPermissionsAsync();
+      if (perms?.granted || perms?.status === 'granted') {
+        await recordPermissionGranted();
+        return false;
+      }
+    }
+  } catch {}
+
   // NEW: Require first action completion before showing
   if (!data.firstActionCompleted) {
     return false;

@@ -15,6 +15,7 @@ import {
   Text,
   Animated,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
   Platform,
   ActivityIndicator,
@@ -470,7 +471,14 @@ export default function AuthChoiceScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom + Spacing.xl }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.screenContent,
+        { paddingBottom: insets.bottom + Spacing.xl },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Back Button - Minimal */}
       <TouchableOpacity
         style={styles.backButton}
@@ -579,19 +587,24 @@ export default function AuthChoiceScreen() {
           </Text>
         </TouchableOpacity>
       </Animated.View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    // Transparent so the shared AppBackground (site grid + glow) shows through.
+    backgroundColor: 'transparent',
+  },
+
+  screenContent: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Platform.select({
       ios: Spacing.xxxl,
       android: Spacing.xl,
     }),
+    flexGrow: 1,
   },
 
   backButton: {
@@ -604,14 +617,14 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
   },
 
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginBottom: Spacing.xl,
@@ -639,7 +652,7 @@ const styles = StyleSheet.create({
   },
 
   buttonAppleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '600',
@@ -657,7 +670,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.social.googleBorder,
     marginBottom: Spacing.md,
-    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowColor: 'rgba(2, 105, 224, 0.08)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 1,
     shadowRadius: 8,
@@ -665,7 +678,7 @@ const styles = StyleSheet.create({
   },
 
   buttonGoogleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -685,7 +698,7 @@ const styles = StyleSheet.create({
   },
 
   buttonEmailText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.primary,
     fontWeight: '600',
@@ -705,7 +718,7 @@ const styles = StyleSheet.create({
   },
 
   signInText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
   },

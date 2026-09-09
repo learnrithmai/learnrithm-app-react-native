@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
@@ -908,14 +908,14 @@ const styles = StyleSheet.create({
   },
 
   userName: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
   },
 
   userEmail: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
   },
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
   },
 
   settingTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -975,7 +975,7 @@ const styles = StyleSheet.create({
   },
 
   settingSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
   },
@@ -1005,21 +1005,21 @@ const styles = StyleSheet.create({
   },
 
   appName: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
 
   appVersion: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginBottom: Spacing.md,
   },
 
   appDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -1040,7 +1040,7 @@ const styles = StyleSheet.create({
   },
 
   signOutButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '600',
@@ -1080,14 +1080,14 @@ const styles = StyleSheet.create({
   },
 
   upgradeTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
 
   upgradeSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
   },
 
   upgradeFeatureText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
@@ -1147,14 +1147,14 @@ const styles = StyleSheet.create({
   },
 
   proMemberTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
 
   proMemberSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -1177,7 +1177,7 @@ const styles = StyleSheet.create({
   },
 
   proFeatureText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
@@ -1229,7 +1229,7 @@ const styles = StyleSheet.create({
   },
 
   modalTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginTop: Spacing.xs,
@@ -1244,7 +1244,7 @@ const styles = StyleSheet.create({
   },
 
   modalWarningText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     lineHeight: 20,
@@ -1263,7 +1263,7 @@ const styles = StyleSheet.create({
   },
 
   deletionItemText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
@@ -1280,7 +1280,7 @@ const styles = StyleSheet.create({
   },
 
   warningBoxText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
@@ -1312,7 +1312,7 @@ const styles = StyleSheet.create({
   },
 
   cancelButtonText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 14,
     color: Colors.text.primary,
   },
@@ -1327,7 +1327,7 @@ const styles = StyleSheet.create({
   },
 
   deleteButtonText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 14,
     color: 'white',
   },
@@ -1341,7 +1341,7 @@ const styles = StyleSheet.create({
   },
 
   confirmationLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.primary,
     lineHeight: 18,
@@ -1350,7 +1350,7 @@ const styles = StyleSheet.create({
   },
 
   confirmationHighlight: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     color: '#FF3B30',
   },
 
@@ -1360,7 +1360,7 @@ const styles = StyleSheet.create({
     padding: Spacing.sm,
     borderWidth: 1,
     borderColor: Colors.ui.border,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
@@ -1368,7 +1368,7 @@ const styles = StyleSheet.create({
   },
 
   hintText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -1376,7 +1376,7 @@ const styles = StyleSheet.create({
   },
 
   errorText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#FF3B30',
     marginTop: Spacing.xs,

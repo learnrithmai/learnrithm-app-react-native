@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   timeDisplay: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 32,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '400',
     color: '#FFFFFF',

@@ -199,13 +199,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,
   },
   description: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginBottom: Spacing.lg,
@@ -225,13 +225,13 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   toggleLabel: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 15,
     color: Colors.text.primary,
     marginBottom: Spacing.xs / 2,
   },
   toggleDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     lineHeight: 16,
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   savingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },

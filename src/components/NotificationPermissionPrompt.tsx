@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 22,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 15,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 16,
     color: Colors.text.primary,
     marginBottom: Spacing.lg,
@@ -258,14 +258,14 @@ const styles = StyleSheet.create({
   },
 
   benefitTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 15,
     color: Colors.text.primary,
     marginBottom: 4,
   },
 
   benefitDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     lineHeight: 18,
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   },
 
   privacyText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: '#065F46',
     marginLeft: Spacing.sm,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   },
 
   learnMoreText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     marginRight: 4,
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   },
 
   notNowButtonText: {
-    fontFamily: 'DMSans_600',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 15,
     color: Colors.text.primary,
   },
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   },
 
   enableButtonText: {
-    fontFamily: 'DMSans_600',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 15,
     color: Colors.background.secondary,
   },

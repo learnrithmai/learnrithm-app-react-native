@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     color: '#FFFFFF',
     fontWeight: '600',
   },
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   pointsText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',

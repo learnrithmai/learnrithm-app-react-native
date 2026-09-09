@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -219,21 +219,21 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   testimonialQuote: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
     lineHeight: 24,
   },
   testimonialAuthor: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   testimonialInstitution: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   statsText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   continueButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

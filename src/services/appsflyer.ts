@@ -66,8 +66,10 @@ class AppsFlyerService {
     try {
 
       const config = {
-        devKey: APPSFLYER_DEV_KEY,
-        appId: APPSFLYER_APP_ID,
+        // Read env at call time (not module load) so tests and late-loaded
+        // env vars are respected
+        devKey: process.env.EXPO_PUBLIC_APPSFLYER_DEV_KEY || APPSFLYER_DEV_KEY,
+        appId: process.env.EXPO_PUBLIC_APPSFLYER_APP_ID || APPSFLYER_APP_ID,
         isDebug: __DEV__,
         onInstallConversionDataListener: true,
         onDeepLinkListener: true,

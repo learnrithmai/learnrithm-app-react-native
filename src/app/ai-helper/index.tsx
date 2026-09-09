@@ -950,7 +950,7 @@ const styles = StyleSheet.create({
     ...Shadows.small,
   },
   userMessageText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: '#FFFFFF',
     lineHeight: 22,
@@ -964,13 +964,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.ui.border,
   },
   aiMessageText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 15,
     color: Colors.text.primary,
     lineHeight: 24,
   },
   aiMessageTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: Colors.primary,
     marginBottom: Spacing.sm,
@@ -983,26 +983,26 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   aiMessageListItem: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
     lineHeight: 20,
   },
   aiMessageHighlight: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     fontWeight: '600',
   },
   aiMessageNumber: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     fontWeight: '700',
   },
   aiMessageStep: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -1013,19 +1013,19 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.lg,
   },
   aiMessageSuccess: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.secondary,
     fontWeight: '600',
   },
   aiMessageWarning: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.warning,
     fontWeight: '600',
   },
   aiMessageInfo: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     fontWeight: '600',
@@ -1040,7 +1040,7 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
   messageTime: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.tertiary,
     marginTop: Spacing.xs,
@@ -1055,7 +1055,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   fileName: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -1129,7 +1129,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     paddingVertical: Spacing.sm,
@@ -1169,7 +1169,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   historyTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
   },
@@ -1194,7 +1194,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     paddingVertical: Spacing.sm,
@@ -1216,7 +1216,7 @@ const styles = StyleSheet.create({
     ...Shadows.medium,
   },
   newChatButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: '#FFFFFF',
     fontWeight: '700',
@@ -1262,7 +1262,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   conversationTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -1274,17 +1274,17 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   messageCount: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
   },
   metaSeparator: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.tertiary,
   },
   timeAgo: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.tertiary,
   },
@@ -1309,7 +1309,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   loadingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -1327,13 +1327,13 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   emptyTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   emptySubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -1357,7 +1357,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   fileUploadTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
   },
@@ -1383,14 +1383,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   uploadTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginTop: Spacing.md,
     marginBottom: Spacing.xs,
   },
   uploadDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -1419,7 +1419,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   fileSize: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -1433,7 +1433,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   instructionsTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     fontWeight: '600',
@@ -1449,7 +1449,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   instructionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     marginLeft: Spacing.sm,

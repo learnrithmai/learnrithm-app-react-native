@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
   },
   headline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
   instructions: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     fontWeight: '500',
     color: Colors.text.primary,
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.ui.divider,
   },
   continueButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

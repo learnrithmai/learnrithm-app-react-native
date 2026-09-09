@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
 
   proBadgeText: {
     color: '#FFFFFF',
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     textTransform: 'uppercase',
   },
 });

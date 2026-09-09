@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 26,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     lineHeight: 22,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
 
   inputLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     minHeight: 48,
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   },
 
   errorText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.warning,
     marginLeft: Spacing.xs,
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
 
   infoText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   },
 
   successTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 26,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   },
 
   successSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     lineHeight: 22,
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   },
 
   resendButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.primary,
     fontWeight: '600',
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowColor: 'rgba(2, 105, 224, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 12,
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
 
   buttonPrimaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

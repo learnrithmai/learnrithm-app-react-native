@@ -1427,7 +1427,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -1439,13 +1439,13 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   errorTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginTop: Spacing.lg,
   },
   errorText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
@@ -1459,7 +1459,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
   },
   retryButtonText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 14,
     color: Colors.background.primary,
   },
@@ -1470,13 +1470,13 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   emptyTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginTop: Spacing.lg,
   },
   emptyText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
@@ -1493,12 +1493,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
   },
   headerSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -1519,7 +1519,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.success,
   },
   realTimeText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 12,
     color: Colors.success,
     fontWeight: '600',
@@ -1541,7 +1541,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.primary,
   },
   timeRangeButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -1566,7 +1566,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.primary,
   },
   tabButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -1587,7 +1587,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   sectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
   },
@@ -1617,13 +1617,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   metricValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   metricTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: Colors.text.secondary,
   },
@@ -1654,17 +1654,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bestTitle: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 12,
     color: Colors.text.secondary,
   },
   bestValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: Colors.text.primary,
   },
   bestSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: Colors.text.tertiary,
   },
@@ -1685,7 +1685,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   chartTitle: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 14,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
@@ -1696,7 +1696,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   trendText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 12,
     color: Colors.text.primary,
   },
@@ -1711,7 +1711,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   accuracyChangeText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1724,12 +1724,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chartStatLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: Colors.text.secondary,
   },
   chartStatValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: Colors.text.primary,
   },
@@ -1756,7 +1756,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   topicName: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: Colors.text.primary,
     flex: 1,
@@ -1767,7 +1767,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   masteryText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1782,7 +1782,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   topicImprovementText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 10,
     fontWeight: '600',
   },
@@ -1795,13 +1795,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   topicStatValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   topicStatLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: Colors.text.secondary,
   },
@@ -1820,7 +1820,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.pill,
   },
   topicProgressText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: Colors.text.secondary,
   },
@@ -1830,7 +1830,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   topicTrendText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: Colors.text.secondary,
   },
@@ -1866,7 +1866,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   achievementTitle: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 14,
     color: Colors.text.primary,
   },
@@ -1876,12 +1876,12 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   rarityText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 9,
     fontWeight: '600',
   },
   achievementDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: Colors.text.secondary,
     marginBottom: Spacing.sm,
@@ -1901,7 +1901,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.pill,
   },
   achievementProgressText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 9,
     color: Colors.text.tertiary,
   },
@@ -1917,7 +1917,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   insightText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.primary,
     flex: 1,
@@ -1927,12 +1927,12 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   trendValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 32,
     color: Colors.text.primary,
   },
   trendLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
@@ -1951,7 +1951,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   trendDirectionText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1961,7 +1961,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   improvementText: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1978,13 +1978,13 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   bestWorstLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
   },
   bestWorstValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
   },
   milestonesCard: {
@@ -2006,7 +2006,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   milestoneTitle: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 14,
   },
   milestoneTitleCompleted: {

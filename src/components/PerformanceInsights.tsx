@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -398,13 +398,13 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   emptyTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
     marginTop: Spacing.lg,
   },
   emptyText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
   },
   headerTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
   },
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.pill,
   },
   summaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.primary,
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
   },
   priorityText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: 'white',
@@ -469,13 +469,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   statValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   statLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   filterButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
   filterCountText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   emptyFilterText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.tertiary,
   },
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   insightCategory: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     textTransform: 'uppercase',
@@ -585,18 +585,18 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   priorityBadgeText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 10,
     fontWeight: '600',
     color: Colors.text.primary,
   },
   insightTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: Colors.text.primary,
   },
   insightDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,
@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   insightValueText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
   },
   actionableBadge: {
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   actionableText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     fontWeight: '600',
     color: Colors.primary,

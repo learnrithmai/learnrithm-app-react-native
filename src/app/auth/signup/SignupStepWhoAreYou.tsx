@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   },
 
   progressText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 22,
     color: Colors.text.primary,
     lineHeight: 28,
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
-    shadowColor: 'rgba(26, 95, 159, 0.08)',
+    shadowColor: 'rgba(2, 105, 224, 0.08)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 1,
     shadowRadius: 8,
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   },
 
   roleLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   },
 
   roleSubtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
+    shadowColor: 'rgba(2, 105, 224, 0.12)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,
     shadowRadius: 12,
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   },
 
   buttonPrimaryText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.background.secondary,
     fontWeight: '700',

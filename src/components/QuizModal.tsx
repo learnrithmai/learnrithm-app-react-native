@@ -724,7 +724,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   skipBarText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.primary,
     fontWeight: '600',
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   circularProgressText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 36,
     fontWeight: '700',
     color: Colors.primary,
@@ -782,13 +782,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   performanceMessage: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
   },
   pointsEarned: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '700',
     color: Colors.secondary,
@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   resultsTimeoutText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.error,
     fontWeight: '600',
@@ -833,19 +833,19 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   statValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     fontWeight: '700',
     marginVertical: Spacing.xs,
   },
   statLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
   reviewSectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 22,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
@@ -877,13 +877,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   questionNumber: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
   },
   reviewQuestionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
@@ -903,12 +903,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   answerLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
   answerValue: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
@@ -920,7 +920,7 @@ const styles = StyleSheet.create({
     color: Colors.warning,
   },
   answerValueCorrect: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.secondary,
@@ -935,14 +935,14 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   explanationLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   explanationText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,

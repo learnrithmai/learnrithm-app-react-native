@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E5E7EB',
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: '#1A1A1A',
     flex: 1,
@@ -354,12 +354,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   introductionTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: '#0E5F9F',
   },
   introductionDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: '#4B5563',
     lineHeight: 18,
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   difficultyTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 20,
     color: '#FFFFFF',
   },
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   skillLevelText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 11,
     color: '#FFFFFF',
   },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   multiplierText: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -421,12 +421,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: '#1A1A1A',
   },
   description: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: '#4B5563',
     lineHeight: 18,
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   listItemText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: '#4B5563',
     flex: 1,
@@ -455,13 +455,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rewardLabel: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 11,
     color: '#6B7280',
     textAlign: 'center',
   },
   rewardValue: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 16,
     color: '#92400E',
   },
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   exampleText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: '#4B5563',
     flex: 1,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   tipsTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: '#92400E',
     marginBottom: 4,
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: '#78350F',
     flex: 1,
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   gotItButtonText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: '#FFFFFF',
   },
