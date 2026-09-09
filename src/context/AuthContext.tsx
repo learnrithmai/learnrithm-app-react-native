@@ -19,6 +19,7 @@ import { markSignupShown, clearFirstActionCompletion } from '@/services/notifica
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
 import { identifyUser as identifySentryUser, updateSubscriptionContext, clearUser as clearSentryUser } from '../lib/sentry/userContext';
 import { appsFlyerService } from '@/services/appsflyer';
+import { setFacebookUserId, clearFacebookUserId } from '@/services/facebook';
 
 interface AuthContextType {
   // State
@@ -297,6 +298,14 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         console.warn('[Auth] AppsFlyer identification failed:', err);
       }
 
+      // Link user to Meta identity graph (same raw id the backend hashes as
+      // extern_id in Meta CAPI) — install/session attribution linkage only.
+      try {
+        await setFacebookUserId(response.user.id);
+      } catch (err) {
+        console.warn('[Auth] Facebook user ID linkage failed:', err);
+      }
+
       // Log registration event to AppsFlyer (for new users)
       try {
         await appsFlyerService.logRegistration(response.user.id, 'email');
@@ -412,6 +421,13 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         await appsFlyerService.unsetCustomerUserId();
       } catch (err) {
         console.warn('[Auth] AppsFlyer unset failed:', err);
+      }
+
+      // Unlink user from Meta identity graph
+      try {
+        await clearFacebookUserId();
+      } catch (err) {
+        console.warn('[Auth] Facebook user ID clear failed:', err);
       }
 
       // Clear Sentry user identification
