@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   centerStateText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 15,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   centerStateTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
     textAlign: 'center',
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   monoLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.4,
@@ -644,20 +644,20 @@ const styles = StyleSheet.create({
     backgroundColor: EMBER.ember,
   },
   subjectChipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     fontWeight: '600',
     color: EMBER.ink,
   },
   questionText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     lineHeight: 30,
     color: EMBER.ink,
     marginBottom: Spacing.sm,
   },
   questionSubtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: EMBER.inkSoft,
     lineHeight: 19,
@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
     backgroundColor: EMBER.ember,
   },
   optionKeyText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     fontWeight: '700',
     color: EMBER.inkSoft,
@@ -724,7 +724,7 @@ const styles = StyleSheet.create({
   },
   optionText: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '600',
     color: EMBER.ink,
@@ -762,20 +762,20 @@ const styles = StyleSheet.create({
     backgroundColor: EMBER.correct,
   },
   resultBadgeText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.4,
   },
   resultHeadline: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 16,
     color: EMBER.cream,
     flex: 1,
   },
   explanationText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     lineHeight: 19,
     color: EMBER.cream,
@@ -803,7 +803,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.ui.divider,
   },
   primaryButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: EMBER.cream,
@@ -827,7 +827,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   primaryButtonEmberText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',

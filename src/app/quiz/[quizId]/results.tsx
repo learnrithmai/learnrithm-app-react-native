@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   upgradeButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
     fontWeight: '700',
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   circularProgressText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 36,
     fontWeight: '700',
   },
@@ -880,13 +880,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   performanceMessage: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
   },
   pointsEarned: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '700',
     color: Colors.secondary,
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   timeoutText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.error,
     fontWeight: '600',
@@ -931,14 +931,14 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   statValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     fontWeight: '700',
     marginBottom: Spacing.xs,
   },
   statLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
@@ -960,13 +960,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   levelText: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 28,
     color: Colors.text.primary,
     fontWeight: '700',
   },
   levelPointsText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
   },
@@ -1001,7 +1001,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.primary,
   },
   tabText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
   },
@@ -1045,21 +1045,21 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   feedbackText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     lineHeight: 24,
     fontStyle: 'italic',
   },
   sectionTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: Colors.text.primary,
     fontWeight: '700',
     marginBottom: Spacing.sm,
   },
   sectionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     lineHeight: 24,
@@ -1083,7 +1083,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   filterButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
     fontWeight: '600',
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   reviewPlaceholderText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.tertiary,
     marginTop: Spacing.md,
@@ -1103,7 +1103,7 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   analyzingText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
     marginTop: Spacing.md,
@@ -1113,13 +1113,13 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   noAnalysisText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.tertiary,
     marginTop: Spacing.md,
   },
   noAnalysisSubtext: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
@@ -1149,7 +1149,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   topicChipText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.primary,
   },
@@ -1181,13 +1181,13 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   questionNumber: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
   },
   reviewQuestionText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
@@ -1207,12 +1207,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   answerLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
   answerValue: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
@@ -1230,14 +1230,14 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   explanationLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   explanationText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     lineHeight: 20,
@@ -1278,7 +1278,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.text.tertiary,
   },
   primaryButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '700',
     color: Colors.white,
@@ -1303,7 +1303,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   secondaryButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: Colors.primary,

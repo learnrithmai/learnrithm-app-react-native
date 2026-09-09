@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 18,
     color: '#1A1A1A',
     marginBottom: 4,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   quizType: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'Syne_500Medium',
     fontSize: 12,
     color: '#6B7280',
   },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   date: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: '#9CA3AF',
   },
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   completedText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 11,
     color: '#166534',
   },
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: '#6B7280',
   },
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: -20,
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 11,
     color: '#6B7280',
   },

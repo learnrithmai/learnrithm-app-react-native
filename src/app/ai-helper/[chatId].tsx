@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     flex: 1,
@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
     ...Shadows.small,
   },
   userMessageText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: '#FFFFFF',
     lineHeight: 22,
@@ -584,13 +584,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.ui.border,
   },
   aiMessageText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     lineHeight: 22,
   },
   messageTime: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.tertiary,
     marginTop: Spacing.xs,
@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   fileName: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     paddingVertical: Spacing.sm,
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   fileUploadTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 24,
     color: Colors.text.primary,
   },
@@ -744,14 +744,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   uploadTitle: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: Colors.text.primary,
     marginTop: Spacing.md,
     marginBottom: Spacing.xs,
   },
   uploadDescription: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     textAlign: 'center',
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   fileSize: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: Spacing.xs,

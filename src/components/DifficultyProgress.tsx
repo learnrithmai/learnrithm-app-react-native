@@ -279,12 +279,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 20,
     color: '#1A1A1A',
   },
   subtitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: '#6B7280',
   },
@@ -300,13 +300,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   difficultyLabel: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: '#1A1A1A',
     flex: 1,
   },
   difficultyCount: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: '#6B7280',
   },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   progressText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 12,
     color: '#6B7280',
     textAlign: 'right',
@@ -335,13 +335,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   milestoneLabel: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 12,
     color: '#0E5F9F',
     flex: 1,
   },
   milestoneText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: '#0E5F9F',
     flex: 2,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   achievementsTitle: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 14,
     color: '#1A1A1A',
   },
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     borderColor: '#FCD34D',
   },
   achievementText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 11,
     color: '#92400E',
   },

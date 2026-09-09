@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   xpText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     fontWeight: '600',
     color: Colors.secondary,

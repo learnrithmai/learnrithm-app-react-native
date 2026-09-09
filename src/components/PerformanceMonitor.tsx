@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.ui.border,
   },
   headerTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 20,
     fontWeight: '700',
     color: Colors.text.primary,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   closeButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     color: Colors.text.primary,
   },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardTitle: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     fontWeight: '700',
     color: Colors.text.primary,
@@ -334,17 +334,17 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.md,
   },
   scoreValue: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'Urbanist_600SemiBold',
     fontSize: 48,
     marginRight: Spacing.xs,
   },
   scoreLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.secondary,
   },
   scoreStatus: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 18,
     fontWeight: '600',
     textAlign: 'center',
@@ -362,14 +362,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   componentName: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   componentScore: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   metricText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
     marginBottom: Spacing.xs,
@@ -391,12 +391,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   detailLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     color: Colors.text.secondary,
   },
   detailValue: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 14,
     fontWeight: '600',
     color: Colors.text.primary,
@@ -417,19 +417,19 @@ const styles = StyleSheet.create({
     borderColor: Colors.secondary,
   },
   issueText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   warningText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
   optimizationText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   intervalButtonText: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: 'Syne_400Regular',
     fontSize: 12,
     color: Colors.text.secondary,
   },

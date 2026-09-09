@@ -42,7 +42,7 @@ module.exports = {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
           light: '#EFF6FF',
-          dark: '#1D4ED8',
+          dark: '#0254B3',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -66,23 +66,23 @@ module.exports = {
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         // Legacy Learnrithm colors (for backwards compatibility)
-        success: '#059669',
-        warning: '#F59E0B',
-        error: '#DC2626',
-        info: '#0891B2',
+        success: '#198754',
+        warning: '#FFC107',
+        error: '#DC3545',
+        info: '#0DCAF0',
         // Additional background colors
         'bg-screen': '#F8FAFC',
         'bg-card': '#FFFFFF',
         'bg-input': '#F1F5F9',
         'bg-input-focused': '#EFF6FF',
         // Text colors
-        'text-primary': '#0F172A',
-        'text-secondary': '#64748B',
+        'text-primary': '#0A0910',
+        'text-secondary': '#6C6B70',
         'text-tertiary': '#94A3B8',
         // Border colors
-        'border-default': '#E2E8F0',
-        'border-error': '#DC2626',
-        'border-focused': '#2563EB',
+        'border-default': '#E1E1E2',
+        'border-error': '#DC3545',
+        'border-focused': '#0269E0',
       },
 
       spacing: {
@@ -106,71 +106,69 @@ module.exports = {
       },
 
       fontFamily: {
-        'dm-sans': ['DMSans_400Regular'],
-        playfair: ['PlayfairDisplay_700Bold'],
+        'dm-sans': ['Syne_400Regular'],
+        syne: ['Syne_400Regular'],
+        urbanist: ['Urbanist_600SemiBold'],
+        playfair: ['Urbanist_600SemiBold'],
       },
 
       fontSize: {
         hero: [
           '34px',
-          { lineHeight: '40px', fontFamily: 'PlayfairDisplay_700Bold' },
+          { lineHeight: '40px', fontFamily: 'Urbanist_600SemiBold' },
         ],
         title: [
           '26px',
           {
             lineHeight: '32px',
-            fontFamily: 'DMSans_400Regular',
-            fontWeight: '700',
+            fontFamily: 'Urbanist_600SemiBold',
           },
         ],
         subtitle: [
           '20px',
           {
             lineHeight: '28px',
-            fontFamily: 'DMSans_400Regular',
-            fontWeight: '600',
+            fontFamily: 'Syne_500Medium',
           },
         ],
-        body: ['16px', { lineHeight: '24px', fontFamily: 'DMSans_400Regular' }],
+        body: ['16px', { lineHeight: '24px', fontFamily: 'Syne_400Regular' }],
         'body-small': [
           '14px',
-          { lineHeight: '20px', fontFamily: 'DMSans_400Regular' },
+          { lineHeight: '20px', fontFamily: 'Syne_400Regular' },
         ],
         label: [
           '14px',
           {
             lineHeight: '20px',
-            fontFamily: 'DMSans_400Regular',
-            fontWeight: '600',
+            fontFamily: 'Syne_500Medium',
           },
         ],
         button: [
           '16px',
           {
             lineHeight: '24px',
-            fontFamily: 'DMSans_400Regular',
-            fontWeight: '600',
+            fontFamily: 'Syne_500Medium',
           },
         ],
       },
 
       boxShadow: {
         card: {
-          shadowColor: '#0F172A',
+          shadowColor: '#0A0910',
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.06,
           shadowRadius: 8,
           elevation: 2,
         },
         button: {
-          shadowColor: '#2563EB',
+          shadowColor: '#0269E0',
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.2,
           shadowRadius: 12,
           elevation: 4,
         },
         input: {
-          shadowColor: '#2563EB',
+          shadowColor: '#0269E0',
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.12,
           shadowRadius: 8,
