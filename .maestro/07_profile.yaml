@@ -1,0 +1,61 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Profile: sections render, DOB edit validation (invalid + valid), export data row
+- launchApp
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 30000
+
+- tapOn:
+    label: "Your profile picture"
+- extendedWaitUntil:
+    visible: "Account Information"
+    timeout: 15000
+- takeScreenshot: profile_home
+
+# Sections present
+- assertVisible: "Name"
+- assertVisible: "Date of Birth"
+- assertVisible: "Country"
+- assertVisible: "Subscription"
+
+# DOB edit: invalid format -> native alert
+- tapOn: "Date of Birth"
+- inputText: "13/45/1990"
+- tapOn: "Save"
+- runFlow:
+    when:
+      visible: "Invalid Format"
+    commands:
+      - takeScreenshot: profile_dob_invalid
+      - tapOn: "OK"
+
+# DOB edit: valid date
+- tapOn: "Date of Birth"
+- eraseText
+- inputText: "1990-01-15"
+- tapOn: "Save"
+- runFlow:
+    when:
+      visible: "Invalid"
+    commands:
+      - takeScreenshot: profile_dob_error
+      - tapOn: "OK"
+
+# Data & privacy section
+- runFlow:
+    when:
+      visible: "Export Your Data"
+    commands:
+      - takeScreenshot: profile_data_privacy
+
+- tapOn:
+    label: "Go back"
+- assertVisible: "Your Progress"

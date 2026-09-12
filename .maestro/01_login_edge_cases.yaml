@@ -1,0 +1,57 @@
+commandTimeout: 15000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Login validation edge cases (run while logged OUT)
+- launchApp
+
+# Dismiss ATT prompt if it appears (fires ~3s after WelcomeScreen)
+- runFlow:
+    when:
+      visible: "Ask App Not to Track"
+    commands:
+      - tapOn: "Ask App Not to Track"
+
+- assertVisible: "Get Started"
+- tapOn: "I already have an account"
+- assertVisible: "Welcome back."
+
+# Case 1: submit completely empty form
+- tapOn: "Sign In"
+- assertVisible: "Please enter your email"
+
+# Case 2: invalid email format
+- tapOn: "your@email.com"
+- inputText: "notanemail"
+- tapOn: "Sign In"
+- assertVisible: "Please enter a valid email address"
+
+# Case 3: valid email, empty password
+- eraseText
+- inputText: ${LOGIN_EMAIL}
+- tapOn: "Sign In"
+- assertVisible: "Please enter your password"
+
+# Case 4: valid email, WRONG password (single attempt to avoid rate-limit)
+- tapOn: "Enter your password"
+- inputText: "WrongPassword123!"
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "Incorrect email or password. Please try again or reset your password."
+    timeout: 30000
+
+# Case 5: nonexistent account email
+- eraseText
+- inputText: "ghost@nonexistent-test.invalid"
+- tapOn: "Enter your password"
+- eraseText
+- inputText: "Whatever123!"
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "No account found with this email. Please check your email or create an account."
+    timeout: 30000
+
+# Screen still functional: close button works
+- tapOn:
+    text: "Close"
+    optional: true

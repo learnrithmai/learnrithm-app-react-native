@@ -1,0 +1,60 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Bottom tab bar: visit all 5 tabs, assert each screen renders
+- launchApp
+
+# Session persists -> WelcomeScreen -> SignIn auto-redirects to dashboard
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 30000
+
+# Tab 1: Courses
+- tapOn: "Courses"
+- extendedWaitUntil:
+    visible: "Begin Your Learning Journey"
+    timeout: 20000
+- takeScreenshot: tab_courses
+- tapOn:
+    label: "Go back"
+
+# Tab 2: AI Helper (no tab bar on this screen)
+- tapOn: "AI Helper"
+- extendedWaitUntil:
+    visible: "Ask me to explain anything..."
+    timeout: 20000
+- takeScreenshot: tab_ai_helper
+- tapOn:
+    label: "Go back"
+
+# Tab 3: Quiz (no tab bar on this screen, X close)
+- tapOn: "Quiz"
+- extendedWaitUntil:
+    visible: "Create Your Quiz"
+    timeout: 20000
+- takeScreenshot: tab_quiz
+- tapOn:
+    label: "Close"
+
+# Tab 4: Assignments (has tab bar)
+- tapOn: "Assignments"
+- extendedWaitUntil:
+    visible: "Your Assignments"
+    timeout: 20000
+- takeScreenshot: tab_assignments
+
+# Filters
+- tapOn: "Pending"
+- tapOn: "Completed"
+- tapOn: "All"
+
+# Tab 5: back to Dashboard
+- tapOn: "Dashboard"
+- assertVisible: "Your Progress"
+- takeScreenshot: tab_dashboard_back

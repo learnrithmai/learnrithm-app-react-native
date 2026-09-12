@@ -1,0 +1,62 @@
+commandTimeout: 30000
+waitForIdleTimeout: 10000
+appId: com.learnrithm.learnrithmai
+---
+# Quiz creation E2E: generate 5-question quiz, answer all, see results
+- launchApp
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 30000
+
+- tapOn: "Quiz"
+- extendedWaitUntil:
+    visible: "Create Your Quiz"
+    timeout: 20000
+
+# Validation: tap Create Quiz with empty topic
+- tapOn:
+    label: "Create quiz button"
+- assertVisible: "Please enter a topic for your quiz."
+
+# Enter topic
+- tapOn: "Enter a topic..."
+- inputText: "Photosynthesis"
+- tapOn: "5"
+
+# Generate (LLM call - slow)
+- tapOn:
+    label: "Create quiz button"
+- extendedWaitUntil:
+    visible:
+      id: "quiz-answer-option-0"
+    timeout: 120000
+
+# Answer all 5 questions (option A), advance
+- repeat:
+    times: 5
+    commands:
+      - tapOn:
+          id: "quiz-answer-option-0"
+      - extendedWaitUntil:
+          visible:
+            id: "quiz-next-button"
+          timeout: 15000
+      - tapOn:
+          id: "quiz-next-button"
+
+# Results
+- extendedWaitUntil:
+    visible: "Quiz Complete!"
+    timeout: 20000
+- assertVisible: "Your Score"
+- takeScreenshot: quiz_results
+
+- tapOn: "Create New"
+- extendedWaitUntil:
+    visible: "Create Your Quiz"
+    timeout: 15000
