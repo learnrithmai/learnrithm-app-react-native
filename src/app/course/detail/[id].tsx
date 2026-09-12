@@ -705,6 +705,11 @@ export default function CourseDetailScreen() {
           <Ionicons name="play-circle" size={24} color={Colors.background.secondary} />
           <Text style={styles.continueButtonText}>Start Learning</Text>
         </TouchableOpacity>
+        {/* HIDDEN: the Download button led to a screen that only SIMULATES
+            downloads (hardcoded sizes, setTimeout progress — nothing is
+            fetched or stored). Hidden from the UI until real offline support
+            ships; the handler and /course/download/[courseId] screen are
+            kept intact for that future work.
         <TouchableOpacity
           style={styles.downloadButton}
           onPress={handleDownload}
@@ -714,6 +719,7 @@ export default function CourseDetailScreen() {
           <Ionicons name="download-outline" size={20} color={Colors.primary} />
           <Text style={styles.downloadButtonText}>Download</Text>
         </TouchableOpacity>
+        */}
       </View>
 
       {/* Final Quiz Trigger Modal */}
