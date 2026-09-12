@@ -158,17 +158,38 @@ export default function Assignments() {
   const getFilteredAssignments = () => {
     const pending = allAssignments.filter((a) => a.status === 'pending');
     const completed = allAssignments.filter((a) => a.status === 'completed');
-    // Pending: most urgent first — overdue/soonest due date at the top.
-    const byDueDate = (a: Assignment, b: Assignment) =>
-      new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    // Pending: actionable urgency first — recent overdue and upcoming
+    // assignments by due date, then long-stale overdue (>14 days past due)
+    // at the END. A six-month-old missed assignment shouldn't dominate the
+    // top of the list. Invalid/missing dates also sort last (never randomly).
+    const DAY_MS = 86_400_000;
+    const STALE_OVERDUE_DAYS = 14;
+    const byUrgency = (a: Assignment, b: Assignment) => {
+      const now = Date.now();
+      const rank = (x: Assignment) => {
+        const t = new Date(x.dueDate).getTime();
+        if (Number.isNaN(t)) return 2; // invalid date — never first
+        if (t < now - STALE_OVERDUE_DAYS * DAY_MS) return 1; // stale missed
+        return 0; // actionable: recent overdue or upcoming
+      };
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      const ta = new Date(a.dueDate).getTime();
+      const tb = new Date(b.dueDate).getTime();
+      if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
+      if (Number.isNaN(ta)) return 1;
+      if (Number.isNaN(tb)) return -1;
+      return ta - tb;
+    };
     // Completed: most recently submitted first, so the list reflects the
     // latest activity instead of creation order.
     const bySubmitted = (a: Assignment, b: Assignment) =>
       new Date(b.submittedAt ?? 0).getTime() - new Date(a.submittedAt ?? 0).getTime();
 
-    if (filter === 'pending') return [...pending].sort(byDueDate);
+    if (filter === 'pending') return [...pending].sort(byUrgency);
     if (filter === 'completed') return [...completed].sort(bySubmitted);
-    return [...pending].sort(byDueDate).concat([...completed].sort(bySubmitted));
+    return [...pending].sort(byUrgency).concat([...completed].sort(bySubmitted));
   };
 
   const tabItems = [
