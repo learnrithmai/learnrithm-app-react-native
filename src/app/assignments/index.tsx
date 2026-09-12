@@ -180,7 +180,10 @@ export default function Assignments() {
       if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
       if (Number.isNaN(ta)) return 1;
       if (Number.isNaN(tb)) return -1;
-      return ta - tb;
+      if (ta !== tb) return ta - tb;
+      // Same due date (common for adaptive assignments): stable tie-breaker
+      // so the order doesn't shuffle between reloads.
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     };
     // Completed: most recently submitted first, so the list reflects the
     // latest activity instead of creation order.
