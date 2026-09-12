@@ -28,7 +28,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
-import GamificationDisplay from '@/components/GamificationDisplay';
 import * as Haptics from 'expo-haptics';
 import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
@@ -114,15 +113,9 @@ export default function Assignments() {
       console.log('Assignments response:', JSON.stringify(response, null, 2));
 
       if (response.success && response.assignments) {
-        const transformedAssignments = response.assignments
-          .map(transformAssignment)
-          .sort((a, b) => {
-            // Sort pending assignments first, then by due date
-            if (a.status === 'pending' && b.status === 'completed') return -1;
-            if (a.status === 'completed' && b.status === 'pending') return 1;
-            return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
-          });
-
+        const transformedAssignments = response.assignments.map(transformAssignment);
+        // Filter-aware ordering happens in getFilteredAssignments (urgent-
+        // first for pending, most-recent-first for completed).
         setAssignments(transformedAssignments);
       } else {
         console.error('Invalid response format:', response);
@@ -163,8 +156,19 @@ export default function Assignments() {
   };
 
   const getFilteredAssignments = () => {
-    if (filter === 'all') return allAssignments;
-    return allAssignments.filter((a) => a.status === filter);
+    const pending = allAssignments.filter((a) => a.status === 'pending');
+    const completed = allAssignments.filter((a) => a.status === 'completed');
+    // Pending: most urgent first — overdue/soonest due date at the top.
+    const byDueDate = (a: Assignment, b: Assignment) =>
+      new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    // Completed: most recently submitted first, so the list reflects the
+    // latest activity instead of creation order.
+    const bySubmitted = (a: Assignment, b: Assignment) =>
+      new Date(b.submittedAt ?? 0).getTime() - new Date(a.submittedAt ?? 0).getTime();
+
+    if (filter === 'pending') return [...pending].sort(byDueDate);
+    if (filter === 'completed') return [...completed].sort(bySubmitted);
+    return [...pending].sort(byDueDate).concat([...completed].sort(bySubmitted));
   };
 
   const tabItems = [
@@ -292,9 +296,6 @@ export default function Assignments() {
           />
         }
       >
-        {/* Gamification Display */}
-        <GamificationDisplay />
-
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.welcomeContainer}>
@@ -315,24 +316,29 @@ export default function Assignments() {
 
         {/* Filter Buttons */}
         <View style={styles.filterContainer}>
-          {(['all', 'pending', 'completed'] as const).map((filterType) => (
-            <TouchableOpacity
-              key={filterType}
-              style={[
-                styles.filterButton,
-                filter === filterType && styles.filterButtonActive,
-              ]}
-              onPress={() => handleFilterPress(filterType)}
-              activeOpacity={0.8}
-            >
-              <Text style={[
-                styles.filterButtonText,
-                filter === filterType && styles.filterButtonTextActive,
-              ]}>
-                {filterType.charAt(0).toUpperCase() + filterType.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {(['all', 'pending', 'completed'] as const).map((filterType) => {
+            const count = filterType === 'all'
+              ? assignments.length
+              : assignments.filter((a) => a.status === filterType).length;
+            return (
+              <TouchableOpacity
+                key={filterType}
+                style={[
+                  styles.filterButton,
+                  filter === filterType && styles.filterButtonActive,
+                ]}
+                onPress={() => handleFilterPress(filterType)}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterButtonText,
+                  filter === filterType && styles.filterButtonTextActive,
+                ]}>
+                  {filterType === 'all' ? 'All' : filterType.charAt(0).toUpperCase() + filterType.slice(1)} · {count}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Loading State */}
