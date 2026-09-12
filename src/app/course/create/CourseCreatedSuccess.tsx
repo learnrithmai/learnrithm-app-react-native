@@ -123,11 +123,33 @@ export default function CourseCreatedSuccess() {
     }
   };
 
+  /**
+   * Normalize the generation job result to a flat topics array.
+   * The adaptive engine returns { success, data: { [mainTopic]: topics },
+   * mainTopic, ... } — no `topics` key — while the legacy pipeline returned
+   * { topics: [...] }. createCourseWithAIContent already handles both
+   * shapes when saving; this mirrors that logic for everything that just
+   * needs the topics (notification lesson count, analytics, success screen)
+   * so they don't silently compute "0 lessons" for adaptive courses.
+   */
+  const extractTopics = (r: any): GeneratedTopic[] => {
+    if (Array.isArray(r?.topics)) return r.topics;
+    const data = r?.data;
+    if (data && typeof data === 'object') {
+      const mainTopic = r.mainTopic || r.metadata?.courseName;
+      if (mainTopic && Array.isArray(data[mainTopic])) return data[mainTopic];
+      if (Array.isArray(data)) return data;
+      const firstKey = Object.keys(data).find((key) => Array.isArray(data[key]));
+      if (firstKey) return data[firstKey];
+    }
+    return [];
+  };
+
   const handleAIGenerationComplete = async (result: GeneratedCourse) => {
     try {
       // Transform result to ensure proper structure for display
       const transformedResult: GeneratedCourse = {
-        topics: result.topics || [],
+        topics: extractTopics(result),
         metadata: result.metadata || {
           courseName: (result as any).mainTopic || state.courseSubject || 'My Course',
           description: (result as any).description || 'AI-generated course',
