@@ -102,13 +102,20 @@
     ],
     "@react-native-firebase/app",
     "./plugins/withKotlinFix.js",
+    "./plugins/withAndroidBackupRulesConflictFix.js",
     [
       "@react-native-google-signin/google-signin",
       {
         "iosClient_id": "614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3.apps.googleusercontent.com",
         "iosUrlScheme": "com.googleusercontent.apps.614116649956-867a46ft2hdnm01c7bhk9gs105c4uio3"
       }
-    ]
+    ],
+    "expo-image",
+    "expo-localization",
+    "expo-secure-store",
+    "expo-splash-screen",
+    "expo-tracking-transparency",
+    "expo-web-browser"
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",

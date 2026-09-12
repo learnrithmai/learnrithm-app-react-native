@@ -1,0 +1,40 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Logout via settings (runs LAST among logged-in flows)
+- launchApp
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 30000
+
+- tapOn:
+    label: "settings"
+- extendedWaitUntil:
+    visible: "Sign Out"
+    timeout: 15000
+
+- tapOn:
+    text: "Sign Out"
+- assertVisible: "Are you sure you want to sign out?"
+- takeScreenshot: logout_confirm_dialog
+
+# Cancel first: dialog dismisses, still signed in
+- tapOn: "Cancel"
+- assertVisible: "Sign Out"
+
+# Now confirm
+- tapOn:
+    text: "Sign Out"
+- tapOn:
+    text: "Sign Out"
+    index: 1
+- extendedWaitUntil:
+    visible: "Get Started"
+    timeout: 20000
+- takeScreenshot: logout_done
