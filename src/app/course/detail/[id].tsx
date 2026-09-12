@@ -173,8 +173,24 @@ export default function CourseDetailScreen() {
     try {
       const content = JSON.parse(course.content);
 
+      // Normalize every content shape the apps save: { sections: [...] }
+      // (mobile save shape), a bare [ { title, subtopics } ] array (web save
+      // shape), or a { [mainTopic]: [ {...} ] } map (legacy web). Only
+      // `sections` was recognized before, so web-created courses rendered no
+      // Course Content — and the Start Learning button (disabled when
+      // parsedModules is empty) was dead for them.
+      let sections: any[] | null = null;
       if (content.sections && Array.isArray(content.sections)) {
-        const modules = content.sections.map((section: any, index: number) => ({
+        sections = content.sections;
+      } else if (Array.isArray(content)) {
+        sections = content;
+      } else if (content && typeof content === 'object') {
+        const firstArray = Object.values(content).find((v: any) => Array.isArray(v));
+        if (firstArray) sections = firstArray as any[];
+      }
+
+      if (sections) {
+        const modules = sections.map((section: any, index: number) => ({
           id: `module-${index}`,
           title: section.title || `Module ${index + 1}`,
           description: '',
@@ -640,7 +656,15 @@ export default function CourseDetailScreen() {
                 </View>
                 <View style={styles.progressStatDivider} />
                 <View style={styles.progressStat}>
-                  <Text style={styles.progressStatNumber}>{overallCourseProgress.completedQuizzes}</Text>
+                  <Text style={styles.progressStatNumber}>
+                    {/* /user/course/:id/quiz-results returns results as an
+                        object keyed by quizType ({ topic: [...], general: [...] }),
+                        not an array — sum the groups for the true count. */}
+                    {Object.values(quizResults || {}).reduce(
+                      (n: number, list: any) => n + (Array.isArray(list) ? list.length : 0),
+                      0
+                    )}
+                  </Text>
                   <Text style={styles.progressStatLabel}>Quizzes</Text>
                 </View>
               </View>
