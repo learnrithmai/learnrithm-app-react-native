@@ -1,0 +1,38 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Valid login with real account
+- launchApp
+
+- runFlow:
+    when:
+      visible: "Ask App Not to Track"
+    commands:
+      - tapOn: "Ask App Not to Track"
+
+- tapOn: "I already have an account"
+- assertVisible: "Welcome back."
+
+- tapOn: "your@email.com"
+- eraseText
+- inputText: ${LOGIN_EMAIL}
+- tapOn: "Enter your password"
+- inputText: ${LOGIN_PASSWORD}
+
+- tapOn: "Sign In"
+
+# First login after cold start can take >10s (observed 3.6-10s via API)
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 45000
+
+# Dismiss notification permission modal if it appears
+- runFlow:
+    when:
+      visible: "Enable Notifications"
+    commands:
+      - tapOn: "Not Now"
+
+- assertVisible: "Hello,"
+- takeScreenshot: login_success

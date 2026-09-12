@@ -1,0 +1,43 @@
+commandTimeout: 30000
+waitForIdleTimeout: 10000
+appId: com.learnrithm.learnrithmai
+---
+# Course creation wizard: Step 1 + as far into the 8 steps as CTAs allow
+- launchApp
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 30000
+
+- tapOn: "Courses"
+- extendedWaitUntil:
+    visible: "Begin Your Learning Journey"
+    timeout: 20000
+
+# Validation: CTA disabled/says nothing until subject entered
+- tapOn:
+    text: "Start Exploring"
+    optional: true
+- takeScreenshot: course_step1_empty
+
+# Popular subject pill autofills
+- tapOn: "Math"
+- takeScreenshot: course_step1_filled
+
+- tapOn: "Start Exploring"
+- extendedWaitUntil:
+    visible: "Step 2 of 8"
+    timeout: 30000
+- takeScreenshot: course_step2
+
+# Walk forward through steps using known CTAs; tolerate unknown step copy
+- runFlow:
+    when:
+      visible: "Skip for Now"
+    commands:
+      - tapOn: "Skip for Now"
+- takeScreenshot: course_step_advanced
