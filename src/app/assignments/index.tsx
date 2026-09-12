@@ -19,6 +19,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  RefreshControl,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
@@ -95,15 +96,18 @@ export default function Assignments() {
   const [filter, setFilter] = React.useState<'all' | 'pending' | 'completed'>('all');
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadAssignments();
   }, []);
 
-  const loadAssignments = async () => {
+  const loadAssignments = async ({ silent = false } = {}) => {
     try {
-      setIsLoading(true);
+      // Silent mode (pull-to-refresh) keeps the current list on screen
+      // instead of flashing the full-screen loader.
+      if (!silent) setIsLoading(true);
       setError(null);
       const response = await assignmentApi.getAssignments();
 
@@ -264,12 +268,29 @@ export default function Assignments() {
 
   const filteredAssignments = getFilteredAssignments();
 
+  const onRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadAssignments({ silent: true });
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.primary}
+            colors={[Colors.primary]}
+          />
+        }
       >
         {/* Gamification Display */}
         <GamificationDisplay />
