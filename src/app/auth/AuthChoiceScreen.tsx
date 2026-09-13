@@ -33,6 +33,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import oauthService from '@/lib/api/oauthService';
 import Logo from '@/components/Logo';
+import AppButton from '@/components/AppButton';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -558,15 +559,14 @@ export default function AuthChoiceScreen() {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          style={[styles.buttonEmail, isLoading && styles.buttonDisabled]}
+        <AppButton
+          title={copy.social.email}
           onPress={handleEmail}
-          activeOpacity={0.8}
-          accessibilityLabel={copy.social.email}
+          variant="secondary"
           disabled={isLoading}
-        >
-          <Text style={styles.buttonEmailText}>{copy.social.email}</Text>
-        </TouchableOpacity>
+          style={styles.buttonEmail}
+          accessibilityLabel={copy.social.email}
+        />
       </Animated.View>
 
       {/* Spacer for unexpected layout */}
@@ -685,23 +685,7 @@ const styles = StyleSheet.create({
   },
 
   buttonEmail: {
-    backgroundColor: 'transparent',
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-    borderWidth: 2,
-    borderColor: Colors.primary,
     marginBottom: Spacing.md,
-  },
-
-  buttonEmailText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.primary,
-    fontWeight: '600',
   },
 
   iconLeft: {

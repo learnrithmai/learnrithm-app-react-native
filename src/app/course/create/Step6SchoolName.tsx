@@ -13,6 +13,7 @@ import { courseCopy } from '@/constants/courseCopy';
 import { getSubjectColor } from '@/constants/courseCreationOptions';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
 const MAX_LENGTH = 100;
@@ -132,13 +133,10 @@ export default function Step6SchoolName() {
         >
           <Text style={styles.skipButtonText}>{courseCopy.step6.skip}</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: subjectColor }]}
+        <AppButton
+          title={courseCopy.step6.continue}
           onPress={handleContinue}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.buttonText}>{courseCopy.step6.continue}</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -167,6 +165,4 @@ const styles = StyleSheet.create({
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider, gap: Spacing.md },
   skipButton: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, borderWidth: 2, borderColor: Colors.ui.border },
   skipButtonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: Colors.text.secondary, fontWeight: '600' },
-  button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  buttonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
 });

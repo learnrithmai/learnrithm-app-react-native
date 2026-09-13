@@ -544,7 +544,15 @@ export const quizApi = {
       throw retryResult.error || new Error('Failed to start quiz session');
     }
 
-    return retryResult.data;
+    // executeWithRetry resolves with the raw AxiosResponse (the response
+    // interceptor returns `response`, not `response.data`) — unwrap one
+    // level so callers receive the body ({ questions, timeLimit, ... }).
+    // Returning the AxiosResponse made quiz/[quizId] read `response.questions`
+    // off the wrong object → "No questions available" despite a 200.
+    const payload = retryResult.data as { data?: unknown } | undefined;
+    return ((payload && typeof payload === 'object' && 'data' in payload
+      ? payload.data
+      : payload) ?? undefined) as never;
   },
 
   /**

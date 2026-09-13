@@ -21,6 +21,7 @@ import { TheoryStorageService } from '@/services/theoryStorageService';
 import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import CachedCourseThumbnail from '@/components/CachedCourseThumbnail';
+import AppButton from '@/components/AppButton';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -537,9 +538,11 @@ export default function CourseDetailScreen() {
       <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
         <Ionicons name="alert-circle" size={48} color={Colors.error} />
         <Text style={styles.errorTitle}>{error || 'Course not found'}</Text>
-        <TouchableOpacity style={styles.errorButton} onPress={() => router.replace('/courses')}>
-          <Text style={styles.errorButtonText}>Back to Courses</Text>
-        </TouchableOpacity>
+        <AppButton
+          title="Back to Courses"
+          onPress={() => router.replace('/courses')}
+          style={styles.errorButton}
+        />
       </View>
     );
   }
@@ -696,15 +699,12 @@ export default function CourseDetailScreen() {
 
       {/* Bottom Action Bar */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={styles.continueButton}
+        <AppButton
+          title="Start Learning"
           onPress={handleStartLearning}
-          activeOpacity={0.8}
           disabled={loading || !course?.id || parsedModules.length === 0}
-        >
-          <Ionicons name="play-circle" size={24} color={Colors.background.secondary} />
-          <Text style={styles.continueButtonText}>Start Learning</Text>
-        </TouchableOpacity>
+          fill
+        />
         {/* HIDDEN: the Download button led to a screen that only SIMULATES
             downloads (hardcoded sizes, setTimeout progress — nothing is
             fetched or stored). Hidden from the UI until real offline support
@@ -1261,23 +1261,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.ui.border,
   },
-  continueButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    ...Shadows.medium,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
-    marginLeft: Spacing.sm,
-  },
   loadingText: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.large,
@@ -1292,18 +1275,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   errorButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
     marginTop: Spacing.xl,
-    ...Shadows.medium,
-  },
-  errorButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
   },
   downloadButton: {
     flexDirection: 'row',

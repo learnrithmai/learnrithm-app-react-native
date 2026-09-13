@@ -22,6 +22,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TRENDING_TOPICS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen3_SubjectInput() {
@@ -140,27 +141,12 @@ export default function Screen3_SubjectInput() {
 
       {/* Continue Button */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={[
-            styles.continueButton,
-            isButtonDisabled && styles.continueButtonDisabled,
-          ]}
+        <AppButton
+          title={getButtonText()}
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={isButtonDisabled}
-          accessibilityLabel={getButtonText()}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isButtonDisabled }}
-        >
-          <Text
-            style={[
-              styles.continueButtonText,
-              isButtonDisabled && styles.continueButtonDisabledText,
-            ]}
-          >
-            {getButtonText()}
-          </Text>
-        </TouchableOpacity>
+          style={styles.continueButton}
+        />
       </View>
     </View>
   );
@@ -256,25 +242,6 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.divider,
   },
   continueButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 56,
-  },
-  continueButtonDisabled: {
-    backgroundColor: Colors.ui.divider,
-  },
-  continueButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  continueButtonDisabledText: {
-    color: Colors.text.tertiary,
   },
 });

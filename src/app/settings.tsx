@@ -42,6 +42,7 @@ import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import ProBadge from '@/components/ProBadge';
+import AppButton from '@/components/AppButton';
 import { restorePurchases } from '@/services/revenuecat';
 import { logSubscriptionEvent } from '@/services/analytics';
 import { requestAppReview } from '@/services/appReview';
@@ -693,14 +694,12 @@ export default function Settings() {
 
         {/* Sign Out Button at Bottom */}
         <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.signOutButton, styles.signOutButtonFull]}
+          <AppButton
+            title="Sign Out"
             onPress={handleSignOut}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="log-out-outline" size={22} color={Colors.background.secondary} />
-            <Text style={styles.signOutButtonText}>Sign Out</Text>
-          </TouchableOpacity>
+            variant="danger"
+            style={styles.signOutButton}
+          />
         </View>
 
         {/* Extra padding for tab bar */}
@@ -804,37 +803,29 @@ export default function Settings() {
             </ScrollView>
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => {
                   setShowDeleteModal(false);
                   setConfirmationText('');
                   setTextError('');
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 }}
+                variant="secondary"
                 disabled={isDeleting}
+                style={styles.modalButton}
                 accessibilityLabel="Cancel account deletion"
-                accessibilityRole="button"
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
+              />
 
-              <TouchableOpacity
-                style={[
-                  styles.modalButton,
-                  styles.deleteButton,
-                  (isDeleting || confirmationText.trim().toLowerCase() !== 'delete account') && styles.deleteButtonDisabled
-                ]}
+              <AppButton
+                title="Delete Account"
                 onPress={performAccountDeletion}
+                variant="danger"
                 disabled={isDeleting || confirmationText.trim().toLowerCase() !== 'delete account'}
+                loading={isDeleting}
+                style={styles.modalButton}
                 accessibilityLabel="Delete account permanently"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: isDeleting || confirmationText.trim().toLowerCase() !== 'delete account' }}
-              >
-                <Text style={styles.deleteButtonText}>
-                  {isDeleting ? 'Deleting...' : 'Delete Account'}
-                </Text>
-              </TouchableOpacity>
+              />
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -1026,25 +1017,7 @@ const styles = StyleSheet.create({
   },
 
   signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    padding: Spacing.md,
     marginBottom: Spacing.sm,
-  },
-
-  signOutButtonFull: {
-    width: '100%',
-  },
-
-  signOutButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '600',
-    marginLeft: Spacing.md,
   },
 
   tabSpacer: {
@@ -1299,37 +1272,6 @@ const styles = StyleSheet.create({
 
   modalButton: {
     flex: 1,
-    paddingVertical: Spacing.sm,
-    borderRadius: 8,
-    alignItems: 'center',
-    minHeight: 36,
-  },
-
-  cancelButton: {
-    backgroundColor: Colors.ui.divider,
-    borderWidth: 1,
-    borderColor: Colors.ui.border,
-  },
-
-  cancelButtonText: {
-    fontFamily: 'Urbanist_700Bold',
-    fontSize: 14,
-    color: Colors.text.primary,
-  },
-
-  deleteButton: {
-    backgroundColor: '#FF3B30',
-  },
-
-  deleteButtonDisabled: {
-    backgroundColor: '#FECACA',
-    opacity: 0.6,
-  },
-
-  deleteButtonText: {
-    fontFamily: 'Urbanist_700Bold',
-    fontSize: 14,
-    color: 'white',
   },
 
   confirmationSection: {

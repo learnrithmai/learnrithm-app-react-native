@@ -19,6 +19,7 @@ import {
   Alert,
 } from 'react-native';
 import { Colors } from '@/styles/theme';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
@@ -204,13 +205,11 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
           ) : (
             <>
               {/* Normal permission request flow */}
-              <TouchableOpacity
-                style={styles.modalButton}
+              <AppButton
+                title="Enable Notifications"
                 onPress={handleEnable}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.modalButtonText}>Enable Notifications</Text>
-              </TouchableOpacity>
+                style={styles.enableButton}
+              />
 
               <TouchableOpacity
                 style={styles.modalSecondaryButton}
@@ -324,6 +323,9 @@ const styles = StyleSheet.create({
   },
   settingsButton: {
     backgroundColor: '#F59E0B', // Orange/amber color for Settings action
+  },
+  enableButton: {
+    marginBottom: 12,
   },
   modalButtonText: {
     color: Colors.text.inverse,

@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import { QuizExportButton } from '@/components/quiz/QuizExportButton';
+import AppButton from '@/components/AppButton';
 import { useLanguage } from '@/context/LanguageContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -264,13 +265,11 @@ export default function CourseQuizResultsScreen() {
       <Text style={styles.emptyText}>
         Complete quizzes for this course to see your progress and performance history here.
       </Text>
-      <TouchableOpacity
-        style={[styles.emptyButton, { backgroundColor: Colors.primary }]}
+      <AppButton
+        title="Back to Course"
         onPress={() => router.back()}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.emptyButtonText}>Back to Course</Text>
-      </TouchableOpacity>
+        style={styles.emptyButton}
+      />
     </View>
   );
 
@@ -322,13 +321,11 @@ export default function CourseQuizResultsScreen() {
           <Ionicons name="alert-circle" size={60} color={Colors.error} />
           <Text style={styles.errorTitle}>Error</Text>
           <Text style={styles.errorMessage}>{error}</Text>
-          <TouchableOpacity
-            style={[styles.errorButton, { backgroundColor: Colors.primary }]}
+          <AppButton
+            title="Go Back"
             onPress={() => router.back()}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.errorButtonText}>Go Back</Text>
-          </TouchableOpacity>
+            style={styles.errorButton}
+          />
         </View>
       </View>
     );
@@ -431,15 +428,6 @@ const styles = StyleSheet.create({
   },
   errorButton: {
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    ...Shadows.medium,
-  },
-  errorButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
   },
   header: {
     flexDirection: 'row',
@@ -711,14 +699,5 @@ const styles = StyleSheet.create({
   },
   emptyButton: {
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    ...Shadows.medium,
-  },
-  emptyButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
   },
 });

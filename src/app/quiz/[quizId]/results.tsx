@@ -32,10 +32,12 @@ import {
   Spacing,
   BorderRadius,
 } from '@/styles/theme';
-import { QuizResult, getLevelFromPoints } from '@/constants/quizData';
+import { QuizResult } from '@/constants/quizData';
+import { useUserProgress } from '@/hooks/useUserProgress';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
+import AppButton from '@/components/AppButton';
 import { logQuizEvent } from '@/services/analytics';
 import { useQuizRetry } from '@/hooks/useQuizRetry';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
@@ -46,7 +48,33 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function QuizResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { quizId, mode, timeTaken: timeTakenParam, returnTo, nextTopicId, lessonId, courseId } = useLocalSearchParams();
+  // Server-authoritative XP/level (UserProgress) — the card previously used
+  // placeholder local math (flat 500-XP-per-level off this quiz's points).
+  const {
+    currentLevel,
+    xpToNextLevel,
+    levelProgressPct,
+    isLoading: isProgressLoading,
+  } = useUserProgress();
+  const {
+    quizId,
+    mode,
+    timeTaken: timeTakenParam,
+    // Explicit result figures (passed when navigating after a LOCAL/
+    // failed-server submit). Without them the screen used to display the
+    // most recent result of ANY quiz in the user's history — showing a
+    // stale 3/10 for a fresh 2-question quiz.
+    score: scoreParam,
+    total: totalParam,
+    percentage: percentageParam,
+    correct: correctParam,
+    incorrect: incorrectParam,
+    skipped: skippedParam,
+    returnTo,
+    nextTopicId,
+    lessonId,
+    courseId,
+  } = useLocalSearchParams();
   const isSoloMode = mode === 'solo';
   const isFromLesson = returnTo === 'lesson';
   const { requestPermissions } = useExpoNotifications();
@@ -139,6 +167,37 @@ export default function QuizResultsScreen() {
 
   const loadResults = useCallback(async () => {
     try {
+      // Explicit figures from the just-finished quiz take priority — no
+      // API round-trip, no risk of displaying some other quiz's result.
+      if (scoreParam !== undefined && totalParam !== undefined) {
+        const score = parseInt(String(scoreParam), 10) || 0;
+        const total = parseInt(String(totalParam), 10) || 0;
+        const correct = correctParam !== undefined ? parseInt(String(correctParam), 10) || 0 : score;
+        const incorrect =
+          incorrectParam !== undefined ? parseInt(String(incorrectParam), 10) || 0 : Math.max(0, total - correct);
+        const skipped = skippedParam !== undefined ? parseInt(String(skippedParam), 10) || 0 : 0;
+        const paramResults: QuizResult = {
+          quizId: typeof quizId === 'string' ? quizId : String(quizId),
+          score,
+          percentage:
+            percentageParam !== undefined
+              ? parseInt(String(percentageParam), 10) || 0
+              : total > 0
+                ? Math.round((correct / total) * 100)
+                : 0,
+          correctAnswers: correct,
+          incorrectAnswers: incorrect,
+          skippedAnswers: skipped,
+          timeTaken: timeTakenParam ? parseInt(String(timeTakenParam), 10) || 0 : 0,
+          maxStreak: 0,
+          totalPoints: score,
+          completedAt: new Date().toISOString(),
+        };
+        setResults(paramResults);
+        trackQuizCompletion(paramResults);
+        return;
+      }
+
       // Call the API to get quiz results
       const response = await quizApi.getResults();
 
@@ -389,10 +448,9 @@ export default function QuizResultsScreen() {
     );
   }
 
-  const level = getLevelFromPoints(results.totalPoints);
-  const nextLevelPoints = level * 500;
-  const pointsToNextLevel = nextLevelPoints - results.totalPoints;
-  const levelProgress = (results.totalPoints % 500) / 5;
+  const level = currentLevel;
+  const pointsToNextLevel = xpToNextLevel;
+  const levelProgress = Math.min(100, Math.max(0, levelProgressPct));
 
   const getPerformanceMessage = () => {
     if (results.percentage >= 90) return 'Nailed it!';
@@ -491,19 +549,15 @@ export default function QuizResultsScreen() {
               <Text style={styles.statValue}>{Math.floor(results.timeTaken / 60)}m</Text>
               <Text style={styles.statLabel}>{results.timeout ? 'Timeout!' : 'Time'}</Text>
             </View>
-
-            <View style={styles.statCard}>
-              <Ionicons name="flame" size={24} color={Colors.warning} />
-              <Text style={styles.statValue}>{results.maxStreak}</Text>
-              <Text style={styles.statLabel}>Best Streak</Text>
-            </View>
           </View>
 
           {/* Level Progress */}
           <View style={styles.levelProgressCard}>
             <View style={styles.levelInfo}>
               <Text style={styles.levelText}>Level {level}</Text>
-              <Text style={styles.levelPointsText}>{pointsToNextLevel} XP to Level {level + 1}</Text>
+              <Text style={styles.levelPointsText}>
+                {isProgressLoading ? 'Loading your XP…' : `${pointsToNextLevel} XP to Level ${level + 1}`}
+              </Text>
             </View>
 
             <View style={styles.progressBarContainer}>
@@ -714,66 +768,39 @@ export default function QuizResultsScreen() {
           {isFromLesson ? (
             <>
               {/* Next Lesson Button - Primary action when from lesson */}
-              <TouchableOpacity
-                style={styles.primaryButton}
+              <AppButton
+                title="Next Lesson"
                 onPress={handleNextLesson}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="arrow-forward" size={24} color={Colors.white} />
-                <Text style={styles.primaryButtonText}>Next Lesson</Text>
-              </TouchableOpacity>
+                fill
+              />
 
               {/* Try Again Button - Secondary when from lesson */}
-              <TouchableOpacity
-                style={[
-                  styles.secondaryButton,
-                  (!isRetryAvailable || isRetryLimitReached) && styles.primaryButtonDisabled
-                ]}
+              <AppButton
+                title="Try Again"
+                variant="secondary"
                 onPress={handleTryAgain}
-                activeOpacity={0.8}
                 disabled={!isRetryAvailable || isRetryLimitReached || isRetrying}
-              >
-                {isRetrying ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
-                ) : (
-                  <>
-                    <Ionicons name="refresh-outline" size={24} color={Colors.primary} />
-                    <Text style={styles.secondaryButtonText}>Try Again</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                loading={isRetrying}
+                fill
+              />
             </>
           ) : (
             <>
               {/* Try Again Button */}
-              <TouchableOpacity
-                style={[
-                  styles.primaryButton,
-                  (!isRetryAvailable || isRetryLimitReached) && styles.primaryButtonDisabled
-                ]}
+              <AppButton
+                title="Try Again"
                 onPress={handleTryAgain}
-                activeOpacity={0.8}
                 disabled={!isRetryAvailable || isRetryLimitReached || isRetrying}
-              >
-                {isRetrying ? (
-                  <ActivityIndicator size="small" color={Colors.white} />
-                ) : (
-                  <>
-                    <Ionicons name="refresh-outline" size={24} color={Colors.white} />
-                    <Text style={styles.primaryButtonText}>Try Again</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                loading={isRetrying}
+                fill
+              />
 
               {/* New Quiz Button */}
-              <TouchableOpacity
-                style={styles.primaryButton}
+              <AppButton
+                title="New Quiz"
                 onPress={handleCreateNew}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="add" size={24} color={Colors.white} />
-                <Text style={styles.primaryButtonText}>New Quiz</Text>
-              </TouchableOpacity>
+                fill
+              />
             </>
           )}
         </View>
@@ -1255,57 +1282,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.ui.border,
     gap: Spacing.md,
-  },
-  primaryButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    height: 52,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
-    gap: Spacing.sm,
-  },
-  primaryButtonDisabled: {
-    opacity: 0.5,
-    backgroundColor: Colors.text.tertiary,
-  },
-  primaryButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.white,
-  },
-  secondaryButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.background.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    height: 52,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: 'rgba(26, 95, 159, 0.08)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 4,
-    elevation: 2,
-    gap: Spacing.sm,
-  },
-  secondaryButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.primary,
   },
 });

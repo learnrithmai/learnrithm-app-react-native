@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import AppButton from '@/components/AppButton';
 
 type LimitType = 'course' | 'quiz';
 
@@ -77,10 +78,11 @@ export default function LimitReachedModal({
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.upgradeButton} onPress={handleUpgrade}>
-            <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
-            <Ionicons name="arrow-forward" size={20} color={Colors.text.inverse} />
-          </TouchableOpacity>
+          <AppButton
+            title="Upgrade to Pro"
+            onPress={handleUpgrade}
+            style={styles.upgradeButton}
+          />
 
           <TouchableOpacity style={styles.cancelButton} onPress={onDismiss}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -147,22 +149,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   upgradeButton: {
-    backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    borderRadius: BorderRadius.md,
     marginBottom: Spacing.sm,
-    width: '100%',
-    gap: Spacing.sm,
-  },
-  upgradeButtonText: {
-    fontFamily: Typography.body.fontFamily,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.inverse,
-    fontWeight: '700',
   },
   cancelButton: {
     paddingVertical: Spacing.sm,

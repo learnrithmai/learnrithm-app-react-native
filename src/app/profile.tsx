@@ -31,6 +31,7 @@ import * as ImagePicker from 'expo-image-picker';
 import authService from '@/lib/api/authService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CachedAvatar from '@/components/CachedAvatar';
+import AppButton from '@/components/AppButton';
 
 export default function Profile() {
   const router = useRouter();
@@ -438,24 +439,20 @@ export default function Profile() {
                 editable={!isLoading}
               />
               <View style={styles.birthdateActionButtons}>
-                <TouchableOpacity
+                <AppButton
+                  title="Save"
                   onPress={handleSaveBirthdate}
-                  style={[styles.birthdateSaveButton, isLoading && styles.buttonDisabled]}
-                  activeOpacity={0.8}
                   disabled={isLoading}
-                >
-                  <Text style={styles.birthdateSaveButtonText}>
-                    {isLoading ? 'Saving...' : 'Save'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                  loading={isLoading}
+                  style={styles.birthdateSaveButton}
+                />
+                <AppButton
+                  title="Cancel"
                   onPress={handleCancelBirthdateEdit}
-                  style={[styles.birthdateCancelButton, isLoading && styles.buttonDisabled]}
-                  activeOpacity={0.8}
+                  variant="secondary"
                   disabled={isLoading}
-                >
-                  <Text style={styles.birthdateCancelButtonText}>Cancel</Text>
-                </TouchableOpacity>
+                  style={styles.birthdateCancelButton}
+                />
               </View>
             </View>
           ) : (
@@ -965,10 +962,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-
   editBirthdateContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -999,34 +992,10 @@ const styles = StyleSheet.create({
   },
 
   birthdateSaveButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  birthdateSaveButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 14,
-    color: Colors.background.secondary,
-    fontWeight: '600',
+    paddingHorizontal: Spacing.lg,
   },
 
   birthdateCancelButton: {
-    backgroundColor: Colors.ui.divider,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  birthdateCancelButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 14,
-    color: Colors.text.secondary,
-    fontWeight: '600',
+    paddingHorizontal: Spacing.lg,
   },
 });

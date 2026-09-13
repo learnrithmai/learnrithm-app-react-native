@@ -42,6 +42,9 @@ export interface Question {
   options: string[];
   correctAnswer: number;
   explanation?: string;
+  /** YouTube video id — played under the question on a wrong answer
+   *  (attached best-effort by the backend at quiz generation time). */
+  explanationVideo?: string;
 }
 
 export interface Quiz {

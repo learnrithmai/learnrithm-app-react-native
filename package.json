@@ -27,6 +27,8 @@
     "@react-native-firebase/app": "^25.1.0",
     "@react-native-firebase/remote-config": "^25.1.0",
     "@react-native-google-signin/google-signin": "^16.1.2",
+    "@react-native-zohosalesiq/mobilisten": "^12.2.8",
+    "@react-native-zohosalesiq/mobilisten-core": "^0.0.5",
     "@sentry/react-native": "~7.11.0",
     "@types/uuid": "^10.0.0",
     "axios": "^1.15.0",

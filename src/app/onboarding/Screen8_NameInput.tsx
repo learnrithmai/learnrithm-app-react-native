@@ -12,7 +12,6 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -30,6 +29,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY, ANIMATION_DURATIONS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Screen8_NameInput() {
@@ -196,32 +196,12 @@ export default function Screen8_NameInput() {
 
       {/* Continue Button */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={[
-            styles.continueButton,
-            isButtonDisabled && styles.continueButtonDisabled,
-            isBuilding && styles.continueButtonBuilding,
-          ]}
+        <AppButton
+          title={getButtonText()}
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={isButtonDisabled || isBuilding}
-          accessibilityLabel={getButtonText()}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isButtonDisabled || isBuilding }}
-        >
-          {isBuilding ? (
-            <Text style={styles.buildingButtonText}>{getButtonText()}</Text>
-          ) : (
-            <Text
-              style={[
-                styles.continueButtonText,
-                isButtonDisabled && styles.continueButtonDisabledText,
-              ]}
-            >
-              {getButtonText()}
-            </Text>
-          )}
-        </TouchableOpacity>
+          style={styles.continueButton}
+        />
       </View>
     </View>
   );
@@ -316,34 +296,6 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.divider,
   },
   continueButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 56,
-  },
-  continueButtonDisabled: {
-    backgroundColor: Colors.ui.divider,
-  },
-  continueButtonBuilding: {
-    backgroundColor: Colors.primaryDark,
-  },
-  continueButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  continueButtonDisabledText: {
-    color: Colors.text.tertiary,
-  },
-  buildingButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '600',
   },
 });

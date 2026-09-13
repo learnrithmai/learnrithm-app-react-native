@@ -31,6 +31,8 @@ import * as Progress from 'react-native-progress';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import { progressTracking, TopicProgress, CourseProgress } from '@/services/progressTracking';
+import AppButton from '@/components/AppButton';
+import ExplanationVideo from '@/components/quiz/ExplanationVideo';
 import { QuizShareButton } from '@/components/QuizShareButton';
 import { QuizShareData } from '@/types/quizSharing';
 
@@ -43,6 +45,8 @@ interface QuizQuestion {
   options: string[];
   correctAnswer: number;
   explanation: string;
+  /** YouTube video id — played under the question on a wrong answer. */
+  explanationVideo?: string;
   topicId: string;
   topicName: string;
 }
@@ -622,14 +626,11 @@ export default function ComprehensiveQuizScreen() {
       )}
 
       {/* Start Button */}
-      <TouchableOpacity
-        style={[styles.startButton, { backgroundColor: Colors.primary }]}
+      <AppButton
+        title="Start Final Quiz"
         onPress={handleStartQuiz}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="play" size={24} color={Colors.background.secondary} />
-        <Text style={styles.startButtonText}>Start Final Quiz</Text>
-      </TouchableOpacity>
+        style={styles.startButton}
+      />
 
       <TouchableOpacity
         style={styles.backButton}
@@ -765,6 +766,21 @@ export default function ComprehensiveQuizScreen() {
                     <Text style={styles.explanationText}>{currentQuestion.explanation}</Text>
                   </View>
                 )}
+
+                {/* Video explanation — wrong answers only, when the backend
+                    attached a YouTube video to this question. */}
+                {!currentAnswer?.isCorrect && currentQuestion.explanationVideo && (
+                  <View style={styles.videoExplanationSection}>
+                    <Text style={styles.videoExplanationLabel}>
+                      <Ionicons name="play-circle" size={20} color={Colors.primary} />
+                      Video Explanation
+                    </Text>
+                    <ExplanationVideo videoId={currentQuestion.explanationVideo} />
+                    <Text style={styles.videoExplanationSubtext}>
+                      Watch this short video to understand why this is the correct answer.
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
           </View>
@@ -774,25 +790,18 @@ export default function ComprehensiveQuizScreen() {
       {/* Bottom Action */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         {!showExplanation ? (
-          <TouchableOpacity
-            style={[styles.submitButton, !selectedAnswer && styles.submitButtonDisabled]}
+          <AppButton
+            title="Submit Answer"
             onPress={handleSubmitAnswer}
-            activeOpacity={0.8}
             disabled={!selectedAnswer}
-          >
-            <Text style={styles.submitButtonText}>Submit Answer</Text>
-          </TouchableOpacity>
+            style={styles.submitButton}
+          />
         ) : (
-          <TouchableOpacity
-            style={[styles.nextButton, { backgroundColor: Colors.primary }]}
+          <AppButton
+            title={currentQuestionIndex < (quizData?.questions.length || 0) - 1 ? 'Next Question' : 'See Results'}
             onPress={handleNextQuestion}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.nextButtonText}>
-              {currentQuestionIndex < (quizData?.questions.length || 0) - 1 ? 'Next Question' : 'See Results'}
-            </Text>
-            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
+            style={styles.nextButton}
+          />
         )}
       </View>
     </View>
@@ -842,14 +851,11 @@ export default function ComprehensiveQuizScreen() {
           </Text>
 
           {passed && (
-            <TouchableOpacity
-              style={[styles.certificateButton, { backgroundColor: Colors.warning }]}
+            <AppButton
+              title="View Certificate"
               onPress={handleViewCertificate}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="award" size={20} color="#FFFFFF" />
-              <Text style={styles.certificateButtonText}>View Certificate</Text>
-            </TouchableOpacity>
+              style={styles.certificateButton}
+            />
           )}
         </Animated.View>
 
@@ -941,18 +947,16 @@ export default function ComprehensiveQuizScreen() {
 
       {/* Bottom Actions */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity style={styles.retryButton} onPress={handleRetryQuiz} activeOpacity={0.8}>
-          <Ionicons name="refresh" size={20} color={Colors.primary} />
-          <Text style={styles.retryButtonText}>Retry Quiz</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.continueButton, { backgroundColor: Colors.primary }]}
+        <AppButton
+          title="Retry Quiz"
+          variant="secondary"
+          onPress={handleRetryQuiz}
+        />
+        <AppButton
+          title="Back to Course"
           onPress={handleBackToCourse}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.continueButtonText}>Back to Course</Text>
-          <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
+          style={styles.continueButton}
+        />
       </View>
     </View>
   );
@@ -981,13 +985,11 @@ export default function ComprehensiveQuizScreen() {
           <Ionicons name="alert-circle" size={60} color={Colors.error} />
           <Text style={styles.errorTitle}>Error</Text>
           <Text style={styles.errorMessage}>{error || 'Failed to load quiz'}</Text>
-          <TouchableOpacity
-            style={[styles.errorButton, { backgroundColor: Colors.primary }]}
+          <AppButton
+            title="Go Back"
             onPress={handleBackToCourse}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.errorButtonText}>Go Back</Text>
-          </TouchableOpacity>
+            style={styles.errorButton}
+          />
         </View>
       </View>
     );
@@ -1041,15 +1043,6 @@ const styles = StyleSheet.create({
   },
   errorButton: {
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    ...Shadows.medium,
-  },
-  errorButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
   },
   // Intro styles
   introContainer: {
@@ -1217,20 +1210,7 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.md,
   },
   startButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.lg,
     marginBottom: Spacing.md,
-    ...Shadows.medium,
-  },
-  startButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
-    marginLeft: Spacing.sm,
   },
   backButton: {
     flexDirection: 'row',
@@ -1423,6 +1403,26 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.secondary,
   },
+  videoExplanationSection: {
+    marginTop: Spacing.md,
+  },
+  videoExplanationLabel: {
+    ...Typography.display,
+    fontSize: Typography.display.fontSize.title,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginBottom: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  videoExplanationSubtext: {
+    ...Typography.body,
+    fontSize: Typography.body.fontSize.small,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginTop: Spacing.xs,
+  },
   explanationSection: {
     backgroundColor: Colors.primaryLight,
     borderRadius: BorderRadius.lg,
@@ -1453,35 +1453,9 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     flex: 1,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    ...Shadows.medium,
-  },
-  submitButtonDisabled: {
-    backgroundColor: Colors.ui.border,
-  },
-  submitButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    textAlign: 'center',
   },
   nextButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-  },
-  nextButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    marginRight: Spacing.sm,
   },
   // Results styles
   resultsContainer: {
@@ -1555,20 +1529,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   certificateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
     marginTop: Spacing.lg,
-    ...Shadows.medium,
-  },
-  certificateButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    marginLeft: Spacing.sm,
   },
   sectionTitle: {
     ...Typography.display,
@@ -1692,34 +1653,7 @@ const styles = StyleSheet.create({
     color: Colors.secondary,
     marginLeft: Spacing.xs,
   },
-  retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primaryLight,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  retryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
-    color: Colors.primary,
-    marginLeft: Spacing.sm,
-  },
   continueButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    marginRight: Spacing.sm,
   },
 });

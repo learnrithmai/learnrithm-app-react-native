@@ -1,14 +1,21 @@
 /**
- * StreakCompletionAnimation — celebration overlay played when a user's
- * streak increments (e.g. after completing a daily quiz).
+ * StreakCompletionAnimation — full-screen celebration overlay played the
+ * moment a learner earns their streak for the day (first app open — the
+ * backend advances the streak inside GET /user/progress, so this fires as
+ * soon as progress lands after login).
+ *
+ * Design: the same language as the redesigned /streak page — Learnrithm
+ * cream/blue theme, Syne + Urbanist type, and the shared <FlameMark /> fire
+ * (identical SVG flame + flicker as the streak detail page) — so the party
+ * feels like the detail screen came alive.
  *
  * Timeline (~2.2–2.5s, Duolingo-style):
- *   0–300ms   Particle burst + flame lights up (idle gray → vibrant #FF9600)
- *   300–500ms Old number scales/fades out; new number springs in (yellow → white)
- *   500–2500ms Staggered slide-up of label, week strip, motivation, Continue button
+ *   0–300ms   Particle burst + flame pops (scale 1 → 1.3 → settle 1.08)
+ *   300–500ms Old number scales/fades out; new number springs in (gold → fox orange)
+ *   500–2500ms Staggered slide-up of label, week chips, motivation, Continue button
  *
- * Built on react-native-reanimated v4.5.1. Colors + timings from
- * @/design/streakTokens.
+ * Built on react-native-reanimated. Timings from @/design/streakTokens
+ * (CELEBR_*); colors from the app theme + streakTokens.
  */
 
 import React, { useEffect, useMemo } from 'react';
@@ -17,10 +24,9 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   type ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
@@ -34,7 +40,9 @@ import Animated, {
   type SharedValue,
   type WithSpringConfig,
 } from 'react-native-reanimated';
-import { streakTokens as T } from '@/design/streakTokens';
+import FlameMark from '@/components/FlameMark';
+import { Colors, Shadows } from '@/styles/theme';
+import { streakTokens as T, StreakColors } from '@/design/streakTokens';
 
 // ----------------------------------------------------------------------------
 // Types
@@ -67,7 +75,7 @@ interface Particle {
 const PARTICLE_ANGLES = Array.from(
   { length: T.CELEBR_PARTICLE_COUNT },
   (_, i) => (360 / T.CELEBR_PARTICLE_COUNT) * i,
-); // 0°, 45°, 90°, …, 315°
+); // 0°, 45°, 90°, … 315°
 
 const DAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']; // Sunday-first for getDay()
 
@@ -214,7 +222,6 @@ export default function StreakCompletionAnimation({
   const cardOpacity = useSharedValue(0);
 
   const flameScale = useSharedValue(1);
-  const flameColorT = useSharedValue(0);
   const burst = useSharedValue(0);
 
   const oldNumberScale = useSharedValue(1);
@@ -238,7 +245,6 @@ export default function StreakCompletionAnimation({
       // Reset so the next show starts clean.
       cardOpacity.value = 0;
       flameScale.value = 1;
-      flameColorT.value = 0;
       burst.value = 0;
       oldNumberScale.value = 1;
       oldNumberOpacity.value = 1;
@@ -259,7 +265,9 @@ export default function StreakCompletionAnimation({
     // Card pop-in.
     cardOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
 
-    // Phase 1: 0–300ms particle burst + flame lights up (gray → vibrant).
+    // Phase 1: 0–300ms particle burst + flame pops (1 → peak → settle). The
+    // FlameMark keeps its own organic flicker underneath, exactly like the
+    // streak detail page.
     flameScale.value = withSequence(
       withTiming(T.CELEBR_FLAME_PEAK, {
         duration: T.CELEBR_FLAME_LIT_MS,
@@ -267,7 +275,6 @@ export default function StreakCompletionAnimation({
       }),
       withSpring(T.CELEBR_FLAME_SETTLE, SPRING_FLAME_SETTLE),
     );
-    flameColorT.value = withTiming(1, { duration: T.CELEBR_FLAME_LIT_MS });
     burst.value = withTiming(1, { duration: T.CELEBR_BURST_MS, easing: Easing.linear });
 
     // Phase 2: 300–500ms number swap.
@@ -310,7 +317,6 @@ export default function StreakCompletionAnimation({
     visible,
     cardOpacity,
     flameScale,
-    flameColorT,
     burst,
     oldNumberScale,
     oldNumberOpacity,
@@ -329,8 +335,6 @@ export default function StreakCompletionAnimation({
     transform: [{ scale: flameScale.value }],
   }));
 
-  const flameColorStyle = useAnimatedStyle(() => ({ opacity: flameColorT.value }));
-
   const oldNumberStyle = useAnimatedStyle(() => ({
     transform: [{ scale: oldNumberScale.value }],
     opacity: oldNumberOpacity.value,
@@ -338,7 +342,10 @@ export default function StreakCompletionAnimation({
 
   const newNumberStyle = useAnimatedStyle(() => ({
     transform: [{ scale: newNumberScale.value }],
-    color: interpolateColor(newNumberColorT.value, [0, 1], [T.PERFECT_HALO, T.VALUE_ACTIVE]),
+    color: interpolateColor(newNumberColorT.value, [0, 1], [
+      T.PERFECT_HALO,
+      StreakColors.foxOrange,
+    ]),
   }));
 
   // --- Handlers --------------------------------------------------------------
@@ -372,19 +379,10 @@ export default function StreakCompletionAnimation({
                 ))}
               </View>
 
-              {/* Flame — gray base with an orange overlay that fades in */}
+              {/* The fire — the exact same animated FlameMark the /streak page
+                  shows, popped by a burst scale on top of its flicker. */}
               <Animated.View style={flameScaleStyle}>
-                <View style={styles.flameIconWrap}>
-                  <Ionicons
-                    name="flame"
-                    size={96}
-                    color={T.VALUE_IDLE}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <Animated.View style={[StyleSheet.absoluteFill, flameColorStyle]}>
-                    <Ionicons name="flame" size={96} color={T.FLAME} />
-                  </Animated.View>
-                </View>
+                <FlameMark size={120} />
               </Animated.View>
             </View>
 
@@ -408,7 +406,9 @@ export default function StreakCompletionAnimation({
 
           {/* Staggered slide-up content */}
           <SlideUpItem progress={slideLabel} style={styles.labelWrap}>
-            <Text style={styles.labelText}>🔥 {newCount} Day Streak</Text>
+            <Text style={styles.labelText} allowFontScaling={false}>
+              {newCount} day streak
+            </Text>
           </SlideUpItem>
 
           <SlideUpItem progress={slideWeek} style={styles.weekWrap}>
@@ -419,9 +419,13 @@ export default function StreakCompletionAnimation({
                   style={[styles.dayChip, day.completed && styles.dayChipDone]}
                 >
                   {day.completed ? (
-                    <Ionicons name="checkmark" size={14} color={T.VALUE_ACTIVE} />
+                    <Text style={styles.dayCheck} allowFontScaling={false}>
+                      ✓
+                    </Text>
                   ) : (
-                    <Text style={styles.dayInitial}>{day.initial}</Text>
+                    <Text style={styles.dayInitial} allowFontScaling={false}>
+                      {day.initial}
+                    </Text>
                   )}
                 </View>
               ))}
@@ -429,20 +433,28 @@ export default function StreakCompletionAnimation({
           </SlideUpItem>
 
           <SlideUpItem progress={slideMessage} style={styles.messageWrap}>
-            <Text style={styles.messageText}>{motivation}</Text>
+            <Text style={styles.messageText} allowFontScaling={false}>
+              {motivation}
+            </Text>
           </SlideUpItem>
 
           <SlideUpItem progress={slideButton} style={styles.buttonWrap}>
-            <TouchableOpacity
-              style={styles.continueButton}
+            <Pressable
               onPress={handleContinue}
-              activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Continue"
               accessibilityHint="Dismiss the streak celebration"
             >
-              <Text style={styles.continueButtonText}>Continue</Text>
-            </TouchableOpacity>
+              {({ pressed }) => (
+                <View
+                  style={[styles.continueButton, pressed && styles.continueButtonPressed]}
+                >
+                  <Text style={styles.continueButtonText} allowFontScaling={false}>
+                    CONTINUE
+                  </Text>
+                </View>
+              )}
+            </Pressable>
           </SlideUpItem>
         </Animated.View>
       </View>
@@ -451,13 +463,14 @@ export default function StreakCompletionAnimation({
 }
 
 // ----------------------------------------------------------------------------
-// Styles
+// Styles — app theme: white card on a soft dark scrim, Syne/Urbanist, brand
+// blue 3D Continue button, fox-orange streak accents (mirrors /streak).
 // ----------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: T.CELEBR_OVERLAY,
+    backgroundColor: 'rgba(10, 9, 16, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -465,13 +478,14 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: T.CELEBR_CARD_BG,
+    backgroundColor: Colors.background.secondary,
     borderRadius: 24,
     paddingVertical: 32,
     paddingHorizontal: 24,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: T.CELEBR_CARD_BORDER,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.ui.border,
+    ...Shadows.large,
   },
   hero: {
     alignItems: 'center',
@@ -479,26 +493,22 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   flameRegion: {
-    width: 96,
-    height: 96,
+    width: 130,
+    height: 140,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flameIconWrap: {
-    width: 96,
-    height: 96,
-  },
   numberStack: {
     width: '100%',
-    height: 64,
-    marginTop: 4,
+    height: 68,
+    marginTop: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   numberBase: {
     position: 'absolute',
+    fontFamily: 'Urbanist_700Bold',
     fontSize: 60,
-    fontWeight: '800',
     textAlign: 'center',
   },
   numberOld: {
@@ -509,12 +519,15 @@ const styles = StyleSheet.create({
   },
   labelWrap: {
     marginTop: 8,
+    alignItems: 'center',
   },
   labelText: {
-    color: T.VALUE_ACTIVE,
-    fontSize: 22,
+    fontFamily: 'Urbanist_600SemiBold',
+    color: StreakColors.foxOrange,
+    fontSize: 26,
     fontWeight: '700',
     textAlign: 'center',
+    letterSpacing: 0.3,
   },
   weekWrap: {
     marginTop: 16,
@@ -526,16 +539,24 @@ const styles = StyleSheet.create({
   dayChip: {
     width: 28,
     height: 28,
-    borderRadius: 8,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.CELEBR_CHIP_IDLE,
+    backgroundColor: Colors.gray[100],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.ui.border,
   },
   dayChipDone: {
-    backgroundColor: T.FLAME,
+    backgroundColor: StreakColors.foxOrange,
+    borderColor: StreakColors.foxOrange,
+  },
+  dayCheck: {
+    color: Colors.text.inverse,
+    fontSize: 14,
+    fontWeight: '900',
   },
   dayInitial: {
-    color: T.LABEL_ACTIVE,
+    color: Colors.text.tertiary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -543,7 +564,8 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   messageText: {
-    color: T.PERFECT_HALO,
+    fontFamily: 'Syne_400Regular',
+    color: Colors.text.secondary,
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
@@ -553,15 +575,23 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   continueButton: {
-    backgroundColor: T.COMPLETED,
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 15,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: Colors.primary,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.primaryDark,
+  },
+  continueButtonPressed: {
+    transform: [{ translateY: 3 }],
+    borderBottomWidth: 1,
   },
   continueButtonText: {
-    color: T.VALUE_ACTIVE,
-    fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'Urbanist_700Bold',
+    color: Colors.text.inverse,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 1.2,
   },
 });

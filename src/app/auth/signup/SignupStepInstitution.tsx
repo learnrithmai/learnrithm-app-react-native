@@ -25,6 +25,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getStepNumber } from '@/utils/signupStepUtils';
+import AppButton from '@/components/AppButton';
 
 export default function SignupStepInstitution() {
   const router = useRouter();
@@ -143,15 +144,12 @@ export default function SignupStepInstitution() {
 
       {/* Continue Button - Fixed at bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={[styles.buttonPrimary, !isValid && styles.buttonDisabled]}
+        <AppButton
+          title={copy.signup.step6.continue}
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={!isValid}
           accessibilityLabel={copy.signup.step6.continue}
-        >
-          <Text style={styles.buttonPrimaryText}>{copy.signup.step6.continue}</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -289,32 +287,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.primary,
     borderTopWidth: 1,
     borderTopColor: Colors.ui.divider,
-  },
-
-  buttonPrimary: {
-    backgroundColor: Colors.primary,
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    shadowColor: 'rgba(2, 105, 224, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-
-  buttonPrimaryText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-
-  buttonDisabled: {
-    opacity: 0.5,
   },
 });

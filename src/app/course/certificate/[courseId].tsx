@@ -24,6 +24,7 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import { progressTracking } from '@/services/progressTracking';
+import AppButton from '@/components/AppButton';
 
 export default function CourseCertificateScreen() {
   const router = useRouter();
@@ -243,21 +244,18 @@ export default function CourseCertificateScreen() {
           entering={FadeInDown.delay(1200).duration(400)}
           style={styles.actions}
         >
-          <TouchableOpacity
-            style={[styles.actionButton, styles.primaryButton]}
+          <AppButton
+            title="Download Certificate"
             onPress={handleDownload}
-          >
-            <Ionicons name="download" size={20} color="#FFFFFF" />
-            <Text style={styles.primaryButtonText}>Download Certificate</Text>
-          </TouchableOpacity>
+            style={styles.actionButton}
+          />
 
-          <TouchableOpacity
-            style={[styles.actionButton, styles.secondaryButton]}
+          <AppButton
+            title="Back to Course"
+            variant="secondary"
             onPress={handleBackToCourse}
-          >
-            <Ionicons name="arrow-back" size={20} color={Colors.primary} />
-            <Text style={styles.secondaryButtonText}>Back to Course</Text>
-          </TouchableOpacity>
+            style={styles.actionButton}
+          />
         </Animated.View>
       </ScrollView>
     </View>
@@ -457,30 +455,5 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    gap: Spacing.sm,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    ...Shadows.medium,
-  },
-  primaryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-  },
-  secondaryButton: {
-    backgroundColor: Colors.primaryLight,
-  },
-  secondaryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.primary,
   },
 });

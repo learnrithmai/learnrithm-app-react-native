@@ -33,7 +33,9 @@ import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
+import StreakCelebration from '@/components/StreakCelebration';
 import XpBadge from '@/components/XpBadge';
+import AppButton from '@/components/AppButton';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 
 const screenWidth = Dimensions.get('window').width;
@@ -366,12 +368,11 @@ export default function Dashboard() {
               <View style={styles.emptyState}>
                 <Ionicons name="book-outline" size={40} color={Colors.text.tertiary} />
                 <Text style={styles.emptyText}>No courses yet</Text>
-                <TouchableOpacity
-                  style={styles.emptyButton}
+                <AppButton
+                  title="Create Your First Course"
                   onPress={() => handleNavigate('/course/create')}
-                >
-                  <Text style={styles.emptyButtonText}>Create Your First Course</Text>
-                </TouchableOpacity>
+                  style={styles.emptyButton}
+                />
               </View>
             }
           />
@@ -394,12 +395,11 @@ export default function Dashboard() {
               <View style={styles.emptyState}>
                 <Ionicons name="create-outline" size={40} color={Colors.text.tertiary} />
                 <Text style={styles.emptyText}>No quizzes yet</Text>
-                <TouchableOpacity
-                  style={styles.emptyButton}
+                <AppButton
+                  title="Create Your First Quiz"
                   onPress={() => handleNavigate('/quiz')}
-                >
-                  <Text style={styles.emptyButtonText}>Create Your First Quiz</Text>
-                </TouchableOpacity>
+                  style={styles.emptyButton}
+                />
               </View>
             }
           />
@@ -421,6 +421,10 @@ export default function Dashboard() {
           {tabItems.map(renderTab)}
         </View>
       </View>
+
+      {/* Streak-earned celebration — fires once per day on the progress fetch
+          that advances the streak (the "pumped up" moment at login). */}
+      <StreakCelebration userId={user?.id} />
     </View>
   );
 }
@@ -651,17 +655,7 @@ const styles = StyleSheet.create({
   },
 
   emptyButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: 8,
-  },
-
-  emptyButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 14,
-    color: Colors.background.secondary,
-    fontWeight: '600',
+    paddingHorizontal: Spacing.lg,
   },
 
   tabSpacer: {

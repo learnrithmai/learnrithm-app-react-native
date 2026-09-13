@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system';
 import { getCourseData } from '@/constants/courseData';
 import * as Haptics from 'expo-haptics';
+import AppButton from '@/components/AppButton';
 
 // Coursera-inspired color palette
 const COURSERA_BLUE = '#0056D2';
@@ -261,17 +262,12 @@ export default function DownloadScreen() {
 
         {/* Action Buttons */}
         {overallProgress < 100 && (
-          <TouchableOpacity
-            style={[styles.downloadAllButton, { backgroundColor: COURSERA_BLUE }]}
+          <AppButton
+            title="Download All"
             onPress={handleDownloadAll}
-            activeOpacity={0.8}
-            disabled={isDownloading}
-          >
-            <Ionicons name={isDownloading ? 'time' : 'download-outline'} size={20} color="#FFFFFF" />
-            <Text style={styles.downloadAllButtonText}>
-              {isDownloading ? 'Downloading...' : 'Download All'}
-            </Text>
-          </TouchableOpacity>
+            loading={isDownloading}
+            style={styles.downloadAllButton}
+          />
         )}
 
         {/* Download List */}
@@ -391,8 +387,7 @@ const styles = StyleSheet.create({
   toggleDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', shadowColor: 'rgba(0, 0, 0, 0.1)', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 1, shadowRadius: 2, elevation: 2 },
   toggleDotActive: { backgroundColor: '#FFFFFF', transform: [{ translateX: 20 }] },
   sectionTitle: { fontFamily: 'System', fontWeight: '700', fontSize: 18, color: '#1F1F1F', marginTop: 16, marginBottom: 12, paddingHorizontal: 16 },
-  downloadAllButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 8, marginHorizontal: 16, paddingVertical: 14 },
-  downloadAllButtonText: { fontFamily: 'System', fontWeight: '600', fontSize: 16, color: '#FFFFFF', marginLeft: 8 },
+  downloadAllButton: { marginHorizontal: 16 },
   downloadItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
   downloadLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   downloadIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },

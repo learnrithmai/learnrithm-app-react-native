@@ -18,6 +18,7 @@ import {
   AssignmentQuestion,
 } from '@/lib/api/client';
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
+import AppButton from '@/components/AppButton';
 
 const REASON_HUMAN: Record<string, string> = {
   PERSISTENT_WEAKNESS: "I noticed you've been finding this topic a bit tricky lately, so I made this one specially for you.",
@@ -122,9 +123,7 @@ export default function AssignmentDetailScreen() {
       <View style={[S.wrap, S.center]}>
         <Ionicons name="alert-circle-outline" size={48} color={Colors.error} />
         <Text style={S.errorText}>{error || 'Assignment not found'}</Text>
-        <TouchableOpacity style={S.btn} onPress={() => router.back()}>
-          <Text style={S.btnText}>Go Back</Text>
-        </TouchableOpacity>
+        <AppButton title="Go Back" onPress={() => router.back()} style={S.btn} />
       </View>
     );
   }
@@ -330,20 +329,12 @@ export default function AssignmentDetailScreen() {
       {/* ─── Submit bar ─── */}
       {!isGraded ? (
         <View style={[S.submitBar, { paddingBottom: insets.bottom + Spacing.sm }]}>
-          {submitting ? (
-            <View style={S.submittingRow}>
-              <ActivityIndicator color={Colors.primary} />
-              <Text style={S.muted}>Grading...</Text>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={[S.btn, (!allAnswered && questions.length > 0) && S.btnDisabled]}
-              disabled={!allAnswered && questions.length > 0}
-              onPress={handleSubmit}
-            >
-              <Text style={S.btnText}>Submit Assignment</Text>
-            </TouchableOpacity>
-          )}
+          <AppButton
+            title="Submit Assignment"
+            onPress={handleSubmit}
+            disabled={!allAnswered && questions.length > 0}
+            loading={submitting}
+          />
           {error ? <Text style={S.errorText}>{error}</Text> : null}
         </View>
       ) : null}
@@ -395,9 +386,6 @@ const S = StyleSheet.create({
   essayWrap: { padding: Spacing.lg },
   muted: { fontSize: 14, color: Colors.muted, marginTop: 8 },
   submitBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: '#f0f0f0' },
-  submittingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 14 },
-  btn: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: BorderRadius.md, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  btn: { paddingHorizontal: Spacing.xl },
   errorText: { color: Colors.error, fontSize: 14, marginTop: 8, textAlign: 'center' },
 });

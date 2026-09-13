@@ -40,6 +40,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeQuizNotificationManager } from '@/services/quizNotificationManager';
 import { initializeAppsFlyer } from '@/services/appsflyer';
 import { initializeFacebook } from '@/services/facebook';
+import { initZohoSalesIQ, setZohoSalesIQVisitor } from '@/services/zohoSalesIQ';
+import ZohoChatBubble from '@/components/ZohoChatBubble';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -191,6 +193,22 @@ function RootLayoutNav({
   );
 }
 
+/**
+ * ZohoVisitorSync — attaches the signed-in learner to the SalesIQ chat
+ * visitor so name/email surface in the console inbox. Renders nothing;
+ * best-effort + idempotent (see zohoSalesIQ service).
+ */
+function ZohoVisitorSync() {
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (!user?.id) return;
+    setZohoSalesIQVisitor({ id: user.id, name: user.name, email: user.email });
+  }, [user?.id, user?.name, user?.email]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Syne_400Regular,
@@ -250,6 +268,10 @@ export default function RootLayout() {
       remoteConfig.initialize().catch((err) => {
         console.error('Failed to initialize Remote Config:', err);
       });
+
+      // Initialize Zoho SalesIQ live chat (floating launcher). Self-guards
+      // on web/Expo Go; needs a dev-client build with the native SDK.
+      initZohoSalesIQ();
     }
   }, []);
 
@@ -263,6 +285,7 @@ export default function RootLayout() {
                 <ConversationProvider>
                   <ExpoNotificationsInitializer />
                   <ConversationsInitializer />
+                  <ZohoVisitorSync />
                   <OnboardingProvider>
                     <GamifiedOnboardingProvider>
                       <CourseCreationProvider>
@@ -292,6 +315,9 @@ export default function RootLayout() {
         </NetworkProvider>
       </SentryErrorBoundary>
       <StatusBar style="auto" />
+      {/* Draggable Zoho chat launcher (custom-launcher mode) — mounted last
+          so it floats above every screen. */}
+      <ZohoChatBubble />
     </SafeAreaProvider>
   );
 }

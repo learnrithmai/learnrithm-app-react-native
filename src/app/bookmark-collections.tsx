@@ -49,6 +49,7 @@ import {
   removeBookmarkFromCollection,
   BookmarkStorageError,
 } from '@/services/quizBookmarkStorage';
+import AppButton from '@/components/AppButton';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -461,15 +462,12 @@ export default function BookmarkCollectionsScreen() {
       <Text style={styles.emptyDescription}>
         Create your first collection to organize your bookmarked questions
       </Text>
-      <TouchableOpacity
-        style={styles.emptyButton}
+      <AppButton
+        title="Create Collection"
         onPress={() => setShowCreateModal(true)}
+        style={styles.emptyButton}
         accessibilityLabel="Create first collection"
-        accessibilityRole="button"
-      >
-        <Ionicons name="add" size={24} color={Colors.background.secondary} />
-        <Text style={styles.emptyButtonText}>Create Collection</Text>
-      </TouchableOpacity>
+      />
     </View>
   );
 
@@ -485,15 +483,12 @@ export default function BookmarkCollectionsScreen() {
       <Ionicons name="alert-circle-outline" size={64} color={Colors.error} />
       <Text style={styles.errorTitle}>Error Loading Collections</Text>
       <Text style={styles.errorDescription}>{error}</Text>
-      <TouchableOpacity
-        style={styles.retryButton}
+      <AppButton
+        title="Retry"
         onPress={loadData}
+        style={styles.retryButton}
         accessibilityLabel="Retry loading collections"
-        accessibilityRole="button"
-      >
-        <Ionicons name="refresh" size={24} color={Colors.background.secondary} />
-        <Text style={styles.retryButtonText}>Retry</Text>
-      </TouchableOpacity>
+      />
     </View>
   );
 
@@ -673,21 +668,20 @@ export default function BookmarkCollectionsScreen() {
             </ScrollView>
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => {
                   setShowCreateModal(false);
                   resetForm();
                 }}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.confirmButton]}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <AppButton
+                title="Create"
                 onPress={handleCreateCollection}
-              >
-                <Text style={styles.confirmButtonText}>Create</Text>
-              </TouchableOpacity>
+                style={styles.modalButton}
+              />
             </View>
           </View>
         </View>
@@ -755,22 +749,21 @@ export default function BookmarkCollectionsScreen() {
             </ScrollView>
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => {
                   setShowEditModal(false);
                   setSelectedCollection(null);
                   resetForm();
                 }}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.confirmButton]}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <AppButton
+                title="Update"
                 onPress={handleUpdateCollection}
-              >
-                <Text style={styles.confirmButtonText}>Update</Text>
-              </TouchableOpacity>
+                style={styles.modalButton}
+              />
             </View>
           </View>
         </View>
@@ -794,21 +787,21 @@ export default function BookmarkCollectionsScreen() {
               Bookmarks will be kept but removed from this collection.
             </Text>
             <View style={styles.confirmActions}>
-              <TouchableOpacity
-                style={[styles.confirmButton, styles.cancelConfirmButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => {
                   setShowDeleteConfirm(false);
                   setSelectedCollection(null);
                 }}
-              >
-                <Text style={styles.cancelConfirmText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.confirmButton, styles.deleteConfirmButton]}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <AppButton
+                title="Delete"
                 onPress={handleDeleteCollection}
-              >
-                <Text style={styles.deleteConfirmText}>Delete</Text>
-              </TouchableOpacity>
+                variant="danger"
+                style={styles.modalButton}
+              />
             </View>
           </View>
         </View>
@@ -1121,19 +1114,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   emptyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.full,
-    gap: Spacing.xs,
-  },
-  emptyButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
+    paddingHorizontal: Spacing.xl,
   },
 
   // Loading State
@@ -1172,19 +1153,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.full,
-    gap: Spacing.xs,
-  },
-  retryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
+    paddingHorizontal: Spacing.xl,
   },
 
   // Modal
@@ -1228,27 +1197,6 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: Colors.ui.cardShadow,
-  },
-  confirmButton: {
-    backgroundColor: Colors.primary,
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.text.primary,
-    fontFamily: Typography.body.fontFamily,
-  },
-  confirmButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
   },
 
   // Form
@@ -1327,32 +1275,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
     width: '100%',
-  },
-  cancelConfirmButton: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.ui.cardShadow,
-    alignItems: 'center',
-  },
-  deleteConfirmButton: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.error,
-    alignItems: 'center',
-  },
-  cancelConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.text.primary,
-    fontFamily: Typography.body.fontFamily,
-  },
-  deleteConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
   },
 
   // Move Options

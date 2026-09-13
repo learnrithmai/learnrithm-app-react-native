@@ -48,6 +48,7 @@ import {
   updateValidationState,
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
+import AppButton from '@/components/AppButton';
 
 const { width: SCREEN_WIDTH } = { width: 393, height: 852 } as { width: number, height: number };
 
@@ -72,6 +73,10 @@ export default function GroupQuiz() {
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<any>(null);
+  // Questions generated from a picked PDF — when set, "Create Live Quiz"
+  // uses these instead of a fresh AI generation.
+  const [pdfQuestions, setPdfQuestions] = useState<any[] | null>(null);
+  const [isProcessingPDF, setIsProcessingPDF] = useState(false);
   const [showExamSheet, setShowExamSheet] = useState(false);
   const [showYearSelection, setShowYearSelection] = useState(false);
   const [generatedCode, setGeneratedCode] = useState<string>('');
@@ -317,17 +322,16 @@ export default function GroupQuiz() {
     setIsCreating(true);
 
     try {
-      // Generate quiz questions using AI first
-      const quizResponse = await quizApi.generateQuiz({
+      // PDF path: questions were already generated at pick time.
+      // Topic path: generate fresh with AI.
+      const generatedQuestions = pdfQuestions ?? (await quizApi.generateQuiz({
         topic: createTopic,
         numberOfQuestions: parseInt(questionCount) || 10,
         difficulty: 'medium',
         educationLevel: 'intermediate',
         language: 'english',
         subtopics: []
-      });
-
-      const generatedQuestions = quizResponse.questions || [];
+      })).questions ?? [];
 
       if (generatedQuestions.length === 0) {
         throw new Error('Failed to generate quiz questions');
@@ -349,6 +353,8 @@ export default function GroupQuiz() {
       const { sessionCode, joinLink } = response;
 
       setGeneratedCode(sessionCode);
+      setSelectedFile(null);
+      setPdfQuestions(null);
       addXP(100); // XP for creating live quiz
 
       // Refresh quiz list
@@ -385,9 +391,144 @@ export default function GroupQuiz() {
     }
   };
 
-  const handlePDFUpload = () => {
+  const handlePDFUpload = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (isProcessingPDF) return;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets?.length) return;
+
+      const file = result.assets[0];
+      setSelectedFile(file);
+
+      const topicName = (file.name || 'PDF Document').replace(/\.pdf$/i, '');
+      setCreateTopic(topicName);
+      setCreateTopicValidation((v: any) => ({ ...v, isValid: true, error: null, isError: false }));
+
+      // Upload + generate immediately so the questions are ready when the
+      // user hits "Create Live Quiz" (mirrors the solo flow).
+      setIsProcessingPDF(true);
+      const uploadResponse = await quizApi.uploadDocument(file);
+      const quizResponse = await quizApi.generateQuiz({
+        topic: uploadResponse.extractedText || topicName,
+        numberOfQuestions: parseInt(questionCount) || 10,
+        difficulty: 'medium',
+        educationLevel: 'intermediate',
+        language: 'english',
+        subtopics: [],
+      });
+      const qs = quizResponse.questions || [];
+      if (!Array.isArray(qs) || qs.length === 0) throw new Error('No questions generated');
+      setPdfQuestions(qs);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        'PDF Ready',
+        `${qs.length} questions loaded from ${file.name}. Tap "Create Live Quiz" to go live.`
+      );
+    } catch (error) {
+      console.error('Group PDF upload failed:', error);
+      setSelectedFile(null);
+      setPdfQuestions(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('PDF Failed', 'Could not generate questions from that PDF. Please try again.');
+    } finally {
+      setIsProcessingPDF(false);
+    }
   };
+
+
+  // ─── Exam Prep sheet ────────────────────────────────────────────────────────
+  // "Exam Prep" sets showExamSheet but no sheet existed — tapping the option
+  // did nothing. This renders it: exam list → year picker → prefill topic.
+  const EXAM_YEARS = Array.from(
+    { length: 7 },
+    (_, i) => new Date().getFullYear() - i
+  );
+
+  const closeExamSheet = () => {
+    setShowExamSheet(false);
+    setShowYearSelection(false);
+    setSelectedYear(null);
+  };
+
+  const renderExamSheet = () => (
+    <Modal
+      visible={showExamSheet}
+      transparent={true}
+      animationType="slide"
+      onRequestClose={closeExamSheet}
+    >
+      <TouchableWithoutFeedback onPress={closeExamSheet}>
+        <View style={styles.examSheetOverlay}>
+          <TouchableWithoutFeedback>
+            <View style={[styles.examSheet, { paddingBottom: insets.bottom + 16 }]}>
+              <View style={styles.examSheetHandle} />
+              <Text style={styles.examSheetTitle}>
+                {showYearSelection ? 'Select Year' : 'Select Exam Type'}
+              </Text>
+
+              <ScrollView style={styles.examSheetScroll} showsVerticalScrollIndicator={false}>
+                {showYearSelection ? (
+                  <>
+                    <TouchableOpacity
+                      style={styles.examBackRow}
+                      onPress={handleBackToExams}
+                      accessibilityRole="button"
+                      accessibilityLabel="Back to exam list"
+                    >
+                      <Ionicons name="chevron-back" size={18} color={Colors.primary} />
+                      <Text style={styles.examBackText}>Back to exams</Text>
+                    </TouchableOpacity>
+                    {EXAM_YEARS.map((year) => (
+                      <TouchableOpacity
+                        key={year}
+                        style={styles.examOptionCard}
+                        onPress={() => handleSelectYear(String(year))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${year} exam`}
+                      >
+                        <Text style={styles.examOptionName}>{year}</Text>
+                        <Ionicons name="chevron-forward" size={18} color={Colors.text.tertiary} />
+                      </TouchableOpacity>
+                    ))}
+                  </>
+                ) : (
+                  exams.map((exam) => (
+                    <TouchableOpacity
+                      key={exam.id}
+                      style={styles.examOptionCard}
+                      onPress={() => handleSelectExam(exam.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={exam.name}
+                      accessibilityHint={`Select ${exam.name} and pick a year`}
+                    >
+                      <View style={styles.examOptionTextWrap}>
+                        <Text style={styles.examOptionName}>{exam.name}</Text>
+                        <Text style={styles.examOptionDesc}>{exam.description}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={Colors.text.tertiary} />
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+
+              <TouchableOpacity
+                style={styles.examCancelButton}
+                onPress={closeExamSheet}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel exam selection"
+              >
+                <Text style={styles.examCancelText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
+  );
 
   // Render Leaderboard Modal
   const renderLeaderboardModal = () => {
@@ -672,6 +813,7 @@ export default function GroupQuiz() {
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
+        {renderExamSheet()}
         {renderLeaderboardModal()}
         {renderQuizLeaderboardModal()}
       </>
@@ -753,23 +895,13 @@ export default function GroupQuiz() {
               />
             </View>
 
-            <TouchableOpacity
-              style={[styles.joinButton, (!joinCodeValidation.isValid || joinCodeValidation.error) && styles.joinButtonDisabled]}
+            <AppButton
+              title="Join Now"
               onPress={handleJoinQuiz}
-              disabled={!joinCodeValidation.isValid || joinCodeValidation.error || isJoining}
-              activeOpacity={0.8}
+              disabled={!joinCodeValidation.isValid || !!joinCodeValidation.error || isJoining}
+              loading={isJoining}
               accessibilityLabel="Join quiz button"
-              accessibilityState={{ disabled: !joinCodeValidation.isValid || joinCodeValidation.error || isJoining }}
-            >
-              {isJoining ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="play" size={20} color="#FFFFFF" />
-                  <Text style={styles.joinButtonText}>Join Now</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            />
 
             <View style={styles.infoCard}>
               <Ionicons name="information-circle" size={20} color={Colors.text.secondary} />
@@ -779,6 +911,7 @@ export default function GroupQuiz() {
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
+        {renderExamSheet()}
         {renderLeaderboardModal()}
         {renderQuizLeaderboardModal()}
       </>
@@ -866,6 +999,67 @@ export default function GroupQuiz() {
               />
             </View>
 
+            <View style={styles.questionCountSection}>
+              <Text style={styles.questionCountLabel}>
+                Number of Questions
+                {questionCountValidation.isDirty && <ValidationIcon isValid={questionCountValidation.isValid} error={questionCountValidation.error} warning={questionCountValidation.warning} size={16} />}
+              </Text>
+              <View style={styles.counterWrapper}>
+                <TouchableOpacity
+                  style={styles.counterButton}
+                  onPress={() => {
+                    const count = parseInt(questionCount) || 10;
+                    if (count > 1) {
+                      setQuestionCount((count - 10).toString());
+                      const validation = validateQuestionCount((count - 10).toString());
+                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
+                    }
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Decrease question count"
+                >
+                  <Ionicons name="remove" size={20} color={Colors.primary} />
+                </TouchableOpacity>
+                <TextInput
+                  style={[
+                    styles.counterInput,
+                    !questionCountValidation.isValid && styles.counterInputInvalid,
+                  ]}
+                  value={questionCount}
+                  onChangeText={handleQuestionCountChange}
+                  onFocus={() => setIsQuestionCountFocused(true)}
+                  onBlur={handleQuestionCountBlur}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  accessible={true}
+                  accessibilityLabel="Question count input"
+                  accessibilityState={{ invalid: !questionCountValidation.isValid }}
+                />
+                <TouchableOpacity
+                  style={styles.counterButton}
+                  onPress={() => {
+                    const count = parseInt(questionCount) || 10;
+                    if (count < 100) {
+                      setQuestionCount((count + 10).toString());
+                      const validation = validateQuestionCount((count + 10).toString());
+                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
+                    }
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Increase question count"
+                >
+                  <Ionicons name="add" size={20} color={Colors.primary} />
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.counterHint}>Range: 1-100 questions</Text>
+              <ValidationFeedback
+                isValid={questionCountValidation.isValid}
+                error={questionCountValidation.error}
+                warning={questionCountValidation.warning}
+                testID="question-count-validation"
+              />
+            </View>
+
             <View style={styles.quickOptions}>
               <Text style={styles.sectionTitle}>Or Choose From</Text>
               <View style={styles.optionsGrid}>
@@ -923,93 +1117,15 @@ export default function GroupQuiz() {
               </View>
             )}
 
-            <View style={styles.questionCountSection}>
-              <Text style={styles.questionCountLabel}>
-                Number of Questions
-                {questionCountValidation.isDirty && <ValidationIcon isValid={questionCountValidation.isValid} error={questionCountValidation.error} warning={questionCountValidation.warning} size={16} />}
-              </Text>
-              <View style={styles.counterWrapper}>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => {
-                    const count = parseInt(questionCount) || 10;
-                    if (count > 1) {
-                      setQuestionCount((count - 10).toString());
-                      const validation = validateQuestionCount((count - 10).toString());
-                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
-                    }
-                  }}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Decrease question count"
-                >
-                  <Ionicons name="remove" size={20} color={Colors.primary} />
-                </TouchableOpacity>
-                <InputWrapper
-                  isValid={questionCountValidation.isValid && !questionCountValidation.error}
-                  error={questionCountValidation.error}
-                  warning={questionCountValidation.warning}
-                  isFocused={isQuestionCountFocused}
-                  contentStyle={styles.counterInputWrapper}
-                >
-                  <TextInput
-                    style={styles.counterInput}
-                    value={questionCount}
-                    onChangeText={handleQuestionCountChange}
-                    onFocus={() => setIsQuestionCountFocused(true)}
-                    onBlur={handleQuestionCountBlur}
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    textAlign="center"
-                    accessible={true}
-                    accessibilityLabel="Question count input"
-                    accessibilityState={{ invalid: !questionCountValidation.isValid }}
-                  />
-                </InputWrapper>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => {
-                    const count = parseInt(questionCount) || 10;
-                    if (count < 100) {
-                      setQuestionCount((count + 10).toString());
-                      const validation = validateQuestionCount((count + 10).toString());
-                      setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
-                    }
-                  }}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Increase question count"
-                >
-                  <Ionicons name="add" size={20} color={Colors.primary} />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.counterHint}>Range: 1-100 questions</Text>
-              <ValidationFeedback
-                isValid={questionCountValidation.isValid}
-                error={questionCountValidation.error}
-                warning={questionCountValidation.warning}
-                testID="question-count-validation"
-              />
-            </View>
+            
 
-            <TouchableOpacity
-              style={[
-                styles.createButton,
-                ((!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile) && styles.createButtonDisabled
-              ]}
+            <AppButton
+              title="Create Live Quiz"
               onPress={handleCreateLiveQuiz}
               disabled={(!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile || isCreating}
-              activeOpacity={0.8}
+              loading={isCreating}
               accessibilityLabel="Create live quiz button"
-              accessibilityState={{ disabled: ((!createTopic.trim() || !createTopicValidation.isValid || !questionCountValidation.isValid) && !selectedExam && !selectedFile) || isCreating }}
-            >
-              {isCreating ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="radio-button-on" size={20} color="#FFFFFF" />
-                  <Text style={styles.createButtonText}>Create Live Quiz</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            />
 
             {!generatedCode ? (
               <View style={styles.createForm}>
@@ -1051,16 +1167,12 @@ export default function GroupQuiz() {
                 </Text>
 
                 <View style={styles.actionButtons}>
-                  <TouchableOpacity
-                    style={styles.primaryActionButton}
+                  <AppButton
+                    title="Start Quiz"
                     onPress={() => {
                       router.push(`/quiz/${generatedCode}?mode=group&live=true`);
                     }}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="play" size={20} color="#FFFFFF" />
-                    <Text style={styles.primaryActionText}>Start Quiz</Text>
-                  </TouchableOpacity>
+                  />
                 </View>
 
                 <View style={styles.secondaryActions}>
@@ -1110,6 +1222,7 @@ export default function GroupQuiz() {
             )}
           </ScrollView>
         </KeyboardAvoidingView>
+        {renderExamSheet()}
         {renderLeaderboardModal()}
         {renderQuizLeaderboardModal()}
       </>
@@ -1340,6 +1453,88 @@ const styles = StyleSheet.create({
   removeFileButton: {
     padding: Spacing.sm,
   },
+
+  // ─── Exam Prep sheet ──────────────────────────────────────────────────────
+  examSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 9, 16, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  examSheet: {
+    backgroundColor: Colors.background.secondary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    maxHeight: '75%',
+  },
+  examSheetHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: Colors.ui.divider,
+    marginBottom: Spacing.md,
+  },
+  examSheetTitle: {
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: Spacing.md,
+  },
+  examSheetScroll: {
+    width: '100%',
+  },
+  examBackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: Spacing.sm,
+  },
+  examBackText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  examOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.background.primary,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    marginBottom: Spacing.sm,
+  },
+  examOptionTextWrap: {
+    flex: 1,
+  },
+  examOptionName: {
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  examOptionDesc: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 12,
+    color: Colors.text.secondary,
+    marginTop: 2,
+  },
+  examCancelButton: {
+    marginTop: Spacing.sm,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  examCancelText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
   quickOptions: {
     marginBottom: Spacing.xl,
   },
@@ -1394,34 +1589,37 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  // Compact centered stepper — the old layout nested a validation wrapper
+  // inside the bordered row (double borders + a stretched input that read
+  // as a tiny number floating in dead space).
   counterWrapper: {
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.background.secondary,
-    borderRadius: BorderRadius.lg,
+    borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: Colors.ui.border,
   },
   counterButton: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.background.primary,
   },
   counterInput: {
-    flex: 1,
-    height: 56,
+    width: 84,
+    height: 48,
     fontFamily: 'Urbanist_600SemiBold',
-    fontSize: 28,
+    fontSize: 22,
     color: Colors.text.primary,
     textAlign: 'center',
     backgroundColor: Colors.background.secondary,
   },
-  counterInputWrapper: {
-    flex: 1,
-    height: 56,
+  counterInputInvalid: {
+    color: Colors.error,
   },
   counterHint: {
     fontFamily: 'Syne_400Regular',
@@ -1429,26 +1627,6 @@ const styles = StyleSheet.create({
     color: Colors.text.tertiary,
     textAlign: 'center',
     marginTop: Spacing.sm,
-  },
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
-    ...Shadows.medium,
-  },
-  createButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  createButtonDisabled: {
-    opacity: 0.5,
   },
   createForm: {
     backgroundColor: Colors.background.secondary,
@@ -1525,25 +1703,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     letterSpacing: 8,
   },
-  joinButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    ...Shadows.medium,
-  },
-  joinButtonDisabled: {
-    opacity: 0.5,
-  },
-  joinButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1562,23 +1721,6 @@ const styles = StyleSheet.create({
   },
   actionButtons: {
     marginBottom: Spacing.md,
-  },
-  primaryActionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.secondary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
-    ...Shadows.large,
-  },
-  primaryActionText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   secondaryActions: {
     flexDirection: 'row',

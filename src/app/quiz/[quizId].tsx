@@ -42,11 +42,11 @@ import {
   Typography,
   Spacing,
   BorderRadius,
-  Shadows,
 } from '@/styles/theme';
 import { QuizQuestion, calculatePoints } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { quizApi } from '@/lib/api/client';
+import { syncGamificationState } from '@/types/quizGamification';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
 import type { QuizQuestion as ApiQuizQuestion, CompletedQuestion } from '@/lib/api/client';
 import { logQuizEvent, ANALYTICS_PARAMS } from '@/services/analytics';
@@ -84,6 +84,7 @@ import {} from '@/utils/accessibility/quizAccessibility';
 import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
+import AppButton from '@/components/AppButton';
 import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
 import {
   LevelUpCelebration,
@@ -1297,6 +1298,10 @@ export default function QuizTakingScreen() {
           timeSpent: totalTime
         });
 
+        // The server just awarded XP for this submission — refresh the
+        // shared XP/level cache so the results screen shows the real values.
+        syncGamificationState().catch(() => undefined);
+
         const { score: apiScore, total, accuracy, timeSpent } = response.result;
 
         quizResults = {
@@ -1389,8 +1394,8 @@ export default function QuizTakingScreen() {
         });
 
       const localResults = {
-        score: correctCount * 10,
-        percentage: Math.round((correctCount / questions.length) * 100),
+        score: correctCount,
+        percentage: Math.round((correctCount / Math.max(1, questions.length)) * 100),
         correctAnswers: correctCount,
         incorrectAnswers: questions.length - correctCount - skipped.length,
         skippedAnswers: skipped.length,
@@ -1415,6 +1420,16 @@ export default function QuizTakingScreen() {
               setTimeout(() => {
                 const params = new URLSearchParams();
                 params.set('quizType', quizMetadata.quizType);
+                // Exact figures for THIS attempt — previously the results
+                // screen fetched the user's most-recent stored result (a
+                // different quiz) and showed nonsense like 3/10.
+                params.set('score', String(localResults.score));
+                params.set('total', String(questions.length));
+                params.set('percentage', String(localResults.percentage));
+                params.set('correct', String(localResults.correctAnswers));
+                params.set('incorrect', String(localResults.incorrectAnswers));
+                params.set('skipped', String(localResults.skippedAnswers));
+                params.set('timeTaken', String(totalTime));
 
                 if (quizMetadata.topicsCovered.length > 0) {
                   params.set('topicsCovered', quizMetadata.topicsCovered.join(','));
@@ -1608,18 +1623,14 @@ export default function QuizTakingScreen() {
           >
             No questions available
           </Text>
-          <TouchableOpacity
-            style={styles.retryButton}
+          <AppButton
+            title="Back to Quiz Menu"
             onPress={() => router.push('/quiz/group')}
-            activeOpacity={0.8}
-            accessible={true}
+            style={styles.retryButton}
             accessibilityLabel="Back to quiz menu"
             accessibilityHint="Double tap to return to the quiz menu"
-            accessibilityRole="button"
             testID="back-to-quiz-menu-button"
-          >
-            <Text style={styles.retryButtonText}>Back to Quiz Menu</Text>
-          </TouchableOpacity>
+          />
         </View>
       </View>
     );
@@ -1998,18 +2009,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   retryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
     marginTop: Spacing.lg,
-    ...Shadows.medium,
-  },
-  retryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
   },
   header: {
     flexDirection: 'row',

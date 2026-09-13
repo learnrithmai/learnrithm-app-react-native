@@ -34,6 +34,7 @@ import {
   removeBookmarkFromCollection,
   BookmarkStorageError,
 } from '@/services/quizBookmarkStorage';
+import AppButton from '@/components/AppButton';
 
 // ============================================================================
 // MAIN COMPONENT
@@ -294,14 +295,12 @@ export default function BookmarkCollectionDetailScreen() {
       <Text style={styles.emptyDescription}>
         This collection doesn&apos;t have any bookmarks yet. Start adding questions to build your collection!
       </Text>
-      <TouchableOpacity
-        style={styles.browseButton}
+      <AppButton
+        title="Browse Quizzes"
         onPress={() => router.push('/quiz')}
+        style={styles.browseButton}
         accessibilityLabel="Browse quizzes"
-        accessibilityRole="button"
-      >
-        <Text style={styles.browseButtonText}>Browse Quizzes</Text>
-      </TouchableOpacity>
+      />
     </View>
   );
 
@@ -317,14 +316,12 @@ export default function BookmarkCollectionDetailScreen() {
       <Ionicons name="alert-circle-outline" size={64} color={Colors.error} />
       <Text style={styles.errorTitle}>Error Loading Collection</Text>
       <Text style={styles.errorDescription}>{error}</Text>
-      <TouchableOpacity
-        style={styles.retryButton}
+      <AppButton
+        title="Retry"
         onPress={loadData}
+        style={styles.retryButton}
         accessibilityLabel="Retry loading collection"
-        accessibilityRole="button"
-      >
-        <Text style={styles.retryButtonText}>Retry</Text>
-      </TouchableOpacity>
+      />
     </View>
   );
 
@@ -495,18 +492,17 @@ export default function BookmarkCollectionDetailScreen() {
             </ScrollView>
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => setShowNotesModal(false)}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.confirmButton]}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <AppButton
+                title="Save Notes"
                 onPress={handleUpdateNotes}
-              >
-                <Text style={styles.confirmButtonText}>Save Notes</Text>
-              </TouchableOpacity>
+                style={styles.modalButton}
+              />
             </View>
           </View>
         </View>
@@ -529,21 +525,21 @@ export default function BookmarkCollectionDetailScreen() {
               Are you sure you want to remove this bookmark from "{collection.name}"? The bookmark will be kept but removed from this collection.
             </Text>
             <View style={styles.confirmActions}>
-              <TouchableOpacity
-                style={[styles.confirmButton, styles.cancelConfirmButton]}
+              <AppButton
+                title="Cancel"
                 onPress={() => {
                   setShowDeleteConfirm(false);
                   setSelectedBookmark(null);
                 }}
-              >
-                <Text style={styles.cancelConfirmText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.confirmButton, styles.deleteConfirmButton]}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <AppButton
+                title="Remove"
                 onPress={handleRemoveBookmark}
-              >
-                <Text style={styles.deleteConfirmText}>Remove</Text>
-              </TouchableOpacity>
+                variant="danger"
+                style={styles.modalButton}
+              />
             </View>
           </View>
         </View>
@@ -846,16 +842,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   browseButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.full,
-  },
-  browseButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
+    paddingHorizontal: Spacing.xl,
   },
 
   // No Results State
@@ -916,16 +903,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   retryButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.full,
-  },
-  retryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
+    paddingHorizontal: Spacing.xl,
   },
 
   // Modal
@@ -969,27 +947,6 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: Colors.ui.cardShadow,
-  },
-  confirmButton: {
-    backgroundColor: Colors.primary,
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.text.primary,
-    fontFamily: Typography.body.fontFamily,
-  },
-  confirmButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
   },
 
   // Question Preview
@@ -1068,31 +1025,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
     width: '100%',
-  },
-  cancelConfirmButton: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.ui.cardShadow,
-    alignItems: 'center',
-  },
-  deleteConfirmButton: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.error,
-    alignItems: 'center',
-  },
-  cancelConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.text.primary,
-    fontFamily: Typography.body.fontFamily,
-  },
-  deleteConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    fontFamily: Typography.body.fontFamily,
   },
 });

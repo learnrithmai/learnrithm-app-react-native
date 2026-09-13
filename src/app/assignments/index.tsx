@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
+import AppButton from '@/components/AppButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import * as Haptics from 'expo-haptics';
@@ -375,9 +376,11 @@ export default function Assignments() {
           <View style={styles.errorContainer}>
             <Ionicons name="alert-circle" size={64} color={Colors.warning} />
             <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity style={styles.retryButton} onPress={loadAssignments}>
-              <Text style={styles.retryButtonText}>Try Again</Text>
-            </TouchableOpacity>
+            <AppButton
+              title="Try Again"
+              onPress={() => loadAssignments()}
+              style={styles.retryButton}
+            />
           </View>
         ) : (
           /* Assignments List */
@@ -500,16 +503,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryButton: {
-    backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.pill,
-  },
-  retryButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   filterContainer: {
     flexDirection: 'row',

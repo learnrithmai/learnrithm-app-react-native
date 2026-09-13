@@ -51,6 +51,7 @@ import {
   updateValidationState,
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
+import AppButton from '@/components/AppButton';
 
 export default function QuizCreation() {
   const router = useRouter();
@@ -759,26 +760,12 @@ export default function QuizCreation() {
         </View>
 
         {/* Create Button */}
-        <TouchableOpacity
-          style={[
-            styles.createButton,
-            ((!topic.trim() || !questionCountValidation.isValid || !topicValidation.isValid) || isLoading) && styles.createButtonDisabled
-          ]}
+        <AppButton
+          title={isLoading ? 'Generating...' : 'Create Quiz'}
           onPress={handleCreateQuiz}
           disabled={!topic.trim() || !questionCountValidation.isValid || !topicValidation.isValid || isLoading}
-          activeOpacity={0.8}
           accessibilityLabel="Create quiz button"
-          accessibilityState={{ disabled: !topic.trim() || !questionCountValidation.isValid || !topicValidation.isValid || isLoading }}
-        >
-          {isLoading ? (
-            <Text style={styles.createButtonText}>Generating...</Text>
-          ) : (
-            <>
-              <Ionicons name="sparkles" size={20} color="#FFFFFF" />
-              <Text style={styles.createButtonText}>Create Quiz</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        />
 
         {/* Divider */}
         <View style={styles.divider} />
@@ -842,7 +829,14 @@ export default function QuizCreation() {
               <TouchableOpacity
                 key={index}
                 style={styles.trendingItem}
-                onPress={() => setTopic(item.topic)}
+                // Route through handleTopicChange (not bare setTopic) so the
+                // validation state updates too — otherwise the Create button
+                // could stay disabled with a topic visibly filled in.
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Keyboard.dismiss();
+                  handleTopicChange(item.topic);
+                }}
                 activeOpacity={0.7}
               >
                 <Ionicons name="trending-up" size={16} color={Colors.primary} />
@@ -1010,14 +1004,10 @@ export default function QuizCreation() {
                         <Text style={styles.uploadDescription}>
                           Select a PDF file from your device to generate a quiz
                         </Text>
-                        <TouchableOpacity
-                          style={styles.uploadButton}
+                        <AppButton
+                          title="Choose File"
                           onPress={handlePickFile}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="folder-open" size={20} color="#FFFFFF" />
-                          <Text style={styles.uploadButtonText}>Choose File</Text>
-                        </TouchableOpacity>
+                        />
                       </View>
                     )}
                   </View>
@@ -1253,26 +1243,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 13,
     color: Colors.text.secondary,
-  },
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
-    ...Shadows.medium,
-  },
-  createButtonDisabled: {
-    opacity: 0.5,
-  },
-  createButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   divider: {
     height: 1,
@@ -1536,21 +1506,6 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     textAlign: 'center',
     marginBottom: Spacing.lg,
-  },
-  uploadButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    gap: Spacing.sm,
-  },
-  uploadButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: '#FFFFFF',
-    fontWeight: '600',
   },
   selectedFileArea: {
     flexDirection: 'row',

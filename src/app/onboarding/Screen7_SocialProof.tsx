@@ -11,7 +11,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Dimensions,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -28,6 +27,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TESTIMONIALS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -147,17 +147,11 @@ export default function Screen7_SocialProof() {
 
       {/* Continue Button */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={styles.continueButton}
+        <AppButton
+          title={ONBOARDING_COPY.screen7.cta}
           onPress={handleContinue}
-          activeOpacity={0.8}
-          accessibilityLabel={ONBOARDING_COPY.screen7.cta}
-          accessibilityRole="button"
-        >
-          <Text style={styles.continueButtonText}>
-            {ONBOARDING_COPY.screen7.cta}
-          </Text>
-        </TouchableOpacity>
+          style={styles.continueButton}
+        />
       </View>
     </View>
   );
@@ -269,19 +263,6 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.divider,
   },
   continueButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 56,
-  },
-  continueButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
   },
 });

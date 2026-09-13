@@ -335,8 +335,11 @@ export class InputValidator {
    * Sanitize user input to prevent XSS and injection attacks
    */
   static sanitizeInput(input: string): string {
+    // NOTE: no .trim() here — this runs on EVERY keystroke, and trimming
+    // mid-typing strips the trailing space, making "how to cook" impossible
+    // to type (it collapsed to "Howtocook"). Blur/submit paths trim via
+    // formatTopic/validators instead.
     return input
-      .trim()
       .replace(/[<>]/g, '') // Remove potential HTML tags
       .replace(/['"]/g, '') // Remove quotes
       .substring(0, 200); // Limit length

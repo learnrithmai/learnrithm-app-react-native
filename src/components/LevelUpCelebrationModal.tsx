@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { LevelUpCelebration } from '@/types/quizGamification';
+import AppButton from '@/components/AppButton';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -383,14 +384,11 @@ export default function LevelUpCelebrationModal({
             )}
 
             {/* Continue Button */}
-            <TouchableOpacity
-              style={[styles.continueButton, { backgroundColor: getAnimationTypeColor() }]}
+            <AppButton
+              title="Continue"
               onPress={handleClose}
               testID="continue-button"
-            >
-              <Text style={styles.continueButtonText}>Continue</Text>
-              <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
+            />
           </View>
         </Animated.View>
       </View>
@@ -605,19 +603,5 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.small,
     fontWeight: '600',
     color: '#FFFFFF',
-  },
-  continueButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    marginRight: Spacing.xs,
   },
 });

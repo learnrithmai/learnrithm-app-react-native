@@ -36,6 +36,7 @@ import {
   StreakAtRiskMetrics as M,
   StreakAtRiskAnimation as A,
 } from '@/design/streakTokens';
+import AppButton from '@/components/AppButton';
 
 export interface StreakAtRiskBannerProps {
   /** Current streak in days (rendered in the copy). */
@@ -150,14 +151,12 @@ export function StreakAtRiskBanner({
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={({ pressed }) => [styles.takeQuizBtn, pressed && styles.takeQuizPressed]}
+        <AppButton
+          title="Take Quiz"
           onPress={handleTakeQuiz}
-          accessibilityRole="button"
+          style={styles.takeQuizBtn}
           accessibilityLabel="Take a quiz to save your streak"
-        >
-          <Text style={styles.takeQuizText}>Take Quiz</Text>
-        </Pressable>
+        />
 
         <Pressable
           style={({ pressed }) => [
@@ -223,21 +222,6 @@ const styles = StyleSheet.create({
   },
   takeQuizBtn: {
     flex: 1,
-    backgroundColor: C.ctaGreen,
-    borderRadius: M.ctaRadius,
-    paddingVertical: M.ctaPaddingY,
-    paddingHorizontal: M.ctaPaddingX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  takeQuizPressed: {
-    backgroundColor: C.ctaGreenPressed,
-  },
-  takeQuizText: {
-    color: C.ctaText,
-    fontWeight: '800',
-    fontSize: 14,
-    letterSpacing: 0.3,
   },
   freezeBtn: {
     flex: 1,
