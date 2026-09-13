@@ -244,6 +244,9 @@ export default function RootLayout() {
           webClientId: googleWebClientId,
           iosClientId: googleIOSClientId,
           offlineAccess: true,
+          // Keep serverAuthCode flowing after the first consent (see
+          // SignInScreen for the full note).
+          forceCodeForRefreshToken: true,
         });
       }).catch(err => {
         console.error('Failed to configure Google Sign-In:', err);

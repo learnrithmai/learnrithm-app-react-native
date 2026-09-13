@@ -5,7 +5,7 @@
  * using expo-image with proper caching strategies, lazy loading, and error handling.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, ActivityIndicator, ImageURISource, Platform } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 
@@ -201,7 +201,17 @@ export function useCachedImage(
   const maxRetries = 3;
 
   const uri = typeof source === 'string' ? source : source.uri;
-  const finalConfig = { ...DEFAULT_CONFIG, ...config };
+  // Memoize on a STABLE key: callers pass `config` as an inline object, so
+  // spreading it fresh every render produced a new `finalConfig` each time —
+  // and since it's in the effect's dependency array below, that re-ran the
+  // effect (setState → render → new object → …) forever: "Maximum update
+  // depth exceeded" whenever CachedAvatar rendered (e.g. Profile).
+  const configKey = JSON.stringify(config);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const finalConfig = useMemo(
+    () => ({ ...DEFAULT_CONFIG, ...config }),
+    [configKey]
+  );
 
   useEffect(() => {
     if (!uri) {

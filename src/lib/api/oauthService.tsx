@@ -210,6 +210,8 @@ export const oauthService = {
           requiresAccountLinking: true,
           existingEmail: error.response.data?.existingEmail || 'Unknown',
         } as OAuthResponse;
+      } else if (error.code === 'NETWORK_ERROR' || !error.response) {
+        throw new Error('Network error. Please check your connection and try again.');
       }
 
       throw new Error(error.response?.data?.error || 'Apple authentication failed');
@@ -248,6 +250,8 @@ export const oauthService = {
 
       if (error.response?.status === 409) {
         throw new Error(error.response?.data?.error || 'An account with this email already exists. Please use a different email.');
+      } else if (error.code === 'NETWORK_ERROR' || !error.response) {
+        throw new Error('Network error. Please check your connection and try again.');
       } else {
         throw new Error(error.response?.data?.error || 'Failed to create account with private email');
       }

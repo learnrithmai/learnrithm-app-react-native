@@ -96,6 +96,7 @@ export default function SignInScreen() {
     clearError,
     fetchUserFromBackend,
     isAuthenticated,
+    setUser,
   } = useAuth();
   const { update, setAuthMethod } = useOnboarding();
 
@@ -230,6 +231,10 @@ export default function SignInScreen() {
           webClientId: googleWebClientId,
           iosClientId: googleIOSClientId,
           offlineAccess: true,
+          // REQUIRED to keep receiving a serverAuthCode after the first
+          // consent — without it Google returns null on subsequent
+          // sign-ins ("Failed to get authorization code from Google").
+          forceCodeForRefreshToken: true,
         });
       } catch (configError) {
         console.error('Failed to configure Google Sign-In:', configError);
@@ -253,18 +258,13 @@ export default function SignInScreen() {
         return;
       }
 
-      // Sign in with Google
-      const userInfo = await GoogleSignin.signIn();
-
-      // Get the authorization code
-      const { serverAuthCode } = await GoogleSignin.getTokens();
-
-      if (!serverAuthCode) {
-        throw new Error('Failed to get authorization code from Google');
-      }
-
-      // Call backend to exchange code for tokens
-      const response = await oauthService.handleGoogleCallback(serverAuthCode);
+      // Sign in via the shared native helper: reads the library's real
+      // response shape ({type:'success', data:{idToken}}), posts the ID
+      // token to /auth/google-native (verified against Google's public
+      // tokeninfo endpoint — NO client secret needed), and stores tokens.
+      // The previous hand-rolled path tried to exchange a serverAuthCode,
+      // which requires a web client secret the backend never had.
+      const response = await oauthService.signInWithGoogleNative();
 
       if (response.requiresAccountLinking) {
         Alert.alert(
@@ -283,6 +283,14 @@ export default function SignInScreen() {
 
       // Check if we got a valid name from Google
       const userName = response.userData?.user?.name;
+
+      // Seed the context with the user the OAuth response ALREADY carries —
+      // oauthLogin's /user/me refresh can silently fail (it still sets
+      // isAuthenticated), which previously left `user` null and broke the
+      // next screen ("User ID not found").
+      if (response.userData?.user) {
+        setUser(response.userData.user as any);
+      }
 
       // Complete OAuth login flow first
       try {
@@ -431,6 +439,14 @@ export default function SignInScreen() {
 
       // Check if we got a valid name from backend response
       const userName = response.userData?.user?.name;
+
+      // Seed the context with the user the OAuth response ALREADY carries —
+      // oauthLogin's /user/me refresh can silently fail (it still sets
+      // isAuthenticated), which previously left `user` null and broke the
+      // next screen ("User ID not found").
+      if (response.userData?.user) {
+        setUser(response.userData.user as any);
+      }
 
       // Complete OAuth login flow first
       try {
