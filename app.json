@@ -119,7 +119,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "buildNumber": "7",
+    "buildNumber": "8",
     "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
@@ -158,7 +158,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 12,
+    "versionCode": 13,
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",
