@@ -17,6 +17,9 @@ import {
 } from 'react-native';
 import { Colors } from '@/styles/theme';
 import { useRouter, Redirect } from 'expo-router';
+import StreakCompletionAnimation from '@/components/StreakCompletionAnimation';
+import { openZohoSalesIQChat } from '@/services/zohoSalesIQ';
+import { useUserProgress } from '@/hooks/useUserProgress';
 
 // Dynamic imports for testing
 let Notifications: any = null;
@@ -54,6 +57,14 @@ export default function TestNotificationsPage() {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [debugInfo, setDebugInfo] = useState<any>({});
+  const { currentStreak } = useUserProgress();
+
+  // Streak celebration preview (dev-only): replay the streak-earned overlay
+  // on demand — either the canonical 4 → 5 demo or your real N-1 → N.
+  const [streakPreview, setStreakPreview] = useState<{
+    prev: number;
+    next: number;
+  } | null>(null);
 
   // Gate the entire dev-only test screen out of production builds.
   if (!__DEV__) {
@@ -292,6 +303,58 @@ export default function TestNotificationsPage() {
           </TouchableOpacity>
         </View>
 
+        {/* --- Streak celebration preview (dev-only) --- */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>🔥 Streak Celebration</Text>
+          <Text style={styles.sectionDescription}>
+            Replay the streak-earned overlay — watch the number transition.
+          </Text>
+          <TouchableOpacity
+            style={[styles.button, styles.primaryButton]}
+            onPress={() => setStreakPreview({ prev: 4, next: 5 })}
+          >
+            <Text style={styles.buttonText}>Play 4 → 5 demo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => {
+              const streak = Math.max(1, Math.floor(currentStreak || 1));
+              setStreakPreview({ prev: streak - 1, next: streak });
+            }}
+          >
+            <Text style={styles.buttonText}>
+              Play my streak ({Math.max(0, Math.floor(currentStreak || 1) - 1)} →{' '}
+              {Math.max(1, Math.floor(currentStreak || 1))})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* --- Zoho SalesIQ chat (dev-only probe) --- */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>💬 Zoho SalesIQ Chat</Text>
+          <Text style={styles.sectionDescription}>
+            Opens the Mobilisten chat window (requires a dev build with the
+            native SDK — no-op otherwise).
+          </Text>
+          <TouchableOpacity
+            style={[styles.button, styles.primaryButton]}
+            onPress={() => {
+              openZohoSalesIQChat();
+            }}
+          >
+            <Text style={styles.buttonText}>Open Zoho Chat</Text>
+          </TouchableOpacity>
+        </View>
+
+        {streakPreview && (
+          <StreakCompletionAnimation
+            previousCount={streakPreview.prev}
+            newCount={streakPreview.next}
+            visible={!!streakPreview}
+            onContinue={() => setStreakPreview(null)}
+          />
+        )}
+
         {debugInfo && Object.keys(debugInfo).length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>🐛 Debug Info</Text>
@@ -342,6 +405,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     color: Colors.text.primary,
+    marginBottom: 12,
+  },
+  sectionDescription: {
+    fontSize: 14,
+    color: Colors.text.secondary,
     marginBottom: 12,
   },
   infoText: {

@@ -155,7 +155,7 @@ export const quizCopy = {
 
   // Progress messages and tracking
   progress: {
-    firstQuestion: 'Let\'s go! Question 1/10 🚀',
+    firstQuestion: 'Let\'s go! Question 1/{total} 🚀',
     midQuiz: 'You\'re halfway there! Keep it up! 💪',
     almostDone: 'Almost there! Just {count} more questions',
     lastQuestion: 'Final question! You\'ve got this! 🎯',

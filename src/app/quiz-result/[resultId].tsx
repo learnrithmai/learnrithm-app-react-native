@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
+import AppButton from '@/components/AppButton';
 
 interface QuizResultDetail {
   id: string;
@@ -354,24 +355,19 @@ export default function QuizResultDetailsScreen() {
       <View style={[styles.actionButtonsContainer, { paddingBottom: insets.bottom + Spacing.lg }]}>
         <View style={styles.actionButtonsRow}>
           {/* Retry Button - Try Again */}
-          <TouchableOpacity
-            style={[styles.actionButton, styles.retryButton]}
+          <AppButton
+            title="Try Again"
+            variant="secondary"
             onPress={() => router.push('/quiz')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="refresh" size={20} color={Colors.primary} />
-            <Text style={styles.actionButtonText}>Try Again</Text>
-          </TouchableOpacity>
+            style={styles.actionButton}
+          />
 
           {/* New Quiz Button */}
-          <TouchableOpacity
-            style={[styles.actionButton, styles.newQuizButton]}
+          <AppButton
+            title="New Quiz"
             onPress={() => router.push('/quiz')}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.primaryActionText}>New Quiz</Text>
-            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
+            style={styles.actionButton}
+          />
         </View>
       </View>
     </View>
@@ -675,25 +671,5 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  retryButton: {
-    backgroundColor: Colors.background.secondary,
-    borderWidth: 1.5,
-    borderColor: Colors.ui.border,
-  },
-  newQuizButton: {
-    backgroundColor: Colors.primary,
-  },
-  actionButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.primary,
   },
 });

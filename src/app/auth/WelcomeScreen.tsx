@@ -29,6 +29,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
+import AppButton from '@/components/AppButton';
 import { logOnboardingEvent } from '@/services/analytics';
 import { attService } from '@/services/att';
 import { syncFacebookAdvertiserTracking } from '@/services/facebook';
@@ -222,16 +223,11 @@ export default function WelcomeScreen() {
           },
         ]}
       >
-        <TouchableOpacity
-          style={styles.buttonPrimary}
+        <AppButton
+          title={copy.welcome.getStarted}
           onPress={handleGetStarted}
-          activeOpacity={0.8}
           accessibilityLabel={copy.welcome.getStarted}
-        >
-          <Text style={styles.buttonPrimaryText}>
-            {copy.welcome.getStarted}
-          </Text>
-        </TouchableOpacity>
+        />
       </Animated.View>
 
       {/* Secondary Action - Warm and inviting */}
@@ -357,29 +353,6 @@ const styles = StyleSheet.create({
 
   secondaryContainer: {
     marginBottom: Spacing.xl,
-  },
-
-  buttonPrimary: {
-    backgroundColor: Colors.primary,
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-    shadowColor: 'rgba(2, 105, 224, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-
-  buttonPrimaryText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
   },
 
   buttonSecondary: {

@@ -14,7 +14,7 @@
  *    shake doesn't fight the entrance.
  */
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -27,6 +27,7 @@ import {
   StreakLostMetrics as M,
   StreakLostAnimation as A,
 } from '@/design/streakTokens';
+import AppButton from '@/components/AppButton';
 
 export interface StreakLostBannerProps {
   /** The streak day-count that was just lost (0 / undefined → generic copy). */
@@ -97,32 +98,23 @@ export default function StreakLostBanner({
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.restoreBtn,
-            pressed && styles.restoreBtnPressed,
-          ]}
+        <AppButton
+          title={`Restore (${M.restoreCostCoins} coins)`}
           onPress={onRestore}
-          accessibilityRole="button"
+          style={styles.restoreBtn}
           accessibilityLabel={`Restore streak for ${M.restoreCostCoins} coins`}
           accessibilityHint="Charges your coin balance and revives the broken streak"
-        >
-          <Text style={styles.restoreText}>
-            {`Restore (${M.restoreCostCoins} coins)`}
-          </Text>
-        </Pressable>
+        />
 
         {onDismiss ? (
-          <Pressable
-            style={styles.laterBtn}
+          <AppButton
+            title="Maybe later"
             onPress={onDismiss}
-            hitSlop={12}
-            accessibilityRole="button"
+            variant="secondary"
+            style={styles.laterBtn}
             accessibilityLabel="Maybe later"
             accessibilityHint="Dismiss the streak restore prompt"
-          >
-            <Text style={styles.laterText}>Maybe later</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     </Animated.View>
@@ -176,28 +168,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   restoreBtn: {
-    backgroundColor: C.ctaGreen,
-    borderRadius: M.ctaRadius,
-    paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  restoreBtnPressed: {
-    backgroundColor: C.ctaGreenPressed,
-  },
-  restoreText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 14,
-    fontWeight: '800',
-    color: C.ctaText,
-  },
   laterBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  laterText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 14,
-    fontWeight: '600',
-    color: C.dismiss,
+    paddingHorizontal: 8,
   },
 });

@@ -24,6 +24,7 @@ import { TheoryStorageService } from '@/services/theoryStorageService';
 import { useProgressTracking } from '@/hooks/useProgressTracking';
 import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
+import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 
@@ -798,8 +799,8 @@ export default function CourseLessonScreen() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
         <Text>No lesson data found</Text>
-        <TouchableOpacity
-          style={styles.backButton}
+        <AppButton
+          title="Go Back"
           onPress={() => {
             try {
               router.back();
@@ -808,9 +809,8 @@ export default function CourseLessonScreen() {
               router.replace('/dashboard');
             }
           }}
-        >
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
+          style={styles.backButton}
+        />
       </View>
     );
   }
@@ -1126,16 +1126,17 @@ export default function CourseLessonScreen() {
         <Animated.View
           style={[styles.navButtonContainer, { flex: 1 }]}
         >
-          <TouchableOpacity
-            style={[
-              styles.enhancedNavButton,
-              loadingNextStep && styles.navButtonDisabled,
-              completionStatus === 'error' && styles.navButtonError,
-              !loadingNextStep && styles.nextButtonActive
-            ]}
+          <AppButton
+            title={
+              loadingNextStep ? 'Completing...' :
+              completionStatus === 'completed' ? ((topicProgress.find(t => t.id === lesson?.id)?.quizStatus === 'passed' || topicProgress.find(t => t.id === lesson?.id)?.status === 'completed') && !nextLesson ? 'Back to Course' : 'Completed') :
+              completionStatus === 'error' ? 'Error' :
+              !nextLesson ? 'Finish' :
+              'Next'
+            }
             onPress={handleNextLesson}
             disabled={loadingNextStep}
-            activeOpacity={0.8}
+            fill
             accessibilityLabel={loadingNextStep ? "Completing lesson" : completionStatus === 'error' ? "Error completing lesson" : !nextLesson ? "Finish course" : "Go to next lesson"}
             accessibilityHint={
               loadingNextStep ? "Lesson is being marked as complete, please wait" :
@@ -1143,29 +1144,7 @@ export default function CourseLessonScreen() {
               !nextLesson ? "Complete the final lesson's checkpoint quiz and finish the course" :
               "Mark current lesson as complete and navigate to the next lesson"
             }
-            accessibilityRole="button"
-            accessibilityState={{ disabled: loadingNextStep }}
-          >
-            <Text
-              style={[
-                styles.enhancedNavButtonText,
-                // Active button has a solid blue background — text goes white.
-                !loadingNextStep && styles.nextButtonTextActive,
-                loadingNextStep && styles.navButtonTextDisabled,
-              ]}
-            >
-              {loadingNextStep ? 'Completing...' :
-               completionStatus === 'completed' ? ((topicProgress.find(t => t.id === lesson?.id)?.quizStatus === 'passed' || topicProgress.find(t => t.id === lesson?.id)?.status === 'completed') && !nextLesson ? 'Back to Course' : 'Completed') :
-               completionStatus === 'error' ? 'Error' :
-               !nextLesson ? 'Finish' :
-               'Next'}
-            </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={!loadingNextStep ? Colors.text.inverse : Colors.text.tertiary}
-            />
-          </TouchableOpacity>
+          />
         </Animated.View>
 
         {/* Enhanced Completion Status Messages */}
@@ -1206,18 +1185,12 @@ export default function CourseLessonScreen() {
             entering={FadeInUp.duration(300)}
             style={styles.postQuizContinueContainer}
           >
-            <TouchableOpacity
-              style={styles.postQuizContinueButton}
+            <AppButton
+              title={`Continue: ${pendingNextLesson.title}`}
               onPress={handleContinueToNextLesson}
-              activeOpacity={0.8}
-              accessibilityRole="button"
+              fill
               accessibilityLabel="Continue to next lesson"
-            >
-              <Ionicons name="arrow-forward-circle" size={22} color={Colors.text.inverse} />
-              <Text style={styles.postQuizContinueButtonText}>
-                Continue: {pendingNextLesson.title}
-              </Text>
-            </TouchableOpacity>
+            />
           </Animated.View>
         )}
       </Animated.View>
@@ -1664,17 +1637,8 @@ const styles = StyleSheet.create({
     lineHeight: Typography.body.fontSize.regular * 1.5,
   },
   backButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
     marginTop: Spacing.xl,
-  },
-  backButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
-    color: Colors.background.secondary,
   },
   videoContainer: {
     backgroundColor: Colors.background.dark,
@@ -1797,14 +1761,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.primary + '30',
   },
-  nextButtonActive: {
-    backgroundColor: Colors.primary,
-    ...Shadows.sm,
-  },
-  // White text variant for the solid-blue active Next/Finish button
-  nextButtonTextActive: {
-    color: Colors.text.inverse,
-  },
   enhancedNavButtonText: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.regular,
@@ -1869,23 +1825,6 @@ const styles = StyleSheet.create({
   postQuizContinueContainer: {
     marginTop: Spacing.md,
     width: '100%',
-  },
-  postQuizContinueButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.primary,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    ...Shadows.medium,
-  },
-  postQuizContinueButtonText: {
-    color: Colors.text.inverse,
-    fontSize: 15,
-    fontWeight: '700',
-    flexShrink: 1,
   },
   navButton: {
     backgroundColor: Colors.primary,
@@ -2212,9 +2151,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.body.fontSize.regular,
     color: Colors.text.tertiary,
     textAlign: 'center',
-  },
-  navButtonError: {
-    backgroundColor: '#FF9800',
   },
   completionErrorContainer: {
     flexDirection: 'row',

@@ -20,12 +20,11 @@ import {
   View,
   Text,
   TouchableOpacity,
+  ScrollView,
   Animated,
   StyleSheet,
-  Linking,
   AccessibilityInfo,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Colors,
@@ -37,6 +36,7 @@ import {
 import { QuizQuestion } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
+import ExplanationVideo from '@/components/quiz/ExplanationVideo';
 
 /** The slice of QuizQuestion this experience actually renders. */
 export type QuizExperienceQuestion = Pick<
@@ -106,11 +106,6 @@ export function QuizQuestionExperience({
   const [shakeAnimation] = useState(new Animated.Value(0));
   const [confettiScale] = useState(new Animated.Value(0));
   const [feedbackOpacity] = useState(new Animated.Value(0));
-
-  // Inline YouTube explanation error state (mirrors onboarding Screen5).
-  // Tagged with the question it happened on so a stale error never leaks
-  // into the next question's overlay.
-  const [videoError, setVideoError] = useState<{ questionIndex: number; message: string } | null>(null);
 
   // Which copy variant to show — rolled once per answer, at press time.
   const [feedbackRoll, setFeedbackRoll] = useState({ correct: 0, incorrect: 0, streak: 0 });
@@ -195,8 +190,6 @@ export function QuizQuestionExperience({
     }
   }, [showFeedback, isCorrect, feedbackOpacity, confettiScale, shakeAnimation]);
 
-  const videoErrorForQuestion =
-    videoError?.questionIndex === questionIndex ? videoError.message : null;
   const explanationVideoId = getYouTubeId(question.explanationVideo);
   const pointsLabel = pointsAwarded ?? question.points;
 
@@ -371,6 +364,16 @@ export function QuizQuestionExperience({
           accessibilityLiveRegion="assertive"
           importantForAccessibility="yes"
         >
+          {/* Scrollable so the explanation VIDEO (last element, 210px) is
+              always reachable — with a long text explanation the centered
+              overlay pushed it below the screen with no way to scroll.
+              flex:1 (not size-to-content) — ScrollViews without explicit
+              height can collapse to 0 inside centered overlays on iOS. */}
+          <ScrollView
+            style={styles.feedbackScroll}
+            contentContainerStyle={styles.feedbackScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
           {isCorrect ? (
             <View
               style={styles.correctFeedback}
@@ -421,10 +424,9 @@ export function QuizQuestionExperience({
             </View>
           )}
 
-          {/* Explanation + inline YouTube video — mirrors onboarding Screen5.
-              Shown for EVERY answered question that has an explanationVideo,
-              correct or wrong. Text explanation first (when present), then the
-              in-app WebView embed with an "Open in YouTube App" fallback. */}
+          {/* Explanation text for every answered question; the YouTube video
+              plays only when the learner FAILED the question — the moment
+              they want to understand why. */}
           {question.explanation ? (
             <Text
               style={styles.feedbackExplanation}
@@ -435,66 +437,8 @@ export function QuizQuestionExperience({
               {question.explanation}
             </Text>
           ) : null}
-          {explanationVideoId && (
-            <View style={styles.feedbackVideoWrap}>
-              {videoErrorForQuestion ? (
-                <View style={styles.feedbackVideoError}>
-                  <Text style={styles.feedbackVideoErrorText}>
-                    Unable to play video in-app
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.feedbackVideoFallback}
-                    activeOpacity={0.85}
-                    onPress={() =>
-                      Linking.openURL(`https://www.youtube.com/watch?v=${explanationVideoId}`)
-                    }
-                    accessible={true}
-                    accessibilityLabel="Open explanation video in YouTube"
-                    accessibilityHint="Double tap to open this explanation in the YouTube app"
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.feedbackVideoFallbackText}>
-                      📺 Open in YouTube App
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.feedbackVideoRetry}
-                    activeOpacity={0.85}
-                    onPress={() => setVideoError(null)}
-                    accessible={true}
-                    accessibilityLabel="Retry in-app video player"
-                    accessibilityHint="Double tap to retry loading the in-app video"
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.feedbackVideoRetryText}>
-                      Retry In-App Player
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <WebView
-                  style={styles.feedbackWebView}
-                  source={{
-                    uri: `https://www.youtube.com/embed/${explanationVideoId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&controls=1&showinfo=1&iv_load_policy=3&hl=en`,
-                    headers: {
-                      Referer: 'com.learnrithm.learnrithmai',
-                    },
-                  }}
-                  allowsFullscreenVideo={true}
-                  javaScriptEnabled={true}
-                  domStorageEnabled={true}
-                  mediaPlaybackRequiresUserAction={false}
-                  allowsInlineMediaPlayback={true}
-                  scalesPageToFit={true}
-                  bounces={false}
-                  onError={() => setVideoError({ questionIndex, message: 'Unable to load video.' })}
-                  onLoad={() => setVideoError(null)}
-                  onHttpError={() =>
-                    setVideoError({ questionIndex, message: 'Video not available or embed restricted.' })
-                  }
-                />
-              )}
-            </View>
+          {!isCorrect && explanationVideoId && (
+            <ExplanationVideo videoId={explanationVideoId} />
           )}
 
           {/* Action Buttons */}
@@ -525,6 +469,7 @@ export function QuizQuestionExperience({
               </Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </Animated.View>
       )}
 
@@ -662,9 +607,19 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(253, 248, 240, 0.95)',
+    padding: Spacing.xl,
+  },
+  // Scroll container inside the feedback overlay — fills the overlay
+  // (flex:1) and centers its content via contentContainerStyle; content
+  // scrolls when the explanation + video overflow.
+  feedbackScroll: {
+    flex: 1,
+    width: '100%',
+  },
+  feedbackScrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Spacing.xl,
   },
   correctFeedback: {
     alignItems: 'center',
@@ -689,6 +644,9 @@ const styles = StyleSheet.create({
   feedbackActions: {
     width: '100%',
     gap: Spacing.md,
+    // Breathing room between the video block above and the Next/See Results
+    // button — they sat flush together once the video landed above it.
+    marginTop: Spacing.lg,
   },
   // Inline explanation text + YouTube video (feedback overlay) — mirrors
   // onboarding Screen5. The video is rendered exactly like the course lesson
@@ -702,75 +660,32 @@ const styles = StyleSheet.create({
     lineHeight: Typography.body.fontSize.regular * 1.5,
     marginBottom: Spacing.md,
   },
-  feedbackVideoWrap: {
-    width: '100%',
-    height: 200,
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
-    backgroundColor: Colors.background.dark,
-    marginBottom: Spacing.md,
+
+  // Confetti burst (correct answers) — emoji popping over the feedback
+  // overlay. Reconstructed after a botched style cleanup removed the tail of
+  // this styles block.
+  confetti: {
+    position: 'absolute',
+    top: '38%',
+    alignSelf: 'center',
+    zIndex: 10,
   },
-  feedbackWebView: {
-    width: '100%',
-    height: 200,
-  },
-  feedbackVideoError: {
-    flex: 1,
-    backgroundColor: Colors.background.dark,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.md,
-  },
-  feedbackVideoErrorText: {
-    color: Colors.text.secondary,
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: Spacing.md,
-  },
-  feedbackVideoFallback: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    marginBottom: Spacing.sm,
-  },
-  feedbackVideoFallbackText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  feedbackVideoRetry: {
-    backgroundColor: Colors.ui.divider,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-  },
-  feedbackVideoRetryText: {
-    color: Colors.text.primary,
-    fontSize: 14,
-    fontWeight: '600',
+  confettiEmoji: {
+    fontSize: 64,
   },
   nextButton: {
     backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
+    borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
     alignItems: 'center',
-    ...Shadows.medium,
+    justifyContent: 'center',
+    minWidth: 220,
   },
   nextButtonText: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.large,
     fontWeight: '700',
-    color: Colors.background.secondary,
-  },
-  confetti: {
-    position: 'absolute',
-    top: '20%',
-    left: '50%',
-    transform: [{ translateX: -40 }],
-  },
-  confettiEmoji: {
-    fontSize: 80,
+    color: Colors.text.inverse,
   },
 });

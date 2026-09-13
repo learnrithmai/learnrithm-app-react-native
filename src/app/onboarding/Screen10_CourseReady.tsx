@@ -46,6 +46,7 @@ import {
   OnboardingSampleResult,
 } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
+import AppButton from '@/components/AppButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { isHardPaywall } from '@/services/remoteConfig';
@@ -313,19 +314,11 @@ export default function Screen10_CourseReady() {
             { paddingBottom: insets.bottom + Spacing.md },
           ]}
         >
-          <TouchableOpacity
-            style={styles.createButton}
+          <AppButton
+            title={phase === 'intro' ? 'Generate my topics' : 'Create course'}
             onPress={phase === 'intro' ? handleGenerate : handleCreateCourse}
-            activeOpacity={0.85}
-            accessibilityLabel={
-              phase === 'intro' ? 'Generate my topics' : 'Create course'
-            }
-            accessibilityRole="button"
-          >
-            <Text style={styles.createButtonText}>
-              {phase === 'intro' ? 'Generate my topics' : 'Create course'}
-            </Text>
-          </TouchableOpacity>
+            style={styles.createButton}
+          />
         </View>
       ) : null}
     </View>
@@ -697,24 +690,6 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.divider,
   },
   createButton: {
-    backgroundColor: Ember,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 58,
-    shadowColor: Ember,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 5,
-  },
-  createButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 17,
-    color: '#FFFFFF',
-    fontWeight: '700',
-    letterSpacing: 0.4,
   },
 });

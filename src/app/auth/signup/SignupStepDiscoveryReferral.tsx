@@ -31,6 +31,7 @@ import type { RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
+import AppButton from '@/components/AppButton';
 
 export default function SignupStepDiscoveryReferral() {
   const router = useRouter();
@@ -265,17 +266,13 @@ export default function SignupStepDiscoveryReferral() {
 
       {/* Continue Button - Fixed at bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity
-          style={[styles.buttonPrimary, (!isValid || isLoading) && styles.buttonDisabled]}
+        <AppButton
+          title={copy.signup.step7.complete}
           onPress={handleContinue}
-          activeOpacity={0.8}
-          disabled={!isValid || isLoading}
+          disabled={!isValid}
+          loading={isLoading}
           accessibilityLabel={copy.signup.step7.complete}
-        >
-          <Text style={styles.buttonPrimaryText}>
-            {isLoading ? 'Creating Account...' : copy.signup.step7.complete}
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -487,32 +484,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.primary,
     borderTopWidth: 1,
     borderTopColor: Colors.ui.divider,
-  },
-
-  buttonPrimary: {
-    backgroundColor: Colors.primary,
-    borderRadius: 1000,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    shadowColor: 'rgba(2, 105, 224, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-
-  buttonPrimaryText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-
-  buttonDisabled: {
-    opacity: 0.5,
   },
 });

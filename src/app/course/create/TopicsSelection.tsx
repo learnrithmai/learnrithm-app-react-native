@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import { aiApi } from '@/lib/api/aiApi';
 
@@ -330,14 +331,11 @@ export default function TopicsSelection() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={[styles.button, !canProceed && styles.buttonDisabled]}
+        <AppButton
+          title="Create Course"
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={!canProceed}
-        >
-          <Text style={styles.buttonText}>Create Course</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -371,9 +369,6 @@ const styles = StyleSheet.create({
   subtopicText: { flex: 1, fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.primary },
   subtopicTextSelected: { color: Colors.primary, fontWeight: '600' },
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
-  button: { backgroundColor: Colors.primary, borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  buttonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
-  buttonDisabled: { opacity: 0.5 },
   loadingContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.xl },
   loadingText: { fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.secondary, marginLeft: Spacing.md },
   errorContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.lg, backgroundColor: Colors.ui.error + '10', borderRadius: 12, marginBottom: Spacing.md },

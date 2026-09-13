@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { progressTracking } from '@/services/progressTracking';
+import AppButton from '@/components/AppButton';
 import { quizApi } from '@/lib/api/client';
 import type { CourseReport } from '@/types/quizApi';
 
@@ -325,30 +326,22 @@ export default function CourseCompletionModal({
               style={styles.actions}
             >
               {completionData?.certificateEligible ? (
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.primaryButton]}
+                <AppButton
+                  title="View Certificate"
                   onPress={handleViewCertificate}
-                >
-                  <Ionicons name="award" size={20} color="#FFFFFF" />
-                  <Text style={styles.primaryButtonText}>View Certificate</Text>
-                </TouchableOpacity>
+                />
               ) : (
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.primaryButton]}
+                <AppButton
+                  title="View Results"
                   onPress={handleViewResults}
-                >
-                  <Ionicons name="stats-chart" size={20} color="#FFFFFF" />
-                  <Text style={styles.primaryButtonText}>View Results</Text>
-                </TouchableOpacity>
+                />
               )}
 
-              <TouchableOpacity
-                style={[styles.actionButton, styles.secondaryButton]}
+              <AppButton
+                title="Back to Course"
                 onPress={handleBackToCourse}
-              >
-                <Ionicons name="arrow-back" size={20} color={Colors.primary} />
-                <Text style={styles.secondaryButtonText}>Back to Course</Text>
-              </TouchableOpacity>
+                variant="secondary"
+              />
             </Animated.View>
           </Animated.View>
         </ScrollView>
@@ -550,32 +543,5 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: Spacing.md,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    gap: Spacing.sm,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    ...Shadows.medium,
-  },
-  primaryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-  },
-  secondaryButton: {
-    backgroundColor: Colors.primaryLight,
-  },
-  secondaryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.primary,
   },
 });

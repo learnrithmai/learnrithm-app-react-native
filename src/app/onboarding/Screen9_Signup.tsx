@@ -30,6 +30,7 @@ import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { SCREEN_PROGRESS, ONBOARDING_COPY, ONBOARDING_STORAGE_KEYS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import AppButton from '@/components/AppButton';
 import { authService, RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
@@ -520,16 +521,12 @@ export default function Screen9_Signup() {
             )}
 
             {/* Email */}
-            <TouchableOpacity
-              style={styles.buttonEmail}
+            <AppButton
+              title={ONBOARDING_COPY.screen9.email}
               onPress={handleEmailSignup}
-              activeOpacity={0.8}
-              accessibilityLabel={ONBOARDING_COPY.screen9.email}
-            >
-              <Text style={styles.buttonEmailText}>
-                {ONBOARDING_COPY.screen9.email}
-              </Text>
-            </TouchableOpacity>
+              variant="secondary"
+              style={styles.buttonEmail}
+            />
           </>
         )}
 
@@ -649,22 +646,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   buttonEmail: {
-    backgroundColor: 'transparent',
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 56,
-    borderWidth: 2,
-    borderColor: Colors.primary,
     marginBottom: Spacing.md,
-  },
-  buttonEmailText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    color: Colors.primary,
-    fontWeight: '600',
   },
   iconLeft: {
     marginRight: 8,

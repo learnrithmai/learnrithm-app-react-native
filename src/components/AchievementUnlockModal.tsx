@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { AchievementUnlockEvent } from '@/types/quizGamification';
+import AppButton from '@/components/AppButton';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -306,13 +307,11 @@ export default function AchievementUnlockModal({
                 <Text style={styles.shareButtonText}>Share</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.actionButton, styles.continueButton]}
+              <AppButton
+                title="Continue"
                 onPress={handleClose}
-              >
-                <Text style={styles.continueButtonText}>Continue</Text>
-                <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-              </TouchableOpacity>
+                style={styles.continueButton}
+              />
             </View>
           </View>
         </Animated.View>
@@ -482,12 +481,6 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   continueButton: {
-    backgroundColor: Colors.primary,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    flex: 1,
   },
 });

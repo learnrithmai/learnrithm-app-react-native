@@ -10,11 +10,10 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Dimensions, Acces
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { VideoView, useVideoPlayer } from 'expo-video';
 import { getQuiz } from '@/constants/courseData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
 import { progressTracking, QuizCompletionRecord } from '@/services/progressTracking';
 import { quizErrorHandler, QuizError } from '@/utils/quizErrorHandler';
 import { useQuizProgressSync } from '@/hooks/useQuizErrorHandling';
@@ -25,6 +24,8 @@ import QuizGamificationBar from '@/components/QuizGamificationBar';
 import QuizGamificationPanel from '@/components/QuizGamificationPanel';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AchievementUnlockModal from '@/components/AchievementUnlockModal';
+import AppButton from '@/components/AppButton';
+import ExplanationVideo from '@/components/quiz/ExplanationVideo';
 import { XPCalculationParams, QuizResult } from '@/types/quizGamification';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -259,19 +260,6 @@ export default function QuizScreen() {
 
     trackQuizCompletion();
   }, [showResults, quiz, quizMetadata, userAnswers]);
-
-  // Sample explanation videos (in real app, these would be from course data)
-  const getExplanationVideo = (questionId: string) => {
-    // Return a sample video URL for demonstration
-    return 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
-  };
-
-  // Initialize video player with current question's video
-  const videoUrl = currentQuestion && showExplanation ? getExplanationVideo(currentQuestion.id) : '';
-  const player = useVideoPlayer(videoUrl, (player) => {
-    player.loop = false;
-    player.play();
-  });
 
   const handleSelectAnswer = (answerIndex: number) => {
     if (showResults) return;
@@ -534,30 +522,21 @@ export default function QuizScreen() {
           accessibilityLabel="Quiz result actions"
           accessibilityRole="region"
         >
-          <TouchableOpacity
-            style={styles.retryButton}
+          <AppButton
+            title="Retry Quiz"
+            variant="secondary"
             onPress={handleRetry}
-            activeOpacity={0.8}
-            accessible={true}
+            style={styles.retryButton}
             accessibilityLabel="Retry quiz"
             accessibilityHint="Restart the quiz to improve your score"
-            accessibilityRole="button"
-          >
-            <Ionicons name="refresh" size={20} color={Colors.primary} />
-            <Text style={styles.retryButtonText}>Retry Quiz</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.continueButton, { backgroundColor: Colors.primary }]}
+          />
+          <AppButton
+            title="Back to Lesson"
             onPress={handleBackToLesson}
-            activeOpacity={0.8}
-            accessible={true}
+            style={styles.continueButton}
             accessibilityLabel="Continue to lesson"
             accessibilityHint="Return to the lesson content"
-            accessibilityRole="button"
-          >
-            <Text style={styles.continueButtonText}>Back to Lesson</Text>
-            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
+          />
         </View>
       </View>
     );
@@ -669,20 +648,16 @@ export default function QuizScreen() {
                     </View>
                   )}
 
-                  {/* Video Explanation for Wrong Answers */}
-                  {isWrong && (
+                  {/* Video Explanation for Wrong Answers — real per-question
+                      YouTube video (explanationVideo), not the old sample
+                      MP4 placeholder. Hidden when the question has none. */}
+                  {isWrong && currentQuestion.explanationVideo && (
                     <View style={styles.videoExplanationSection}>
                       <Text style={styles.videoExplanationLabel}>
                         <Ionicons name="play-circle" size={20} color={Colors.primary} />
                         Video Explanation
                       </Text>
-                      <View style={styles.videoContainer}>
-                        <VideoView
-                          style={styles.video}
-                          player={player}
-                          nativeControls
-                        />
-                      </View>
+                      <ExplanationVideo videoId={currentQuestion.explanationVideo} />
                       <Text style={styles.videoExplanationSubtext}>
                         Watch this short video to understand why this is the correct answer.
                       </Text>
@@ -703,34 +678,22 @@ export default function QuizScreen() {
         accessibilityRole="region"
       >
         {!showExplanation ? (
-          <TouchableOpacity
-            style={[styles.submitButton, !selectedAnswer && styles.submitButtonDisabled]}
+          <AppButton
+            title="Submit Answer"
             onPress={handleSubmitAnswer}
-            activeOpacity={0.8}
             disabled={!selectedAnswer}
-            accessible={true}
+            style={styles.submitButton}
             accessibilityLabel="Submit answer"
             accessibilityHint="Submit your answer and see the explanation"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !selectedAnswer }}
-          >
-            <Text style={styles.submitButtonText}>Submit Answer</Text>
-          </TouchableOpacity>
+          />
         ) : (
-          <TouchableOpacity
-            style={[styles.nextButton, { backgroundColor: Colors.primary }]}
+          <AppButton
+            title={currentQuestionIndex < quiz.questions.length - 1 ? 'Next Question' : 'See Results'}
             onPress={handleNextQuestion}
-            activeOpacity={0.8}
-            accessible={true}
+            style={styles.nextButton}
             accessibilityLabel={currentQuestionIndex < quiz.questions.length - 1 ? 'Next question' : 'See results'}
             accessibilityHint={currentQuestionIndex < quiz.questions.length - 1 ? 'Continue to the next question' : 'View your quiz results'}
-            accessibilityRole="button"
-          >
-            <Text style={styles.nextButtonText}>
-              {currentQuestionIndex < quiz.questions.length - 1 ? 'Next Question' : 'See Results'}
-            </Text>
-            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
+          />
         )}
       </View>
 
@@ -1049,34 +1012,9 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     flex: 1,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    ...Shadows.medium,
-  },
-  submitButtonDisabled: {
-    backgroundColor: Colors.ui.border,
-  },
-  submitButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    textAlign: 'center',
   },
   nextButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-  },
-  nextButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    marginRight: Spacing.sm,
+    flex: 1,
   },
   scoreCard: {
     alignItems: 'center',
@@ -1228,34 +1166,10 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
   retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primaryLight,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
     marginRight: Spacing.sm,
-  },
-  retryButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
-    color: Colors.primary,
-    marginLeft: Spacing.sm,
   },
   continueButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-  },
-  continueButtonText: {
-    ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    fontWeight: '600',
-    color: Colors.background.secondary,
-    marginRight: Spacing.sm,
   },
   errorText: {
     ...Typography.body,

@@ -11,8 +11,6 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +25,7 @@ import Animated, {
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
+import AppButton from '@/components/AppButton';
 
 interface OAuthNameCollectionProps {
   source: 'apple' | 'google';
@@ -182,30 +181,13 @@ export default function OAuthNameCollection() {
           entering={FadeInUp.duration(400).delay(400)}
           style={styles.buttonContainer}
         >
-          <TouchableOpacity
-            style={[
-              styles.continueButton,
-              isButtonDisabled && styles.continueButtonDisabled,
-              isSaving && styles.continueButtonSaving,
-            ]}
+          <AppButton
+            title="Continue →"
             onPress={handleContinue}
-            activeOpacity={0.8}
-            disabled={isButtonDisabled || isSaving}
+            disabled={isButtonDisabled}
+            loading={isSaving}
             accessibilityLabel="Continue to dashboard"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isButtonDisabled || isSaving }}
-          >
-            {isSaving ? (
-              <ActivityIndicator color={Colors.background.secondary} size="small" />
-            ) : (
-              <>
-                <Text style={styles.continueButtonText}>
-                  Continue
-                </Text>
-                <Text style={styles.continueButtonArrow}>→</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          />
         </Animated.View>
       </View>
     </View>
@@ -310,40 +292,5 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     width: '100%',
-  },
-  continueButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 64,
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  continueButtonDisabled: {
-    backgroundColor: Colors.ui.divider,
-  },
-  continueButtonSaving: {
-    backgroundColor: Colors.primaryDark,
-  },
-  continueButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: Colors.background.secondary,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  continueButtonArrow: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 20,
-    color: Colors.background.secondary,
-    fontWeight: '700',
   },
 });
