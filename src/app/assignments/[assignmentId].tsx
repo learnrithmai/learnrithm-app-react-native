@@ -140,9 +140,15 @@ export default function AssignmentDetailScreen() {
       style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView style={S.wrap} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
+      <ScrollView
+        style={S.wrap}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 100 }}
+      >
         {/* ─── Header ─── */}
         <View style={S.header}>
+          <TouchableOpacity onPress={() => router.back()} style={S.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Ionicons name="arrow-back" size={22} color={Colors.text.primary} />
+          </TouchableOpacity>
           <Text style={S.title}>{assignment.title}</Text>
           {assignment.courseSubject ? (
             <Text style={S.subject}>{assignment.courseSubject}</Text>
@@ -299,7 +305,17 @@ export default function AssignmentDetailScreen() {
         {/* ─── Fallback: essay (no questions) ─── */}
         {!isGraded && questions.length === 0 ? (
           <View style={S.essayWrap}>
-            <Text style={S.muted}>This is a writing assignment. Write your response below.</Text>
+            {assignment.instructions ? (
+              <View style={S.instructionsCard}>
+                <Text style={S.instructionsLabel}>Your task</Text>
+                <Text style={S.instructionsText}>{assignment.instructions}</Text>
+                {assignment.maxWords ? (
+                  <Text style={S.instructionsHint}>Target length: up to {assignment.maxWords} words</Text>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={S.muted}>This is a writing assignment. Write your response below.</Text>
+            )}
             <TextInput
               style={[S.input, S.inputMulti, { minHeight: 200 }]}
               multiline
@@ -340,7 +356,12 @@ const S = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#f9fafb' },
   center: { justifyContent: 'center', alignItems: 'center', padding: Spacing.lg },
   header: { padding: Spacing.lg, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  backBtn: { marginBottom: Spacing.sm },
   title: { ...Typography.heading2, marginBottom: 4 },
+  instructionsCard: { backgroundColor: '#eef2ff', borderRadius: BorderRadius.md, padding: Spacing.md, marginBottom: Spacing.md },
+  instructionsLabel: { fontSize: 12, fontWeight: '700', color: Colors.primary, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  instructionsText: { fontSize: 15, lineHeight: 22, color: Colors.text.primary },
+  instructionsHint: { fontSize: 12, color: Colors.muted, marginTop: 8 },
   subject: { fontSize: 14, color: Colors.muted, marginBottom: 12 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f3f4f6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: BorderRadius.sm },
