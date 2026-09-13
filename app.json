@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "scheme": "learnrithm",
   "runtimeVersion": {
     "policy": "fingerprint"
@@ -103,6 +103,7 @@
     "@react-native-firebase/app",
     "./plugins/withKotlinFix.js",
     "./plugins/withAndroidBackupRulesConflictFix.js",
+    "./plugins/withZohoMavenRepo.js",
     [
       "@react-native-google-signin/google-signin",
       {
