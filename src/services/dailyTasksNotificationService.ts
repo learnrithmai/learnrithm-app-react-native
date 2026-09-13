@@ -66,8 +66,12 @@ export async function scheduleDailyTasksReminder(
 
     const notificationId = await NotificationsModule.scheduleNotificationAsync({
       content: {
-        title: '🗓️ Daily Tasks Waiting',
-        body: 'Complete today\'s tasks for +XP and keep your streak alive!',
+        // Learnrithm voice (matches the backend engine's templates): calm,
+        // specific, no leading emoji, no exclamation, no streak guilt — the
+        // server's daily nudge already covers the learning streak; this
+        // local reminder is tasks-specific.
+        title: 'Daily tasks',
+        body: "Today's task list is ready when you are.",
         data: {
           type: 'daily_tasks_reminder',
         },
