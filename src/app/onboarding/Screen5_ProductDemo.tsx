@@ -45,6 +45,7 @@ import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
+import AppButton from '@/components/AppButton';
 import { quizApi } from '@/lib/api/client';
 import type { OnboardingSampleQuestion } from '@/types/quizApi';
 import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
@@ -286,15 +287,11 @@ export default function Screen5_ProductDemo() {
           </View>
         </View>
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
-          <TouchableOpacity
-            style={styles.primaryButtonEmber}
+          <AppButton
+            title="Continue →"
             onPress={handleSkip}
-            activeOpacity={0.85}
-            accessibilityLabel="Continue"
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryButtonEmberText}>Continue →</Text>
-          </TouchableOpacity>
+            style={styles.primaryButton}
+          />
         </View>
       </View>
     );
@@ -498,34 +495,18 @@ export default function Screen5_ProductDemo() {
       {/* Bottom bar: Check answer (pre-reveal) / Next (post-reveal). */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         {!revealed ? (
-          <TouchableOpacity
-            style={[styles.primaryButton, selectedIndex === null && styles.primaryButtonDisabled]}
+          <AppButton
+            title="Check answer →"
             onPress={handleCheck}
-            activeOpacity={0.85}
             disabled={selectedIndex === null}
-            accessibilityLabel="Check answer"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: selectedIndex === null }}
-          >
-            <Text
-              style={[
-                styles.primaryButtonText,
-                selectedIndex === null && styles.primaryButtonTextDisabled,
-              ]}
-            >
-              Check answer →
-            </Text>
-          </TouchableOpacity>
+            style={styles.primaryButton}
+          />
         ) : (
-          <TouchableOpacity
-            style={styles.primaryButtonEmber}
+          <AppButton
+            title="Next →"
             onPress={advance}
-            activeOpacity={0.85}
-            accessibilityLabel="Next"
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryButtonEmberText}>Next →</Text>
-          </TouchableOpacity>
+            style={styles.primaryButton}
+          />
         )}
       </View>
     </View>
@@ -791,47 +772,7 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.divider,
   },
   primaryButton: {
-    backgroundColor: EMBER.focus,
-    borderRadius: 16,
-    paddingVertical: 17,
-    paddingHorizontal: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 58,
-  },
-  primaryButtonDisabled: {
-    backgroundColor: Colors.ui.divider,
-  },
-  primaryButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    fontWeight: '700',
-    color: EMBER.cream,
-    letterSpacing: 0.4,
-  },
-  primaryButtonTextDisabled: {
-    color: Colors.text.tertiary,
-  },
-  primaryButtonEmber: {
-    backgroundColor: EMBER.ember,
-    borderRadius: 16,
-    paddingVertical: 17,
-    paddingHorizontal: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 58,
-    shadowColor: EMBER.ember,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 5,
-  },
-  primaryButtonEmberText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
   },
 
   // wrong-answer video (lesson-page rendering, inside the dark result panel)

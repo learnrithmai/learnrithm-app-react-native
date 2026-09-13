@@ -14,6 +14,7 @@ import { learningMaterialsOptions, getSubjectColor } from '@/constants/courseCre
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useAuth } from '@/context/AuthContext';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
 export default function Step8LearningMaterials() {
@@ -152,14 +153,11 @@ export default function Step8LearningMaterials() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={[styles.button, !canProceed && styles.buttonDisabled, { backgroundColor: subjectColor }]}
+        <AppButton
+          title={courseCopy.step8.continue}
           onPress={handleCreateCourse}
-          activeOpacity={0.8}
           disabled={!canProceed}
-        >
-          <Text style={styles.buttonText}>{courseCopy.step8.continue}</Text>
-        </TouchableOpacity>
+        />
       </View>
 
       <Modal
@@ -228,9 +226,6 @@ const styles = StyleSheet.create({
   description: { fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.secondary },
   checkmark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
-  button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  buttonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
-  buttonDisabled: { opacity: 0.5 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.7)',

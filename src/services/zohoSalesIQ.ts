@@ -1,0 +1,122 @@
+/**
+ * zohoSalesIQ — Zoho SalesIQ Mobilisten (live chat) integration.
+ *
+ * Mirrors the web app's Zoho widget: gives learners an in-app support chat
+ * via the floating launcher bubble. Keys were generated per platform in the
+ * SalesIQ console (brand "learnrithmai") against the exact bundle IDs in
+ * app.json:
+ *   - Android: com.learnrithmai.learnrithmaiteacher
+ *   - iOS:     com.learnrithm.learnrithmai
+ * The app key is shared across platforms; access keys are per-platform.
+ *
+ * Env override (optional — the pasted defaults below are client-embedded
+ * keys, same visibility class as the web widget key, so CI needs no new
+ * secrets): EXPO_PUBLIC_ZOHO_SALESIQ_APP_KEY / _ACCESS_KEY.
+ *
+ * Native dependency: @react-native-zohosalesiq/mobilisten-core + mobilisten
+ * (autolinked in dev/EAS builds). A NEW DEV CLIENT BUILD is required for the
+ * SDK binaries — a Metro reload will not surface it.
+ */
+import { Platform } from 'react-native';
+
+type ZohoModule = typeof import('@react-native-zohosalesiq/mobilisten');
+
+// SalesIQ console keys (Sep 2026). URL-encoded values are used verbatim —
+// that is the format the console emits and the SDK expects.
+const ANDROID_APP_KEY =
+  process.env.EXPO_PUBLIC_ZOHO_SALESIQ_APP_KEY ||
+  '0eXCOs%2BtJi4fdP8MkEP%2B%2FHb8tqFTGrtKxN6qSSKAajr7kRTjmMQblmVc2FxQrA4OE8IA0L0udBo%3D';
+const ANDROID_ACCESS_KEY =
+  process.env.EXPO_PUBLIC_ZOHO_SALESIQ_ANDROID_ACCESS_KEY ||
+  'LaW9PVw3fhjngYVgyyg8g6MCuLcezpMQF6%2BGebvs1nYadBJFjYkEKE0fGzotqQ6ZZJSgTSr1OqCXjxbawWQl32EOtU4qSSHv35znvJr8GRZmL%2FV%2BxGp0K6JwFVsSNloQF%2Bjxh0vzQKETwgDQvS50Gg%3D%3D';
+const IOS_APP_KEY = ANDROID_APP_KEY;
+const IOS_ACCESS_KEY =
+  process.env.EXPO_PUBLIC_ZOHO_SALESIQ_IOS_ACCESS_KEY ||
+  'LaW9PVw3fhi06gonL7kp%2BVCyCF%2Bc8ZS6wg23mPfrUcVSvsBzCEOu%2FNidx9aYEcVz6ACR%2BYMVvU6GnuvTU6ps%2BrHkzB4bOiiO6hIgV3xFUfn1o9hiEc5pkRveoVBo4trw';
+
+/** Brand blue — applied to the iOS SDK UI so the chat screens match the app. */
+const BRAND_HEX = '#0269E0';
+
+let zoho: ZohoModule | null = null;
+
+/**
+ * Init-once promise. Idempotent: concurrent/repeated callers await the same
+ * attempt. Resolves to null when the SDK is unavailable (web, Expo Go, or an
+ * old dev-client build predating the native dependency) — callers treat null
+ * as "chat not available", never an error.
+ */
+let initPromise: Promise<ZohoModule | null> | null = null;
+
+export function initZohoSalesIQ(): Promise<ZohoModule | null> {
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    if (Platform.OS === 'web') return null;
+    try {
+      // Runtime require (guarded) so the web bundle never touches the native
+      // module's import side effects.
+      const mod = require('@react-native-zohosalesiq/mobilisten') as ZohoModule;
+      const { ZohoSalesIQ } = mod;
+
+      const appKey = Platform.OS === 'ios' ? IOS_APP_KEY : ANDROID_APP_KEY;
+      const accessKey = Platform.OS === 'ios' ? IOS_ACCESS_KEY : ANDROID_ACCESS_KEY;
+
+      await ZohoSalesIQ.initialize({ appKey, accessKey });
+
+      // Hide the SDK's own floating launcher (it's fixed to the bottom-right
+      // and was blocking UI). Our <ZohoChatBubble /> — draggable — is the
+      // launcher instead. NEVER = never render the built-in bubble; the chat
+      // window itself still opens via openChat().
+      ZohoSalesIQ.Launcher.show(ZohoSalesIQ.Launcher.VisibilityMode.NEVER);
+
+      // iOS-only theming (Android is themed via the console/manifest).
+      if (Platform.OS === 'ios') {
+        ZohoSalesIQ.setThemeColorforiOS(BRAND_HEX);
+      }
+
+      zoho = mod;
+      return mod;
+    } catch (err) {
+      console.warn('[ZohoSalesIQ] init skipped/failed:', err);
+      return null;
+    }
+  })();
+
+  return initPromise;
+}
+
+/**
+ * Attach the signed-in learner to the chat visitor (name/email surface in the
+ * SalesIQ console inbox). Best-effort and idempotent-safe — safe to call on
+ * every auth change.
+ */
+export async function setZohoSalesIQVisitor(info: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+}): Promise<void> {
+  const mod = zoho ?? (await initZohoSalesIQ());
+  if (!mod) return;
+  try {
+    mod.ZohoSalesIQ.registerVisitor(info.id, {
+      name: info.name ?? undefined,
+      email: info.email ?? undefined,
+    });
+  } catch (err) {
+    console.warn('[ZohoSalesIQ] registerVisitor failed:', err);
+  }
+}
+
+/**
+ * Programmatically open the chat window (e.g. a "Contact support" row).
+ * No-op when the SDK is unavailable.
+ */
+export async function openZohoSalesIQChat(): Promise<void> {
+  const mod = zoho ?? (await initZohoSalesIQ());
+  if (!mod) return;
+  try {
+    mod.ZohoSalesIQ.openChat();
+  } catch (err) {
+    console.warn('[ZohoSalesIQ] openChat failed:', err);
+  }
+}

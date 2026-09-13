@@ -13,6 +13,7 @@ import { courseCopy } from '@/constants/courseCopy';
 import { curriculumOptions, getSubjectColor } from '@/constants/courseCreationOptions';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
 export default function Step7Curriculum() {
@@ -128,14 +129,11 @@ export default function Step7Curriculum() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={[styles.button, !canProceed && styles.buttonDisabled, { backgroundColor: subjectColor }]}
+        <AppButton
+          title={courseCopy.step7.continue}
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={!canProceed}
-        >
-          <Text style={styles.buttonText}>{courseCopy.step7.continue}</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -167,7 +165,4 @@ const styles = StyleSheet.create({
   description: { fontFamily: 'Syne_400Regular', fontSize: 12, color: Colors.text.secondary, textAlign: 'center' },
   checkmark: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
-  button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  buttonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
-  buttonDisabled: { opacity: 0.5 },
 });

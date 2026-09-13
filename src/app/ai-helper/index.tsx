@@ -39,6 +39,7 @@ import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
 import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
+import AppButton from '@/components/AppButton';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useConversations } from '@/context/ConversationContext';
@@ -733,14 +734,11 @@ export default function AIHelper() {
                 </View>
 
                 {/* New Chat Button */}
-                <TouchableOpacity
-                  style={styles.newChatButtonBig}
+                <AppButton
+                  title="Start New Chat"
                   onPress={handleNewChat}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="add" size={24} color={Colors.primary} />
-                  <Text style={styles.newChatButtonText}>Start New Chat</Text>
-                </TouchableOpacity>
+                  style={styles.newChatButtonBig}
+                />
 
                 {/* Chat List */}
                 <ScrollView
@@ -1203,23 +1201,8 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
   },
   newChatButtonBig: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.pill,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl,
     marginBottom: Spacing.lg,
     marginHorizontal: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadows.medium,
-  },
-  newChatButtonText: {
-    fontFamily: 'Syne_400Regular',
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   chatList: {
     flex: 1,

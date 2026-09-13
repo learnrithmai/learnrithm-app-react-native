@@ -14,6 +14,7 @@ import { getSubjectColor } from '@/constants/courseCreationOptions';
 import { Spacing, Colors, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamification } from '@/context/GamificationContext';
+import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
 
@@ -282,15 +283,12 @@ export default function Step2FocusAreas() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <TouchableOpacity
-          style={[styles.button, !canProceed && styles.buttonDisabled, { backgroundColor: subjectColor }]}
+        <AppButton
+          title={courseCopy.step2.continue}
           onPress={handleContinue}
-          activeOpacity={0.8}
           disabled={!canProceed}
           accessibilityLabel={courseCopy.step2.continue}
-        >
-          <Text style={styles.buttonText}>{courseCopy.step2.continue}</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -334,9 +332,6 @@ const styles = StyleSheet.create({
   suggestionPill: { backgroundColor: Colors.background.secondary, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: 20, marginRight: Spacing.sm, marginBottom: Spacing.sm },
   suggestionText: { fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.primary, fontWeight: '600' },
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
-  button: { borderRadius: 1000, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', minHeight: 56, shadowColor: 'rgba(26, 95, 159, 0.20)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 6 },
-  buttonText: { fontFamily: 'Syne_400Regular', fontSize: 18, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
-  buttonDisabled: { opacity: 0.5 },
   // Achievement popup styles
   achievementPopupOverlay: {
     position: 'absolute',
