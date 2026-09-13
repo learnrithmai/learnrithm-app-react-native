@@ -128,6 +128,7 @@
     "usesAppleSignIn": true,
     "googleServicesFile": "./GoogleService-Info.plist",
     "infoPlist": {
+      "NSLocationWhenInUseUsageDescription": "Learnrithm does not track your location. This message is shown because a third-party support/analytics SDK included in the app references Apple's location APIs.",
       "CFBundleURLTypes": [
         {
           "CFBundleTypeRole": "Editor",
