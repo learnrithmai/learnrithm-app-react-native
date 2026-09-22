@@ -39,8 +39,9 @@ class SentryErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[SentryErrorBoundary] Caught error:', error);
-    console.error('[SentryErrorBoundary] Error info:', errorInfo);
+    console.error('[SentryErrorBoundary] Caught error:', error?.message || error);
+    console.error('[SentryErrorBoundary] Error stack:', error?.stack);
+    console.error('[SentryErrorBoundary] Component stack:', errorInfo?.componentStack);
 
     // Send to Sentry with enhanced context (only if Sentry is available)
     if (Sentry && Sentry.captureException) {

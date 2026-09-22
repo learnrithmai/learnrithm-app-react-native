@@ -35,7 +35,7 @@
       "distribution": "store",
       "channel": "production",
       "ios": {
-        "autoIncrement": true,
+        "autoIncrement": false,
         "credentialsSource": "remote",
         "env": {
           "EXPO_USE_PRECOMPILED_MODULES": "0"
@@ -43,7 +43,7 @@
       },
       "android": {
         "buildType": "app-bundle",
-        "autoIncrement": true
+        "autoIncrement": false
       }
     }
   },

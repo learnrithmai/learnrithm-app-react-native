@@ -427,6 +427,75 @@ export interface GenerateQuizResponse {
 }
 
 /**
+ * Subject entry on an exam-bank catalog exam (GET /exams).
+ */
+export interface ExamBankSubject {
+  id: string;
+  name: string;
+}
+
+/**
+ * One exam in the public exam-bank catalog (GET /exams).
+ * `questionCount` is the number of real ingested past questions available
+ * for that exam; `years` lists the years with at least one question.
+ */
+export interface ExamBankCatalogEntry {
+  slug: string;
+  name: string;
+  category: string;
+  region: string | null;
+  subjects: ExamBankSubject[];
+  years: string[];
+  questionCount: number;
+}
+
+/**
+ * Request payload for POST /quiz/generate-from-bank — builds a quiz from
+ * real past-exam questions instead of AI generation.
+ */
+export interface GenerateFromBankRequest {
+  examSlug: string;
+  subjectId?: string;
+  year?: string;
+  questionCount?: number;
+  shuffle?: boolean;
+}
+
+/**
+ * A single question emitted by the exam bank. Same canonical contract as AI
+ * generation ({ question, options, correctAnswer, explanation }) minus the
+ * client-only fields; `correctAnswer` is always the verbatim option TEXT and
+ * `options` can hold 4–6 entries.
+ */
+export interface BankQuizQuestion {
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+}
+
+/**
+ * Response from POST /quiz/generate-from-bank. On failure (`success: false`,
+ * e.g. the HTTP 404 "no questions match this filter" case) `message` carries
+ * the reason.
+ */
+export interface GenerateFromBankResponse {
+  success: boolean;
+  message?: string;
+  data: {
+    topic: string;
+    difficulty: string;
+    estimatedTimeMinutes: number;
+    questions: BankQuizQuestion[];
+    meta: {
+      examSlug: string;
+      subjectId: string | null;
+      year: string | null;
+    };
+  };
+}
+
+/**
  * Request payload for generatePersonalizedCourse API call
  */
 export interface GeneratePersonalizedCourseRequest {

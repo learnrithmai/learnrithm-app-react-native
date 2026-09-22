@@ -30,11 +30,18 @@ import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
 import AppButton from '@/components/AppButton';
+import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { logOnboardingEvent } from '@/services/analytics';
 import { attService } from '@/services/att';
 import { syncFacebookAdvertiserTracking } from '@/services/facebook';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Stable module-level reference (mirrors dashboard) so the WebView isn't
+// re-mounted on re-renders.
+const WELCOME_AD_MESSAGES: TpcMessage[] = [
+  { role: 'user', content: 'Learnrithm welcome screen' },
+];
 
 // Compact layout for short screens (e.g. iPhone SE: 667pt)
 const isCompact = SCREEN_HEIGHT < 700;
@@ -251,6 +258,14 @@ export default function WelcomeScreen() {
           </Text>
         </TouchableOpacity>
       </Animated.View>
+
+      {/* Ad banner below the splash content — Android only (per request;
+          drop the Platform gate to serve iOS too). */}
+      {Platform.OS === 'android' && (
+        <View style={styles.adContainer}>
+          <ChatAdBanner messages={WELCOME_AD_MESSAGES} />
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -367,5 +382,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.primary,
     fontWeight: '600',
+  },
+
+  adContainer: {
+    marginTop: Spacing.md,
   },
 });

@@ -8,6 +8,7 @@ import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../.
 import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
@@ -489,6 +490,10 @@ export default function CourseCreatedSuccess() {
           <Text style={styles.loadingText}>Initializing AI generation...</Text>
         </View>
       )}
+
+      {/* Ad slot — below the generation progress; dwell-time placement while
+          the learner waits for their course. */}
+      <HolaAdSlot />
     </View>
   );
 }
