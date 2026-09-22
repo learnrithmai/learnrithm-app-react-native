@@ -26,6 +26,7 @@ import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 
 export default function CourseLessonScreen() {
@@ -1085,6 +1086,11 @@ export default function CourseLessonScreen() {
               ))}
             </View>
           )}
+
+          {/* Ad slot — parked at the very end of the lesson scroll (dashboard
+              pattern): visible when the learner finishes the content, never
+              mid-lesson. */}
+          <HolaAdSlot />
         </View>
       </ScrollView>
 

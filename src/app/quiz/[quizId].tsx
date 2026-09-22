@@ -85,6 +85,7 @@ import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AppButton from '@/components/AppButton';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
 import {
   LevelUpCelebration,
@@ -473,16 +474,19 @@ export default function QuizTakingScreen() {
           setQuizMetadata(metadata);
 
           const formattedQuestions: QuizQuestion[] = parsedQuiz.questions.map((q: any, index: number) => {
-            // Handle different correctAnswer formats from OpenAI
+            // Handle different correctAnswer formats from OpenAI / exam bank
             let correctAnswerIndex: number;
             if (typeof q.correctAnswer === 'number') {
               correctAnswerIndex = q.correctAnswer;
             } else if (typeof q.correctAnswer === 'string') {
-              // Check if it's a letter like "A", "B", "C", "D"
-              const letterMatch = q.correctAnswer.match(/^[A-D]$/i);
-              if (letterMatch) {
-                // Convert letter to index (A=0, B=1, C=2, D=3)
-                correctAnswerIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+              // Check if it's an option letter like "A"–"F" — exam-bank
+              // questions can carry 4–6 options, so the range must not stop
+              // at D. Out-of-range letters fall through to the text match.
+              const letterIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+              const isOptionLetter = /^[A-F]$/i.test(q.correctAnswer) && letterIndex < (q.options || []).length;
+              if (isOptionLetter) {
+                // Convert letter to index (A=0, B=1, C=2, …)
+                correctAnswerIndex = letterIndex;
               } else {
                 // Try to find the answer text in options
                 const indexInOptions = (q.options || []).indexOf(q.correctAnswer);
@@ -581,16 +585,19 @@ export default function QuizTakingScreen() {
 
         // Transform backend questions to match frontend format
         const formattedQuestions: QuizQuestion[] = apiQuestions.map((q: ApiQuizQuestion, index: number) => {
-          // Handle different correctAnswer formats from OpenAI
+          // Handle different correctAnswer formats from OpenAI / exam bank
           let correctAnswerIndex: number;
           if (typeof q.correctAnswer === 'number') {
             correctAnswerIndex = q.correctAnswer;
           } else if (typeof q.correctAnswer === 'string') {
-            // Check if it's a letter like "A", "B", "C", "D"
-            const letterMatch = q.correctAnswer.match(/^[A-D]$/i);
-            if (letterMatch) {
-              // Convert letter to index (A=0, B=1, C=2, D=3)
-              correctAnswerIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+            // Check if it's an option letter like "A"–"F" — exam-bank
+            // questions can carry 4–6 options, so the range must not stop
+            // at D. Out-of-range letters fall through to the text match.
+            const letterIndex = q.correctAnswer.toUpperCase().charCodeAt(0) - 65;
+            const isOptionLetter = /^[A-F]$/i.test(q.correctAnswer) && letterIndex < (q.options || []).length;
+            if (isOptionLetter) {
+              // Convert letter to index (A=0, B=1, C=2, …)
+              correctAnswerIndex = letterIndex;
             } else {
               // Try to find the answer text in options
               const indexInOptions = (q.options || []).indexOf(q.correctAnswer);
@@ -1850,6 +1857,10 @@ export default function QuizTakingScreen() {
           <Text style={styles.skipButtonText}>{quizCopy.quizTaking.skipButton}</Text>
         </TouchableOpacity>
       )}
+
+      {/* Ad slot — bottom of the quiz screen, below the action row, kept
+          outside the scroll so it never pushes the question card. */}
+      <HolaAdSlot />
 
       {/* Quiz Error Modal */}
       <QuizErrorModal

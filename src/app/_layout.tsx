@@ -41,6 +41,7 @@ import { initializeQuizNotificationManager } from '@/services/quizNotificationMa
 import { initializeAppsFlyer } from '@/services/appsflyer';
 import { initializeFacebook } from '@/services/facebook';
 import { initZohoSalesIQ, setZohoSalesIQVisitor } from '@/services/zohoSalesIQ';
+import { useZohoScreenTracking } from '@/hooks/useZohoScreenTracking';
 import ZohoChatBubble from '@/components/ZohoChatBubble';
 
 // ADD SENTRY IMPORT
@@ -142,6 +143,10 @@ function RootLayoutNav({
 
   // Enable automatic screen tracking
   useAnalyticsTracking();
+
+  // Report each screen to Zoho SalesIQ as the visitor's current "page"
+  // (mobile footprints — agents see the trail in the SalesIQ console)
+  useZohoScreenTracking();
 
   // If fonts or the initial auth check are not ready, keep the splash visible.
   if (!fontsReady || isInitialLoading) {

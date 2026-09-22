@@ -34,6 +34,11 @@ import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
+import type {
+  ExamBankCatalogEntry,
+  ExamBankSubject,
+  GenerateFromBankRequest,
+} from '@/types/quizApi';
 import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
@@ -52,6 +57,13 @@ import {
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
+
+/** Module-scope so the impure Date.now/Math.random calls stay out of the
+ * component body (react-hooks/purity flags them in render scope). */
+const generateSoloQuizId = (): string =>
+  `solo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+const nowMs = (): number => Date.now();
 
 export default function QuizCreation() {
   const router = useRouter();
@@ -73,7 +85,17 @@ export default function QuizCreation() {
   const [showPDFUploadSheet, setShowPDFUploadSheet] = useState(false);
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
-  const [showYearSelection, setShowYearSelection] = useState(false);
+  // Exam Prep sheet step machine: exam → subject (bank exams with >1 subject)
+  // → year (exams that have ingested years). Falls straight through to quiz
+  // creation when a step has nothing to choose from.
+  const [sheetStep, setSheetStep] = useState<'exam' | 'subject' | 'year'>('exam');
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [examCatalog, setExamCatalog] = useState<ExamBankCatalogEntry[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  // When the notification-permission modal gates a bank quiz, the request
+  // waits here and resumes once the modal is answered (null → topic flow).
+  const [pendingBankRequest, setPendingBankRequest] = useState<GenerateFromBankRequest | null>(null);
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
   const [showQuizLimitModal, setShowQuizLimitModal] = useState(false);
@@ -213,7 +235,7 @@ export default function QuizCreation() {
       if (!checkQuizGenerationLimit(numQuestions)) {
         // Check if we've shown the limit modal recently (within last 5 minutes)
         const lastShown = await AsyncStorage.getItem('@quiz_limit_modal_last_shown');
-        const now = Date.now();
+        const now = nowMs();
         const FIVE_MINUTES = 5 * 60 * 1000;
 
         if (lastShown && (now - parseInt(lastShown)) < FIVE_MINUTES) {
@@ -267,7 +289,7 @@ export default function QuizCreation() {
       }
 
       // Create a unique quiz ID for this solo quiz
-      const soloQuizId = `solo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const soloQuizId = generateSoloQuizId();
 
       // Store quiz parameters separately for regeneration
       const quizParams = {
@@ -374,7 +396,7 @@ export default function QuizCreation() {
 
     // Proceed with quiz creation regardless of permission result
     console.log('[QuizCreation] Proceeding with quiz creation...');
-    createQuiz();
+    runPendingCreation();
   };
 
   const handlePermissionDeclined = async () => {
@@ -382,7 +404,7 @@ export default function QuizCreation() {
     // Store declined state
     await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'declined' }));
     // User declined, but still allow quiz creation
-    createQuiz();
+    runPendingCreation();
   };
 
   const handlePermissionDismissed = async () => {
@@ -391,12 +413,17 @@ export default function QuizCreation() {
     await AsyncStorage.setItem('@notification_permission_dismissed', 'true');
     await AsyncStorage.setItem('@notification_permission_modal_state', JSON.stringify({ status: 'dismissed' }));
     // User dismissed, still allow quiz creation
-    createQuiz();
+    runPendingCreation();
   };
 
   const handleExamPrep = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowExamPrepSheet(true);
+    // Fetch the bank catalog on first open (cached in component state after
+    // that). The sheet falls back to the static AI list on failure.
+    if (examCatalog.length === 0 && !catalogError) {
+      fetchExamCatalog();
+    }
   };
 
   const handlePDFUpload = () => {
@@ -404,7 +431,16 @@ export default function QuizCreation() {
     setShowPDFUploadSheet(true);
   };
 
-  const exams = [
+  // ─── Exam Prep: catalog + AI fallback ──────────────────────────────────
+
+  /** 3,584 → "3,584" (manual grouping — toLocaleString is not reliable on
+   * every Hermes build the app ships to). */
+  const formatQuestionCount = (count: number): string =>
+    count.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  // Static exams kept as an AI-generated fallback: shown only when the bank
+  // catalog doesn't already cover them (matched on slug or name).
+  const aiFallbackExams = [
     { id: 'sat', name: 'SAT', description: 'Standardized college admission test' },
     { id: 'act', name: 'ACT', description: 'College readiness assessment' },
     { id: 'gre', name: 'GRE', description: 'Graduate Record Examinations' },
@@ -415,42 +451,289 @@ export default function QuizCreation() {
     { id: 'ielts', name: 'IELTS', description: 'International English Language Testing System' },
   ];
 
-  const years = Array.from({ length: 6 }, (_, i) => 2020 + i).map(year => ({
+  // The AI path has no ingested years behind it — keep the old 2020–2025 picker.
+  const aiFallbackYears = Array.from({ length: 6 }, (_, i) => 2020 + i).map(year => ({
     value: year.toString(),
     label: year.toString(),
   }));
 
-  const handleSelectExam = (examId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setSelectedExam(examId);
-    setShowYearSelection(true);
+  /** Unified exam shape for the sheet: real bank exams + AI fallback entries. */
+  type SheetExam = {
+    id: string;
+    name: string;
+    description: string;
+    subjects: ExamBankSubject[];
+    years: { value: string; label: string }[];
+    questionCount: number | null;
+    isBank: boolean;
   };
 
-  const handleSelectYear = (year: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setSelectedYear(year);
-    const exam = exams.find(e => e.id === selectedExam);
-    if (exam) {
-      setTopic(`${exam.name} ${year} Prep`);
+  const bankCoversFallback = (fallback: { id: string; name: string }): boolean =>
+    examCatalog.some(
+      e => e.slug === fallback.id || e.name.trim().toUpperCase() === fallback.name.trim().toUpperCase()
+    );
+
+  const sheetExams: SheetExam[] = [
+    ...examCatalog.map(exam => ({
+      id: exam.slug,
+      name: exam.name,
+      description:
+        exam.questionCount > 0
+          ? `${formatQuestionCount(exam.questionCount)} real past questions`
+          : 'Real past questions',
+      subjects: Array.isArray(exam.subjects) ? exam.subjects : [],
+      // Most recent year first
+      years: [...(Array.isArray(exam.years) ? exam.years : [])]
+        .sort((a, b) => b.localeCompare(a))
+        .map(year => ({ value: year, label: year })),
+      questionCount: exam.questionCount,
+      isBank: true,
+    })),
+    ...aiFallbackExams
+      .filter(fallback => !bankCoversFallback(fallback))
+      .map(fallback => ({
+        id: fallback.id,
+        name: fallback.name,
+        description: fallback.description,
+        subjects: [] as ExamBankSubject[],
+        years: aiFallbackYears,
+        questionCount: null,
+        isBank: false,
+      })),
+  ];
+
+  /** Group bank exams under their category heading; AI fallbacks last. */
+  const examSections: { title: string; exams: SheetExam[] }[] = [];
+  sheetExams.forEach(exam => {
+    if (exam.isBank) {
+      const rawTitle = examCatalog.find(e => e.slug === exam.id)?.category || 'Exams';
+      const title = rawTitle
+        .replace(/[-_]/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase());
+      const existing = examSections.find(section => section.title === title);
+      if (existing) {
+        existing.exams.push(exam);
+      } else {
+        examSections.push({ title, exams: [exam] });
+      }
     }
-    setShowExamPrepSheet(false);
+  });
+  const fallbackExams = sheetExams.filter(exam => !exam.isBank);
+  if (fallbackExams.length > 0) {
+    examSections.push({ title: 'More Exams', exams: fallbackExams });
+  }
+
+  const fetchExamCatalog = async () => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const exams = await quizApi.getExams();
+      setExamCatalog(exams);
+    } catch (error) {
+      console.error('Failed to load exam catalog:', error);
+      setCatalogError('Could not load the question bank.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
+
+  const resetExamSheetState = () => {
     setSelectedExam(null);
     setSelectedYear(null);
-    setShowYearSelection(false);
-  };
-
-  const handleBackToExams = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedExam(null);
-    setShowYearSelection(false);
+    setSelectedSubject(null);
+    setSheetStep('exam');
   };
 
   const handleCloseExamSheet = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowExamPrepSheet(false);
-    setSelectedExam(null);
-    setSelectedYear(null);
-    setShowYearSelection(false);
+    resetExamSheetState();
+  };
+
+  const handleSelectExam = (examId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const exam = sheetExams.find(e => e.id === examId);
+    if (!exam) return;
+    setSelectedExam(examId);
+    setSelectedSubject(null);
+    if (exam.isBank && exam.subjects.length > 1) {
+      setSheetStep('subject');
+    } else if (exam.years.length > 0) {
+      setSheetStep('year');
+    } else {
+      finishExamSelection(exam, null, null);
+    }
+  };
+
+  const handleSelectSubject = (subjectId: string | null) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const exam = sheetExams.find(e => e.id === selectedExam);
+    if (!exam) return;
+    setSelectedSubject(subjectId);
+    if (exam.years.length > 0) {
+      setSheetStep('year');
+    } else {
+      finishExamSelection(exam, subjectId, null);
+    }
+  };
+
+  const handleSelectYear = (year: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedYear(year);
+    const exam = sheetExams.find(e => e.id === selectedExam);
+    if (exam) {
+      finishExamSelection(exam, selectedSubject, year);
+    }
+  };
+
+  /** Finish the sheet flow: bank exams launch a real-question quiz straight
+   * away; AI-fallback exams just prefill the topic (existing behavior). */
+  const finishExamSelection = (
+    exam: SheetExam,
+    subjectId: string | null,
+    year: string | null
+  ) => {
+    setShowExamPrepSheet(false);
+    resetExamSheetState();
+    if (exam.isBank) {
+      startBankQuiz({
+        examSlug: exam.id,
+        ...(subjectId ? { subjectId } : {}),
+        ...(year ? { year } : {}),
+      });
+    } else {
+      setTopic(year ? `${exam.name} ${year} Prep` : `${exam.name} Prep`);
+    }
+  };
+
+  const handleBackStep = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (sheetStep === 'year') {
+      const exam = sheetExams.find(e => e.id === selectedExam);
+      if (exam && exam.isBank && exam.subjects.length > 1) {
+        setSheetStep('subject');
+        return;
+      }
+    }
+    resetExamSheetState();
+  };
+
+  // ─── Bank quiz creation (mirrors createQuiz's solo-quiz handoff) ───────
+
+  /** After the notification-permission modal resolves, resume whichever
+   * creation was gated (bank request or the regular topic flow). */
+  const runPendingCreation = () => {
+    if (pendingBankRequest) {
+      const request = pendingBankRequest;
+      setPendingBankRequest(null);
+      createBankQuiz(request);
+    } else {
+      createQuiz();
+    }
+  };
+
+  /** Bank quizzes skip the AI-quota gate: the backend endpoint doesn't draw
+   * down the AI question quota, so blocking on it would be a false limit. */
+  const startBankQuiz = async (request: GenerateFromBankRequest) => {
+    const dismissed = await AsyncStorage.getItem('@notification_permission_dismissed');
+    const permissionState = await AsyncStorage.getItem('@notification_permission_modal_state');
+
+    let permissionStatus = 'not_requested';
+    if (permissionState) {
+      try {
+        const state = JSON.parse(permissionState);
+        permissionStatus = state.status || 'not_requested';
+      } catch {
+        console.log('[QuizCreation] Failed to parse permission state');
+      }
+    }
+
+    if (dismissed !== 'true' && permissionStatus !== 'granted' && permissionStatus !== 'dismissed') {
+      setPendingBankRequest(request);
+      setShowPermissionModal(true);
+      return;
+    }
+
+    createBankQuiz(request);
+  };
+
+  const createBankQuiz = async (request: GenerateFromBankRequest) => {
+    setIsLoading(true);
+
+    try {
+      // The bank endpoint serves at most 50 questions per quiz
+      const numQuestions = Math.min(parseInt(questionCount) || 10, 50);
+
+      const response = await quizApi.generateFromBank({
+        ...request,
+        questionCount: numQuestions,
+        shuffle: true,
+      });
+
+      const quizData = response?.data;
+      const generatedQuestions = quizData?.questions;
+
+      if (!response?.success || !Array.isArray(generatedQuestions) || generatedQuestions.length === 0) {
+        throw new Error(response?.message || 'No quiz questions were generated. Please try again.');
+      }
+
+      const bankTopic = quizData?.topic || request.examSlug;
+
+      // Same solo-quiz handoff the AI path uses (AsyncStorage record the
+      // quiz player loads for mode=solo)
+      const soloQuizId = generateSoloQuizId();
+
+      await AsyncStorage.setItem(`solo-quiz-${soloQuizId}`, JSON.stringify({
+        id: soloQuizId,
+        title: bankTopic,
+        topic: bankTopic,
+        questions: generatedQuestions,
+        createdAt: new Date().toISOString(),
+        questionCount: generatedQuestions.length,
+        timeLimit: null,
+        params: { ...request, questionCount: numQuestions, shuffle: true },
+      }));
+
+      // Keep the usage header fresh (bank quizzes don't consume the AI quota)
+      await refreshUsageStats();
+
+      // Schedule "quiz is ready" notification (5 minutes after creation)
+      await scheduleQuizReadyNotification(soloQuizId, bankTopic);
+
+      // Navigate to solo quiz screen
+      setTimeout(() => {
+        router.push(`/quiz/${soloQuizId}?mode=solo&questionCount=${generatedQuestions.length}`);
+      }, 500);
+
+    } catch (error) {
+      console.error('Failed to create bank quiz:', error);
+
+      let errorMessage = 'Could not create quiz. Please try again.';
+      let errorTitle = 'Quiz Creation Failed';
+
+      if (error.response?.status === 404) {
+        errorTitle = 'No Questions Found';
+        errorMessage = error.response?.data?.message ||
+          'No past questions match that selection. Try a different subject or year.';
+      } else if (error.response?.status === 401) {
+        errorTitle = 'Session Expired';
+        errorMessage = 'Please log in again to continue.';
+      } else if (error.response?.status === 429) {
+        errorTitle = 'Rate Limited';
+        errorMessage = 'Too many quiz creation attempts. Please try again later.';
+      } else if (error.response?.status === 500) {
+        errorTitle = 'Server Error';
+        errorMessage = 'The quiz service is temporarily unavailable. Please try again later.';
+      } else if (error.message?.includes('network') || !error.response) {
+        errorTitle = 'Network Error';
+        errorMessage = 'Could not connect to the quiz service. Please check your internet connection.';
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(errorTitle, errorMessage, [{ text: 'OK' }]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleClosePDFSheet = () => {
@@ -868,16 +1151,16 @@ export default function QuizCreation() {
                 <View style={styles.bottomSheetHeader}>
                   <TouchableOpacity
                     style={styles.backSheetButton}
-                    onPress={showYearSelection ? handleBackToExams : handleCloseExamSheet}
+                    onPress={sheetStep !== 'exam' ? handleBackStep : handleCloseExamSheet}
                   >
                     <Ionicons
-                      name={showYearSelection ? "chevron-back" : "close"}
+                      name={sheetStep !== 'exam' ? "chevron-back" : "close"}
                       size={24}
                       color={Colors.text.primary}
                     />
                   </TouchableOpacity>
                   <Text style={styles.bottomSheetTitle}>
-                    {showYearSelection ? 'Select Year' : 'Select Exam'}
+                    {sheetStep === 'subject' ? 'Select Subject' : sheetStep === 'year' ? 'Select Year' : 'Select Exam'}
                   </Text>
                   <TouchableOpacity
                     style={styles.closeSheetButton}
@@ -887,35 +1170,117 @@ export default function QuizCreation() {
                   </TouchableOpacity>
                 </View>
                 <ScrollView style={styles.bottomSheetContent} showsVerticalScrollIndicator={false}>
-                  {!showYearSelection ? (
+                  {sheetStep === 'exam' ? (
                     <>
-                      {exams.map((exam) => (
+                      {catalogLoading ? (
+                        <View style={styles.catalogLoading}>
+                          <ActivityIndicator size="large" color={Colors.primary} />
+                          <Text style={styles.catalogLoadingText}>Loading exam catalog...</Text>
+                        </View>
+                      ) : (
+                        <>
+                          {catalogError && (
+                            <View style={styles.catalogError}>
+                              <Ionicons name="cloud-offline-outline" size={20} color={Colors.text.tertiary} />
+                              <Text style={styles.catalogErrorText}>
+                                Couldn&apos;t load the question bank. Showing AI-generated options.
+                              </Text>
+                              <TouchableOpacity
+                                style={styles.catalogRetryButton}
+                                onPress={fetchExamCatalog}
+                                activeOpacity={0.7}
+                              >
+                                <Text style={styles.catalogRetryText}>Retry</Text>
+                              </TouchableOpacity>
+                            </View>
+                          )}
+                          {examSections.map((section) => (
+                            <View key={section.title}>
+                              <Text style={styles.examSectionTitle}>{section.title}</Text>
+                              {section.exams.map((exam) => (
+                                <TouchableOpacity
+                                  key={exam.id}
+                                  style={[
+                                    styles.examOption,
+                                    selectedExam === exam.id && styles.examOptionSelected,
+                                  ]}
+                                  onPress={() => handleSelectExam(exam.id)}
+                                  activeOpacity={0.7}
+                                >
+                                  <View style={[styles.examIcon, !exam.isBank && styles.examIconFallback]}>
+                                    <Ionicons
+                                      name={exam.isBank ? "school" : "sparkles"}
+                                      size={24}
+                                      color={exam.isBank ? Colors.primary : Colors.text.tertiary}
+                                    />
+                                  </View>
+                                  <View style={styles.examInfo}>
+                                    <View style={styles.examNameRow}>
+                                      <Text style={styles.examName}>{exam.name}</Text>
+                                      {exam.isBank ? (
+                                        <View style={styles.bankBadge}>
+                                          <Ionicons name="shield-checkmark" size={11} color="#059669" />
+                                          <Text style={styles.bankBadgeText}>Real past questions</Text>
+                                        </View>
+                                      ) : (
+                                        <View style={styles.aiBadge}>
+                                          <Text style={styles.aiBadgeText}>AI-generated practice</Text>
+                                        </View>
+                                      )}
+                                    </View>
+                                    <Text style={styles.examDescription}>{exam.description}</Text>
+                                  </View>
+                                  {selectedExam === exam.id && (
+                                    <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+                                  )}
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          ))}
+                        </>
+                      )}
+                      <View style={{ height: 20 }} />
+                    </>
+                  ) : sheetStep === 'subject' ? (
+                    <>
+                      {(sheetExams.find(e => e.id === selectedExam)?.subjects || []).map((subject) => (
                         <TouchableOpacity
-                          key={exam.id}
+                          key={subject.id}
                           style={[
-                            styles.examOption,
-                            selectedExam === exam.id && styles.examOptionSelected,
+                            styles.yearOption,
+                            selectedSubject === subject.id && styles.yearOptionSelected,
                           ]}
-                          onPress={() => handleSelectExam(exam.id)}
+                          onPress={() => handleSelectSubject(subject.id)}
                           activeOpacity={0.7}
                         >
-                          <View style={styles.examIcon}>
-                            <Ionicons name="document" size={24} color={Colors.primary} />
+                          <View style={styles.yearIcon}>
+                            <Ionicons name="layers" size={24} color={Colors.primary} />
                           </View>
-                          <View style={styles.examInfo}>
-                            <Text style={styles.examName}>{exam.name}</Text>
-                            <Text style={styles.examDescription}>{exam.description}</Text>
+                          <View style={styles.yearInfo}>
+                            <Text style={styles.yearText}>{subject.name}</Text>
                           </View>
-                          {selectedExam === exam.id && (
+                          {selectedSubject === subject.id && (
                             <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
                           )}
                         </TouchableOpacity>
                       ))}
+                      <TouchableOpacity
+                        style={styles.yearOption}
+                        onPress={() => handleSelectSubject(null)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.yearIcon}>
+                          <Ionicons name="apps" size={24} color={Colors.primary} />
+                        </View>
+                        <View style={styles.yearInfo}>
+                          <Text style={styles.yearText}>All subjects</Text>
+                        </View>
+                      </TouchableOpacity>
                       <View style={{ height: 20 }} />
                     </>
                   ) : (
                     <>
-                      {years.map((year) => (
+                      {(sheetExams.find(e => e.id === selectedExam)?.years || []).map((year) => (
                         <TouchableOpacity
                           key={year.value}
                           style={[
@@ -1371,6 +1736,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: Spacing.md,
+    // Cap the sheet so tall content (18+ exam rows) can never push the header
+    // — and its close buttons — off the top of the screen. The ScrollView
+    // below scrolls INSIDE the capped sheet instead.
+    maxHeight: '85%',
   },
   bottomSheetHandle: {
     width: 40,
@@ -1402,6 +1771,12 @@ const styles = StyleSheet.create({
   },
   bottomSheetContent: {
     paddingHorizontal: Spacing.lg,
+    // Content-driven height when short (flexGrow 0); shrink to fit inside the
+    // sheet's maxHeight cap when tall — the shrunken frame is what makes the
+    // list scroll internally. (Do NOT use flex:1 — the sheet has no fixed
+    // height, so flex:1 resolves to 0 and collapses the list entirely.)
+    flexGrow: 0,
+    flexShrink: 1,
   },
   examOption: {
     flexDirection: 'row',
@@ -1426,15 +1801,107 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: Spacing.md,
   },
+  examIconFallback: {
+    backgroundColor: Colors.ui.border,
+  },
   examInfo: {
     flex: 1,
+  },
+  examNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: Spacing.xs,
   },
   examName: {
     fontFamily: 'Syne_400Regular',
     fontSize: 16,
     color: Colors.text.primary,
     fontWeight: '600',
-    marginBottom: Spacing.xs,
+  },
+  bankBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: BorderRadius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  bankBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 10,
+    color: '#059669',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  aiBadge: {
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    borderRadius: BorderRadius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  aiBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 10,
+    color: Colors.text.tertiary,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  examSectionTitle: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 12,
+    color: Colors.text.tertiary,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  catalogLoading: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xl,
+    gap: Spacing.md,
+  },
+  catalogLoadingText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  catalogError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    backgroundColor: Colors.background.primary,
+    borderWidth: 1.5,
+    borderColor: Colors.ui.border,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  catalogErrorText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    flex: 1,
+  },
+  catalogRetryButton: {
+    backgroundColor: Colors.primary + '15',
+    borderRadius: BorderRadius.pill,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+  },
+  catalogRetryText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 13,
+    color: Colors.primary,
+    fontWeight: '700',
   },
   examDescription: {
     fontFamily: 'Syne_400Regular',

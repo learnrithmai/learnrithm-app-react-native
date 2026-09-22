@@ -32,6 +32,9 @@ import {
   CourseQuizResultsResponse,
   GenerateQuizRequest,
   GenerateQuizResponse,
+  ExamBankCatalogEntry,
+  GenerateFromBankRequest,
+  GenerateFromBankResponse,
   GeneratePersonalizedCourseRequest,
   GenerateProgressiveCourseRequest,
   OnboardingSampleQuestion,
@@ -708,6 +711,27 @@ export const quizApi = {
    */
   generateQuiz: async (data: GenerateQuizRequest): Promise<GenerateQuizResponse> => {
     const response = await apiClient.post('/ai/generate-quiz', data);
+    return response.data;
+  },
+
+  /**
+   * Fetch the public exam-bank catalog (GET /exams) — active exams with
+   * subjects, covered years and real ingested question counts. Drives the
+   * Exam Prep sheet. Throws on network/HTTP errors so the caller can offer a
+   * retry; a malformed-but-200 payload resolves to an empty array (callers
+   * fall back to their static exam list either way).
+   */
+  getExams: async (): Promise<ExamBankCatalogEntry[]> => {
+    const response = await apiClient.get('/exams');
+    const data = response.data?.data;
+    return Array.isArray(data) ? data : [];
+  },
+
+  /**
+   * Generate a quiz from real past-exam questions (POST /quiz/generate-from-bank)
+   */
+  generateFromBank: async (data: GenerateFromBankRequest): Promise<GenerateFromBankResponse> => {
+    const response = await apiClient.post('/quiz/generate-from-bank', data);
     return response.data;
   },
 
