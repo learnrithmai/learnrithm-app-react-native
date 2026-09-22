@@ -38,6 +38,9 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
+import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
+import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
+
 import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
 import AppButton from '@/components/AppButton';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
@@ -120,11 +123,23 @@ export default function AIHelper() {
   });
 
   useEffect(() => {
+    // Refresh conversation history on screen mount and when history modal opens
+    refreshConversations(true);
+  }, []);
+
+  useEffect(() => {
+    if (showHistory) {
+      refreshConversations(true);
+    }
+  }, [showHistory]);
+
+  useEffect(() => {
     // Scroll to bottom when messages change
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 100);
   }, [messages]);
+
 
   useEffect(() => {
     // Add keyboard listeners - use different events for iOS vs Android
@@ -297,9 +312,10 @@ export default function AIHelper() {
         // Handle completion
         setIsTyping(false);
         setCurrentConversationId(conversationId);
-        // Reload conversations to update list
-        refreshConversations();
+        // Reload conversations to update list with newly created chat
+        refreshConversations(true);
       },
+
       (error) => {
         // Handle error
         setIsTyping(false);
@@ -391,22 +407,44 @@ export default function AIHelper() {
     try {
       // Load conversation with messages
       const conversation = await chatService.getConversation(conversationId);
+      console.log('[AI Helper] getConversation raw response:', JSON.stringify(conversation)?.slice(0, 500));
+
       setCurrentConversationId(conversationId);
 
+      // Backend returns { id, title, messages: [...], ... }
+      // Guard against missing/undefined messages array
+      const rawMessages: any[] = Array.isArray(conversation?.messages)
+        ? conversation.messages
+        : [];
+
+      console.log('[AI Helper] messages from backend:', rawMessages.length, rawMessages[0]);
 
       // Convert backend messages to frontend format
-      const frontendMessages: Message[] = conversation.messages.map((msg: any) => ({
-        id: msg.id,
-        sender: msg.role === 'user' ? 'user' : 'ai',
-        content: msg.content,
-        timestamp: msg.timestamp,
-      }));
+      const frontendMessages: Message[] = rawMessages.map((msg: any) => {
+        const role = String(msg.role || msg.sender || msg.type || '').toLowerCase();
+        const isUser = role === 'user' || role === 'human';
+        return {
+          id: msg.id ?? `msg-${Math.random()}`,
+          sender: isUser ? 'user' : 'ai',
+          content: msg.content ?? msg.text ?? '',
+          timestamp: msg.timestamp ?? msg.createdAt ?? new Date().toISOString(),
+        };
+      });
 
+
+      console.log('[AI Helper] Setting', frontendMessages.length, 'messages');
       setMessages(frontendMessages);
+
+      // Scroll to the most recent message after history loads
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: false });
+      }, 150);
     } catch (error) {
+      console.error('[AI Helper] handleOpenSession error:', error);
       Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
     }
   };
+
 
   const handleDeleteSession = (conversationId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -488,7 +526,9 @@ export default function AIHelper() {
         ) : (
           <>
             <View style={styles.aiMessageContainer}>
-              <Text style={styles.aiMessageText}>{formatAIResponse(item.content)}</Text>
+              <MarkdownMathErrorBoundary>
+                <MarkdownMathRenderer content={item.content} />
+              </MarkdownMathErrorBoundary>
             </View>
             <Text style={styles.messageTime}>{getTimeAgo(item.timestamp)}</Text>
           </>
@@ -613,16 +653,14 @@ export default function AIHelper() {
         data={messages}
         renderItem={renderMessage}
         keyExtractor={(item) => item.id}
+        style={{ flex: 1 }}
         contentContainerStyle={styles.messagesContainer}
         showsVerticalScrollIndicator={false}
         ListFooterComponent={renderTypingIndicator}
         ListFooterComponentStyle={styles.listFooter}
         keyboardShouldPersistTaps="handled"
-        maintainVisibleContentPosition={{
-          minIndexForVisible: 0,
-          autoscrollToTopThreshold: 10,
-        }}
       />
+
 
       {/* Conversation-aware ad banner — shown to all users (free + paid) */}
       {adContext && (
@@ -697,8 +735,8 @@ export default function AIHelper() {
       >
         <TouchableWithoutFeedback onPress={() => setShowHistory(false)}>
           <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => {}}>
-              <View style={[styles.historyModal, { paddingBottom: insets.bottom }]}>
+            <View style={[styles.historyModal, { paddingBottom: insets.bottom }]}>
+
                 <View style={styles.historyHeader}>
                   <Text style={styles.historyTitle}>Chat History</Text>
                   <TouchableOpacity
@@ -751,12 +789,13 @@ export default function AIHelper() {
                     filteredLength: filteredSessions.length,
                     condition: isLoadingConversations ? 'LOADING' : filteredSessions.length === 0 ? 'EMPTY' : 'RENDER'
                   })}
-                  {isLoadingConversations ? (
+                  {isLoadingConversations && conversations.length === 0 ? (
                     <View style={styles.loadingContainer}>
                       <ActivityIndicator size="large" color={Colors.primary} />
                       <Text style={styles.loadingText}>Loading conversations...</Text>
                     </View>
                   ) : filteredSessions.length === 0 ? (
+
                     <View style={styles.emptyHistory}>
                       <View style={styles.emptyIconContainer}>
                         <Ionicons name="chatbubbles-outline" size={80} color={Colors.text.tertiary} />
@@ -768,16 +807,16 @@ export default function AIHelper() {
                     </View>
                   ) : (
                     <View style={styles.conversationList}>
-                      {console.log('[AI Helper] About to render conversations:', filteredSessions.length)}
                       {filteredSessions.map(renderChatSession)}
                     </View>
                   )}
                 </ScrollView>
-              </View>
-            </TouchableWithoutFeedback>
+            </View>
           </View>
         </TouchableWithoutFeedback>
+
       </Modal>
+
 
       {/* File Upload Modal */}
       <Modal
@@ -1158,6 +1197,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingTop: Spacing.md,
     maxHeight: '85%',
+    flex: 1,
   },
   historyHeader: {
     flexDirection: 'row',
@@ -1205,7 +1245,8 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.lg,
   },
   chatList: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     paddingHorizontal: Spacing.lg,
   },
   // Conversation Card Styles

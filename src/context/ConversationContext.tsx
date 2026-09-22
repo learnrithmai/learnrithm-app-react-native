@@ -30,18 +30,27 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   const [isLoadingConversations, setIsLoadingConversations] = useState(false);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [lastFetched, setLastFetched] = useState<number | null>(null);
+  const lastFetchedRef = useRef<number | null>(null);
 
   // Cache duration: 5 minutes
   const CACHE_DURATION = 5 * 60 * 1000;
 
   /**
    * Refresh conversations from the server
-   * Uses smart caching to avoid unnecessary API calls
+   * Uses smart caching and debouncing to avoid unnecessary API calls
    */
   const refreshConversations = useCallback(async (forceRefresh = false) => {
+    const now = Date.now();
+
     // Check if we should use cached data
-    if (!forceRefresh && lastFetched && Date.now() - lastFetched < CACHE_DURATION) {
+    if (!forceRefresh && lastFetchedRef.current && now - lastFetchedRef.current < CACHE_DURATION) {
       console.log('[ConversationContext] Using cached conversations');
+      return;
+    }
+
+    // Prevent rapid duplicate calls within 2 seconds
+    if (lastFetchedRef.current && now - lastFetchedRef.current < 2000) {
+      console.log('[ConversationContext] Skipping rapid duplicate refresh');
       return;
     }
 
@@ -52,7 +61,8 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
 
       const convs = await chatService.getConversations();
       setConversations(convs);
-      setLastFetched(Date.now());
+      lastFetchedRef.current = Date.now();
+      setLastFetched(lastFetchedRef.current);
       console.log('[ConversationContext] Loaded', convs.length, 'conversations');
     } catch (error: any) {
       console.error('[ConversationContext] Failed to refresh conversations:', error);
@@ -61,7 +71,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoadingConversations(false);
     }
-  }, [lastFetched]);
+  }, []);
 
   /**
    * Clear all conversations (useful for logout)

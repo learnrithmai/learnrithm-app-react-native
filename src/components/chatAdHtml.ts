@@ -52,10 +52,10 @@ export const FORCE_FILL_ADS = true;
 
 /**
  * Android kill-switch for the Hola banner. When false, ChatAdBanner renders
- * nothing on Android (iOS and web are unaffected). Flip to `true` to serve
- * Hola ads to Android users again — no other change needed.
+ * nothing on Android (iOS and web are unaffected). Re-enabled 2026-09-22 per
+ * Peter's request. Flip to `false` to disable Android serving again.
  */
-export const ANDROID_ADS_ENABLED = false;
+export const ANDROID_ADS_ENABLED = true;
 
 /**
  * Message verified (2026-08-09 browser harness) to reliably trigger a Hola fill

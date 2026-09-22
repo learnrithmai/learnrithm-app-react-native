@@ -120,3 +120,29 @@ export async function openZohoSalesIQChat(): Promise<void> {
     console.warn('[ZohoSalesIQ] openChat failed:', err);
   }
 }
+
+/**
+ * Report the visitor's current screen to SalesIQ — mobile "footprints". The
+ * agent console shows the trail of titles + the current one for app visitors,
+ * exactly like web-widget page tracking (see hooks/useZohoScreenTracking.ts).
+ *
+ * Backed by the SDK's setPageTitle bridge (compiled in since Mobilisten
+ * v12.0.0; we're on 12.2.8). The wrapper library ships that method commented
+ * out of its convenience layer, so we call the lib's resolved native module
+ * directly (turbo-module aware via its commons/utils export).
+ *
+ * Awaits SDK init so a title set during cold start (before init resolves) is
+ * still recorded; silently drops on web/Expo Go/unlinked builds.
+ */
+export async function setZohoPageTitle(title: string): Promise<void> {
+  if (!title) return;
+  const mod = zoho ?? (await initZohoSalesIQ());
+  if (!mod) return;
+  try {
+    const RNZohoSalesIQ = require('@react-native-zohosalesiq/mobilisten/lib/commons/utils')
+      .default as { setPageTitle(t: string): void };
+    RNZohoSalesIQ.setPageTitle(title);
+  } catch (err) {
+    console.warn('[ZohoSalesIQ] setPageTitle failed:', err);
+  }
+}
