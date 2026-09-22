@@ -6,7 +6,7 @@
  * Optimized for performance with parallel loading and smart caching.
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import chatService, { Conversation } from '@/lib/api/chatService';
 
