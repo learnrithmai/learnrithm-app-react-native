@@ -116,7 +116,8 @@
     "expo-secure-store",
     "expo-splash-screen",
     "expo-tracking-transparency",
-    "expo-web-browser"
+    "expo-web-browser",
+    "@config-plugins/react-native-webrtc"
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
@@ -149,7 +150,8 @@
         "remote-notification"
       ],
       "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy.",
-      "NSPrivacyTracking": true
+      "NSPrivacyTracking": true,
+      "NSMicrophoneUsageDescription": "Learnrithm uses the microphone so your AI teacher can hear you during live tutoring sessions."
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
