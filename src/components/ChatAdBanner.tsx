@@ -74,6 +74,11 @@ const INITIAL_LAYOUT_HEIGHT = 120;
 const NO_FILL_GRACE_MS = 6000;
 /** Guard against a runaway creative blowing up the chat layout. */
 const MAX_HEIGHT = 400;
+/** The SDK injects a ~20px shell into the placement before/without a creative.
+ * Reports below this floor are that shell, not a fill — accepting one locked
+ * the slot at a blank 20px strip forever (it also set sawFill, so the no-fill
+ * collapse never fired). Real creatives measure >= 100px. */
+const MIN_CREATIVE_HEIGHT = 60;
 
 /** Shape of the navigation event we actually use (avoids a brittle type import). */
 type NavEvent = {
@@ -157,12 +162,13 @@ function AdWebView({
 
     if (msg.type === 'tpc_size') {
       const h = msg.height ?? 0;
-      if (h > 0) {
+      if (h >= MIN_CREATIVE_HEIGHT) {
         sawFillRef.current = true;
         setAdHeight(Math.min(h, MAX_HEIGHT));
       }
-      // h === 0 is ignored here: the grace timer handles collapse so we don't
-      // yank the slot away mid-auction.
+      // Smaller reports (0, or the SDK's ~20px empty shell) are ignored here:
+      // the grace timer handles collapse so we don't yank the slot away
+      // mid-auction, and the shell must not count as a fill.
     } else if (__DEV__ && msg.type === 'tpc_log') {
       const fn = msg.level === 'error' ? console.error : msg.level === 'warn' ? console.warn : console.log;
       fn(`[ChatAdBanner/${msg.level}] ${msg.text}`);

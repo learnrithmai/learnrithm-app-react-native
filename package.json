@@ -13,9 +13,12 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "postinstall": "node ./scripts/patch-rn-xcode-check.js"
+    "postinstall": "node ./scripts/patch-rn-xcode-check.js",
+    "update:android-live": "bash ./scripts/eas-update-android-live.sh"
   },
   "dependencies": {
+    "@anam-ai/js-sdk": "^4.27.1",
+    "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/playfair-display": "^0.4.1",
     "@expo-google-fonts/syne": "^0.4.2",
@@ -88,6 +91,7 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "~0.21.0",
+    "react-native-webrtc": "^124.0.8",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1",
     "react-native-youtube-iframe": "^2.4.1",
