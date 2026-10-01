@@ -27,6 +27,7 @@ import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import TutorCTACard from '@/components/TutorCTACard';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 
 export default function CourseLessonScreen() {
@@ -337,6 +338,13 @@ export default function CourseLessonScreen() {
 
     checkFinalTopicStatus();
   }, [lesson?.id, course?.id, courseProgress]);
+
+  // Open the live AI tutor for this lesson. No Pro check — credits are the
+  // only gate (enforced server-side); the tutor screen handles zero balance
+  // with the buy-credits sheet.
+  const handleOpenTutor = () => {
+    router.push('/course/tutor');
+  };
 
   const handleNextLesson = async () => {
     if (!lesson?.id) return;
@@ -956,6 +964,9 @@ export default function CourseLessonScreen() {
               </Animated.View>
             )}
           </View>
+          <TouchableOpacity style={styles.tutorHeaderButton} onPress={handleOpenTutor} activeOpacity={0.8}>
+            <Ionicons name="headset-outline" size={20} color="#16A34A" />
+          </TouchableOpacity>
         </View>
       </Animated.View>
 
@@ -1075,6 +1086,8 @@ export default function CourseLessonScreen() {
               </View>
             </View>
           )}
+
+          <TutorCTACard onPress={handleOpenTutor} />
 
           {lesson.relatedResources && lesson.relatedResources.length > 0 && (
             <View style={styles.resourcesSection}>
@@ -1510,6 +1523,15 @@ const styles = StyleSheet.create({
   headerTitleContainer: {
     flex: 1,
     alignItems: 'center',
+  },
+  tutorHeaderButton: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.pill,
+    backgroundColor: 'rgba(74, 222, 128, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
   },
   headerTitle: {
     textAlign: 'center',

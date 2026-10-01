@@ -1,0 +1,281 @@
+import '../../../services/anam/setup'; // registerGlobals() runs before createClient() is called — keep first
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, AppState, Platform, PermissionsAndroid, Linking,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { RTCView, mediaDevices, type MediaStream as RNMediaStream } from 'react-native-webrtc';
+import { createClient, AnamEvent, ConnectionClosedCode } from '@anam-ai/js-sdk';
+import { avatarApi } from '@/lib/api/avatarApi';
+import CreditPackSheet from '@/components/CreditPackSheet';
+import { Typography, BorderRadius, Spacing } from '@/styles/theme';
+
+type Phase = 'idle' | 'connecting' | 'live' | 'ended' | 'error';
+
+export default function TutorScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [phase, setPhase] = useState<Phase>('connecting');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [minutesLeft, setMinutesLeft] = useState<number>(0);
+  const [videoStreamUrl, setVideoStreamUrl] = useState<string | null>(null);
+  const [showPacks, setShowPacks] = useState(false);
+  const [attempt, setAttempt] = useState(0); // bump to retry after buying credits
+
+  const clientRef = useRef<any>(null);
+  const sessionRef = useRef<{ sessionId: string; sessionStartedAt: number; reservedCredits: number } | null>(null);
+  const settledRef = useRef(false);
+  // True from successful mint until endSession — gates the AppState listener so
+  // backgrounding for the billing sheet during a NO_CREDITS error doesn't trip
+  // the settle-once guard and permanently disable settlement (C1).
+  const activeRef = useRef(false);
+  // Local mic stream — must be released on end or iOS keeps the orange mic dot (I1).
+  const inputRef = useRef<any>(null);
+  // router.back() debounce timer — cleared on unmount so it can't double-pop (I2).
+  const backTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Release the local mic stream (tracks + stream). Guarded — RN webrtc only. */
+  const releaseMic = useCallback(() => {
+    try {
+      inputRef.current?.getAudioTracks?.()?.forEach((t: any) => t?.stop?.());
+      inputRef.current?.release?.();
+    } catch {}
+    inputRef.current = null;
+  }, []);
+
+  /** End the session: stop Anam (v4 teardown = stopStreaming only), release the
+   *  mic, settle credits once, drop the frozen video frame. Safe to call
+   *  repeatedly — a redundant call returns early WITHOUT touching the pending
+   *  back timer (which the CONNECTION_CLOSED echo of our own teardown would
+   *  otherwise kill). */
+  const endSession = useCallback(async (goBack = true) => {
+    activeRef.current = false;
+    if (settledRef.current) return;
+    settledRef.current = true;
+    if (backTimerRef.current) { clearTimeout(backTimerRef.current); backTimerRef.current = null; }
+    try { await clientRef.current?.stopStreaming?.(); } catch {}
+    releaseMic();
+    const s = sessionRef.current;
+    if (s) {
+      avatarApi.settleTutorSession(s.sessionId).catch(() => {}); // fire-and-forget: server settles from its ledger row
+    }
+    setPhase('ended');
+    setVideoStreamUrl(null); // placeholder instead of the frozen last frame (C2)
+    if (goBack) {
+      backTimerRef.current = setTimeout(() => { backTimerRef.current = null; router.back(); }, 600);
+    }
+  }, [router, releaseMic]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      // 0. Tear down any PRIOR attempt before minting (settledRef is per-mount,
+      //    sessions are per-attempt): stop its stream, settle its reservation if
+      //    nothing else did, reset the lifecycle so a post-purchase retry is clean.
+      try { await clientRef.current?.stopStreaming?.(); } catch {}
+      if (sessionRef.current && !settledRef.current) {
+        avatarApi.settleTutorSession(sessionRef.current.sessionId).catch(() => {});
+      }
+      clientRef.current = null;
+      sessionRef.current = null;
+      settledRef.current = false;
+      activeRef.current = false;
+      releaseMic();
+
+      try {
+        // 1. Snapshot the current lesson (same source the lesson screen uses)
+        const raw = await AsyncStorage.getItem('currentLessonData');
+        if (!raw) throw new Error('No current lesson — open a lesson first.');
+        const lesson = JSON.parse(raw);
+        if (!lesson?.courseId || !lesson?.id) throw new Error('Current lesson is missing course info.');
+
+        // 2. Mint (backend checks credits, reserves minutes)
+        const start = await avatarApi.startTutorSession({ courseId: lesson.courseId, lessonId: lesson.id });
+        if (cancelled) return;
+        sessionRef.current = start;
+        activeRef.current = true; // session in flight — AppState listener now armed
+        setMinutesLeft(start.reservedCredits);
+
+        // 3. Connect — pinned mechanics (see unit prompt): android mic permission →
+        //    getUserMedia(audio) → client.stream(inputAudio) → outputStreams[0] → RTCView
+        if (Platform.OS === 'android') {
+          const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO!);
+          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+            throw new Error('Microphone permission is needed to talk to your teacher.');
+          }
+        }
+        const inputAudio = await mediaDevices.getUserMedia({ audio: true } as any);
+        inputRef.current = inputAudio;
+        const client = createClient(start.sessionToken);
+        clientRef.current = client;
+        // Anam ends the stream itself at maxSessionLengthSeconds (the credit
+        // cap) — CONNECTION_CLOSED fires for that and any drop. Settle the
+        // moment it happens, not when the user notices. Ignore the event when
+        // it's just the echo of our own teardown (stale client or already ended).
+        client.addListener?.(AnamEvent.CONNECTION_CLOSED, (reason?: ConnectionClosedCode) => {
+          if (clientRef.current !== client) return; // stale listener from a prior attempt's teardown
+          const wasActive = activeRef.current;
+          endSession(false);
+          if (!wasActive) return; // our own endSession caused this close — normal 'ended' UI
+          setErrorCode(reason ?? null);
+          setErrorMsg(
+            reason === ConnectionClosedCode.MICROPHONE_PERMISSION_DENIED
+              ? 'Microphone access is needed — enable it in Settings'
+              : 'The session ended unexpectedly.'
+          );
+          setPhase('error');
+        });
+        const outputStreams = await client.stream(inputAudio as unknown as MediaStream);
+        if (cancelled) { await client.stopStreaming().catch(() => {}); return; }
+        // SDK types declare the DOM MediaStream; at runtime this is an
+        // react-native-webrtc MediaStream (toURL/_setVolume live there).
+        const stream = outputStreams?.[0] as unknown as RNMediaStream | undefined;
+        if (!stream) throw new Error('Tutor video failed to connect.');
+        setVideoStreamUrl(stream.toURL());
+        stream.getAudioTracks?.()[0]?._setVolume?.(1);
+        setPhase('live');
+      } catch (e: any) {
+        // Orphaned reservation: mint succeeded but a later step threw (mic
+        // denied, getUserMedia rejection) — settle immediately, don't wait for
+        // a retry's effect-top teardown.
+        if (sessionRef.current && !settledRef.current) {
+          settledRef.current = true;
+          activeRef.current = false;
+          try { await clientRef.current?.stopStreaming?.(); } catch {}
+          releaseMic();
+          avatarApi.settleTutorSession(sessionRef.current.sessionId).catch(() => {});
+        }
+        const code = e?.response?.data?.code;
+        if (cancelled) return;
+        setErrorCode(code ?? null);
+        setErrorMsg(
+          code === 'NO_CREDITS' ? 'You are out of tutor credits.' :
+          e?.message ?? 'Could not start the session.'
+        );
+        setPhase('error');
+      }
+    })();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, endSession, releaseMic]);
+
+  // Credit countdown (UI only — server clock is authoritative at settle)
+  useEffect(() => {
+    if (phase !== 'live' || !sessionRef.current) return;
+    const t = setInterval(() => {
+      const elapsedMin = (Date.now() - sessionRef.current!.sessionStartedAt) / 60000;
+      setMinutesLeft(Math.max(0, Math.ceil(sessionRef.current!.reservedCredits - elapsedMin)));
+    }, 15000);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  // Settle when the app backgrounds — only while a session is actually in
+  // flight (backgrounding for the store's billing sheet must not count);
+  // settle on unmount and cancel any pending back-navigation.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active' && activeRef.current) endSession(false);
+    });
+    return () => {
+      sub.remove();
+      endSession(false);
+      if (backTimerRef.current) { clearTimeout(backTimerRef.current); backTimerRef.current = null; }
+    };
+  }, [endSession]);
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={styles.videoArea}>
+        {videoStreamUrl ? (
+          <RTCView streamURL={videoStreamUrl} style={styles.video} objectFit="cover" zOrder={0} />
+        ) : (
+          <View style={styles.placeholder}>
+            {phase === 'error'
+              ? <Text style={styles.errorText}>{errorMsg}</Text>
+              : <><ActivityIndicator size="large" color="#fff" />
+                 <Text style={styles.connectingText}>Connecting you to your teacher…</Text>
+                 <Text style={styles.subText}>This can take a few seconds</Text></>}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.controls}>
+        <Text style={styles.creditText}>
+          {phase === 'live'
+            ? `${minutesLeft} min left this session`
+            : phase === 'ended' ? 'Session ended' : ''}
+        </Text>
+        <TouchableOpacity
+          style={styles.endButton}
+          onPress={() => (phase === 'ended' ? router.back() : endSession())}
+          disabled={phase === 'error'}
+        >
+          <Text style={styles.endButtonText}>
+            {phase === 'live' ? 'End session' : phase === 'connecting' ? 'Cancel' : 'Close'}
+          </Text>
+        </TouchableOpacity>
+        {phase === 'error' && errorCode === 'NO_CREDITS' && (
+          <TouchableOpacity style={styles.buyButton} onPress={() => setShowPacks(true)}>
+            <Text style={styles.buyButtonText}>Get tutor credits</Text>
+          </TouchableOpacity>
+        )}
+        {phase === 'error' && errorCode === ConnectionClosedCode.MICROPHONE_PERMISSION_DENIED && (
+          <TouchableOpacity
+            style={styles.settingsButton}
+            onPress={() => { Linking.openSettings().catch(() => {}); }}
+          >
+            <Text style={styles.settingsButtonText}>Open settings</Text>
+          </TouchableOpacity>
+        )}
+        {phase === 'error' && (
+          <TouchableOpacity onPress={() => router.back()}>
+            <Text style={styles.backLink}>Back to lesson</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <CreditPackSheet
+        visible={showPacks}
+        onClose={() => setShowPacks(false)}
+        onPurchased={() => {
+          setShowPacks(false);
+          setPhase('connecting');
+          setAttempt((a) => a + 1); // retry the session with the new balance
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#0B1210' },
+  videoArea: { flex: 1 },
+  video: { flex: 1, backgroundColor: '#000' },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
+  connectingText: { color: '#fff', fontSize: Typography.fontSize.md, fontWeight: '600' },
+  subText: { color: 'rgba(255,255,255,0.6)', fontSize: Typography.fontSize.sm },
+  errorText: { color: '#FF8A80', fontSize: Typography.fontSize.md, textAlign: 'center', paddingHorizontal: 32 },
+  controls: { padding: Spacing.lg, gap: Spacing.sm, alignItems: 'center' },
+  creditText: { color: 'rgba(255,255,255,0.85)', fontSize: Typography.fontSize.sm },
+  endButton: {
+    backgroundColor: '#E5484D', borderRadius: BorderRadius.pill,
+    paddingVertical: 14, paddingHorizontal: 40,
+  },
+  endButtonText: { color: '#fff', fontSize: Typography.fontSize.md, fontWeight: '700' },
+  backLink: { color: '#4ADE80', marginTop: Spacing.sm },
+  buyButton: {
+    backgroundColor: '#4ADE80', borderRadius: BorderRadius.pill,
+    paddingVertical: 12, paddingHorizontal: 32, marginTop: Spacing.sm,
+  },
+  buyButtonText: { color: '#0B1210', fontSize: Typography.fontSize.md, fontWeight: '700' },
+  settingsButton: {
+    borderWidth: 1, borderColor: 'rgba(74,222,128,0.6)', borderRadius: BorderRadius.pill,
+    paddingVertical: 12, paddingHorizontal: 32, marginTop: Spacing.sm,
+  },
+  settingsButtonText: { color: '#4ADE80', fontSize: Typography.fontSize.md, fontWeight: '600' },
+});
