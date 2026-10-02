@@ -23,6 +23,10 @@ export default function TutorScreen() {
   const [minutesLeft, setMinutesLeft] = useState<number>(0);
   const [videoStreamUrl, setVideoStreamUrl] = useState<string | null>(null);
   const [showPacks, setShowPacks] = useState(false);
+  // True while polling for the webhook grant after a purchase — RC delivers
+  // NON_RENEWING_PURCHASE seconds after the sale (minutes in sandbox), so the
+  // session retry must wait for the balance to actually land.
+  const [awaitingCredits, setAwaitingCredits] = useState(false);
   const [attempt, setAttempt] = useState(0); // bump to retry after buying credits
 
   const clientRef = useRef<any>(null);
@@ -46,6 +50,40 @@ export default function TutorScreen() {
     inputRef.current = null;
   }, []);
 
+  // iOS audio routing: WebRTC's AVAudioSession defaults to the earpiece
+  // (receiver). expo-av sets the shared session to playAndRecord +
+  // defaultToSpeaker and overrides the silent switch, so the tutor comes out
+  // of the loudspeaker at proper volume. Lazy require + full guard: the
+  // current dev-client binary predates expo-av's native module, so every call
+  // no-ops until the next build — Metro bundles it the moment it's installed.
+  const enableSpeakerAudio = useCallback(async () => {
+    if (Platform.OS !== 'ios') return;
+    try {
+      const { Audio, InterruptionModeIOS } = require('expo-av');
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true, // keep the mic live (playAndRecord category)
+        playsInSilentModeIOS: true, // mute switch must not silence the teacher
+        playThroughEarpieceIOS: false, // ← the loudspeaker routing
+        interruptionModeIOS: InterruptionModeIOS.DoNotMix,
+      });
+    } catch (e: any) {
+      console.log('[Tutor] speaker routing unavailable (pre-rebuild binary?):', e?.message);
+    }
+  }, []);
+
+  /** Restore the normal app audio mode when the session ends. */
+  const restoreAudioMode = useCallback(async () => {
+    if (Platform.OS !== 'ios') return;
+    try {
+      const { Audio } = require('expo-av');
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        playsInSilentModeIOS: true,
+        playThroughEarpieceIOS: true,
+      });
+    } catch {}
+  }, []);
+
   /** End the session: stop Anam (v4 teardown = stopStreaming only), release the
    *  mic, settle credits once, drop the frozen video frame. Safe to call
    *  repeatedly — a redundant call returns early WITHOUT touching the pending
@@ -58,6 +96,7 @@ export default function TutorScreen() {
     if (backTimerRef.current) { clearTimeout(backTimerRef.current); backTimerRef.current = null; }
     try { await clientRef.current?.stopStreaming?.(); } catch {}
     releaseMic();
+    restoreAudioMode(); // give the loudspeaker back to the rest of the app
     const s = sessionRef.current;
     if (s) {
       avatarApi.settleTutorSession(s.sessionId).catch(() => {}); // fire-and-forget: server settles from its ledger row
@@ -108,6 +147,12 @@ export default function TutorScreen() {
             throw new Error('Microphone permission is needed to talk to your teacher.');
           }
         }
+        // Route the tutor's voice to the LOUDSPEAKER before the audio unit
+        // starts — iOS WebRTC defaults to the earpiece, which users read as
+        // "can't hear it". expo-av flips the shared AVAudioSession to
+        // playAndRecord + defaultToSpeaker + silent-switch override. Guarded:
+        // no-ops until the dev client is rebuilt with expo-av's native module.
+        await enableSpeakerAudio();
         const inputAudio = await mediaDevices.getUserMedia({ audio: true } as any);
         inputRef.current = inputAudio;
         const client = createClient(start.sessionToken);
@@ -136,7 +181,12 @@ export default function TutorScreen() {
         const stream = outputStreams?.[0] as unknown as RNMediaStream | undefined;
         if (!stream) throw new Error('Tutor video failed to connect.');
         setVideoStreamUrl(stream.toURL());
-        stream.getAudioTracks?.()[0]?._setVolume?.(1);
+        // Moderate boost only (0–10 scale): 10 was full digital gain and
+        // CLIPPED the audio into cracking on device. Loudness properly comes
+        // from speaker routing (enableSpeakerAudio) once expo-av's native
+        // module ships in the next dev-client build; until then this is the
+        // no-rebuild compromise.
+        stream.getAudioTracks?.()[0]?._setVolume?.(2);
         setPhase('live');
       } catch (e: any) {
         // Orphaned reservation: mint succeeded but a later step threw (mic
@@ -198,8 +248,12 @@ export default function TutorScreen() {
             {phase === 'error'
               ? <Text style={styles.errorText}>{errorMsg}</Text>
               : <><ActivityIndicator size="large" color="#fff" />
-                 <Text style={styles.connectingText}>Connecting you to your teacher…</Text>
-                 <Text style={styles.subText}>This can take a few seconds</Text></>}
+                 <Text style={styles.connectingText}>
+                   {awaitingCredits ? 'Adding your purchased credits…' : 'Connecting you to your teacher…'}
+                 </Text>
+                 <Text style={styles.subText}>
+                   {awaitingCredits ? 'This can take a short while' : 'This can take a few seconds'}
+                 </Text></>}
           </View>
         )}
       </View>
@@ -242,9 +296,22 @@ export default function TutorScreen() {
       <CreditPackSheet
         visible={showPacks}
         onClose={() => setShowPacks(false)}
-        onPurchased={() => {
+        onPurchased={async () => {
           setShowPacks(false);
           setPhase('connecting');
+          // Wait for the RC webhook to grant the credits before retrying —
+          // an immediate mint would 402 on the stale balance. Poll up to ~45s
+          // (sandbox delivery can lag minutes; production lands in seconds).
+          setAwaitingCredits(true);
+          try {
+            for (let i = 0; i < 15; i++) {
+              const bal = await avatarApi.getCredits().catch(() => 0);
+              if (bal >= 1) break;
+              await new Promise((r) => setTimeout(r, 3000));
+            }
+          } finally {
+            setAwaitingCredits(false);
+          }
           setAttempt((a) => a + 1); // retry the session with the new balance
         }}
       />
