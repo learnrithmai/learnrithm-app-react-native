@@ -51,20 +51,23 @@ export default function TutorScreen() {
   }, []);
 
   // iOS audio routing: WebRTC's AVAudioSession defaults to the earpiece
-  // (receiver). expo-av sets the shared session to playAndRecord +
-  // defaultToSpeaker and overrides the silent switch, so the tutor comes out
-  // of the loudspeaker at proper volume. Lazy require + full guard: the
-  // current dev-client binary predates expo-av's native module, so every call
-  // no-ops until the next build — Metro bundles it the moment it's installed.
+  // (receiver). expo-audio flips the shared session to playAndRecord routed
+  // to the SPEAKER (shouldRouteThroughEarpiece: false) with the silent switch
+  // overridden, so the tutor comes out of the loudspeaker at proper volume
+  // while the mic stays live. (expo-av was tried first — its native module no
+  // longer compiles on SDK 57, build 62ef2a73 failed on EXEventEmitter.h.)
+  // Lazy require + full guard: no-ops until a dev-client build includes
+  // expo-audio's native module.
   const enableSpeakerAudio = useCallback(async () => {
     if (Platform.OS !== 'ios') return;
     try {
-      const { Audio, InterruptionModeIOS } = require('expo-av');
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true, // keep the mic live (playAndRecord category)
-        playsInSilentModeIOS: true, // mute switch must not silence the teacher
-        playThroughEarpieceIOS: false, // ← the loudspeaker routing
-        interruptionModeIOS: InterruptionModeIOS.DoNotMix,
+      const { setAudioModeAsync } = require('expo-audio');
+      await setAudioModeAsync({
+        allowsRecording: true, // keep the mic live (playAndRecord category)
+        playsInSilentMode: true, // mute switch must not silence the teacher
+        shouldRouteThroughEarpiece: false, // ← the loudspeaker routing
+        shouldPlayInBackground: false,
+        interruptionMode: 'doNotMix',
       });
     } catch (e: any) {
       console.log('[Tutor] speaker routing unavailable (pre-rebuild binary?):', e?.message);
@@ -75,11 +78,13 @@ export default function TutorScreen() {
   const restoreAudioMode = useCallback(async () => {
     if (Platform.OS !== 'ios') return;
     try {
-      const { Audio } = require('expo-av');
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-        playThroughEarpieceIOS: true,
+      const { setAudioModeAsync } = require('expo-audio');
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+        shouldRouteThroughEarpiece: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'mixWithOthers',
       });
     } catch {}
   }, []);
