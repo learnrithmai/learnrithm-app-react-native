@@ -57,6 +57,11 @@ export const ANALYTICS_EVENTS = {
   VIDEO_PAYWALL_VIEWED: 'video_paywall_viewed',
   VIDEO_UPGRADE_CTA_TAPPED: 'video_upgrade_cta_tapped',
 
+  // Video engagement (e.g. the Olivia intro on Screen 11)
+  VIDEO_STARTED: 'video_started',
+  VIDEO_COMPLETED: 'video_completed',
+  VIDEO_ERROR: 'video_error',
+
   // Subscription
   PAYWALL_VIEWED: 'paywall_viewed',
   PAYWALL_DISMISSED: 'paywall_dismissed',
@@ -148,6 +153,7 @@ export const ANALYTICS_PARAMS = {
   // Content
   NEW_MODE: 'new_mode',
   SCREEN_NAME: 'screen_name',
+  VIDEO_NAME: 'video_name',
 
   // Subscription
   TRIGGER_SOURCE: 'trigger_source',
@@ -155,6 +161,7 @@ export const ANALYTICS_PARAMS = {
   PRICE: 'price',
   REVENUE: 'revenue',
   ERROR_CODE: 'error_code',
+  DWELL_SECONDS: 'dwell_seconds',
 
   // Engagement
   STREAK_DAYS: 'streak_days',

@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   logSubscriptionEvent,
   getPurchaseErrorMessage,
+  ANALYTICS_PARAMS,
   PARAM_VALUES,
 } from '@/services/analytics';
 import { logPurchaseEvent } from '@/services/firebaseAnalytics';
@@ -49,6 +50,8 @@ export default function Screen12_Paywall() {
   const courseCreation = useCourseCreation();
   const { data: gamifiedData } = useGamifiedOnboarding();
   const configChecked = useRef(false);
+  // Paywall dwell time — captured on mount, read when the user acts.
+  const paywallViewedAt = useRef(Date.now());
   // Don't mount the RevenueCat paywall until we've confirmed RC is configured,
   // otherwise it fetches the offering with a fallback/test key and throws (P-7).
   const [rcReady, setRcReady] = useState(false);
@@ -91,8 +94,10 @@ export default function Screen12_Paywall() {
 
   const handleDismiss = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('PAYWALL_DISMISSED', {
       trigger_source: PARAM_VALUES.PAYWALL_TRIGGER.ONBOARDING,
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'dismissed' }).catch(console.error);
     // Hard paywall: never let dismissal reach the dashboard — the user must
@@ -115,8 +120,10 @@ export default function Screen12_Paywall() {
 
   const handlePurchaseCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
       method: user?.method || 'paywall',
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
     // Attribute the purchase revenue: resolve the price of the presented
@@ -170,10 +177,12 @@ export default function Screen12_Paywall() {
   const handlePurchaseError = (error: any) => {
     console.error('[Paywall] Purchase error:', error);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
       error_code: error?.code || error?.underlyingError?.code || 'unknown',
       error_message: (error?.message || 'unknown').slice(0, 100),
       platform: Platform.OS,
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
     Alert.alert('Purchase Failed', getPurchaseErrorMessage(error), [
       { text: 'OK', onPress: () => {} },
