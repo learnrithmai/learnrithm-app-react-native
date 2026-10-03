@@ -416,6 +416,11 @@ export default function Screen9_Signup() {
 
   const saveOnboardingData = async () => {
     try {
+      // Client-side Meta SDK: fire CompleteRegistration (covers Google, Apple,
+      // and OAuth paths — email signup fires it in SignupStepDiscoveryReferral).
+      const { facebookService } = await import('@/services/facebook');
+      facebookService.logRegistration('oauth').catch(console.error);
+
       // Save onboarding completion status
       await AsyncStorage.setItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_COMPLETE, 'true');
 
