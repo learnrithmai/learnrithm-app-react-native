@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "scheme": "learnrithm",
   "runtimeVersion": {
     "policy": "fingerprint"
@@ -126,7 +126,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "buildNumber": "9",
+    "buildNumber": "10",
     "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
@@ -167,7 +167,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 14,
+    "versionCode": 15,
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",
