@@ -57,6 +57,17 @@ aiApiInstance.interceptors.response.use(
   }
 );
 
+/** Attach the parsed error's code + HTTP status to the thrown Error so
+ *  callers (analytics, UI) can log WHY generation failed — the old
+ *  `throw new Error(appError.message)` threw the status away, leaving
+ *  Firebase's course_generation_failed with nothing but a message string. */
+const throwWithDiagnostics = (appError: ReturnType<typeof parseApiError>, rawError: any): never => {
+  const err = new Error(appError.message) as Error & { code?: string; httpStatus?: number };
+  err.code = appError.code;
+  err.httpStatus = rawError?.response?.status;
+  throw err;
+};
+
 export const aiApi = {
   // Generate course using AI
   generateCourse: async (data: any, retries = 3): Promise<AICourseGenerationResponse> => {
@@ -76,7 +87,7 @@ export const aiApi = {
           const delay = getRetryDelay(attempt);
           await new Promise(resolve => setTimeout(resolve, delay));
         } else {
-          throw new Error(appError.message);
+          throwWithDiagnostics(appError, error);
         }
       }
     }
@@ -84,15 +95,31 @@ export const aiApi = {
     throw lastError;
   },
 
-  // Generate topics only
-  generateTopics: async (data: Partial<AICourseGenerationRequest>): Promise<any> => {
-    try {
-      const response = await aiApiInstance.post('/ai/generate-topics', data);
-      return response.data;
-    } catch (error) {
-      console.error('Topics generation error:', error);
-      throw error;
+  // Generate topics only — same retry policy as generateCourse; a single
+  // network blip here previously dead-ended the TopicsSelection screen.
+  generateTopics: async (data: Partial<AICourseGenerationRequest>, retries = 3): Promise<any> => {
+    let lastError: any;
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const response = await aiApiInstance.post('/ai/generate-topics', data);
+        return response.data;
+      } catch (error) {
+        lastError = error;
+        const appError = parseApiError(error);
+
+        console.error(`Topics generation attempt ${attempt + 1} failed:`, appError);
+
+        if (attempt < retries && shouldRetry(appError, attempt)) {
+          const delay = getRetryDelay(attempt);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        } else {
+          throwWithDiagnostics(appError, error);
+        }
+      }
     }
+
+    throw lastError;
   },
 
   // Check job status
