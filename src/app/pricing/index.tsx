@@ -28,6 +28,8 @@ export default function Pricing() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [revenueCatStatus, setRevenueCatStatus] = useState<any>(null);
   const initializationChecked = useRef(false);
+  // Paywall dwell time — captured on mount, read when the user acts.
+  const paywallViewedAt = useRef(Date.now());
 
   // RC-3 | Paywall viewed — fire once on mount (manual entry from /pricing route)
   useEffect(() => {
@@ -96,8 +98,10 @@ export default function Pricing() {
 
   const handleDismiss = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('PAYWALL_DISMISSED', {
       [ANALYTICS_PARAMS.TRIGGER_SOURCE]: PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
     try {
       router.dismiss();
@@ -108,8 +112,10 @@ export default function Pricing() {
 
   const handlePurchaseCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
       method: user?.method || 'paywall',
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
     // Attribute the purchase revenue: resolve the price of the presented
@@ -143,10 +149,12 @@ export default function Pricing() {
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
+    const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
       error_code: error?.code || error?.underlyingError?.code || 'unknown',
       error_message: (error?.message || 'unknown').slice(0, 100),
       platform: Platform.OS,
+      [ANALYTICS_PARAMS.DWELL_SECONDS]: Math.round(dwellMs / 1000),
     }).catch(console.error);
 
     Alert.alert(
