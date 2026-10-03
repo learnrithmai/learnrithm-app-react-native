@@ -501,6 +501,10 @@ export default function Settings() {
           </View>
         </View>
 
+        {/* WhatsApp community — right after Account, TOP of Settings so
+            nobody has to scroll. Same one-tap native WhatsApp open. */}
+        <WhatsAppJoinCard compact />
+
         {/* Pro Member Status or Upgrade Banner */}
         {!isPro ? (
           <View style={styles.section}>
@@ -691,8 +695,6 @@ export default function Settings() {
               </Text>
             </View>
           </View>
-          {/* WhatsApp community — permanent findable invite in Settings */}
-          <WhatsAppJoinCard compact />
         </View>
 
         {/* Sign Out Button at Bottom */}

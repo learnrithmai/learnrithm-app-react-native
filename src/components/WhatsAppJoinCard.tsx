@@ -118,12 +118,17 @@ const styles = StyleSheet.create({
   },
 
   // Settings compact variant
+  // Compact variant (Settings) — renders on the app's LIGHT background
+  // (#FAF9F6). Dark text + its own white card surface so it reads cleanly.
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
+    backgroundColor: '#FFFFFF',
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.sm,
   },
   compactIcon: {
     width: 40,
@@ -138,12 +143,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   compactTitle: {
-    color: '#fff',
+    color: '#0A0910',
     fontSize: Typography.fontSize.md,
     fontWeight: '600',
   },
   compactSubtitle: {
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(10, 9, 16, 0.55)',
     fontSize: Typography.fontSize.sm,
   },
 });
