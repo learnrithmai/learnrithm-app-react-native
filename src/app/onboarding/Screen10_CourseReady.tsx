@@ -49,6 +49,7 @@ import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AppButton from '@/components/AppButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 import { isHardPaywall } from '@/services/remoteConfig';
 import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
 
@@ -131,6 +132,7 @@ type Phase = 'intro' | 'loading' | 'ready';
 
 export default function Screen10_CourseReady() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(10, 'course_ready');
   const { data: gamifiedData, sampleResult } = useGamifiedOnboarding();
 
   const [phase, setPhase] = useState<Phase>('intro');

@@ -37,9 +37,11 @@ import {
 } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen1_GradeCheck() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(1, 'grade_check');
   const { updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [selectedGrade, setSelectedGrade] = useState<string | null>(null);
   const [showXPFloat, setShowXPFloat] = useState(false);

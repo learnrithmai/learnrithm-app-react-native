@@ -29,11 +29,13 @@ import { TESTIMONIALS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from
 import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function Screen7_SocialProof() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(7, 'social_proof');
   const { addXP, completeScreen } = useGamifiedOnboarding();
   const [currentTestimonialIndex, setCurrentTestimonialIndex] = useState(0);
 

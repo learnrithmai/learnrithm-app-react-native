@@ -34,9 +34,11 @@ import {
 } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen2_StudyLevel() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(2, 'study_level');
   const { updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
   const [showXPFloat, setShowXPFloat] = useState(false);

@@ -35,6 +35,7 @@ import { authService, RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 // XP count-up animation value
 const TOTAL_XP = 700; // Sum of all XP from screens 1-8 (screens 9-12 don't award XP)
@@ -86,6 +87,7 @@ const normalizeAppleName = (fullName?: AppleFullName | string | null): string | 
 
 export default function Screen9_Signup() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(9, 'signup');
   const { data: gamifiedData, xpState } = useGamifiedOnboarding();
   const { update: updateTraditionalOnboarding, setAuthMethod } = useOnboarding();
   const { register, oauthLogin, isLoading: authLoading } = useAuth();

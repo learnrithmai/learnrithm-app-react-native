@@ -53,6 +53,7 @@ import { quizApi } from '@/lib/api/client';
 import type { OnboardingSampleQuestion } from '@/types/quizApi';
 import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { maybePromptReview } from '@/services/appReview';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 // "Focused Ember" tokens for the value-moment card. Kept local to this screen
 // (the rest of onboarding stays on the shared app palette).
@@ -111,6 +112,7 @@ const getYouTubeId = (value?: string): string | null => {
 
 export default function Screen5_ProductDemo() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(5, 'product_demo');
   const { data, addXP, completeScreen, setSampleResult } = useGamifiedOnboarding();
 
   const [questions, setQuestions] = useState<OnboardingSampleQuestion[]>([]);
@@ -216,6 +218,14 @@ export default function Screen5_ProductDemo() {
       correct: correctCount,
       total: questions.length,
     });
+
+    // Funnel KPI: how users actually score on the graded value moment.
+    // (Skipped quizzes never reach finalize, so skips are excluded by design.)
+    logOnboardingEvent('SAMPLE_QUIZ_COMPLETED', {
+      [ANALYTICS_PARAMS.SCORE]: correctCount,
+      [ANALYTICS_PARAMS.TOTAL]: questions.length,
+      [ANALYTICS_PARAMS.SUBJECT]: data.subject,
+    }).catch(console.error);
 
     // Bucket XP into screen 5 exactly once before advancing.
     if (!xpAwarded) {
