@@ -55,7 +55,7 @@ export const FORCE_FILL_ADS = true;
  * nothing on Android (iOS and web are unaffected). Re-enabled 2026-09-22 per
  * Peter's request. Flip to `false` to disable Android serving again.
  */
-export const ANDROID_ADS_ENABLED = true;
+export const ANDROID_ADS_ENABLED = false; // Android ads off — flip to true to re-enable
 
 /**
  * Message verified (2026-08-09 browser harness) to reliably trigger a Hola fill
