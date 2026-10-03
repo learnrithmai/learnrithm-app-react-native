@@ -296,6 +296,50 @@ export function getFocusAreasForSubject(subjectId: string | null): FocusAreaOpti
   return subject?.focusAreas || [];
 }
 
+// ─── ONBOARDING → WIZARD PREFILL MAPPINGS ────────────────────────────────────
+// The course wizard prefills Steps 1/3/4 from the gamified-onboarding answers
+// so a learner who already told us their subject / level / ability doesn't
+// have to answer again. The wizard stores option IDS (not labels) in
+// CourseCreationContext — the step screens highlight the card whose `id`
+// matches the stored value — so the onboarding values must be translated to
+// option ids for a prefill to actually select a card.
+
+/**
+ * Map onboarding `studyLevel` (Screen 2) to a Step 3 education-level option id.
+ * Returns null when there is no honest wizard equivalent ('language-skill',
+ * 'primary-school', 'something-else', or empty) — the step stays unanswered.
+ */
+export function educationLevelFromStudyLevel(studyLevel: string | null | undefined): string | null {
+  switch (studyLevel) {
+    case 'secondary-school':
+      return 'high-school'; // option label: "High School"
+    case 'university':
+      return 'university'; // option label: "University"
+    case 'professional-exam':
+      return 'skill-development'; // option label: "Skill Development" (professional track)
+    default:
+      return null;
+  }
+}
+
+/**
+ * Map onboarding `gradeLevel` (Screen 1) to a Step 4 difficulty-level option id.
+ * The wizard has no "expert" tier, so both strong buckets map to 'advanced'.
+ */
+export function difficultyFromGradeLevel(gradeLevel: string | null | undefined): string | null {
+  switch (gradeLevel) {
+    case 'struggling':
+      return 'beginner';
+    case 'average':
+      return 'intermediate';
+    case 'pretty-good':
+    case 'top-of-class':
+      return 'advanced';
+    default:
+      return null;
+  }
+}
+
 // Helper function to get curriculum options by country
 export function getCurriculumByCountry(countryCode: string): CurriculumOption[] {
   const countryMap: { [key: string]: string } = {
