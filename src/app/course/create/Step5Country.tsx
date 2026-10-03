@@ -16,6 +16,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Step5Country() {
   const router = useRouter();
@@ -51,6 +52,9 @@ export default function Step5Country() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'country',
+    }).catch(console.error);
     goToStep(6);
     router.push('/course/create/Step6SchoolName');
   };

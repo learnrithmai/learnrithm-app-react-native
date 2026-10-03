@@ -27,6 +27,7 @@ export const ANALYTICS_EVENTS = {
   COURSE_LIMIT_REACHED: 'course_limit_reached',
   COURSE_OPENED: 'course_opened',
   LESSON_COMPLETED: 'lesson_completed',
+  WIZARD_STEP_COMPLETED: 'wizard_step_completed',
 
   // Quiz
   QUIZ_GENERATION_INITIATED: 'quiz_generation_initiated',
@@ -70,6 +71,9 @@ export const ANALYTICS_EVENTS = {
   NOTIFICATION_PERMISSION_GRANTED: 'notification_permission_granted',
   NOTIFICATION_PERMISSION_DENIED: 'notification_permission_denied',
   ACCOUNT_DELETED: 'account_deleted',
+
+  // System
+  API_ERROR: 'api_error',
 } as const;
 
 // Event parameter name constants
@@ -96,6 +100,7 @@ export const ANALYTICS_PARAMS = {
   LESSON_COUNT: 'lesson_count',
   COURSE_ID: 'course_id',
   LESSON_INDEX: 'lesson_index',
+  WIZARD_STEP: 'wizard_step',
   ERROR_TYPE: 'error_type',
   HTTP_STATUS: 'http_status',
   FAILURE_PHASE: 'failure_phase',
@@ -151,6 +156,10 @@ export const ANALYTICS_PARAMS = {
   STREAK_DAYS: 'streak_days',
   GOAL_MINUTES: 'goal_minutes',
   ACTUAL_MINUTES: 'actual_minutes',
+
+  // System
+  ENDPOINT: 'endpoint',
+  STATUS_CODE: 'status_code',
 } as const;
 
 // Parameter value constants
