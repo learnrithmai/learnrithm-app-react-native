@@ -39,11 +39,13 @@
         "credentialsSource": "remote",
         "env": {
           "EXPO_USE_PRECOMPILED_MODULES": "0"
-        }
+        },
+        "uploadSourceMaps": true
       },
       "android": {
         "buildType": "app-bundle",
-        "autoIncrement": false
+        "autoIncrement": false,
+        "uploadSourceMaps": true
       }
     }
   },
