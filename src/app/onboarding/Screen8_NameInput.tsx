@@ -31,9 +31,11 @@ import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY, ANIMATION_DURATIONS
 import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen8_NameInput() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(8, 'name_input');
   const { data, updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [name, setName] = useState('');
   const [isButtonDisabled, setIsButtonDisabled] = useState(true);

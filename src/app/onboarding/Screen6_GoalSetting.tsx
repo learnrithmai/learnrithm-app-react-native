@@ -30,9 +30,11 @@ import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { DAILY_GOAL_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen6_GoalSetting() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(6, 'goal_setting');
   const { updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [selectedGoal, setSelectedGoal] = useState<string | null>(null);
   const [showStreak, setShowStreak] = useState(false);

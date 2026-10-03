@@ -22,9 +22,11 @@ import { PAIN_POINTS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from 
 import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen4_PainPoints() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(4, 'pain_points');
   const { data, updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [selectedPainPoints, setSelectedPainPoints] = useState<string[]>([]);
   const [isButtonDisabled, setIsButtonDisabled] = useState(true);
