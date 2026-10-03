@@ -6,7 +6,7 @@ import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
 import { aiApi } from '../../../lib/api/aiApi';
 import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
-import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
+import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import HolaAdSlot from '@/components/HolaAdSlot';
 import AppButton from '@/components/AppButton';
@@ -185,24 +185,32 @@ export default function CourseCreatedSuccess() {
       }
     } catch (error) {
       console.error('Error creating course with AI content:', error);
+      // Generation succeeded but persisting the course failed — log through
+      // the same funnel with the create_course phase (set below overrides
+      // the raw error message with the friendlier one).
+      handleAIGenerationError(error as Error, PARAM_VALUES.FAILURE_PHASE.CREATE_COURSE);
       setError('Failed to create course. Please try again.');
       setShowProgress(false);
     }
   };
 
-  const handleAIGenerationError = (error: Error) => {
+  const handleAIGenerationError = (error: Error, phase: string) => {
     console.error('AI generation error:', error);
     setError(error.message || 'Failed to generate course content. Please try again.');
     setShowProgress(false);
 
     // aiApi's throwWithDiagnostics attaches the parsed error code + HTTP
     // status to the thrown Error — log them so course_generation_failed
-    // tells us WHY it failed, not just the human-readable message.
+    // tells us WHY it failed, not just the human-readable message. The
+    // phase tells us WHERE: initiate (the generateCourse call), job_failed
+    // (the AI backend job failed), or create_course (generation succeeded
+    // but saving the course failed).
     const err = error as Error & { code?: string; httpStatus?: number };
     logCourseEvent('COURSE_GENERATION_FAILED', {
       [ANALYTICS_PARAMS.ERROR_TYPE]: error.message || 'Unknown error',
       [ANALYTICS_PARAMS.ERROR_CODE]: err.code || 'unknown',
       [ANALYTICS_PARAMS.HTTP_STATUS]: err.httpStatus ?? 0,
+      [ANALYTICS_PARAMS.FAILURE_PHASE]: phase,
     }).catch(console.error);
   };
 
@@ -233,7 +241,7 @@ export default function CourseCreatedSuccess() {
       // Re-arm the mount-effect guard so the auto-init effect doesn't fire
       // a second job on top of this failure.
       setInitializationFailed(true);
-      handleAIGenerationError(retryError as Error);
+      handleAIGenerationError(retryError as Error, PARAM_VALUES.FAILURE_PHASE.INITIATE);
     } finally {
       setIsRetrying(false);
     }
@@ -449,7 +457,7 @@ export default function CourseCreatedSuccess() {
       } catch (error) {
         console.error('AI generation initialization failed:', error);
         setInitializationFailed(true); // Prevent retries
-        handleAIGenerationError(error as Error);
+        handleAIGenerationError(error as Error, PARAM_VALUES.FAILURE_PHASE.INITIATE);
       } finally {
         setIsInitializing(false);
       }
@@ -542,7 +550,7 @@ export default function CourseCreatedSuccess() {
         <AIGenerationProgress
           jobId={jobId}
           onComplete={handleAIGenerationComplete}
-          onError={handleAIGenerationError}
+          onError={(error) => handleAIGenerationError(error, PARAM_VALUES.FAILURE_PHASE.JOB_FAILED)}
           onCancel={handleCancelGeneration}
         />
       ) : (
