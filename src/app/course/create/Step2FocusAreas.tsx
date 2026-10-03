@@ -17,6 +17,7 @@ import { useGamification } from '@/context/GamificationContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const MAX_LENGTH = 50;
 const MAX_AREAS = 5;
@@ -73,6 +74,10 @@ export default function Step2FocusAreas() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'focus_areas',
+    }).catch(console.error);
 
     // Add XP for completing step
     completeStep(2);

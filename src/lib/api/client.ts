@@ -299,6 +299,16 @@ const createApiClient = (): AxiosInstance => {
       return response;
     },
     async (error: AxiosError) => {
+      // Fire-and-forget analytics on every API error
+      try {
+        const { logEvent } = require('../../services/analytics');
+        logEvent('API_ERROR', {
+          endpoint: error?.config?.url || 'unknown',
+          status_code: error?.response?.status || 0,
+          error_code: error?.code || 'network',
+        }).catch(() => {});
+      } catch {}
+
       const extendedConfig = error.config as ExtendedAxiosRequestConfig | undefined;
       const startTime = extendedConfig?.metadata?.startTime;
       const duration = startTime ? Date.now() - startTime : 0;

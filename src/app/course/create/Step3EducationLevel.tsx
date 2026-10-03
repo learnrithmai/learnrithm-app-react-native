@@ -20,6 +20,7 @@ import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Step3EducationLevel() {
   const router = useRouter();
@@ -52,6 +53,9 @@ export default function Step3EducationLevel() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'education_level',
+    }).catch(console.error);
     if (!educationLevel && onboardingLevel) {
       update('educationLevel', onboardingLevel);
     }
