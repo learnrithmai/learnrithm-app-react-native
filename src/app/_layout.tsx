@@ -2,6 +2,7 @@ import { Stack, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { ObserveRoot, Observe, useObserve } from 'expo-observe';
 import {
   useFonts,
   Syne_400Regular,
@@ -49,6 +50,13 @@ import { initializeSentry } from '../lib/sentry';
 import SentryErrorBoundary from '../components/SentryErrorBoundary';
 import { useSentryNavigationTracking } from '../hooks/useSentryNavigationTracking';
 import { installGlobalErrorHandlers } from '../lib/errorHandling/globalHandlers';
+
+// EAS Observe — per-route startup + interactive metrics (expo-router
+// integration gives cold/warm render + TTI per screen, feeding the EAS
+// dashboard's Observe tab). Must run BEFORE any screen mounts.
+Observe.configure({
+  integrations: { 'expo-router': true },
+});
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -123,6 +131,7 @@ function RootLayoutNav({
   fontError: Error | null;
 }) {
   const { isInitialLoading } = useAuth();
+  const { markInteractive } = useObserve();
 
   // Hide the splash screen once fonts are loaded AND the initial auth check is
   // done. NOTE: gate on isInitialLoading (NOT isLoading) — login/register/oauth
@@ -136,6 +145,9 @@ function RootLayoutNav({
       SplashScreen.hideAsync().catch((err) => {
         console.warn('[AppLayout] Failed to hide splash screen:', err);
       });
+      // EAS Observe: app is interactive when fonts + auth are resolved and
+      // the splash is hidden. Safe to call more than once (first call wins).
+      markInteractive();
     }
   }, [fontsReady, isInitialLoading]);
 
@@ -215,7 +227,7 @@ function ZohoVisitorSync() {
   return null;
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // Global JS error handlers (uncaught exceptions + unhandled rejections) must
   // be installed BEFORE any provider mounts so early-lifecycle crashes are
   // captured. Idempotent — safe on every re-render of the root layout.
@@ -335,3 +347,7 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+// EAS Observe wraps the ROOT component — measures Time to First Render
+// automatically. Must be the default export.
+export default ObserveRoot.wrap(RootLayout);
