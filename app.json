@@ -105,6 +105,7 @@
       }
     ],
     "@react-native-firebase/app",
+    "@react-native-firebase/crashlytics",
     "./plugins/withKotlinFix.js",
     "./plugins/withAndroidBackupRulesConflictFix.js",
     "./plugins/withZohoMavenRepo.js",
