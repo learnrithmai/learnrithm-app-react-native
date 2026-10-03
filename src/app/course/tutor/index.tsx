@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RTCView, mediaDevices, type MediaStream as RNMediaStream } from 'react-native-webrtc';
 import { createClient, AnamEvent, ConnectionClosedCode } from '@anam-ai/js-sdk';
+import { Ionicons } from '@expo/vector-icons';
 import { avatarApi } from '@/lib/api/avatarApi';
 import CreditPackSheet from '@/components/CreditPackSheet';
 import { Typography, BorderRadius, Spacing } from '@/styles/theme';
@@ -20,7 +21,10 @@ export default function TutorScreen() {
   const [phase, setPhase] = useState<Phase>('connecting');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [minutesLeft, setMinutesLeft] = useState<number>(0);
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
+  // Client clock at the moment the mint response arrived — countdown anchor
+  // (immune to device clock skew vs the server timestamp).
+  const sessionAnchorRef = useRef<number | null>(null);
   const [videoStreamUrl, setVideoStreamUrl] = useState<string | null>(null);
   const [showPacks, setShowPacks] = useState(false);
   // True while polling for the webhook grant after a purchase — RC delivers
@@ -50,27 +54,29 @@ export default function TutorScreen() {
     inputRef.current = null;
   }, []);
 
-  // iOS audio routing: WebRTC's AVAudioSession defaults to the earpiece
-  // (receiver). expo-audio flips the shared session to playAndRecord routed
-  // to the SPEAKER (shouldRouteThroughEarpiece: false) with the silent switch
-  // overridden, so the tutor comes out of the loudspeaker at proper volume
-  // while the mic stays live. (expo-av was tried first — its native module no
-  // longer compiles on SDK 57, build 62ef2a73 failed on EXEventEmitter.h.)
-  // Lazy require + full guard: no-ops until a dev-client build includes
-  // expo-audio's native module.
-  const enableSpeakerAudio = useCallback(async () => {
-    if (Platform.OS !== 'ios') return;
+  // iOS audio routing: WebRTC's AVAudioSession re-asserts the earpiece
+  // (voiceChat) when its audio unit activates at stream start — it CLOBBERS
+  // anything set beforehand (that's why the speaker toggle "didn't work").
+  // Strategy: apply before getUserMedia, RE-APPLY after the stream is live
+  // (and once more a beat later to win the race), plus a manual toggle so the
+  // user can force routing anytime. expo-audio drives the SHARED session:
+  // playAndRecord + shouldRouteThroughEarpiece:false = loudspeaker, mic live.
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const applySpeakerRouting = useCallback(async (speaker: boolean): Promise<boolean> => {
+    if (Platform.OS !== 'ios') return true;
     try {
       const { setAudioModeAsync } = require('expo-audio');
       await setAudioModeAsync({
         allowsRecording: true, // keep the mic live (playAndRecord category)
         playsInSilentMode: true, // mute switch must not silence the teacher
-        shouldRouteThroughEarpiece: false, // ← the loudspeaker routing
+        shouldRouteThroughEarpiece: !speaker,
         shouldPlayInBackground: false,
         interruptionMode: 'doNotMix',
       });
+      return true;
     } catch (e: any) {
-      console.log('[Tutor] speaker routing unavailable (pre-rebuild binary?):', e?.message);
+      console.log('[Tutor] speaker routing unavailable:', e?.message);
+      return false;
     }
   }, []);
 
@@ -142,7 +148,8 @@ export default function TutorScreen() {
         if (cancelled) return;
         sessionRef.current = start;
         activeRef.current = true; // session in flight — AppState listener now armed
-        setMinutesLeft(start.reservedCredits);
+        sessionAnchorRef.current = Date.now();
+        setSecondsLeft(start.reservedCredits * 60);
 
         // 3. Connect — pinned mechanics (see unit prompt): android mic permission →
         //    getUserMedia(audio) → client.stream(inputAudio) → outputStreams[0] → RTCView
@@ -157,7 +164,7 @@ export default function TutorScreen() {
         // "can't hear it". expo-av flips the shared AVAudioSession to
         // playAndRecord + defaultToSpeaker + silent-switch override. Guarded:
         // no-ops until the dev client is rebuilt with expo-av's native module.
-        await enableSpeakerAudio();
+        await applySpeakerRouting(true);
         const inputAudio = await mediaDevices.getUserMedia({ audio: true } as any);
         inputRef.current = inputAudio;
         const client = createClient(start.sessionToken);
@@ -193,6 +200,12 @@ export default function TutorScreen() {
         // no-rebuild compromise.
         stream.getAudioTracks?.()[0]?._setVolume?.(2);
         setPhase('live');
+        // Re-apply speaker routing AFTER the audio unit activates — WebRTC
+        // reconfigures the session to the earpiece at stream start, so the
+        // pre-stream call alone loses. Second pass a beat later covers the
+        // slow-activation case; activeRef stops it after the session ends.
+        applySpeakerRouting(true).catch(() => {});
+        setTimeout(() => { if (activeRef.current) applySpeakerRouting(true).catch(() => {}); }, 1200);
       } catch (e: any) {
         // Orphaned reservation: mint succeeded but a later step threw (mic
         // denied, getUserMedia rejection) — settle immediately, don't wait for
@@ -219,13 +232,18 @@ export default function TutorScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, endSession, releaseMic]);
 
-  // Credit countdown (UI only — server clock is authoritative at settle)
+  // Live session countdown, ticking every second (UI only — the server clock
+  // is authoritative at settle). Anchored to the CLIENT clock at mint receipt
+  // so device clock skew can't make the timer jump; counts down to the same
+  // reserved×60 cap Anam enforces server-side.
   useEffect(() => {
-    if (phase !== 'live' || !sessionRef.current) return;
-    const t = setInterval(() => {
-      const elapsedMin = (Date.now() - sessionRef.current!.sessionStartedAt) / 60000;
-      setMinutesLeft(Math.max(0, Math.ceil(sessionRef.current!.reservedCredits - elapsedMin)));
-    }, 15000);
+    if (phase !== 'live' || !sessionRef.current || !sessionAnchorRef.current) return;
+    const tick = () => {
+      const endsAtMs = sessionAnchorRef.current! + sessionRef.current!.reservedCredits * 60_000;
+      setSecondsLeft(Math.max(0, Math.round((endsAtMs - Date.now()) / 1000)));
+    };
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, [phase]);
 
@@ -234,7 +252,11 @@ export default function TutorScreen() {
   // settle on unmount and cancel any pending back-navigation.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active' && activeRef.current) endSession(false);
+      // ONLY 'background' ends the session. iOS also fires 'inactive' for
+      // transient overlays — notification banners, Control Center pull-down,
+      // Siri, incoming calls — none of those should kill a live lesson (the
+      // old `s !== 'active'` check ended sessions abruptly on any banner).
+      if (s === 'background' && activeRef.current) endSession(false);
     });
     return () => {
       sub.remove();
@@ -264,11 +286,15 @@ export default function TutorScreen() {
       </View>
 
       <View style={styles.controls}>
-        <Text style={styles.creditText}>
-          {phase === 'live'
-            ? `${minutesLeft} min left this session`
-            : phase === 'ended' ? 'Session ended' : ''}
-        </Text>
+        {phase === 'live' ? (
+          // Live countdown "9:42 left" — MM:SS sidesteps min/minutes grammar;
+          // amber in the last minute, red in the last 15s (she wraps up then).
+          <Text style={[styles.creditText, secondsLeft <= 15 ? { color: '#FF8A80' } : secondsLeft <= 60 ? { color: '#FFC66D' } : null]}>
+            {`${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left`}
+          </Text>
+        ) : phase === 'ended' ? (
+          <Text style={styles.creditText}>Session ended</Text>
+        ) : null}
         <TouchableOpacity
           style={styles.endButton}
           onPress={() => (phase === 'ended' ? router.back() : endSession())}
@@ -278,6 +304,28 @@ export default function TutorScreen() {
             {phase === 'live' ? 'End session' : phase === 'connecting' ? 'Cancel' : 'Close'}
           </Text>
         </TouchableOpacity>
+        {/* Manual audio-output toggle — WebRTC keeps re-asserting the earpiece
+            on iOS, so the user gets the final say (call-UI style). */}
+        {(phase === 'live' || phase === 'ended') && (
+          <TouchableOpacity
+            style={styles.audioToggle}
+            activeOpacity={0.7}
+            disabled={phase !== 'live'}
+            onPress={async () => {
+              const next = !speakerOn;
+              if (await applySpeakerRouting(next)) setSpeakerOn(next);
+            }}
+          >
+            <Ionicons
+              name={speakerOn ? 'volume-high' : 'volume-mute'}
+              size={20}
+              color={speakerOn ? '#4ADE80' : 'rgba(255,255,255,0.6)'}
+            />
+            <Text style={[styles.audioToggleText, { color: speakerOn ? '#4ADE80' : 'rgba(255,255,255,0.6)' }]}>
+              {speakerOn ? 'Speaker on' : 'Earpiece'}
+            </Text>
+          </TouchableOpacity>
+        )}
         {phase === 'error' && errorCode === 'NO_CREDITS' && (
           <TouchableOpacity style={styles.buyButton} onPress={() => setShowPacks(true)}>
             <Text style={styles.buyButtonText}>Get tutor credits</Text>
@@ -333,12 +381,27 @@ const styles = StyleSheet.create({
   subText: { color: 'rgba(255,255,255,0.6)', fontSize: Typography.fontSize.sm },
   errorText: { color: '#FF8A80', fontSize: Typography.fontSize.md, textAlign: 'center', paddingHorizontal: 32 },
   controls: { padding: Spacing.lg, gap: Spacing.sm, alignItems: 'center' },
-  creditText: { color: 'rgba(255,255,255,0.85)', fontSize: Typography.fontSize.sm },
+  // fontVariant tabular-nums: fixed-width digits so the ticking timer doesn't
+  // visibly jiggle every second as 1s→0s digits change width.
+  creditText: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: Typography.fontSize.md,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
   endButton: {
     backgroundColor: '#E5484D', borderRadius: BorderRadius.pill,
     paddingVertical: 14, paddingHorizontal: 40,
   },
   endButtonText: { color: '#fff', fontSize: Typography.fontSize.md, fontWeight: '700' },
+  audioToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+  },
+  audioToggleText: { fontSize: Typography.fontSize.sm, fontWeight: '600' },
   backLink: { color: '#4ADE80', marginTop: Spacing.sm },
   buyButton: {
     backgroundColor: '#4ADE80', borderRadius: BorderRadius.pill,
