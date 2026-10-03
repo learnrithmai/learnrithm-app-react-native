@@ -29,7 +29,6 @@
     "@react-native-firebase/analytics": "^25.1.0",
     "@react-native-firebase/app": "^25.1.0",
     "@react-native-firebase/crashlytics": "^26.4.0",
-    "@react-native-firebase/perf": "^26.4.0",
     "@react-native-firebase/remote-config": "^25.1.0",
     "@react-native-google-signin/google-signin": "^16.1.2",
     "@react-native-zohosalesiq/mobilisten": "^12.2.8",
