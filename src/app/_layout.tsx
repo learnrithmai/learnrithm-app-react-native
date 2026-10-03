@@ -48,6 +48,7 @@ import ZohoChatBubble from '@/components/ZohoChatBubble';
 import { initializeSentry } from '../lib/sentry';
 import SentryErrorBoundary from '../components/SentryErrorBoundary';
 import { useSentryNavigationTracking } from '../hooks/useSentryNavigationTracking';
+import { installGlobalErrorHandlers } from '../lib/errorHandling/globalHandlers';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete
 SplashScreen.preventAutoHideAsync();
@@ -215,6 +216,11 @@ function ZohoVisitorSync() {
 }
 
 export default function RootLayout() {
+  // Global JS error handlers (uncaught exceptions + unhandled rejections) must
+  // be installed BEFORE any provider mounts so early-lifecycle crashes are
+  // captured. Idempotent — safe on every re-render of the root layout.
+  installGlobalErrorHandlers();
+
   const [fontsLoaded, fontError] = useFonts({
     Syne_400Regular,
     Syne_500Medium,

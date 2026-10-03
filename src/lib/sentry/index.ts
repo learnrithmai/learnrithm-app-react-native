@@ -164,3 +164,22 @@ export const getSentryConfig = () => ({
   replaySessionSampleRate: REPLAY_SESSION_SAMPLE_RATE,
   replayErrorSampleRate: REPLAY_ERROR_SAMPLE_RATE,
 });
+
+/**
+ * Safely capture an error with Sentry from anywhere (global error handlers,
+ * ad-hoc catch blocks). No-op when the Sentry SDK failed to load or was never
+ * initialized (Expo Go, missing DSN). Never throws into the caller.
+ */
+export const captureError = (error: unknown): void => {
+  try {
+    if (!Sentry || typeof Sentry.captureException !== 'function') return;
+    // isInitialized only exists on newer SDKs — when absent, assume the
+    // capture call is safe and let Sentry decide.
+    if (typeof Sentry.isInitialized === 'function' && !Sentry.isInitialized()) {
+      return;
+    }
+    Sentry.captureException(error);
+  } catch {
+    /* capturing must never throw */
+  }
+};
