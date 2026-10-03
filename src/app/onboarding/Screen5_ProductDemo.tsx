@@ -16,9 +16,12 @@
  * After the final question: record the score, award XP once, fire analytics,
  * and advance to Screen 6.
  *
- * Resilience: if the sample fetch fails or returns <1 usable question, the
- * funnel is NOT blocked — a graceful "Continue" calls `completeScreen(5)` and
- * advances. Onboarding must never hard-depend on the sample endpoint. If
+ * Resilience: the screen renders immediately (never a blocking spinner) with
+ * an inline loading card in the quiz area; a "Skip for now" link is available
+ * during loading AND during the quiz. The fetch has a 15s timeout, and if it
+ * fails, times out, or returns <1 usable question the funnel is NOT blocked —
+ * a graceful "Continue" calls `completeScreen(5)` and advances. Onboarding
+ * must never hard-depend on the sample endpoint. If
  * `explanationVideo` is missing on a wrong answer, only the text explanation is
  * shown (no video) — still a complete teaching moment.
  *
@@ -68,6 +71,10 @@ const EMBER = {
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
 const NEXT_ROUTE = '/onboarding/Screen6_GoalSetting';
+
+// Hard ceiling on the sample-quiz fetch. On slow networks this is where users
+// bail — after 15s we fall back to the skip card instead of spinning forever.
+const QUIZ_FETCH_TIMEOUT_MS = 15_000;
 
 type FetchStatus = 'loading' | 'ready' | 'error';
 
@@ -131,13 +138,25 @@ export default function Screen5_ProductDemo() {
     advanceLock.current = false;
   }, [currentIndex]);
 
-  // Fetch the 3-question mini-quiz on mount.
+  // Fetch the 3-question mini-quiz on mount. The screen renders immediately
+  // (chrome + inline loading card) — this fetch never blocks entry. A 15s
+  // timeout falls back to the error/skip card so the funnel keeps moving.
   useEffect(() => {
     let cancelled = false;
+    let timedOut = false;
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      if (!cancelled) {
+        // Only flip if we're still waiting; a late response is ignored below.
+        setStatus((prev) => (prev === 'loading' ? 'error' : prev));
+      }
+    }, QUIZ_FETCH_TIMEOUT_MS);
+
     const run = async () => {
       try {
         const raw = await quizApi.getOnboardingSample(data.subject, data.studyLevel);
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
         const valid = Array.isArray(raw) ? raw.filter(isValidQuestion) : [];
         if (valid.length < 1) {
           setStatus('error');
@@ -146,7 +165,7 @@ export default function Screen5_ProductDemo() {
         setQuestions(valid);
         setStatus('ready');
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
         // Onboarding must never hard-depend on the sample endpoint.
         console.error('[Screen5] onboarding-sample fetch failed:', err);
         setStatus('error');
@@ -156,6 +175,7 @@ export default function Screen5_ProductDemo() {
     run();
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
     };
   }, [data.subject, data.studyLevel]);
 
@@ -249,19 +269,54 @@ export default function Screen5_ProductDemo() {
 
   const subjectLabel = data.subject || 'your subject';
 
-  // ── Loading ──────────────────────────────────────────────────────────────
+  // ── Loading (non-blocking) ───────────────────────────────────────────────
+  // The screen renders immediately (title/XP chrome + inline loading card in
+  // the quiz content area) — never a full-screen spinner. The skip link is
+  // available right away so slow networks can't trap the user here.
   if (status === 'loading') {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.content}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* XP Bar */}
           <View style={styles.xpBarContainer}>
             <XPBar progress={SCREEN_PROGRESS[5]} xpEarned={SCREEN_XP_VALUES[5]} showXP />
           </View>
-          <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={EMBER.ember} />
-            <Text style={styles.centerStateText}>Preparing your sample quiz…</Text>
+
+          {/* Mono label (question count unknown until the fetch lands) */}
+          <View style={styles.topRow}>
+            <Text style={styles.monoLabel}>SAMPLE</Text>
           </View>
-        </View>
+
+          {/* Inline loading card in the quiz content area */}
+          <Animated.View
+            entering={FadeInUp.delay(80).duration(400)}
+            style={styles.questionCard}
+          >
+            <View style={styles.loadingRow}>
+              <ActivityIndicator size="small" color={EMBER.ember} />
+              <Text style={styles.loadingRowText}>Preparing your sample quiz…</Text>
+            </View>
+            <Text style={styles.questionSubtext}>
+              Pulling a real {subjectLabel} question — this usually takes a few seconds. You can
+              also skip ahead and keep moving.
+            </Text>
+          </Animated.View>
+
+          {/* Skip (available during loading) */}
+          <TouchableOpacity
+            style={styles.skipLink}
+            onPress={handleSkip}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Skip the sample quiz for now"
+          >
+            <Text style={styles.skipLinkText}>Skip for now →</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
     );
   }
@@ -405,6 +460,18 @@ export default function Screen5_ProductDemo() {
             );
           })}
         </View>
+
+        {/* Skip (available during the quiz too — the demo must never trap the
+            funnel; slow readers or uninterested users can jump to Screen 6) */}
+        <TouchableOpacity
+          style={styles.skipLink}
+          onPress={handleSkip}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Skip the sample quiz for now"
+        >
+          <Text style={styles.skipLinkText}>Skip for now →</Text>
+        </TouchableOpacity>
 
         {/* Per-question reveal (EVERY answered question — correct or wrong).
             Badge tone reflects correctness; the explanation text + a YouTube
@@ -642,6 +709,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: EMBER.inkSoft,
     lineHeight: 19,
+  },
+
+  // inline loading card (inside the question card while the quiz fetch runs)
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: Spacing.sm,
+  },
+  loadingRowText: {
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 18,
+    color: EMBER.ink,
+    flex: 1,
+  },
+
+  // skip link (loading + quiz states)
+  skipLink: {
+    alignSelf: 'center',
+    paddingVertical: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+  skipLinkText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
   },
 
   // options

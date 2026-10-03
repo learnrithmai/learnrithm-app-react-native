@@ -8,6 +8,9 @@ export const ONBOARDING_STORAGE_KEYS = {
   ONBOARDING_COMPLETE: '@learnrithm/onboarding_complete',
   ONBOARDING_DATA: '@learnrithm/onboarding_data',
   ONBOARDING_STARTED_AT: '@learnrithm/onboarding_started_at',
+  // Last onboarding screen the user reached. Persisted so a user who drops
+  // out mid-flow resumes where they left off after an app restart.
+  ONBOARDING_SCREEN: '@learnrithm/onboarding_screen',
 } as const;
 
 // Screen 1 - Grade & Confidence Options
