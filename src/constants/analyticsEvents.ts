@@ -66,6 +66,7 @@ export const ANALYTICS_EVENTS = {
   // Engagement
   STREAK_MILESTONE_REACHED: 'streak_milestone_reached',
   DAILY_GOAL_MET: 'daily_goal_met',
+  DASHBOARD_VIEWED: 'dashboard_viewed',
   NOTIFICATION_PERMISSION_GRANTED: 'notification_permission_granted',
   NOTIFICATION_PERMISSION_DENIED: 'notification_permission_denied',
   ACCOUNT_DELETED: 'account_deleted',
@@ -96,6 +97,7 @@ export const ANALYTICS_PARAMS = {
   COURSE_ID: 'course_id',
   LESSON_INDEX: 'lesson_index',
   ERROR_TYPE: 'error_type',
+  HTTP_STATUS: 'http_status',
 
   // Quiz
   QUESTION_COUNT_REQUESTED: 'question_count_requested',

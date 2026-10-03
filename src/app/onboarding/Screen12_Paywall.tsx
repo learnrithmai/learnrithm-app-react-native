@@ -104,6 +104,11 @@ export default function Screen12_Paywall() {
       );
       return;
     }
+    // Soft paywall: mark onboarding complete on dismiss so a returning user
+    // lands on the dashboard instead of re-hitting the paywall.
+    AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true').catch((error) => {
+      console.error('[Paywall] Failed to mark onboarding complete on dismiss:', error);
+    });
     navigateToDashboard();
   };
 
