@@ -192,6 +192,9 @@ export default function Screen5_ProductDemo() {
 
     setRevealed(true);
     setLastCorrect(correct);
+    // THE bug: correctCount was never incremented, so the score sent to
+    // Screen10's sampleResult was always 0 regardless of actual answers.
+    if (correct) setCorrectCount((c) => c + 1);
 
     // No extra work on wrong — the inline reveal panel (explanation + video)
     // renders from `revealed && !lastCorrect` below.
