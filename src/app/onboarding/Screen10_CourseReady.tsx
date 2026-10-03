@@ -220,7 +220,9 @@ export default function Screen10_CourseReady() {
       [ANALYTICS_PARAMS.SUBJECT]: gamifiedData.subject || 'Unknown',
     }).catch(console.error);
 
-    router.push('/onboarding/Screen12_Paywall');
+    // Through the teacher first — the Olivia video ends on "Ready? Tap Teach
+    // Me Now", so the paywall becomes the answer to the student's own tap.
+    router.push('/onboarding/Screen11_MeetYourTeacher');
   };
 
   return (
