@@ -120,6 +120,25 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
             setSampleResult(savedData.sampleResult);
           }
         }
+
+        // Resume support: if onboarding already completed (the complete flag
+        // is set), clear the saved screen so the next onboarding run starts
+        // fresh from Screen 1. Otherwise restore the last screen the user
+        // reached, clamped to the valid 1..totalScreens range.
+        const completeFlag = await AsyncStorage.getItem(
+          ONBOARDING_STORAGE_KEYS.ONBOARDING_COMPLETE
+        );
+        if (completeFlag === 'true') {
+          await AsyncStorage.removeItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_SCREEN);
+        } else {
+          const savedScreenString = await AsyncStorage.getItem(
+            ONBOARDING_STORAGE_KEYS.ONBOARDING_SCREEN
+          );
+          const savedScreen = Number.parseInt(savedScreenString ?? '', 10);
+          if (!Number.isNaN(savedScreen)) {
+            setCurrentScreen(Math.min(Math.max(savedScreen, 1), totalScreens));
+          }
+        }
       } catch (error) {
         console.error('[GamifiedOnboarding] Failed to load saved data:', error);
       }
@@ -169,10 +188,21 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
   };
 
   /**
+   * Set the current screen and persist it so a mid-onboarding app restart
+   * resumes at this point (see the mount effect above).
+   */
+  const goToScreen = (screen: number) => {
+    setCurrentScreen(screen);
+    AsyncStorage.setItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_SCREEN, String(screen)).catch(
+      (error) => console.error('[GamifiedOnboarding] Failed to save current screen:', error)
+    );
+  };
+
+  /**
    * Mark a screen as completed and move to next
    */
   const completeScreen = (screen: number) => {
-    setCurrentScreen(screen + 1);
+    goToScreen(screen + 1);
   };
 
   /**
@@ -187,6 +217,10 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
     });
     setCurrentScreen(1);
     setSampleResult(null);
+    // A reset means onboarding starts over — clear the persisted screen too.
+    AsyncStorage.removeItem(ONBOARDING_STORAGE_KEYS.ONBOARDING_SCREEN).catch((error) =>
+      console.error('[GamifiedOnboarding] Failed to clear saved screen:', error)
+    );
   };
 
   const value: GamifiedOnboardingContextType = {
@@ -198,7 +232,7 @@ export const GamifiedOnboardingProvider: React.FC<{ children: ReactNode }> = ({ 
     updateData,
     updateMultipleData,
     addXP,
-    setCurrentScreen,
+    setCurrentScreen: goToScreen,
     setSampleResult,
     completeScreen,
     resetGamifiedOnboarding,
