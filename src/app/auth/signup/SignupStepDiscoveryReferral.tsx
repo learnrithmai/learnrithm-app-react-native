@@ -32,6 +32,7 @@ import oauthService from '@/lib/api/oauthService';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
+import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function SignupStepDiscoveryReferral() {
   const router = useRouter();
@@ -121,6 +122,10 @@ export default function SignupStepDiscoveryReferral() {
       const minLoadingPromise = new Promise(resolve => setTimeout(resolve, 1000));
 
       await Promise.all([registrationPromise, minLoadingPromise]);
+
+      logOnboardingEvent('SIGNUP_COMPLETED', {
+        [ANALYTICS_PARAMS.METHOD]: state.authMethod || 'email',
+      }).catch(console.error);
 
       // Handle navigation after successful registration to maintain onboarding flow
       // Similar to OAuth flows, we navigate to complete onboarding instead of going directly to dashboard
