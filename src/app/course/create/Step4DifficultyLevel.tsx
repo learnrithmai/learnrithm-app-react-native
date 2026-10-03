@@ -10,9 +10,14 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
-import { difficultyLevelOptions, getSubjectColor } from '@/constants/courseCreationOptions';
+import {
+  difficultyLevelOptions,
+  difficultyFromGradeLevel,
+  getSubjectColor,
+} from '@/constants/courseCreationOptions';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
@@ -20,14 +25,21 @@ export default function Step4DifficultyLevel() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, goToStep } = useCourseCreation();
+  const { data: onboardingData } = useGamifiedOnboarding();
 
   const { courseSubject, difficultyLevel, currentStep, totalSteps } = state;
+
+  // Prefill from the gamified onboarding self-assessment (Screen 1) while
+  // nothing is selected — fully derived, so a manual tap always wins and
+  // the prefill is committed to the context on Continue.
+  const onboardingDifficulty = difficultyFromGradeLevel(onboardingData?.gradeLevel);
+  const effectiveDifficulty = difficultyLevel ?? onboardingDifficulty;
 
   const subjectColor = getSubjectColor(courseSubject);
 
   const canProceed = useMemo(() => {
-    return difficultyLevel !== null;
-  }, [difficultyLevel]);
+    return effectiveDifficulty !== null;
+  }, [effectiveDifficulty]);
 
   const handleSelectDifficulty = (levelId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -39,6 +51,9 @@ export default function Step4DifficultyLevel() {
     if (!canProceed) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
+    }
+    if (!difficultyLevel && onboardingDifficulty) {
+      update('difficultyLevel', onboardingDifficulty);
     }
     goToStep(5);
     router.push('/course/create/Step5Country');
@@ -91,7 +106,7 @@ export default function Step4DifficultyLevel() {
 
         <View style={styles.cardsContainer}>
           {difficultyLevelOptions.map((level, index) => {
-            const isSelected = difficultyLevel === level.id;
+            const isSelected = effectiveDifficulty === level.id;
             const progressWidth = ((index + 1) / 3) * 100;
 
             return (

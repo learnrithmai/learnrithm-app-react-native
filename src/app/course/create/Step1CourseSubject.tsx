@@ -4,7 +4,7 @@
  * User types what they want to learn as free text.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
@@ -21,19 +22,24 @@ export default function Step1CourseSubject() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, goToStep } = useCourseCreation();
+  const { data: onboardingData } = useGamifiedOnboarding();
 
   const { courseSubject, currentStep, totalSteps } = state;
-  const [localValue, setLocalValue] = useState(courseSubject || '');
+
+  // Prefill from the gamified onboarding subject (Screen 3) while the
+  // wizard field is still empty. Fully derived — no state mirror, no
+  // effect: the moment the user types (or taps a suggestion) courseSubject
+  // is set and the onboarding value stops applying. The prefill is
+  // committed to the context on Continue.
+  const onboardingSubject = onboardingData?.subject?.trim() || '';
+  const effectiveSubject = courseSubject ?? onboardingSubject;
 
   const canProceed = useMemo(() => {
-    return courseSubject !== null && courseSubject.trim().length > 0;
-  }, [courseSubject]);
+    return effectiveSubject.trim().length > 0;
+  }, [effectiveSubject]);
 
   const handleChangeText = (text: string) => {
-    if (text.length <= MAX_LENGTH) {
-      setLocalValue(text);
-      update('courseSubject', text);
-    }
+    update('courseSubject', text);
   };
 
   const handleContinue = () => {
@@ -41,6 +47,11 @@ export default function Step1CourseSubject() {
     if (!canProceed) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
+    }
+    // Commit the onboarding prefill so downstream steps + the generation
+    // request see the subject the learner already told us in onboarding.
+    if (!courseSubject) {
+      update('courseSubject', onboardingSubject);
     }
     goToStep(2);
     router.push('/course/create/Step2FocusAreas');
@@ -100,17 +111,17 @@ export default function Step1CourseSubject() {
             <Ionicons name="book-outline" size={40} color={Colors.primary} />
           </View>
           <TextInput
-            style={[styles.input, { borderColor: localValue.length > 0 ? Colors.primary : Colors.ui.border }]}
+            style={[styles.input, { borderColor: effectiveSubject.length > 0 ? Colors.primary : Colors.ui.border }]}
             placeholder="e.g., Math, Programming, History"
             placeholderTextColor={Colors.text.tertiary}
-            value={localValue}
+            value={effectiveSubject}
             onChangeText={handleChangeText}
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={MAX_LENGTH}
           />
           <Text style={[styles.charCount, { color: Colors.text.secondary }]}>
-            {localValue.length}/{MAX_LENGTH} characters
+            {effectiveSubject.length}/{MAX_LENGTH} characters
           </Text>
         </View>
 

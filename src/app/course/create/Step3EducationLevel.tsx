@@ -10,9 +10,14 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { courseCopy } from '@/constants/courseCopy';
-import { educationLevelOptions, getSubjectColor } from '@/constants/courseCreationOptions';
+import {
+  educationLevelOptions,
+  educationLevelFromStudyLevel,
+  getSubjectColor,
+} from '@/constants/courseCreationOptions';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
+import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 
@@ -20,14 +25,21 @@ export default function Step3EducationLevel() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, goToStep } = useCourseCreation();
+  const { data: onboardingData } = useGamifiedOnboarding();
 
   const { courseSubject, educationLevel, currentStep, totalSteps } = state;
+
+  // Prefill from the gamified onboarding study level (Screen 2) while
+  // nothing is selected — fully derived, so a manual tap always wins and
+  // the prefill is committed to the context on Continue.
+  const onboardingLevel = educationLevelFromStudyLevel(onboardingData?.studyLevel);
+  const effectiveLevel = educationLevel ?? onboardingLevel;
 
   const subjectColor = getSubjectColor(courseSubject);
 
   const canProceed = useMemo(() => {
-    return educationLevel !== null;
-  }, [educationLevel]);
+    return effectiveLevel !== null;
+  }, [effectiveLevel]);
 
   const handleSelectEducation = (levelId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -39,6 +51,9 @@ export default function Step3EducationLevel() {
     if (!canProceed) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
+    }
+    if (!educationLevel && onboardingLevel) {
+      update('educationLevel', onboardingLevel);
     }
     goToStep(4);
     router.push('/course/create/Step4DifficultyLevel');
@@ -91,7 +106,7 @@ export default function Step3EducationLevel() {
 
         <View style={styles.cardsContainer}>
           {educationLevelOptions.map((level) => {
-            const isSelected = educationLevel === level.id;
+            const isSelected = effectiveLevel === level.id;
 
             return (
               <TouchableOpacity

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useCourseCreation } from '../../../context/CourseCreationContext';
 import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
@@ -9,6 +9,7 @@ import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import AppButton from '@/components/AppButton';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
@@ -23,6 +24,7 @@ export default function CourseCreatedSuccess() {
   const [error, setError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null); // Store jobId in component state
   const [isInitializing, setIsInitializing] = useState(false); // Prevent duplicate initialization
+  const [isRetrying, setIsRetrying] = useState(false); // A manual "Try Again" is in flight
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
   const [initializationFailed, setInitializationFailed] = useState(false); // Prevent retries after errors
 
@@ -190,22 +192,51 @@ export default function CourseCreatedSuccess() {
 
   const handleAIGenerationError = (error: Error) => {
     console.error('AI generation error:', error);
-    setError(error.message);
+    setError(error.message || 'Failed to generate course content. Please try again.');
     setShowProgress(false);
 
-    // Log course generation failed event
+    // aiApi's throwWithDiagnostics attaches the parsed error code + HTTP
+    // status to the thrown Error — log them so course_generation_failed
+    // tells us WHY it failed, not just the human-readable message.
+    const err = error as Error & { code?: string; httpStatus?: number };
     logCourseEvent('COURSE_GENERATION_FAILED', {
       [ANALYTICS_PARAMS.ERROR_TYPE]: error.message || 'Unknown error',
+      [ANALYTICS_PARAMS.ERROR_CODE]: err.code || 'unknown',
+      [ANALYTICS_PARAMS.HTTP_STATUS]: err.httpStatus ?? 0,
     }).catch(console.error);
+  };
 
-    Alert.alert(
-      'Generation Failed',
-      error.message || 'Failed to generate course content. Please try again.',
-      [
-        { text: 'Try Again', onPress: () => router.back() },
-        { text: 'Cancel', onPress: () => router.push('/dashboard') }
-      ]
-    );
+  /**
+   * Inline "Try Again" — restarts generation in place.
+   *
+   * All wizard inputs live in CourseCreationContext, which is NOT reset on
+   * error (reset() only runs on the wizard entry screen), so replaying
+   * startAIGeneration() rebuilds the exact same request. This replaces the
+   * old Alert that bounced the user back through the wizard.
+   */
+  const handleRetryGeneration = async () => {
+    if (isInitializing || isRetrying) return;
+    setIsRetrying(true);
+    setError(null);
+    setShowProgress(true);
+    setInitializationFailed(false);
+    setJobId(null); // drop the dead job so AIGenerationProgress stops polling it
+
+    try {
+      const newJobId = await startAIGeneration();
+
+      if (!newJobId) {
+        throw new Error('Failed to get job ID from response');
+      }
+      setJobId(newJobId);
+    } catch (retryError) {
+      // Re-arm the mount-effect guard so the auto-init effect doesn't fire
+      // a second job on top of this failure.
+      setInitializationFailed(true);
+      handleAIGenerationError(retryError as Error);
+    } finally {
+      setIsRetrying(false);
+    }
   };
 
   const handleCancelGeneration = () => {
@@ -396,8 +427,10 @@ export default function CourseCreatedSuccess() {
   // Start AI generation when component mounts
   useEffect(() => {
 
-    // Prevent duplicate initialization and retry after errors
-    if (isInitializing || jobId || initializationFailed) {
+    // Prevent duplicate initialization and retry after errors. isRetrying
+    // keeps the auto-init path quiet while handleRetryGeneration drives a
+    // manual restart (it resets jobId/initializationFailed itself).
+    if (isInitializing || isRetrying || jobId || initializationFailed) {
       return;
     }
 
@@ -430,13 +463,41 @@ export default function CourseCreatedSuccess() {
         aiApi.cancelJob(jobId).catch(console.error);
       }
     };
-  }, [isInitializing, jobId, initializationFailed]);
+  }, [isInitializing, isRetrying, jobId, initializationFailed]);
 
   if (error) {
+    // Inline error card — replaces the AIGenerationProgress component that
+    // was on screen when generation failed. Retry restarts in place; the
+    // wizard state survives, so no re-entry needed.
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorTitle}>Generation Failed</Text>
-        <Text style={styles.errorMessage}>{error}</Text>
+      <View style={styles.container}>
+        <View style={styles.errorWrap}>
+          <View style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Generation Failed</Text>
+            <Text style={styles.errorMessage}>{error}</Text>
+            <AppButton
+              title="Try Again"
+              onPress={handleRetryGeneration}
+              loading={isRetrying}
+              disabled={isRetrying}
+              accessibilityLabel="Try generating the course again"
+            />
+            <TouchableOpacity
+              style={styles.errorLink}
+              onPress={() => router.push('/dashboard')}
+              disabled={isRetrying}
+              activeOpacity={0.6}
+              accessibilityRole="button"
+              accessibilityLabel="Back to dashboard"
+            >
+              <Text style={styles.errorLinkText}>Back to dashboard</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Ad slot — stays in the same below-the-fold position it held
+            alongside the progress component. */}
+        <HolaAdSlot />
       </View>
     );
   }
@@ -535,21 +596,44 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
   },
-  errorContainer: {
+  errorWrap: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
+  errorCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FEF2F2', // red-tinted card
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+  },
   errorTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
     color: '#DC2626',
     marginBottom: 10,
+    textAlign: 'center',
   },
   errorMessage: {
-    fontSize: 16,
-    color: '#1F2937',
+    fontSize: 15,
+    color: '#991B1B',
     textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 21,
+  },
+  errorLink: {
+    marginTop: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  errorLinkText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textDecorationLine: 'underline',
   },
 });
