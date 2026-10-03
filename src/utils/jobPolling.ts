@@ -7,6 +7,7 @@ export interface PollingOptions {
   onProgress?: (progress: number) => void; // Progress callback
   onStatusChange?: (status: string) => void; // Status change callback
   onError?: (error: Error) => void; // Error callback
+  maxConsecutiveErrors?: number; // Network-error tolerance before giving up (default: 10 = 20s of dead network)
 }
 
 export interface PollingResult {
@@ -27,15 +28,18 @@ export const pollJobStatus = async (
     maxAttempts = 150,
     onProgress,
     onStatusChange,
-    onError
+    onError,
+    maxConsecutiveErrors = 10
   } = options;
 
   let attempts = 0;
   let lastStatus = '';
+  let consecutiveErrors = 0;
 
   while (attempts < maxAttempts) {
     try {
       const jobStatus = await aiApi.getJobStatus(jobId);
+      consecutiveErrors = 0; // a successful poll proves the network is alive
 
       // Call progress callback if provided
       if (onProgress && jobStatus.progress !== undefined) {
@@ -91,12 +95,19 @@ export const pollJobStatus = async (
       const err = error as Error;
       console.error(`Polling attempt ${attempts + 1} failed:`, err);
 
-      if (onError) {
-        onError(err);
-      }
+      consecutiveErrors++;
 
-      // Continue polling on network errors, fail on other errors
-      if (!err.message.includes('Network') && !err.message.includes('timeout')) {
+      // Any error during a status POLL is transient by definition — the job
+      // is running server-side and only the poll request failed. African/Asian
+      // mobile networks drop requests constantly; the old substring check
+      // ("Network"/"timeout") aborted the whole generation on any transient
+      // 502/503, which is the main cause of the 65% failure rate. Instead:
+      // tolerate up to maxConsecutiveErrors in a row (20s of dead network at
+      // the default 2s interval) before giving up.
+      if (consecutiveErrors >= maxConsecutiveErrors) {
+        if (onError) {
+          onError(err);
+        }
         return {
           success: false,
           error: err
