@@ -331,18 +331,12 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
     );
 
     // Warm-tap response (app was foregrounded/backgrounded, not cold-started).
+    // ALL routing goes through the centralized handler: it resolves the same
+    // data.destination this listener used to push raw — double-navigating on
+    // every destination tap (two pushes onto the stack) and skipping
+    // course-route normalization — and it fires open attribution + analytics.
     const responseListener = Notifications.addNotificationResponseReceivedListener(
       (response: any) => {
-        // Deep-link: navigate to the assignment when a push is tapped
-        const dest = response?.notification?.request?.content?.data?.destination;
-        if (dest) {
-          try {
-            const { router } = require('expo-router');
-            router.push(`/${dest}`);
-          } catch (e) {
-            console.log('[Notifications] deep-link navigation failed', e);
-          }
-        }
         handleNotificationResponse(response, { replace: false });
       }
     );
@@ -579,6 +573,12 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
  * handler with router.replace (cold-start should replace the initial route, not
  * push onto it).
  *
+ * STALE-RESPONSE GUARD: on several platforms getLastNotificationResponseAsync()
+ * returns the LAST response even when the app was opened manually from the
+ * launcher — which used to fire a phantom notification_opened (and a navigate)
+ * on every cold start. We therefore only treat the response as a real
+ * notification-open when the notification arrived within the last 60 seconds.
+ *
  * COORDINATOR: mount this once at the root (e.g. inside ExpoNotificationsInitializer
  * in _layout.tsx). It is a no-op when expo-notifications is unavailable or push
  * is disabled in the build config.
@@ -601,6 +601,20 @@ export function useColdStartNotification(): void {
 
         if (cancelled || consumedRef.current) return;
         if (!lastResponse) return;
+
+        // Stale-response guard: expo-notifications returns the LAST response
+        // even on manual app opens (launcher icon). Only treat it as a real
+        // notification-open if the notification arrived within the last 60
+        // seconds; otherwise this was a manual launch, not a notification tap.
+        const notificationDate: number = lastResponse.notification?.date ?? 0;
+        if (notificationDate && Date.now() - notificationDate > 60_000) {
+          console.log(
+            '[Notifications] Ignoring stale cold-start response (notification from',
+            new Date(notificationDate).toISOString(),
+            ')'
+          );
+          return;
+        }
 
         consumedRef.current = true;
         handleNotificationResponse(lastResponse, { replace: true });
