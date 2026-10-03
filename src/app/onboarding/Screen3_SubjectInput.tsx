@@ -24,9 +24,11 @@ import { TRENDING_TOPICS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } f
 import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
 export default function Screen3_SubjectInput() {
   const insets = useSafeAreaInsets();
+  useScreenTimeTracking(3, 'subject_input');
   const { updateData, addXP, completeScreen } = useGamifiedOnboarding();
   const [subject, setSubject] = useState('');
   const [isButtonDisabled, setIsButtonDisabled] = useState(true);

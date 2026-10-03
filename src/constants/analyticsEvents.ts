@@ -15,6 +15,8 @@ export const ANALYTICS_EVENTS = {
   ONBOARDING_SUBJECT_ENTERED: 'onboarding_subject_entered',
   ONBOARDING_GOAL_SELECTED: 'onboarding_goal_selected',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  SAMPLE_QUIZ_COMPLETED: 'sample_quiz_completed',
+  SCREEN_TIME: 'screen_time',
 
   // Signup
   SIGNUP_STARTED: 'signup_started',
@@ -85,6 +87,7 @@ export const ANALYTICS_PARAMS = {
   // Onboarding
   STEP_NUMBER: 'step_number',
   STEP_NAME: 'step_name',
+  SECONDS: 'seconds',
   GRADE_LEVEL: 'grade_level',
   SUBJECT: 'subject',
   DAILY_GOAL_MINUTES: 'daily_goal_minutes',
@@ -113,6 +116,7 @@ export const ANALYTICS_PARAMS = {
   QUESTION_INDEX: 'question_index',
   QUESTION_ID: 'question_id',
   SCORE: 'score',
+  TOTAL: 'total',
   TOTAL_QUESTIONS: 'total_questions',
   PASS_RATE: 'pass_rate',
   QUESTIONS_USED: 'questions_used',
