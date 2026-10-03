@@ -98,6 +98,7 @@ export const ANALYTICS_PARAMS = {
   LESSON_INDEX: 'lesson_index',
   ERROR_TYPE: 'error_type',
   HTTP_STATUS: 'http_status',
+  FAILURE_PHASE: 'failure_phase',
 
   // Quiz
   QUESTION_COUNT_REQUESTED: 'question_count_requested',
@@ -195,5 +196,10 @@ export const PARAM_VALUES = {
     MINIMAL: 'minimal',
     DETAILED: 'detailed',
     CELEBRATION: 'celebration',
+  },
+  FAILURE_PHASE: {
+    INITIATE: 'initiate',
+    JOB_FAILED: 'job_failed',
+    CREATE_COURSE: 'create_course',
   },
 } as const;
