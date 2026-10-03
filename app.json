@@ -74,6 +74,10 @@
               "modular_headers": true
             }
           ]
+        },
+        "android": {
+          "minifyEnabled": true,
+          "shrinkResources": true
         }
       }
     ],
