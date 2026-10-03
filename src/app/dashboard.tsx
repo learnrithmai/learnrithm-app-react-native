@@ -37,6 +37,8 @@ import StreakCelebration from '@/components/StreakCelebration';
 import XpBadge from '@/components/XpBadge';
 import AppButton from '@/components/AppButton';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { logEngagementEvent } from '@/services/analytics';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -169,6 +171,25 @@ export default function Dashboard() {
     fetchData();
     // Daily tasks reminder is scheduled in _layout.tsx (once on app start),
     // not here — scheduling on every dashboard focus causes notification spam.
+  }, [isAuthLoading, isAuthenticated]);
+
+  // Analytics: log a dashboard view on mount. `first_time` distinguishes a
+  // brand-new user's first visit (flag not yet stored) from returning visits.
+  useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) {
+      return;
+    }
+
+    (async () => {
+      try {
+        const isFirstVisit =
+          (await AsyncStorage.getItem('@learnrithm/dashboard_viewed')) === null;
+        logEngagementEvent('DASHBOARD_VIEWED', { first_time: isFirstVisit }).catch(console.error);
+        await AsyncStorage.setItem('@learnrithm/dashboard_viewed', 'true');
+      } catch (error) {
+        console.error('[Dashboard] Failed to log dashboard viewed event:', error);
+      }
+    })();
   }, [isAuthLoading, isAuthenticated]);
 
   // Auto-refresh when screen comes into focus (e.g., after login)
@@ -351,59 +372,84 @@ export default function Dashboard() {
         {/* Daily Tasks */}
         <DailyTasksCard />
 
-        {/* Recent Courses */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Courses</Text>
-          </View>
-          <FlatList
-            data={recentCourses.length > 0 ? recentCourses : []}
-            renderItem={renderRecentCourse}
-            keyExtractor={(item) => item.id.toString()}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recentList}
-            ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Ionicons name="book-outline" size={40} color={Colors.text.tertiary} />
-                <Text style={styles.emptyText}>No courses yet</Text>
-                <AppButton
-                  title="Create Your First Course"
-                  onPress={() => handleNavigate('/course/create')}
-                  style={styles.emptyButton}
-                />
+        {/* Brand-new user (no courses AND no quizzes): one clear "Get started"
+            hero instead of the two Recent sections, whose per-list empty cards
+            would otherwise stack two competing CTAs. */}
+        {!loading && recentCourses.length === 0 && recentQuizzes.length === 0 ? (
+          <View style={styles.section}>
+            <View style={styles.getStartedCard}>
+              <View style={styles.getStartedIcon}>
+                <Ionicons name="sparkles" size={28} color={Colors.primary} />
               </View>
-            }
-          />
-        </View>
+              <Text style={styles.getStartedTitle}>Let&apos;s get started</Text>
+              <Text style={styles.getStartedText}>
+                You don&apos;t have any courses or quizzes yet. Create your first course and
+                Learnrithm will build personalized lessons and quizzes for you in minutes.
+              </Text>
+              <AppButton
+                title="Create your first course"
+                onPress={() => handleNavigate('/course/create/Step1CourseSubject')}
+                style={styles.getStartedButton}
+              />
+            </View>
+          </View>
+        ) : (
+          <>
+            {/* Recent Courses */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Recent Courses</Text>
+              </View>
+              <FlatList
+                data={recentCourses.length > 0 ? recentCourses : []}
+                renderItem={renderRecentCourse}
+                keyExtractor={(item) => item.id.toString()}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.recentList}
+                ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <Ionicons name="book-outline" size={40} color={Colors.text.tertiary} />
+                    <Text style={styles.emptyText}>No courses yet</Text>
+                    <AppButton
+                      title="Create Your First Course"
+                      onPress={() => handleNavigate('/course/create')}
+                      style={styles.emptyButton}
+                    />
+                  </View>
+                }
+              />
+            </View>
 
-        {/* Recent Quizzes - Now using real data */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Quizzes</Text>
-          </View>
-          <FlatList
-            data={recentQuizzes.length > 0 ? recentQuizzes : []}
-            renderItem={renderRecentQuiz}
-            keyExtractor={(item) => item.id.toString()}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recentList}
-            ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Ionicons name="create-outline" size={40} color={Colors.text.tertiary} />
-                <Text style={styles.emptyText}>No quizzes yet</Text>
-                <AppButton
-                  title="Create Your First Quiz"
-                  onPress={() => handleNavigate('/quiz')}
-                  style={styles.emptyButton}
-                />
+            {/* Recent Quizzes - Now using real data */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Recent Quizzes</Text>
               </View>
-            }
-          />
-        </View>
+              <FlatList
+                data={recentQuizzes.length > 0 ? recentQuizzes : []}
+                renderItem={renderRecentQuiz}
+                keyExtractor={(item) => item.id.toString()}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.recentList}
+                ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <Ionicons name="create-outline" size={40} color={Colors.text.tertiary} />
+                    <Text style={styles.emptyText}>No quizzes yet</Text>
+                    <AppButton
+                      title="Create Your First Quiz"
+                      onPress={() => handleNavigate('/quiz')}
+                      style={styles.emptyButton}
+                    />
+                  </View>
+                }
+              />
+            </View>
+          </>
+        )}
 
         {/* Ad banner — always renders (force-fill); parked at the bottom of the
             scroll so it never interrupts the primary dashboard content. */}
@@ -644,6 +690,47 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.ui.border,
+  },
+
+  getStartedCard: {
+    alignItems: 'center',
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+  },
+
+  getStartedIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
+
+  getStartedTitle: {
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 20,
+    color: Colors.text.primary,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+  },
+
+  getStartedText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    lineHeight: 20,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
+  },
+
+  getStartedButton: {
+    paddingHorizontal: Spacing.lg,
   },
 
   emptyText: {
