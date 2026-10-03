@@ -5,12 +5,14 @@ import {
   Alert,
   ActivityIndicator,
   Text,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
+import Purchases from 'react-native-purchases';
 import { initializeRevenueCat, getRevenueCatConfigStatus } from '@/services/revenuecat';
 import {
   logSubscriptionEvent,
@@ -18,6 +20,7 @@ import {
   ANALYTICS_PARAMS,
   PARAM_VALUES,
 } from '@/services/analytics';
+import { logPurchaseEvent } from '@/services/firebaseAnalytics';
 
 export default function Pricing() {
   const router = useRouter();
@@ -105,8 +108,26 @@ export default function Pricing() {
 
   const handlePurchaseCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED').catch(console.error);
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
+      method: user?.method || 'paywall',
+    }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
+    // Attribute the purchase revenue: resolve the price of the presented
+    // (current) offering's first package. If RC can't resolve an offering or a
+    // price, skip the purchase event rather than fabricate an amount.
+    try {
+      const offerings = await Purchases.getOfferings();
+      const product = offerings.current?.availablePackages?.[0]?.product;
+      if (product && product.price > 0) {
+        logPurchaseEvent({
+          transactionId: `purchase_${Date.now()}`,
+          amount: product.price,
+          currency: product.currencyCode || 'USD',
+        }).catch(console.error);
+      }
+    } catch (error) {
+      console.error('[Pricing] Failed to log purchase revenue event:', error);
+    }
     await refreshSubscriptionStatus();
     try {
       router.dismiss();
@@ -122,7 +143,11 @@ export default function Pricing() {
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
-    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED').catch(console.error);
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
+      error_code: error?.code || error?.underlyingError?.code || 'unknown',
+      error_message: (error?.message || 'unknown').slice(0, 100),
+      platform: Platform.OS,
+    }).catch(console.error);
 
     Alert.alert(
       'Purchase Failed',

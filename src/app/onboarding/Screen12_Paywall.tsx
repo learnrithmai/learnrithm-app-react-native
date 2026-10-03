@@ -6,10 +6,11 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
+import Purchases from 'react-native-purchases';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import * as Haptics from 'expo-haptics';
@@ -20,6 +21,7 @@ import {
   getPurchaseErrorMessage,
   PARAM_VALUES,
 } from '@/services/analytics';
+import { logPurchaseEvent } from '@/services/firebaseAnalytics';
 import { getRevenueCatConfigStatus } from '@/services/revenuecat';
 import { isHardPaywall } from '@/services/remoteConfig';
 
@@ -42,7 +44,7 @@ const mapEducationLevel = (studyLevel: string): string => {
 };
 
 export default function Screen12_Paywall() {
-  const { refreshSubscriptionStatus } = useAuth();
+  const { refreshSubscriptionStatus, user } = useAuth();
   const courseCreation = useCourseCreation();
   const { data: gamifiedData } = useGamifiedOnboarding();
   const configChecked = useRef(false);
@@ -107,8 +109,26 @@ export default function Screen12_Paywall() {
 
   const handlePurchaseCompleted = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED').catch(console.error);
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
+      method: user?.method || 'paywall',
+    }).catch(console.error);
     logSubscriptionEvent('PAYWALL_DECISION_MADE', { outcome: 'purchased' }).catch(console.error);
+    // Attribute the purchase revenue: resolve the price of the presented
+    // (current) offering's first package. If RC can't resolve an offering or a
+    // price, skip the purchase event rather than fabricate an amount.
+    try {
+      const offerings = await Purchases.getOfferings();
+      const product = offerings.current?.availablePackages?.[0]?.product;
+      if (product && product.price > 0) {
+        logPurchaseEvent({
+          transactionId: `purchase_${Date.now()}`,
+          amount: product.price,
+          currency: product.currencyCode || 'USD',
+        }).catch(console.error);
+      }
+    } catch (error) {
+      console.error('[Paywall] Failed to log purchase revenue event:', error);
+    }
     try {
       await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
     } catch (error) {
@@ -130,7 +150,11 @@ export default function Screen12_Paywall() {
   const handlePurchaseError = (error: any) => {
     console.error('[Paywall] Purchase error:', error);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED').catch(console.error);
+    logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
+      error_code: error?.code || error?.underlyingError?.code || 'unknown',
+      error_message: (error?.message || 'unknown').slice(0, 100),
+      platform: Platform.OS,
+    }).catch(console.error);
     Alert.alert('Purchase Failed', getPurchaseErrorMessage(error), [
       { text: 'OK', onPress: () => {} },
     ]);
