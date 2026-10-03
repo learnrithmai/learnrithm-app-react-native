@@ -43,6 +43,7 @@ import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import ProBadge from '@/components/ProBadge';
 import AppButton from '@/components/AppButton';
+import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import { restorePurchases } from '@/services/revenuecat';
 import { logSubscriptionEvent } from '@/services/analytics';
 import { requestAppReview } from '@/services/appReview';
@@ -690,6 +691,8 @@ export default function Settings() {
               </Text>
             </View>
           </View>
+          {/* WhatsApp community — permanent findable invite in Settings */}
+          <WhatsAppJoinCard compact />
         </View>
 
         {/* Sign Out Button at Bottom */}

@@ -36,6 +36,7 @@ import StreakBadge from '@/components/StreakBadge';
 import StreakCelebration from '@/components/StreakCelebration';
 import XpBadge from '@/components/XpBadge';
 import AppButton from '@/components/AppButton';
+import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
@@ -360,6 +361,11 @@ export default function Dashboard() {
 
         {/* XP / Level header */}
         <XpLevelHeader />
+
+        {/* WhatsApp community — TOP of dashboard, above the fold so every
+            user sees it without scrolling. Tapping opens WhatsApp natively
+            with the channel loaded for one-tap join. */}
+        <WhatsAppJoinCard />
 
         {/* Stats Section */}
         <View style={styles.section}>
