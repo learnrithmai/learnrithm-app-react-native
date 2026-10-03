@@ -28,6 +28,7 @@ import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TESTIMONIALS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
 import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
+import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 
@@ -145,6 +146,11 @@ export default function Screen7_SocialProof() {
         >
           <Text style={styles.statsText}>{ONBOARDING_COPY.screen7.stats}</Text>
         </Animated.View>
+
+        {/* WhatsApp community invite — contextually perfect on the social
+            proof screen ("join other students" energy). One tap opens
+            WhatsApp natively with the channel loaded to follow. */}
+        <WhatsAppJoinCard />
       </ScrollView>
 
       {/* Continue Button */}
