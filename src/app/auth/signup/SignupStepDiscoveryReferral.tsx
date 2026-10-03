@@ -127,6 +127,11 @@ export default function SignupStepDiscoveryReferral() {
         [ANALYTICS_PARAMS.METHOD]: state.authMethod || 'email',
       }).catch(console.error);
 
+      // Client-side Meta SDK: fire CompleteRegistration so ad sets can
+      // optimize for signups (the backend CAPI doesn't fire this event).
+      const { facebookService } = await import('@/services/facebook');
+      facebookService.logRegistration(state.authMethod || 'email').catch(console.error);
+
       // Handle navigation after successful registration to maintain onboarding flow
       // Similar to OAuth flows, we navigate to complete onboarding instead of going directly to dashboard
       router.replace('/onboarding/Screen10_CourseReady');

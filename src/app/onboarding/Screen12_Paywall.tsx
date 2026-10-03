@@ -24,6 +24,7 @@ import {
 import { logPurchaseEvent } from '@/services/firebaseAnalytics';
 import { getRevenueCatConfigStatus } from '@/services/revenuecat';
 import { isHardPaywall } from '@/services/remoteConfig';
+import { facebookService } from '@/services/facebook';
 
 // Map the onboarding study level to the education level the course-generation
 // endpoint expects. The onboarding collects subject + study level (not the full
@@ -134,6 +135,20 @@ export default function Screen12_Paywall() {
     } catch (error) {
       console.error('[Paywall] Failed to log purchase revenue event:', error);
     }
+    // Client-side Meta SDK: fire StartTrial for trial purchases (the backend
+    // CAPI fires it too — Meta deduplicates on matching event_id).
+    try {
+      const offerings = await Purchases.getOfferings();
+      const pkg = offerings.current?.availablePackages?.[0];
+      if (pkg?.product) {
+        facebookService.logTrialStarted({
+          transactionId: `purchase_${Date.now()}`,
+          value: pkg.product.price,
+          currency: pkg.product.currencyCode || 'USD',
+          productId: pkg.product.identifier,
+        }).catch(() => {});
+      }
+    } catch {}
     try {
       await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
     } catch (error) {

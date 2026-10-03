@@ -114,6 +114,50 @@ class FacebookService {
   }
 
   /**
+   * Log a trial start to Meta App Events. Fired from the paywall's
+   * onPurchaseCompleted when the purchase includes a trial period.
+   *
+   * Dedup note: the backend Meta CAPI also fires StartTrial on the RC
+   * webhook (INITIAL_PURCHASE with period_type=trial). Meta deduplicates
+   * CAPI vs SDK events when the event_id matches — pass the RC transaction
+   * ID here so both sides use the same id and Meta sees exactly one.
+   */
+  async logTrialStarted(params: {
+    transactionId?: string;
+    value?: number;
+    currency?: string;
+    productId?: string;
+  }): Promise<void> {
+    try {
+      await this.waitForInit();
+      AppEventsLogger.logEvent('StartTrial', {
+        ...(params.transactionId ? { _eventID: params.transactionId } : {}),
+        ...(params.value !== undefined ? { _valueToSum: params.value } : {}),
+        ...(params.currency ? { currency: params.currency } : {}),
+        ...(params.productId ? { product_id: params.productId } : {}),
+      });
+      console.log('[Facebook] StartTrial logged');
+    } catch (error) {
+      console.warn('[Facebook] StartTrial failed:', error);
+    }
+  }
+
+  /**
+   * Log signup/registration completion to Meta App Events.
+   * Fired after the user successfully creates an account (any method).
+   * Standard Meta event — lets ad sets optimize for registrations.
+   */
+  async logRegistration(method: string): Promise<void> {
+    try {
+      await this.waitForInit();
+      AppEventsLogger.logEvent('CompleteRegistration', { method });
+      console.log('[Facebook] CompleteRegistration logged');
+    } catch (error) {
+      console.warn('[Facebook] CompleteRegistration failed:', error);
+    }
+  }
+
+  /**
    * Wait for a pending initialization (bounded). On timeout, log a warning
    * and proceed anyway — native auto-init means the call usually still lands.
    */
