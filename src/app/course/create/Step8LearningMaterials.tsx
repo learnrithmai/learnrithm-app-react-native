@@ -16,6 +16,7 @@ import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useAuth } from '@/context/AuthContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 export default function Step8LearningMaterials() {
   const router = useRouter();
@@ -62,6 +63,9 @@ export default function Step8LearningMaterials() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'learning_materials',
+    }).catch(console.error);
     router.push('/course/create/TopicsSelection');
   };
 

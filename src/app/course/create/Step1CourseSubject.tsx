@@ -15,6 +15,7 @@ import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const MAX_LENGTH = 100;
 
@@ -48,6 +49,9 @@ export default function Step1CourseSubject() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'subject',
+    }).catch(console.error);
     // Commit the onboarding prefill so downstream steps + the generation
     // request see the subject the learner already told us in onboarding.
     if (!courseSubject) {

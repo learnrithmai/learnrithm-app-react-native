@@ -15,6 +15,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
+import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const MAX_LENGTH = 100;
 
@@ -41,6 +42,9 @@ export default function Step6SchoolName() {
 
   const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'school_name',
+    }).catch(console.error);
     goToStep(7);
     router.push('/course/create/Step7Curriculum');
   };
@@ -58,6 +62,9 @@ export default function Step6SchoolName() {
   const handleSkip = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     update('schoolName', '');
+    logCourseEvent('WIZARD_STEP_COMPLETED', {
+      [ANALYTICS_PARAMS.WIZARD_STEP]: 'school_name',
+    }).catch(console.error);
     goToStep(7);
     router.push('/course/create/Step7Curriculum');
   };
