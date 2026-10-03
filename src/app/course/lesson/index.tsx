@@ -965,7 +965,8 @@ export default function CourseLessonScreen() {
             )}
           </View>
           <TouchableOpacity style={styles.tutorHeaderButton} onPress={handleOpenTutor} activeOpacity={0.8}>
-            <Ionicons name="headset-outline" size={20} color="#16A34A" />
+            <Ionicons name="videocam" size={20} color="#16A34A" />
+            <View style={styles.tutorHeaderDot} />
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -1067,6 +1068,11 @@ export default function CourseLessonScreen() {
             <Text style={styles.lessonDescription}>{lesson.description}</Text>
           )}
 
+          {/* AI Teacher CTA — TOP of the lesson so every student sees it.
+              Was previously after Key Takeaways at the very bottom, where
+              nobody scrolled. First thing under the title = impossible to miss. */}
+          <TutorCTACard onPress={handleOpenTutor} />
+
           <View style={styles.contentSection}>
             <MarkdownMathErrorBoundary>
               <MarkdownMathRenderer content={lesson.content || ''} />
@@ -1086,8 +1092,6 @@ export default function CourseLessonScreen() {
               </View>
             </View>
           )}
-
-          <TutorCTACard onPress={handleOpenTutor} />
 
           {lesson.relatedResources && lesson.relatedResources.length > 0 && (
             <View style={styles.resourcesSection}>
@@ -1532,6 +1536,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: Spacing.sm,
+  },
+  // "Online now" dot — signals a live teacher is available, not just a
+  // settings icon. Positioned at the top-right of the video-cam button.
+  tutorHeaderDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#4ADE80',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   headerTitle: {
     textAlign: 'center',
