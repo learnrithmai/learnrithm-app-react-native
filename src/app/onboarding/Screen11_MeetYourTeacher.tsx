@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
+import { logOnboardingEvent } from '@/services/analytics';
+import { ANALYTICS_PARAMS } from '@/constants/analyticsEvents';
 
 const VIDEO = require('../../assets/onboarding/olivia-intro.mp4');
 /** Video is portrait 768×1152 — the card keeps that aspect so she is framed
@@ -33,31 +35,51 @@ export default function Screen11_MeetYourTeacher() {
   const name = gamifiedData?.name?.trim() || 'there';
   const subject = gamifiedData?.subject?.trim() || 'your course';
   const [showCta, setShowCta] = useState(false);
+  // Guards the terminal video event: poll / error / timeout can race each
+  // other (e.g. an error right before the timeout fires) and the CTA state
+  // alone doesn't stop duplicate analytics — the ref fires it exactly once.
+  const terminalEventFired = useRef(false);
 
   const player = useVideoPlayer(VIDEO, (p) => {
     p.loop = false;
     p.play();
   });
 
+  // Playback starts with the screen (autoplay above) — log the funnel start.
   useEffect(() => {
-    const finish = () => setShowCta(true);
+    logOnboardingEvent('VIDEO_STARTED', {
+      [ANALYTICS_PARAMS.VIDEO_NAME]: 'olivia_intro',
+    }).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    // reason rides into analytics: 'completed' for a natural end (poll or the
+    // timeout fallback), 'error' when the player itself gave up.
+    const finish = (reason: 'completed' | 'error') => {
+      setShowCta(true);
+      if (terminalEventFired.current) return;
+      terminalEventFired.current = true;
+      logOnboardingEvent(reason === 'error' ? 'VIDEO_ERROR' : 'VIDEO_COMPLETED', {
+        [ANALYTICS_PARAMS.VIDEO_NAME]: 'olivia_intro',
+      }).catch(console.error);
+    };
 
     // 1. Poll playback position — the only reliable "video ended" signal.
     const poll = setInterval(() => {
       try {
         const d = player.duration ?? 0;
         const t = player.currentTime ?? 0;
-        if (d > 0 && t >= d - 0.25) finish();
+        if (d > 0 && t >= d - 0.25) finish('completed');
       } catch {}
     }, 500);
 
     // 2. Media errors surface the CTA immediately.
     const sub = player.addListener('statusChange', ({ status }: any) => {
-      if (status === 'error') finish();
+      if (status === 'error') finish('error');
     });
 
     // 3. Hard timeout fallback (~44s render + grace).
-    const timeout = setTimeout(finish, 50_000);
+    const timeout = setTimeout(() => finish('completed'), 50_000);
 
     return () => {
       clearInterval(poll);
