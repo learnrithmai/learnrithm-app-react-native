@@ -26,9 +26,12 @@ import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
-import HolaAdSlot from '@/components/HolaAdSlot';
+import RefreshAdBank from '@/components/RefreshAdBank';
+import { type TpcMessage } from '@/components/ChatAdBanner';
 import TutorCTACard from '@/components/TutorCTACard';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
+
+const LESSON_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function CourseLessonScreen() {
   const router = useRouter();
@@ -1104,12 +1107,26 @@ export default function CourseLessonScreen() {
             </View>
           )}
 
-          {/* Ad slot — parked at the very end of the lesson scroll (dashboard
-              pattern): visible when the learner finishes the content, never
-              mid-lesson. */}
-          <HolaAdSlot />
+          {/* Ads moved out of the scroll: the RefreshAdBank below (outside the
+              ScrollView) is always on screen for the whole lesson read and
+              keeps re-auctioning — an end-of-scroll slot only showed once the
+              learner finished. */}
         </View>
       </ScrollView>
+
+      {/* Lesson dwell bank — learners spend 10+ minutes reading between
+          topics, so these two slots stay fixed between the content and the
+          sticky prev/next bar (always visible at any scroll position, never
+          covering the nav buttons) and rotate their auctions every 30s for
+          the entire visit. */}
+      <RefreshAdBank
+        messages={LESSON_AD_MESSAGES}
+        context={
+          lesson?.title
+            ? `user is reading a lesson about ${lesson.title}`
+            : 'user is reading a lesson'
+        }
+      />
 
       {/* Enhanced Sticky Navigation Bar */}
       <Animated.View

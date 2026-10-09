@@ -51,6 +51,20 @@ export const ANALYTICS_EVENTS = {
   QUIZ_IMAGE_GENERATED: 'quiz_image_generated',
   QUIZ_DROPPOINT_REACHED: 'quiz_droppoint_reached',
   QUIZ_PERFORMANCE_BENCHMARK: 'quiz_performance_benchmark',
+  QUIZ_ERROR: 'quiz_error',
+  QUIZ_TIMER_WARNING: 'quiz_timer_warning',
+
+  // Quiz resume / restart / result flows (used by QuizResumeModal,
+  // QuizResultDisplay — these were called with raw names that were never in
+  // this map, so ANALYTICS_EVENTS[key] resolved to undefined and the events
+  // silently dropped with a "[Analytics] Failed to log event undefined")
+  QUIZ_RESUME_PROMPT_SHOWN: 'quiz_resume_prompt_shown',
+  QUIZ_RESUME_SELECTED: 'quiz_resume_selected',
+  QUIZ_RESUME_DISMISSED: 'quiz_resume_dismissed',
+  QUIZ_RESTART_SELECTED: 'quiz_restart_selected',
+  QUIZ_RETRY_ATTEMPTED: 'quiz_retry_attempted',
+  QUIZ_RESULT_CONTINUE: 'quiz_result_continue',
+  LEADERBOARD_VIEWED: 'leaderboard_viewed',
 
   // Content
   CONTENT_MODE_SWITCHED: 'content_mode_switched',
@@ -111,6 +125,7 @@ export const ANALYTICS_PARAMS = {
   LESSON_INDEX: 'lesson_index',
   WIZARD_STEP: 'wizard_step',
   ERROR_TYPE: 'error_type',
+  ERROR_SEVERITY: 'error_severity',
   HTTP_STATUS: 'http_status',
   FAILURE_PHASE: 'failure_phase',
 
@@ -127,6 +142,11 @@ export const ANALYTICS_PARAMS = {
   PASS_RATE: 'pass_rate',
   QUESTIONS_USED: 'questions_used',
   QUIZ_TYPE: 'quiz_type',
+  QUIZ_ID: 'quiz_id',
+  QUIZ_TITLE: 'quiz_title',
+  QUIZ_PROGRESS: 'quiz_progress',
+  SESSION_CODE: 'session_code',
+  PASSED: 'passed',
   TOPICS_COVERED: 'topics_covered',
   SHARE_PLATFORM: 'share_platform',
   SHARE_FORMAT: 'share_format',

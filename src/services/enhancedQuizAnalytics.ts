@@ -341,7 +341,7 @@ export async function trackQuizAbandonment(
       [ANALYTICS_PARAMS.SCORE]: data.scoreAtDropout,
     });
 
-    await logQuizEvent('QUIZ_DROPOINT_REACHED', {
+    await logQuizEvent('QUIZ_DROPPOINT_REACHED', {
       [ANALYTICS_PARAMS.DROPOUT_POINT]: data.dropoutPoint + 1,
       [ANALYTICS_PARAMS.DROPOUT_REASON]: data.dropoutReason,
       [ANALYTICS_PARAMS.COMPLETION_PERCENTAGE]: data.completionPercentage,

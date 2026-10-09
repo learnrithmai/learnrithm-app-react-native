@@ -25,11 +25,16 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
+import { fetchAdIntent } from '@/lib/api/adIntentService';
 import {
-  ANDROID_ADS_ENABLED,
+  areAdsEnabled,
+  areAndroidAdsEnabled,
+  remoteConfig,
+} from '@/services/remoteConfig';
+import {
   buildAdHtml,
   DEFAULT_BUNDLE_URL,
   DEFAULT_PAGE_BASE_URL,
@@ -62,6 +67,21 @@ interface ChatAdBannerProps {
    * publisher's real site origin (NOT the CDN, NOT about:blank).
    */
   pageBaseUrl?: string;
+  /**
+   * Adaptive mode (default ON): the backend /ads/intent endpoint phrases the
+   * ad context from this conversation (AI-picked topic AND AI-varied wording,
+   * so Hola never sees one static string en masse). When resolution fails or
+   * comes back unusable, force-fill (FORCE_FILL_MESSAGE) takes over — the
+   * banner degrades to the pre-adaptive behavior. Pass `adaptive={false}` to
+   * skip the round-trip and always force-fill.
+   */
+  adaptive?: boolean;
+  /**
+   * Optional screen/flow hint (e.g. onboarding step) sent to /ads/intent so the
+   * AI phrases a screen-relevant ad context. Part of the service cache key, so
+   * different screens resolve different (freshly worded) messages.
+   */
+  context?: string;
 }
 
 /**
@@ -172,37 +192,62 @@ function AdWebView({
     } else if (__DEV__ && msg.type === 'tpc_log') {
       const fn = msg.level === 'error' ? console.error : msg.level === 'warn' ? console.warn : console.log;
       fn(`[ChatAdBanner/${msg.level}] ${msg.text}`);
+    } else if (__DEV__ && msg.type === 'tpc_state') {
+      console.log(`[ChatAdBanner/state@${(msg as any).tag}]`, JSON.stringify({
+        pbjs: (msg as any).pbjs,
+        render: (msg as any).render,
+        tpc: (msg as any).tpc,
+        slotChildren: (msg as any).slotChildren,
+        slotHtmlLen: (msg as any).slotHtmlLen,
+        vis: (msg as any).vis,
+        viewport: (msg as any).viewport,
+        doc: (msg as any).doc,
+        bodyMinH: (msg as any).bodyMinH,
+        bodyH: (msg as any).bodyH,
+        resources: (msg as any).resources,
+      }));
     }
   }, []);
 
   const height = Math.max(adHeight, minVisibleHeight);
 
+  // The WebView is pinned inside a fixed-height wrapper (flex:1) rather than
+  // styled with an explicit height. On iOS, RNCWebView participates in Auto
+  // Layout via intrinsicContentSize (= content size, 0 until a creative
+  // renders); given a bare explicit height, UIKit can override the Yoga frame
+  // and collapse the view to ~1px — which zeroes the page viewport, bakes
+  // viewportWidth 0 into the imprezia bidder params, and 400s the whole
+  // auction (so no creative ever arrives to grow it back). A wrapper with a
+  // fixed height + flex:1 child pins all four edges, which Auto Layout
+  // respects regardless of content size.
   return (
-    <WebView
-      source={{ html, baseUrl: pageBaseUrl }}
+    <View style={[styles.webviewWrapper, { height }, height > 0 && styles.withBorder]}>
+      <WebView
+        source={{ html, baseUrl: pageBaseUrl }}
       // The prebid bundle is third-party; allow it to load over https.
-      originWhitelist={['*']}
-      javaScriptEnabled
-      domStorageEnabled
-      scrollEnabled={false}
-      bounces={false}
-      allowsInlineMediaPlayback
-      // Transparent so the banner blends with the themed container behind it.
-      opaque={false}
-      style={[styles.webview, { height }, height > 0 && styles.withBorder]}
-      onShouldStartLoadWithRequest={handleShouldStartLoad as any}
-      onLoad={() =>
-        console.log('[ChatAdBanner] WebView loaded', {
-          placementId,
-          hasChatId: !!chatId,
-          messages: messageCount,
-          baseUrl: pageBaseUrl,
-        })
-      }
-      onMessage={handleMessage}
-      onError={(e) => console.error('[ChatAdBanner] WebView error:', e.nativeEvent)}
-      onHttpError={(e) => console.warn('[ChatAdBanner] HTTP error:', e.nativeEvent)}
-    />
+        originWhitelist={['*']}
+        javaScriptEnabled
+        domStorageEnabled
+        scrollEnabled={false}
+        bounces={false}
+        allowsInlineMediaPlayback
+        // Transparent so the banner blends with the themed container behind it.
+        opaque={false}
+        style={styles.webviewInner}
+        onShouldStartLoadWithRequest={handleShouldStartLoad as any}
+        onLoad={() =>
+          console.log('[ChatAdBanner] WebView loaded', {
+            placementId,
+            hasChatId: !!chatId,
+            messages: messageCount,
+            baseUrl: pageBaseUrl,
+          })
+        }
+        onMessage={handleMessage}
+        onError={(e) => console.error('[ChatAdBanner] WebView error:', e.nativeEvent)}
+        onHttpError={(e) => console.warn('[ChatAdBanner] HTTP error:', e.nativeEvent)}
+      />
+    </View>
   );
 }
 
@@ -215,20 +260,87 @@ export default function ChatAdBanner({
   settings,
   minVisibleHeight = 0,
   pageBaseUrl = DEFAULT_PAGE_BASE_URL,
+  adaptive = true,
+  context,
 }: ChatAdBannerProps) {
+  // Remote Config master switches. The synchronous reads cover the common
+  // case (the root layout initializes config at startup); the effect re-reads
+  // once initialize() settles so a Firebase Console flip unmounts banners
+  // mid-session and fresh installs pick up remotely-set flags instead of
+  // flashing the defaults.
+  const [adsEnabled, setAdsEnabled] = useState(areAdsEnabled);
+  const [androidAdsEnabled, setAndroidAdsEnabled] = useState(areAndroidAdsEnabled);
+
+  useEffect(() => {
+    let cancelled = false;
+    remoteConfig.initialize().finally(() => {
+      if (!cancelled) {
+        setAdsEnabled(areAdsEnabled());
+        setAndroidAdsEnabled(areAndroidAdsEnabled());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Adaptive mode: resolve the conversation-derived ad context exactly once
+  // per conversation state (the service caches per chatId + message count).
+  // Until it resolves the banner renders nothing; the auction itself takes
+  // 5-7s, so the ~0.5s intent round-trip costs nothing perceptible.
+  const [intent, setIntent] = useState<TpcMessage | null>(null);
+  const [intentResolved, setIntentResolved] = useState(!adaptive);
+  // Latest messages without re-firing the effect on identity-only changes —
+  // the conversation is considered "changed" by message count (matching the
+  // callers' key={messages.length} remount).
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
+  useEffect(() => {
+    if (!adaptive) return;
+    let cancelled = false;
+    setIntentResolved(false);
+    fetchAdIntent(messagesRef.current, chatId, context)
+      .then((result) => {
+        if (!cancelled) {
+          setIntent(result);
+          setIntentResolved(true);
+        }
+      })
+      .catch(() => {
+        // Service already catches internally; belt-and-braces fallback.
+        if (!cancelled) {
+          setIntent(null);
+          setIntentResolved(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adaptive, chatId, context, messages.length]);
+
   const html = useMemo(
     () =>
       buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, {
         settings,
         dev: __DEV__,
         forceFill: FORCE_FILL_ADS,
+        intent,
       }),
-    [placementId, bundleUrl, messages, chatId, userId, settings],
+    [placementId, bundleUrl, messages, chatId, userId, settings, intent],
   );
 
-  // Android kill-switch (see ANDROID_ADS_ENABLED). Returns before the WebView
-  // mounts, so no ad request is ever made there. iOS and web are unaffected.
-  if (Platform.OS === 'android' && !ANDROID_ADS_ENABLED) return null;
+  // Remote Config master switch (`feature_ads`). Checked first and before the
+  // WebView mounts, so a disabled config never fires an ad request anywhere.
+  if (!adsEnabled) return null;
+
+  // Android-specific Remote Config switch (`feature_ads_android`, default
+  // off). Also checked before the WebView mounts. iOS and web are unaffected.
+  if (Platform.OS === 'android' && !androidAdsEnabled) return null;
+
+  // Adaptive mode still waiting on the intent round-trip — render nothing
+  // rather than burn an auction on the fallback context we're about to replace.
+  if (!intentResolved) return null;
 
   // key=html remounts the WebView for each new conversation context, giving every
   // ad request a fresh sizing lifecycle without resetting state in an effect.
@@ -246,7 +358,17 @@ export default function ChatAdBanner({
 }
 
 const styles = StyleSheet.create({
-  webview: {
+  // Fixed-height shell the WebView is pinned into (see the return comment in
+  // AdWebView): the wrapper carries the measured/animated height, the WebView
+  // fills it, so neither Auto Layout nor a missing creative can collapse the
+  // frame before the auction runs.
+  webviewWrapper: {
+    width: '100%',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+  },
+  webviewInner: {
+    flex: 1,
     width: '100%',
     backgroundColor: 'transparent',
   },

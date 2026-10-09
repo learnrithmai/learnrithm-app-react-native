@@ -8,10 +8,13 @@ import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../.
 import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
-import HolaAdSlot from '@/components/HolaAdSlot';
+import RefreshAdBank from '@/components/RefreshAdBank';
 import AppButton from '@/components/AppButton';
+import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
+
+const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function CourseCreatedSuccess() {
   const router = useRouter();
@@ -503,9 +506,8 @@ export default function CourseCreatedSuccess() {
           </View>
         </View>
 
-        {/* Ad slot — stays in the same below-the-fold position it held
-            alongside the progress component. */}
-        <HolaAdSlot />
+        {/* Ads render in the create/ layout AdDock (two banners below the
+            Stack) — no in-screen slot here or this screen would show three. */}
       </View>
     );
   }
@@ -560,9 +562,18 @@ export default function CourseCreatedSuccess() {
         </View>
       )}
 
-      {/* Ad slot — below the generation progress; dwell-time placement while
-          the learner waits for their course. */}
-      <HolaAdSlot />
+      {/* Dwell-time bank — the generation wait runs minutes, so these two
+          slots re-auction on a staggered 30s rotation. Sits below the
+          progress card (never covers the Cancel button) and unmounts when
+          the course is ready; the layout AdDock still renders below it. */}
+      <RefreshAdBank
+        messages={AD_MESSAGES}
+        context={
+          state.courseSubject
+            ? `user is waiting for their ${state.courseSubject} course to generate`
+            : 'user is waiting for their new course to generate'
+        }
+      />
     </View>
   );
 }

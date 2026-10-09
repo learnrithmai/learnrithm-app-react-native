@@ -30,6 +30,7 @@ import { NetworkProvider } from '@/context/NetworkContext';
 import { KeyboardNavigationProvider } from '@/context/KeyboardNavigationContext';
 import ConversationsInitializer from '@/components/ConversationsInitializer';
 import AppBackground from '@/components/AppBackground';
+import ForceUpdateGate, { useForceUpdateRequired } from '@/components/ForceUpdateGate';
 import { initializeRevenueCat } from '@/services/revenuecat';
 import { remoteConfig } from '@/services/remoteConfig';
 import { Colors } from '@/styles/theme';
@@ -160,6 +161,14 @@ function RootLayoutNav({
   // Report each screen to Zoho SalesIQ as the visitor's current "page"
   // (mobile footprints — agents see the trail in the SalesIQ console)
   useZohoScreenTracking();
+
+  // Forced update (Remote Config min_version_*): when the installed binary is
+  // older than the configured minimum, render ONLY the gate — nothing below
+  // mounts, so there is no screen to navigate to and no way around it.
+  const forceUpdateRequired = useForceUpdateRequired();
+  if (forceUpdateRequired) {
+    return <ForceUpdateGate />;
+  }
 
   // If fonts or the initial auth check are not ready, keep the splash visible.
   if (!fontsReady || isInitialLoading) {

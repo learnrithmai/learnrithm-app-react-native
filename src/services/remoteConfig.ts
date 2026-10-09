@@ -55,6 +55,13 @@ export const REMOTE_CONFIG_DEFAULTS = {
   free_quiz_limit: 3,
 
   // ── Feature Flags ───────────────────────────────────────────────────────────
+  /** Master switch for Hola ad banners (ChatAdBanner renders nothing when off) */
+  feature_ads: true,
+  /**
+   * Android-specific ad switch. Ads render on Android only when BOTH
+   * feature_ads and feature_ads_android are true.
+   */
+  feature_ads_android: true,
   /** Enable AI Helper feature */
   feature_ai_helper: true,
   /** Enable streak gamification */
@@ -65,6 +72,15 @@ export const REMOTE_CONFIG_DEFAULTS = {
   feature_store_review_prompt: true,
   /** Minimum quiz completions before showing store review prompt */
   store_review_min_completions: 5,
+
+  // ── Forced Updates ────────────────────────────────────────────────────────
+  /**
+   * Minimum required app version (semver 'X.Y.Z'). '0.0.0' never forces.
+   * When the installed binary is older, ForceUpdateGate blocks the whole app
+   * behind a non-dismissable "Update Now" button that deep-links to the store.
+   */
+  min_version_ios: '0.0.0',
+  min_version_android: '0.0.0',
 
   // ── Dashboard ───────────────────────────────────────────────────────────────
   /** Show a promotional banner on dashboard */
@@ -183,3 +199,11 @@ export const remoteConfig = new RemoteConfigService();
 /** True when the end-of-onboarding paywall is in 'hard' mode (must subscribe). */
 export const isHardPaywall = (): boolean =>
   remoteConfig.getString('paywall_mode') === 'hard';
+
+/** True when Hola ad banners should render (Remote Config kill-switch). */
+export const areAdsEnabled = (): boolean =>
+  remoteConfig.getBoolean('feature_ads');
+
+/** True when Android specifically should render ad banners (default off). */
+export const areAndroidAdsEnabled = (): boolean =>
+  remoteConfig.getBoolean('feature_ads_android');

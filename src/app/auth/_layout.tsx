@@ -3,87 +3,108 @@
  *
  * Wraps all authentication screens with the OnboardingProvider.
  * This ensures form state persists across all auth and onboarding screens.
+ *
+ * An AdDock (two Hola banners) sits below the Stack on the first-run/signup
+ * path (Welcome, AuthChoice, the signup wizard steps). It is hidden on
+ * sign-in and password reset — utility screens for returning users, where
+ * friction costs DAU. Like onboarding, the dock mounts once for the flow, so
+ * its persistent slot has a creative preloaded on every wizard step.
  */
 
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { OnboardingProvider } from '@/context/OnboardingContext';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Colors } from '@/styles/theme';
+import AdDock from '@/components/AdDock';
 
 export default function AuthLayout() {
+  const pathname = usePathname();
+  const showAd =
+    !pathname.includes('SignInScreen') && !pathname.includes('ForgotPassword');
+
   return (
     <OnboardingProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          presentation: 'card',
-          animation: 'slide_from_right',
-          contentStyle: { backgroundColor: Colors.background.primary },
-        }}
-        initialRouteName="WelcomeScreen"
-      >
-        <Stack.Screen
-          name="WelcomeScreen"
-          options={{
+      <View style={styles.container}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            presentation: 'card',
+            animation: 'slide_from_right',
             contentStyle: { backgroundColor: Colors.background.primary },
           }}
-        />
-        <Stack.Screen
-          name="AuthChoiceScreen"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="SignInScreen"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepNameEmail"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepPassword"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepAge"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepCountry"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepWhoAreYou"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepInstitution"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-        <Stack.Screen
-          name="signup/SignupStepDiscoveryReferral"
-          options={{
-            contentStyle: { backgroundColor: Colors.background.primary },
-          }}
-        />
-      </Stack>
+          initialRouteName="WelcomeScreen"
+        >
+          <Stack.Screen
+            name="WelcomeScreen"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="AuthChoiceScreen"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="SignInScreen"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepNameEmail"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepPassword"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepAge"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepCountry"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepWhoAreYou"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepInstitution"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="signup/SignupStepDiscoveryReferral"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+        </Stack>
+
+        {/* Ad dock — two banners below the wizard (hidden on sign-in/reset). */}
+        {showAd && <AdDock />}
+      </View>
     </OnboardingProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
