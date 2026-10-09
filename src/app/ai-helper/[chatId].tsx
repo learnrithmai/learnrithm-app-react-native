@@ -33,7 +33,16 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
-import ChatAdBanner, { TpcMessage } from '@/components/ChatAdBanner';
+import { TpcMessage } from '@/components/ChatAdBanner';
+import RefreshAdBank from '@/components/RefreshAdBank';
+
+// Static ad bar content — a stable module-level constant so the banner's
+// WebView never remounts when the conversation changes. The bar itself is
+// always present; creative rotation is handled inside the ad by Hola's SDK,
+// so sending/receiving messages does not touch it.
+const CHAT_AD_MESSAGES: TpcMessage[] = [
+  { role: 'user', content: 'user is chatting with the AI helper' },
+];
 
 // Types
 type MessageSender = 'user' | 'ai';
@@ -66,17 +75,9 @@ export default function ChatSession() {
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Frozen ad context — captured ONCE when the conversation first loads so the
-  // ad provider (window.tpc) is set with the opening context and never rebuilt.
-  const [adContext, setAdContext] = useState<{
-    chatId: string;
-    messages: TpcMessage[];
-  } | null>(null);
-
   // Refs
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
-  const adInitializedRef = useRef(false);
 
   useEffect(() => {
     // Load conversation messages
@@ -107,20 +108,6 @@ export default function ChatSession() {
       }));
 
       setMessages(frontendMessages);
-
-      // Capture the ad context once, with the opening message history, so the
-      // ad loads with the right conversation context and isn't disturbed by
-      // later streaming replies.
-      if (!adInitializedRef.current) {
-        adInitializedRef.current = true;
-        setAdContext({
-          chatId,
-          messages: frontendMessages.map((m) => ({
-            role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
-            content: m.content,
-          })),
-        });
-      }
     } catch (error) {
       console.error('❌ [Chat Session] Failed to load conversation:', error);
       Alert.alert('Error', 'Failed to load conversation. Please make sure you are logged in.');
@@ -388,10 +375,11 @@ export default function ChatSession() {
         ListFooterComponentStyle={styles.listFooter}
       />
 
-      {/* Conversation-aware ad banner — shown to all users (free + paid) */}
-      {adContext && (
-        <ChatAdBanner key={messages.length} chatId={adContext.chatId} messages={adContext.messages} />
-      )}
+      {/* Static ad bar — shown to all users (free + paid). Mounts once per
+          screen visit and never remounts; Hola's SDK rotates the creative in
+          place, so sending a message never disturbs it (no key on message
+          count). */}
+      <RefreshAdBank messages={CHAT_AD_MESSAGES} context="user is chatting with the AI helper" slots={1} />
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.md }]}>

@@ -20,6 +20,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import AppButton from '@/components/AppButton';
+import RefreshAdBank from '@/components/RefreshAdBank';
+import { type TpcMessage } from '@/components/ChatAdBanner';
+
+const RESULT_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 interface QuizResultDetail {
   id: string;
@@ -350,6 +354,19 @@ export default function QuizResultDetailsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Results dwell bank — fixed between the review content and the
+          action buttons: always visible while the learner studies their
+          score breakdown (never covers Try Again / New Quiz), rotating
+          auctions every 30s if they linger on the analysis. */}
+      <RefreshAdBank
+        messages={RESULT_AD_MESSAGES}
+        context={
+          quizResult?.topic
+            ? `user just finished a quiz on ${quizResult.topic}`
+            : 'user just finished a quiz'
+        }
+      />
 
       {/* Action Buttons */}
       <View style={[styles.actionButtonsContainer, { paddingBottom: insets.bottom + Spacing.lg }]}>

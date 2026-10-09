@@ -342,6 +342,13 @@ export const logOnboardingEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   const eventName = ANALYTICS_EVENTS[event];
+  // A key missing from the map resolves to undefined, which the Firebase SDK
+  // rejects ("'name' expected a string value") — the error spam seen 2026-10
+  // came from call sites using keys that were never added to the map.
+  if (!eventName) {
+    if (__DEV__) console.warn(`[Analytics] Event key not in ANALYTICS_EVENTS, skipped: ${String(event)}`);
+    return;
+  }
   await logEvent(eventName, params);
 };
 
@@ -353,6 +360,13 @@ export const logCourseEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   const eventName = ANALYTICS_EVENTS[event];
+  // A key missing from the map resolves to undefined, which the Firebase SDK
+  // rejects ("'name' expected a string value") — the error spam seen 2026-10
+  // came from call sites using keys that were never added to the map.
+  if (!eventName) {
+    if (__DEV__) console.warn(`[Analytics] Event key not in ANALYTICS_EVENTS, skipped: ${String(event)}`);
+    return;
+  }
   await logEvent(eventName, params);
 };
 
@@ -364,6 +378,13 @@ export const logQuizEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   const eventName = ANALYTICS_EVENTS[event];
+  // A key missing from the map resolves to undefined, which the Firebase SDK
+  // rejects ("'name' expected a string value") — the error spam seen 2026-10
+  // came from call sites using keys that were never added to the map.
+  if (!eventName) {
+    if (__DEV__) console.warn(`[Analytics] Event key not in ANALYTICS_EVENTS, skipped: ${String(event)}`);
+    return;
+  }
   await logEvent(eventName, params);
 };
 
@@ -375,6 +396,13 @@ export const logSubscriptionEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   const eventName = ANALYTICS_EVENTS[event];
+  // A key missing from the map resolves to undefined, which the Firebase SDK
+  // rejects ("'name' expected a string value") — the error spam seen 2026-10
+  // came from call sites using keys that were never added to the map.
+  if (!eventName) {
+    if (__DEV__) console.warn(`[Analytics] Event key not in ANALYTICS_EVENTS, skipped: ${String(event)}`);
+    return;
+  }
   await logEvent(eventName, params);
 };
 
@@ -386,6 +414,13 @@ export const logEngagementEvent = async (
   params?: Record<string, string | number | boolean>
 ): Promise<void> => {
   const eventName = ANALYTICS_EVENTS[event];
+  // A key missing from the map resolves to undefined, which the Firebase SDK
+  // rejects ("'name' expected a string value") — the error spam seen 2026-10
+  // came from call sites using keys that were never added to the map.
+  if (!eventName) {
+    if (__DEV__) console.warn(`[Analytics] Event key not in ANALYTICS_EVENTS, skipped: ${String(event)}`);
+    return;
+  }
   await logEvent(eventName, params);
 };
 

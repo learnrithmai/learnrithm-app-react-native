@@ -85,7 +85,8 @@ import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AppButton from '@/components/AppButton';
-import HolaAdSlot from '@/components/HolaAdSlot';
+import RefreshAdBank from '@/components/RefreshAdBank';
+import { type TpcMessage } from '@/components/ChatAdBanner';
 import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
 import {
   LevelUpCelebration,
@@ -141,6 +142,8 @@ const QuizBookmarkButtonWrapper: React.FC<{
     />
   );
 };
+
+const QUIZ_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function QuizTakingScreen() {
   const router = useRouter();
@@ -1858,9 +1861,18 @@ export default function QuizTakingScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Ad slot — bottom of the quiz screen, below the action row, kept
-          outside the scroll so it never pushes the question card. */}
-      <HolaAdSlot />
+      {/* Quiz dwell bank — fixed below the question area (outside the scroll)
+          so both slots stay visible on every question page for the whole quiz,
+          rotating their auctions every 30s while the learner thinks. Never
+          pushes the question card or covers the skip button. */}
+      <RefreshAdBank
+        messages={QUIZ_AD_MESSAGES}
+        context={
+          quizMetadata?.topicsCovered?.[0]
+            ? `user is answering quiz questions on ${quizMetadata.topicsCovered[0]}`
+            : 'user is answering quiz questions'
+        }
+      />
 
       {/* Quiz Error Modal */}
       <QuizErrorModal
