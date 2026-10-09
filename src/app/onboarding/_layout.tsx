@@ -1,20 +1,22 @@
 /**
  * Gamified Onboarding Layout
  *
- * Stack navigator for the 10-screen gamified onboarding flow.
+ * Stack navigator for the gamified onboarding flow.
  * Wraps all onboarding screens with GamifiedOnboardingProvider.
  *
- * A HolaAdSlot sits below the Stack on every step — EXCEPT the paywall
- * (Screen12): ads on a purchase screen hurt conversion and can violate
- * ad-network policy, so it's gated by pathname.
+ * An AdDock (two Hola banners) sits below the Stack on every step — EXCEPT
+ * the paywall (Screen12): ads on a purchase screen hurt conversion and can
+ * violate ad-network policy, so it's gated by pathname. The dock mounts once
+ * for the whole flow: its persistent slot keeps a filled creative on screen
+ * across navigations (preloaded for the next step) while the other slot
+ * re-auctions per screen.
  */
 
 import { Stack, usePathname } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, View } from 'react-native';
 import { Colors } from '@/styles/theme';
 import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
-import HolaAdSlot from '@/components/HolaAdSlot';
+import AdDock from '@/components/AdDock';
 
 export default function OnboardingLayout() {
   const pathname = usePathname();
@@ -102,9 +104,9 @@ export default function OnboardingLayout() {
           />
         </Stack>
 
-        {/* Ad slot — thin banner under every onboarding step (non-intrusive:
-            below the step content + CTA, hidden on the paywall). */}
-        {showAd && <HolaAdSlot />}
+        {/* Ad dock — two banners under every onboarding step (non-intrusive:
+            below the step content, hidden on the paywall). */}
+        {showAd && <AdDock />}
       </View>
     </GamifiedOnboardingProvider>
   );

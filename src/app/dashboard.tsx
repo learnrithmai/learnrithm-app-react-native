@@ -29,7 +29,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { quizApi } from '@/lib/api/client';
-import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
+import RefreshAdBank from '@/components/RefreshAdBank';
+import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
@@ -83,23 +84,15 @@ export default function Dashboard() {
         quizApi.getDashboardResults(10)
       ]);
 
-      console.log('Dashboard: API responses:', {
-        progress: progressResponse,
-        courses: coursesResponse,
-        quizzes: quizResponse
-      });
-
       if (progressResponse && progressResponse.success && progressResponse.progress) {
         setStats({
           coursesGenerated: progressResponse.progress.coursesGenerated,
           quizzesGenerated: progressResponse.progress.quizzesGenerated,
           averageScore: progressResponse.progress.averageScore,
         });
-        console.log('Dashboard: Stats updated:', progressResponse.progress);
       }
 
       if (coursesResponse && coursesResponse.success && Array.isArray(coursesResponse.courses)) {
-        console.log('Dashboard: Courses data:', coursesResponse.courses);
 
         // Transform backend course data to match dashboard format
         const transformedCourses = coursesResponse.courses.slice(0, 10).map((course: any, index: number) => {
@@ -135,12 +128,9 @@ export default function Dashboard() {
         });
 
         setRecentCourses(transformedCourses);
-        console.log('Dashboard: Transformed courses:', transformedCourses);
       }
 
       if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
-        console.log('Dashboard: Quiz results data:', quizResponse.quizResults);
-
         // Transform backend data to match dashboard format
         const transformedQuizzes = quizResponse.quizResults.map((result: any, index: number) => {
           return {
@@ -153,7 +143,6 @@ export default function Dashboard() {
         });
 
         setRecentQuizzes(transformedQuizzes);
-        console.log('Dashboard: Transformed quizzes:', transformedQuizzes);
       }
     } catch (error) {
       console.error('Dashboard: Error fetching data:', error);
@@ -375,6 +364,16 @@ export default function Dashboard() {
           </View>
         </View>
 
+        {/* Mid-scroll ad slot — the first of the dashboard's two slots,
+            placed high in the content (right under the progress stats) so it
+            reads as a distinct placement, not a second banner next to the
+            fixed one above the tab bar. Its 30s rotation is independent. */}
+        <RefreshAdBank
+          messages={DASHBOARD_AD_MESSAGES}
+          context="user is on their learning dashboard"
+          slots={1}
+        />
+
         {/* Daily Tasks */}
         <DailyTasksCard />
 
@@ -457,15 +456,21 @@ export default function Dashboard() {
           </>
         )}
 
-        {/* Ad banner — always renders (force-fill); parked at the bottom of the
-            scroll so it never interrupts the primary dashboard content. */}
-        <View style={styles.adContainer}>
-          <ChatAdBanner messages={DASHBOARD_AD_MESSAGES} />
-        </View>
-
         {/* Spacer for bottom tabs */}
         <View style={styles.tabSpacer} />
       </ScrollView>
+
+      {/* Dashboard dwell slot — fixed between the feed and the tab bar (same
+          pattern as lesson/quiz): always visible no matter where the user is
+          scrolled, rotating every 30s. The second slot sits mid-scroll above
+          (after the daily-tasks card). The old in-scroll banner only showed
+          after scrolling to the very bottom — most sessions never saw it. The
+          dashboard is the highest-traffic screen in the app. */}
+      <RefreshAdBank
+        messages={DASHBOARD_AD_MESSAGES}
+        context="user is on their learning dashboard"
+        slots={1}
+      />
 
       {/* Bottom Tab Navigation */}
       <View style={[styles.tabBar, { paddingBottom: insets.bottom }]}>
@@ -583,10 +588,6 @@ const styles = StyleSheet.create({
 
   section: {
     marginBottom: Spacing.xl,
-  },
-
-  adContainer: {
-    marginBottom: Spacing.sm,
   },
 
   sectionHeader: {

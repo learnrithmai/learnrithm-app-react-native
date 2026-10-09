@@ -6,8 +6,9 @@
  * Content is irrelevant while FORCE_FILL_ADS is on; it exists for the day that
  * flag flips back to conversation-aware fills.
  *
- * Renders nothing on Android while the ANDROID_ADS_ENABLED kill-switch is off
- * (ChatAdBanner returns null) — callers never need to gate it themselves.
+ * Renders nothing when the Remote Config switches are off (`feature_ads`
+ * master, `feature_ads_android` on Android — ChatAdBanner returns null), so
+ * callers never need to gate it themselves.
  * Place at the BOTTOM of a screen / scroll content, never mid-content.
  */
 import { View, StyleSheet } from 'react-native';

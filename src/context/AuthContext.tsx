@@ -481,13 +481,13 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     }
   }, []);
 
-  const fetchUserFromBackend = useCallback(async () => {
+  const fetchUserFromBackend = useCallback(async (): Promise<AuthUser | null> => {
     try {
       const accessToken = await authService.getAccessToken();
 
       if (!accessToken) {
         console.warn('[Auth] No access token available for backend user fetch');
-        return;
+        return null;
       }
 
       const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/user/me`, {
@@ -515,13 +515,16 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
         // Set authenticated state when we successfully fetch user data
         setIsAuthenticated(true);
+        return updatedUser as AuthUser;
       } else {
         console.warn('[Auth] Backend user fetch failed:', response.status);
         const errorText = await response.text();
         console.warn('[Auth] Error response:', errorText);
+        return null;
       }
     } catch (error) {
       console.error('[Auth] Error fetching user from backend:', error);
+      return null;
     }
   }, [user]);
 
@@ -531,7 +534,25 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setAuthError(null);
 
       // Fetch user data from backend
-      await fetchUserFromBackend();
+      const oauthUser = await fetchUserFromBackend();
+
+      // Identify to RevenueCat — email/password login and register do this,
+      // but OAuth sign-in (Google AND Apple both route here) previously
+      // SKIPPED it, leaving the RC SDK anonymous. Purchases then landed on an
+      // unattributable $RCAnonymousID with no email, the webhook could never
+      // match a user, and the account stayed free forever despite a paid
+      // subscription (Ted's $34.99 yearly sat invisible for 2 months).
+      if (oauthUser?.id) {
+        try {
+          await identifyRevenueCatUser(oauthUser.id, {
+            email: oauthUser.email,
+            name: oauthUser.name,
+          });
+        } catch (err) {
+          // Non-fatal — never block sign-in on RevenueCat
+          console.warn('[Auth] RevenueCat identification failed (OAuth):', err);
+        }
+      }
 
       // Set authenticated state
       setIsAuthenticated(true);
