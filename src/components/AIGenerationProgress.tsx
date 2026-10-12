@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { pollJobStatus, JobPollingController } from '../utils/jobPolling';
-import { aiApi } from '../lib/api/aiApi';
-import { GeneratedCourse } from '../types/ai';
+import { aiApi, AIApiError } from '../lib/api/aiApi';
+import { GeneratedCourse, JobProgress } from '../types/ai';
 
 interface AIGenerationProgressProps {
   jobId: string;
@@ -10,6 +10,9 @@ interface AIGenerationProgressProps {
   onError: (error: Error) => void;
   onCancel?: () => void;
 }
+
+const readStepName = (progress: number | JobProgress | undefined): string | undefined =>
+  progress && typeof progress === 'object' ? progress.currentStepName || undefined : undefined;
 
 export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
   jobId,
@@ -20,9 +23,54 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Starting AI generation...');
   const [isCancelling, setIsCancelling] = useState(false);
+  // Synchronous double-tap guard — the isCancelling state update lags one
+  // render, so two rapid presses could both pass the `!isCancelling` check
+  // and fire cancelJob twice.
+  const isCancellingRef = useRef(false);
+  // Monotonic guard (BUG-004): a server progress blip (or a stage that
+  // reports a lower percentage than the last) must never visibly UNDO the
+  // bar — regressions read as "it's broken" and users abandon.
+  const progressRef = useRef(0);
 
   useEffect(() => {
     const controller = new JobPollingController();
+    let cancelled = false;
+
+    /**
+     * Fetch the finished course from GET /ai/jobs/:jobId/result. If the job
+     * races to "not completed yet" (409 — e.g. we got here via the polling
+     * rescue path), resume polling instead of failing a job the server says
+     * is alive. Bounded to a few resumes; anything else propagates.
+     */
+    const fetchResultWithResume = async (): Promise<GeneratedCourse> => {
+      const maxResumes = 3;
+      for (let resume = 0; ; resume++) {
+        try {
+          return await aiApi.getCourseResult(jobId);
+        } catch (fetchError) {
+          const aiError = fetchError as AIApiError;
+          if (aiError?.httpStatus === 409 && resume < maxResumes && !cancelled) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const result = await pollJobStatus(jobId, {
+              interval: 2000,
+              maxAttempts: 60,
+              onProgress: (progressValue) => {
+                progressRef.current = Math.max(progressRef.current, progressValue);
+                setProgress(progressRef.current);
+              },
+              onStatusChange: (newStatus, progress) => {
+                setStatus(getStatusMessage(newStatus, readStepName(progress)));
+              },
+            });
+            if (result.success && result.jobStatus?.result) {
+              return result.jobStatus.result;
+            }
+            continue; // re-attempt the result fetch
+          }
+          throw fetchError;
+        }
+      }
+    };
 
     const pollJob = async () => {
       try {
@@ -30,25 +78,30 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
           interval: 2000,
           maxAttempts: 150,
           onProgress: (progressValue) => {
-            setProgress(progressValue);
+            progressRef.current = Math.max(progressRef.current, progressValue);
+            setProgress(progressRef.current);
           },
-          onStatusChange: (newStatus) => {
-            setStatus(getStatusMessage(newStatus));
+          onStatusChange: (newStatus, progress) => {
+            setStatus(getStatusMessage(newStatus, readStepName(progress)));
           },
           onError: (error) => {
             console.error('Polling error:', error);
           }
         });
 
+        if (cancelled) return;
+
         if (result.success && result.jobStatus) {
           // Check if result is already included in job status
           if (result.jobStatus.result) {
             onComplete(result.jobStatus.result);
           } else {
-            // Fetch the actual course result from separate endpoint
+            // Fetch the actual course result from the result endpoint
+            // (now exists server-side — previously a 404 turned a finished
+            // generation into a client-side failure, BUG-013).
             try {
-              const courseResult = await aiApi.getCourseResult(jobId);
-              onComplete(courseResult);
+              const courseResult = await fetchResultWithResume();
+              if (!cancelled) onComplete(courseResult);
             } catch (fetchError) {
               console.error('Error fetching course result:', fetchError);
               // Try to use any available result data
@@ -64,42 +117,30 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
         }
       } catch (error) {
         console.error('PollJob error:', error);
-        onError(error as Error);
+        if (!cancelled) onError(error as Error);
       }
     };
 
     pollJob();
 
     return () => {
+      cancelled = true;
       controller.stop();
     };
-  }, [jobId, onComplete, onError]);
+  }, [jobId]);
 
   const handleCancel = async () => {
-    if (onCancel && !isCancelling) {
+    if (onCancel && !isCancelling && !isCancellingRef.current) {
+      isCancellingRef.current = true;
       setIsCancelling(true);
       try {
         await aiApi.cancelJob(jobId);
         onCancel();
       } catch (error) {
         console.error('Error cancelling job:', error);
+        isCancellingRef.current = false;
         setIsCancelling(false);
       }
-    }
-  };
-
-  const getStatusMessage = (jobStatus: string): string => {
-    switch (jobStatus) {
-      case 'pending':
-        return 'Queuing your course...';
-      case 'processing':
-        return 'Generating AI content...';
-      case 'completed':
-        return 'Course generated successfully!';
-      case 'failed':
-        return 'Generation failed. Please try again.';
-      default:
-        return 'Processing...';
     }
   };
 
@@ -140,6 +181,27 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
       </View>
     </View>
   );
+};
+
+/**
+ * REAL progress copy (BUG-004). When the job reports a named pipeline stage
+ * (`progress.currentStepName` from the backend job manager), show it — the
+ * user sees genuine movement instead of one static line for two minutes.
+ */
+const getStatusMessage = (jobStatus: string, stepName?: string | null): string => {
+  const stageSuffix = stepName ? ` — ${stepName}` : '';
+  switch (jobStatus) {
+    case 'pending':
+      return `Queuing your course...${stageSuffix}`;
+    case 'processing':
+      return stepName ? stepName : `Generating AI content...${stageSuffix}`;
+    case 'completed':
+      return 'Course generated successfully!';
+    case 'failed':
+      return 'Generation failed. Please try again.';
+    default:
+      return 'Processing...';
+  }
 };
 
 const styles = StyleSheet.create({

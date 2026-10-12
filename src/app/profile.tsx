@@ -27,11 +27,14 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
-import authService from '@/lib/api/authService';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import CachedAvatar from '@/components/CachedAvatar';
 import AppButton from '@/components/AppButton';
+import {
+  pickProfileImage,
+  uploadProfileImage,
+  type PickedProfileImage,
+} from '@/services/profileImageService';
+import { validateBirthdate } from '@/services/birthdate';
 
 export default function Profile() {
   const router = useRouter();
@@ -74,41 +77,30 @@ export default function Profile() {
   const handlePickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: false,
-      });
+    const picked = await pickProfileImage();
 
-      if (result.canceled) {
+    if (!picked.picked) {
+      // A cancelled pick is the user changing their mind — stay silent.
+      if (picked.reason === 'canceled') {
         return;
       }
-
-      if (result.assets && result.assets.length > 0) {
-        const file = result.assets[0];
-
-        // Check if file is PNG or JPG/JPEG
-        const fileExtension = file.uri.split('.').pop()?.toLowerCase();
-        if (fileExtension !== 'png' && fileExtension !== 'jpg' && fileExtension !== 'jpeg') {
-          Alert.alert(
-            'Invalid File Type',
-            'Please select a PNG or JPG image file.',
-            [{ text: 'OK', onPress: () => {} }]
-          );
-          return;
-        }
-
-        // Show preview and upload
-        setProfileImage(file.uri);
-        await uploadProfileImageToBackend(file.uri);
-      }
-    } catch (error) {
-      console.error('Error picking image:', error);
       Alert.alert(
-        'Error',
-        'Failed to select image. Please try again.',
+        picked.reason === 'invalid-type'
+          ? 'Invalid File Type'
+          : picked.reason === 'too-large'
+            ? 'Image Too Large'
+            : 'Error',
+        picked.message ||
+          'Failed to select image. Please try again.',
         [{ text: 'OK', onPress: () => {} }]
       );
+      return;
+    }
+
+    // Show preview and upload
+    setProfileImage(picked.image?.uri || null);
+    if (picked.image) {
+      await uploadProfileImageToBackend(picked.image);
     }
   };
 
@@ -189,30 +181,15 @@ export default function Profile() {
   const handleSaveBirthdate = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    if (!birthdateInput) {
-      Alert.alert('Invalid Date', 'Please enter your date of birth');
-      return;
-    }
-
-    // Validate date format (YYYY-MM-DD)
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (!dateRegex.test(birthdateInput)) {
-      Alert.alert('Invalid Format', 'Please enter date in YYYY-MM-DD format (e.g., 1990-01-15)');
-      return;
-    }
-
-    // Validate date and calculate age
-    const birthdate = new Date(birthdateInput);
-    const today = new Date();
-    let age = today.getFullYear() - birthdate.getFullYear();
-    const monthDiff = today.getMonth() - birthdate.getMonth();
-
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthdate.getDate())) {
-      age--;
-    }
-
-    if (isNaN(birthdate.getTime()) || age < 5 || age > 120) {
-      Alert.alert('Invalid Date', 'Please enter a valid date of birth (age must be between 5 and 120 years)');
+    // Strict, timezone-safe validation (format, real calendar date, age 5-120)
+    const validated = validateBirthdate(birthdateInput);
+    if (!validated.valid) {
+      Alert.alert(
+        (validated.error || '').startsWith('Please enter date in')
+          ? 'Invalid Format'
+          : 'Invalid Date',
+        validated.error || 'Please enter a valid date of birth.'
+      );
       return;
     }
 
@@ -226,7 +203,7 @@ export default function Profile() {
 
       while (retryCount < maxRetries && !success) {
         try {
-          await updateUser({ id: user?.id || '', birthDate: birthdate.toISOString() });
+          await updateUser({ id: user?.id || '', birthDate: validated.iso || '' });
           success = true;
           setIsEditingBirthdate(false);
           Alert.alert('Success', 'Date of birth updated successfully');
@@ -262,56 +239,27 @@ export default function Profile() {
     setBirthdateInput(user?.birthDate ? new Date(user.birthDate).toISOString().split('T')[0] : '');
   };
 
-  const uploadProfileImageToBackend = async (fileUri: string) => {
-    try {
-      setIsUploadingImage(true);
+  const uploadProfileImageToBackend = async (image: PickedProfileImage) => {
+    setIsUploadingImage(true);
 
-      const formData = new FormData();
+    const result = await uploadProfileImage(image);
 
-      // Get file info
-      const fileName = fileUri.split('/').pop() || 'profile.jpg';
-      const fileType = fileUri.endsWith('.png') ? 'image/png' : 'image/jpeg';
-
-      formData.append('file', {
-        uri: fileUri,
-        name: fileName,
-        type: fileType,
-      } as any);
-
-      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v2';
-      const accessToken = await authService.getAccessToken();
-
-      const response = await fetch(`${apiUrl}/user/image-upload`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          'Authorization': `Bearer ${accessToken}`,
-        },
-        body: formData,
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success) {
-          setProfileImage(data.imageUrl);
-          Alert.alert('Success', 'Profile picture updated successfully');
-          // Refresh user data from backend
-          await fetchUserFromBackend();
-        } else {
-          throw new Error(data.error || 'Upload failed');
-        }
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Upload failed');
-      }
-    } catch (error: any) {
-      console.error('Image upload error:', error);
-      Alert.alert('Error', error.message || 'Failed to upload profile picture. Please try again.');
+    if (result.uploaded && result.imageUrl) {
+      setProfileImage(result.imageUrl);
+      Alert.alert('Success', 'Profile picture updated successfully');
+      // Refresh user data from backend
+      await fetchUserFromBackend();
+    } else {
+      console.error('Image upload error:', result.error);
+      Alert.alert(
+        'Error',
+        result.error || 'Failed to upload profile picture. Please try again.'
+      );
       // Revert to original image on error
       setProfileImage(user?.image || null);
-    } finally {
-      setIsUploadingImage(false);
     }
+
+    setIsUploadingImage(false);
   };
 
   const handlePrivacyPolicy = () => {

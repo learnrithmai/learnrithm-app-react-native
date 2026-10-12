@@ -4,7 +4,7 @@
  * User selects topics and subtopics for their course.
  */
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,6 +38,11 @@ export default function TopicsSelection() {
   const [aiTopics, setAiTopics] = useState<Topic[] | null>(null);
   const [isLoadingTopics, setIsLoadingTopics] = useState(false);
   const [topicsError, setTopicsError] = useState<string | null>(null);
+  // Double-tap protection (BUG-018 class): a second press before the
+  // navigation commits pushed the generation screen TWICE — two mounts, two
+  // identical generateCourse fires. The AI layer now de-dupes in-flight
+  // identical requests, and this ref kills the duplicate push at the source.
+  const isNavigatingRef = useRef(false);
 
   // Fetch AI-generated topics
   useEffect(() => {
@@ -187,6 +192,8 @@ export default function TopicsSelection() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    if (isNavigatingRef.current) return;
+    isNavigatingRef.current = true;
 
     // Save selected topics with their subtopics to context
     const selectedTopicsData: { id: string; name: string; subtopics: string[] }[] = [];
@@ -210,6 +217,11 @@ export default function TopicsSelection() {
     });
 
     router.push('/course/create/CourseCreatedSuccess');
+    // Re-arm shortly after the push settles; if the user navigates back the
+    // button works again, but a same-tick second press is swallowed.
+    setTimeout(() => {
+      isNavigatingRef.current = false;
+    }, 1500);
   };
 
   const handleBack = () => {
@@ -259,13 +271,19 @@ export default function TopicsSelection() {
               <ActivityIndicator size="small" color="#4F46E5" />
               <Text style={styles.loadingText}>Generating topics with AI...</Text>
             </View>
-          ) : topicsError ? (
-            <View style={styles.errorContainer}>
-              <Ionicons name="alert-circle" size={24} color={Colors.text.secondary} />
-              <Text style={styles.errorText}>{topicsError}</Text>
-            </View>
           ) : (
-            topics.map((topic) => {
+            <>
+              {topicsError && (
+                /* AI topics failed — show WHY, but the fallback topic list
+                   below stays selectable. The old ternary REPLACED the list
+                   with the error box, dead-ending the wizard (BUG-018 class:
+                   a generation error must surface, not strand). */
+                <View style={styles.errorContainer}>
+                  <Ionicons name="alert-circle" size={24} color={Colors.text.secondary} />
+                  <Text style={styles.errorText}>{topicsError}</Text>
+                </View>
+              )}
+              {topics.map((topic) => {
             const isExpanded = expandedTopics.has(topic.id);
             const selectedSubtopicsInTopic = topic.subtopics.filter((subtopic) =>
               selectedTopics.has(subtopic.id)
@@ -325,7 +343,8 @@ export default function TopicsSelection() {
                 )}
               </View>
             );
-            })
+              })}
+            </>
           )}
         </View>
       </ScrollView>

@@ -8,6 +8,16 @@
 import apiClient from './client';
 import { signInWithGoogle, GoogleSignInResult } from '../../services/googleSignInService';
 
+/** Firebase reserved sign_up fires ONLY on account creation (backend 201),
+ *  never on repeat logins — same lazy pattern as authService.register. */
+const trackSignupIfCreated = (response: any, method: 'google' | 'apple'): void => {
+  if (response?.status === 201 && response.data?.userData?.user?.id) {
+    import('@/services/analytics')
+      .then(({ logRegistrationEvent }) => logRegistrationEvent(response.data.userData.user.id, method))
+      .catch(() => {});
+  }
+};
+
 // OAuth token interface
 export interface OAuthTokens {
   accessToken: string;
@@ -78,6 +88,9 @@ export const oauthService = {
       });
 
       const data = response.data;
+
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'google');
 
       // If successful with user data, store auth tokens
       if (data.userData && data.userData.user && data.userData.tokens) {
@@ -186,6 +199,9 @@ export const oauthService = {
 
       const data = response.data;
 
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'apple');
+
       // If successful with user data, store auth tokens
       if (data.userData && data.userData.user && data.userData.tokens) {
         const authService = (await import('./authService')).default;
@@ -237,6 +253,9 @@ export const oauthService = {
       });
 
       const data = response.data;
+
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'google');
 
       // If successful with user data, store auth tokens
       if (data.userData && data.userData.user && data.userData.tokens) {
@@ -296,6 +315,9 @@ export const oauthService = {
       });
 
       const data = response.data;
+
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'google');
 
       // If successful with user data, store auth tokens
       if (data.userData && data.userData.user && data.userData.tokens) {

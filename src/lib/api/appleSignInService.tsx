@@ -9,6 +9,16 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import apiClient from './client';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 
+/** Firebase reserved sign_up fires ONLY on account creation (backend 201),
+ *  never on repeat logins — same lazy pattern as authService.register. */
+const trackSignupIfCreated = (response: any, method: 'apple' | 'google'): void => {
+  if (response?.status === 201 && response.data?.userData?.user?.id) {
+    import('@/services/analytics')
+      .then(({ logRegistrationEvent }) => logRegistrationEvent(response.data.userData.user.id, method))
+      .catch(() => {});
+  }
+};
+
 // Apple Sign-In response from backend
 interface AppleOAuthResponse {
   success: string;
@@ -92,6 +102,8 @@ export const appleSignInService = {
         const authService = (await import('./authService')).default;
         await authService.storeAuthData(response.data.userData.tokens, response.data.userData.user);
       }
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'apple');
 
       return response.data;
     } catch (error: any) {
@@ -203,6 +215,8 @@ export const appleSignInService = {
         const authService = (await import('./authService')).default;
         await authService.storeAuthData(response.data.userData.tokens, response.data.userData.user);
       }
+      // Firebase reserved sign_up — backend 201 = account was just created
+      trackSignupIfCreated(response, 'apple');
 
       return response.data;
     } catch (error: any) {

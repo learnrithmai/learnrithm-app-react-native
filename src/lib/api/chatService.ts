@@ -229,6 +229,11 @@ export const chatService = {
       const apiResponse = await apiClient.post('/quiz/upload-document', formData, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
+          // KEEP this manual header: axios goes through RN's native XHR, where
+          // {uri,name,type} FormData works — and the manual multipart header
+          // stops axios's transformRequest from JSON.stringifying the FormData.
+          // (The "Unsupported FormDataPart" error only comes from the new
+          // expo/fetch converter — a different code path.)
           'Content-Type': 'multipart/form-data',
         },
         timeout: 60000,

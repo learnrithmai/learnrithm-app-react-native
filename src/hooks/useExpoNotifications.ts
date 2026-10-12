@@ -50,6 +50,73 @@ try {
   logAnalyticsEvent = null;
 }
 
+/**
+ * BUG-011 (Firebase `notification_opened` runaway — 7.7k events / 8 users):
+ * a single tap can reach the JS layer MORE THAN ONCE. Two concrete
+ * double-delivery paths exist in expo-notifications:
+ *
+ *   1. Cold start from a tap — `useColdStartNotification` consumes the launch
+ *      response via getLastNotificationResponseAsync(), while on Android the
+ *      native emitter (NotificationsEmitter.kt →
+ *      onNotificationResponseIntentReceived) sends the SAME response through
+ *      `onDidReceiveNotificationResponse` once the JS listener is attached.
+ *      Both deliveries then call `handleNotificationResponse`.
+ *   2. Listener stacking — every hook instance that runs `initialize()`
+ *      registers its own response listener. Today only ExpoNotificationsInitializer
+ *      calls initialize(), but the race between the two `initialize()` runs at
+ *      login can leave two listeners alive; any future extra mount point would
+ *      multiply taps again.
+ *
+ * Both deliveries of one tap carry IDENTICAL notification identity, so instead
+ * of trying to make registration perfect everywhere we dedupe inside the ONE
+ * chokepoint every path funnels through (`handleNotificationResponse`), keyed
+ * on that identity, within a short window. Legitimate counting is preserved:
+ * a different notification — or a re-tap of the same notification after the
+ * window — is counted again.
+ */
+const TAP_DEDUPE_WINDOW_MS = 3_000;
+
+let lastTapKey: string | null = null;
+let lastTapAt = 0;
+
+/**
+ * Stable identity for one notification tap. Prefers the native notification
+ * identity (`request.identifier` + `notification.date` — both present on the
+ * live-listener path AND the Android cold-start intent path), falls back to
+ * the payload `notificationId`, and returns null when the tap has no usable
+ * identity (then no dedupe is applied — we count rather than drop).
+ * Pure — unit-testable in isolation.
+ */
+export function buildNotificationTapKey(response: unknown): string | null {
+  try {
+    const resp = response as any;
+    const request = resp?.notification?.request;
+    const identifier = request?.identifier;
+    const date = resp?.notification?.date;
+    if (
+      typeof identifier === 'string' &&
+      identifier !== '' &&
+      typeof date === 'number' &&
+      date > 0
+    ) {
+      return `${identifier}|${date}`;
+    }
+    const dataNotificationId = request?.content?.data?.notificationId;
+    if (dataNotificationId != null && dataNotificationId !== '') {
+      return `id:${String(dataNotificationId)}`;
+    }
+  } catch {
+    /* identity extraction is best-effort */
+  }
+  return null;
+}
+
+/** Test hook: clear the module-level tap-dedupe state between tests. */
+export function resetNotificationTapDedupe(): void {
+  lastTapKey = null;
+  lastTapAt = 0;
+}
+
 // TypeScript Interfaces
 interface NotificationPermissions {
   granted: boolean;
@@ -207,6 +274,11 @@ export function normalizeAppRoute(path: string): string {
 export interface HandleResponseOptions {
   /** Use router.replace instead of router.push (cold-start launch). */
   replace?: boolean;
+  /**
+   * Override the tap-dedupe window (ms). Defaults to TAP_DEDUPE_WINDOW_MS.
+   * Exposed so tests can shrink it instead of waiting on fake timers.
+   */
+  dedupeWindowMs?: number;
 }
 
 /**
@@ -220,17 +292,37 @@ export interface HandleResponseOptions {
  *   - fires best-effort POST /notifications/open for analytics attribution
  *   - emits a best-effort analytics event when the analytics util is present
  *
+ * TAP DEDUPE (BUG-011): when the same tap is delivered twice within
+ * TAP_DEDUPE_WINDOW_MS (Android cold-start replay, stacked listeners), only
+ * the FIRST delivery navigates and counts; duplicates return false and are
+ * fully skipped (no navigation, no open attribution, no analytics event).
+ *
  * Never throws — all side effects are wrapped.
+ *
+ * @returns true if this delivery was handled (counted), false if it was a
+ *   deduplicated duplicate of a just-handled tap.
  */
 export function handleNotificationResponse(
   response: unknown,
   options?: HandleResponseOptions
-): void {
-  if (!response) return;
+): boolean {
+  if (!response) return false;
   try {
     const resp = response as any;
     const data: NotificationData | undefined =
       resp?.notification?.request?.content?.data;
+
+    // Collapse duplicate deliveries of the SAME tap (see TAP_DEDUPE_WINDOW_MS).
+    const tapKey = buildNotificationTapKey(response);
+    if (tapKey) {
+      const now = Date.now();
+      const windowMs = options?.dedupeWindowMs ?? TAP_DEDUPE_WINDOW_MS;
+      if (tapKey === lastTapKey && now - lastTapAt < windowMs) {
+        return false;
+      }
+      lastTapKey = tapKey;
+      lastTapAt = now;
+    }
 
     const path = normalizeAppRoute(resolveDestination(data));
 
@@ -254,8 +346,10 @@ export function handleNotificationResponse(
         destination: path,
       });
     }
+    return true;
   } catch (error) {
     console.error('[Expo] Notification response handling error:', error);
+    return false;
   }
 }
 
@@ -618,6 +712,18 @@ export function useColdStartNotification(): void {
 
         consumedRef.current = true;
         handleNotificationResponse(lastResponse, { replace: true });
+
+        // Clear the stored launch response so nothing can replay this tap
+        // later (belt-and-braces on top of the handleNotificationResponse
+        // dedupe window). Best-effort — older expo-notifications may not
+        // expose it.
+        try {
+          if (typeof Notifications.clearLastNotificationResponse === 'function') {
+            Notifications.clearLastNotificationResponse();
+          }
+        } catch {
+          /* ignore */
+        }
       } catch (error) {
         console.warn('[Expo] Cold-start notification consume failed:', error);
       }

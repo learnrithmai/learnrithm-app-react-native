@@ -50,7 +50,9 @@ interface QuizModalProps {
     topicsCovered: string[];
     theoryContent?: string;
   } | null;
-  onClose: () => void;
+  /** `quizFailedToLoad` lets the host screen allow an exit when the checkpoint
+   *  never loaded — blocking close then is a hard trap (BUG-006). */
+  onClose: (info?: { quizFailedToLoad?: boolean }) => void;
   onComplete: (results: any) => void;
   canSkip?: boolean;
 }
@@ -58,6 +60,9 @@ interface QuizModalProps {
 type QuizState = {
   quiz: any;
   loading: boolean;
+  /** Quiz generation failed — there is nothing to complete, so the learner
+   *  must be allowed to leave instead of being trapped (BUG-006). */
+  loadFailed: boolean;
   completing: boolean;
   currentQuestion: number;
   answers: any[];
@@ -90,6 +95,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
   const [state, setState] = useState<QuizState>({
     quiz: null,
     loading: false,
+    loadFailed: false,
     completing: false,
     currentQuestion: 0,
     answers: [],
@@ -131,6 +137,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
       setState({
         quiz: null,
         loading: false,
+        loadFailed: false,
         completing: false,
         currentQuestion: 0,
         answers: [],
@@ -153,7 +160,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
   }, [visible, quizConfig]);
 
   const loadQuiz = async () => {
-    updateState({ loading: true });
+    updateState({ loading: true, loadFailed: false });
     try {
       let quizData;
       if (quizConfig?.quizType === 'topic') {
@@ -170,6 +177,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({
       updateState({ quiz: quizData, timeLimit });
     } catch (error) {
       console.error('Failed to load quiz:', error);
+      // Surface the failure in-screen (not just an alert) so the learner gets
+      // Retry / Back-to-lesson escapes instead of a bare "No quiz available".
+      updateState({ quiz: null, loadFailed: true });
       Alert.alert(t('errors.error'), t('errors.failedToLoad'));
     } finally {
       updateState({ loading: false });
@@ -243,6 +253,14 @@ export const QuizModal: React.FC<QuizModalProps> = ({
   };
 
   const handleComplete = async () => {
+    // No quiz loaded (generation failed) — computing a score would crash on
+    // `state.quiz.questions` (unhandled rejection) and leave this full-screen
+    // modal open forever. Bail out with the escape hatch instead (BUG-006).
+    if (!state.quiz) {
+      Alert.alert(t('errors.error'), t('errors.failedToLoad'));
+      onClose({ quizFailedToLoad: true });
+      return;
+    }
     updateState({ completing: true });
     try {
       const correctCount = state.answers.filter((a) => a.isCorrect).length;
@@ -268,7 +286,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     const currentScore = Math.round((correctCount / state.answers.length) * 100) || 0;
     return {
       answeredQuestions: state.answers.length,
-      totalQuestions: state.quiz?.questions.length || 0,
+      totalQuestions: state.quiz?.questions?.length || 0,
       currentScore,
       correctCount,
     };
@@ -376,7 +394,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({
       currentScore: stats.currentScore,
       questionsSkipped,
       context: {
-        reason: state.skipValidationWarnings.length > 0 ? 'time_pressure' : undefined,
+        reason: state.skipValidationWarnings.length > 0
+          ? ('time_pressure' as const)
+          : undefined,
       },
     };
 
@@ -509,16 +529,23 @@ export const QuizModal: React.FC<QuizModalProps> = ({
 
   return (
     <>
-      <Modal visible={visible} animationType="slide">
+      <Modal
+        visible={visible}
+        animationType="slide"
+        // Android hardware back must always be able to leave the quiz — a
+        // full-screen Modal with no onRequestClose is an inescapable trap
+        // when generation fails (BUG-006: "cannot go back").
+        onRequestClose={() => onClose({ quizFailedToLoad: state.loadFailed })}
+      >
         <View style={styles.container}>
           <View
             style={styles.header}
             accessible={true}
             accessibilityLabel="Quiz header"
-            accessibilityRole="region"
+            accessibilityRole={'region' as any}
           >
             <TouchableOpacity
-              onPress={onClose}
+              onPress={() => onClose({ quizFailedToLoad: state.loadFailed })}
               style={styles.closeButton}
               accessible={true}
               accessibilityLabel="Close quiz"
@@ -658,6 +685,31 @@ export const QuizModal: React.FC<QuizModalProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
+          ) : state.loadFailed ? (
+            // Generation failed — give explicit escapes (BUG-006). Retry
+            // re-runs loadQuiz; Back returns to the lesson via the host's
+            // onClose({quizFailedToLoad:true}), which allows the close.
+            <View style={styles.loadingContainer}>
+              <Text style={styles.noQuizText}>Quiz failed to load</Text>
+              <TouchableOpacity
+                style={styles.failedActionButton}
+                onPress={loadQuiz}
+                accessible={true}
+                accessibilityRole="button"
+                accessibilityLabel="Try Again"
+              >
+                <Text style={styles.failedActionText}>Try Again</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.failedActionButtonSecondary}
+                onPress={() => onClose({ quizFailedToLoad: true })}
+                accessible={true}
+                accessibilityRole="button"
+                accessibilityLabel="Back to Lesson"
+              >
+                <Text style={styles.failedActionTextSecondary}>Back to Lesson</Text>
+              </TouchableOpacity>
+            </View>
           ) : experienceQuestion ? (
             <View style={styles.questionContainer}>
               <QuizQuestionExperience
@@ -677,8 +729,10 @@ export const QuizModal: React.FC<QuizModalProps> = ({
             <Text style={styles.noQuizText}>No quiz available</Text>
           )}
 
-          {/* Skip Quiz — bottom bar (below the question area, like /quiz) */}
-          {!state.loading && !state.showResults && (initialCanSkip || state.quiz?.metadata?.allowSkip) && (
+          {/* Skip Quiz — bottom bar (below the question area, like /quiz).
+              Hidden when the quiz never loaded: there is nothing to skip, and
+              skipping into a null quiz used to crash (BUG-006). */}
+          {!state.loading && !state.loadFailed && !state.showResults && (initialCanSkip || state.quiz?.metadata?.allowSkip) && (
             <TouchableOpacity
               onPress={handleSkipRequest}
               style={styles.skipBar}
@@ -974,6 +1028,35 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
     textAlign: 'center',
+  },
+  // Quiz-failed-to-load escape actions (BUG-006)
+  failedActionButton: {
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.pill,
+    marginTop: Spacing.lg,
+    alignItems: 'center',
+  },
+  failedActionText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  failedActionButtonSecondary: {
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.pill,
+    marginTop: Spacing.md,
+    alignItems: 'center',
+  },
+  failedActionTextSecondary: {
+    color: Colors.primary,
+    fontSize: 16,
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,

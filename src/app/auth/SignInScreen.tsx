@@ -173,7 +173,14 @@ export default function SignInScreen() {
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
+    // GO_BACK is unhandled when sign-in is the FIRST screen in history
+    // (cold start after session expiry, deep link) — guard it and land on
+    // the auth entry instead of erroring.
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/auth/AuthChoiceScreen');
+    }
   };
 
   const handleGoogleSignIn = async () => {

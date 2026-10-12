@@ -7,6 +7,15 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from './client';
+// Funnel instrumentation (BUG-012): the signup wizard screens fire the custom
+// `signup_completed` event, but the Firebase RESERVED `sign_up` event (the one
+// Google Ads / the funnel dashboards count) was never fired anywhere — the
+// shared `logRegistrationEvent` in the analytics service had zero callers.
+// This service is the allowed chokepoint: every email signup funnelled through
+// authService.register lands here after the backend confirms the account.
+// NOTE: imported lazily inside register() (not statically) — a static import
+// would pull the native Firebase Analytics module into every test/flow that
+// merely imports authService.
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -73,6 +82,25 @@ export interface RegisterRequest {
   parentsEmail?: string;
   privacyPolicy: boolean;
 }
+
+// ─── Token refresh (BUG-007) ─────────────────────────────────────────────────
+// Outcome of an attempted token refresh. Only 'invalid' may force a logout.
+//   'refreshed'  — new tokens stored; caller should retry the failed request
+//   'invalid'    — refresh endpoint definitively rejected the session
+//                  (401/403) or no refresh token exists → auth data cleared
+//   'transient'  — network error / timeout / 5xx → session PRESERVED
+export type TokenRefreshOutcome = 'refreshed' | 'invalid' | 'transient';
+
+export interface TokenRefreshResult {
+  outcome: TokenRefreshOutcome;
+  tokens: AuthTokens | null;
+}
+
+// Module-level single-flight: every refresh caller (autoLogin, the API
+// client's 401 interceptor, future proactive refreshers) shares one in-flight
+// refresh, so parallel 401s can never mint overlapping sessions or double-fire
+// a logout decision.
+let refreshInFlight: Promise<TokenRefreshResult> | null = null;
 
 /**
  * Authentication Service
@@ -244,6 +272,20 @@ export const authService = {
       // Store auth data
       await this.storeAuthData(authData.tokens, authData.user);
 
+      // Firebase reserved `sign_up` event + AppsFlyer registration (BUG-012).
+      // Best-effort and lazily imported: logRegistrationEvent catches its own
+      // errors, so a broken analytics call can never fail a successful
+      // registration. The custom `signup_completed` event stays in the wizard
+      // screen — both now exist.
+      import('@/services/analytics')
+        .then(({ logRegistrationEvent }) =>
+          logRegistrationEvent(
+            authData.user?.id ?? '',
+            userData.method || 'email'
+          )
+        )
+        .catch(() => {});
+
       return authData;
     } catch (error: any) {
       console.error('Registration error:', error);
@@ -291,46 +333,117 @@ export const authService = {
   },
 
   /**
-   * Refresh access token using refresh token
+   * Refresh access token using refresh token (legacy shape — returns tokens
+   * or null; see refreshTokensDetailed for the outcome-typed version used by
+   * the API client's 401 interceptor).
    */
   async refreshTokens(): Promise<AuthTokens | null> {
+    const result = await this.refreshTokensDetailed();
+    return result.tokens;
+  },
+
+  /**
+   * Refresh access token using refresh token, with an explicit OUTCOME so the
+   * caller can distinguish "session is definitively dead" from "network was
+   * down for a moment" (BUG-007: Android users were force-logged-out at
+   * random because every refresh failure path looked like an auth rejection).
+   *
+   * Outcomes:
+   *   'refreshed'  — new tokens stored; caller should retry the failed request
+   *   'invalid'    — refresh endpoint returned 401/403 (definitive auth
+   *                  rejection) OR no refresh token exists → auth data has
+   *                  been cleared, caller may force a logout
+   *   'transient'  — network error / timeout / 5xx / unexpected status → the
+   *                  stored session is PRESERVED and auth data untouched
+   *
+   * Single-flight: autoLogin(), the API client's 401 interceptor and any
+   * proactive refresher share ONE in-flight refresh promise, so parallel 401s
+   * (or a 401 racing the cold-start refresh) can never double-refresh.
+   */
+  async refreshTokensDetailed(): Promise<TokenRefreshResult> {
+    if (refreshInFlight) {
+      return refreshInFlight;
+    }
+
+    refreshInFlight = (async (): Promise<TokenRefreshResult> => {
+      try {
+        const refreshToken = await this.getRefreshToken();
+
+        if (!refreshToken) {
+          console.warn('[Auth] Token refresh: no refresh token stored');
+          return { outcome: 'invalid', tokens: null };
+        }
+
+        // The backend reads the refresh token from the `jwt` cookie
+        // (req.cookies.jwt — server.ts mounts cookie-parser globally). The
+        // server never SETS that cookie for mobile clients and React Native
+        // has no persistent cookie jar on Android, so the token is sent BOTH
+        // as an explicit Cookie header (what the refresh endpoint parses) and
+        // in the body (what /auth/logout parses).
+        const response = await apiClient.post(
+          '/auth/refresh-tokens',
+          { refreshToken },
+          { headers: { Cookie: `jwt=${refreshToken}` } }
+        );
+
+        // Backend wraps the payload in { success, tokens }; accept the bare
+        // shape too so a future API change can't silently break the unwrap.
+        const newTokens: AuthTokens | null =
+          response.data?.tokens ?? response.data ?? null;
+
+        if (!newTokens?.access?.token || !newTokens?.refresh?.token) {
+          console.error('[Auth] Token refresh: malformed response payload');
+          await this.clearAuthData();
+          return { outcome: 'invalid', tokens: null };
+        }
+
+        // Update stored tokens
+        await Promise.all([
+          AsyncStorage.setItem(
+            STORAGE_KEYS.ACCESS_TOKEN,
+            newTokens.access.token
+          ),
+          AsyncStorage.setItem(
+            STORAGE_KEYS.REFRESH_TOKEN,
+            newTokens.refresh.token
+          ),
+          AsyncStorage.setItem(
+            STORAGE_KEYS.TOKEN_EXPIRES,
+            newTokens.access.expires
+          ),
+        ]);
+
+        console.log('[Auth] Tokens refreshed successfully');
+        return { outcome: 'refreshed', tokens: newTokens };
+      } catch (error: any) {
+        const status = error?.response?.status;
+
+        // DEFINITIVE rejection by the refresh endpoint → the session cannot
+        // be recovered → clear it. Anything else (offline, timeout, 5xx, 404
+        // route miss) is TRANSIENT: the stored session MUST be kept. Wiping
+        // auth on transient failures is exactly what produced BUG-007's
+        // "logged out at random without signing out" reports.
+        if (status === 401 || status === 403) {
+          console.error(
+            `[Auth] Token refresh rejected by server (${status}) — clearing session`
+          );
+          await this.clearAuthData();
+          return { outcome: 'invalid', tokens: null };
+        }
+
+        console.warn(
+          `[Auth] Token refresh failed transiently (status: ${
+            status ?? 'network'
+          }) — session preserved`
+        );
+        return { outcome: 'transient', tokens: null };
+      }
+    })();
+
     try {
-      const refreshToken = await this.getRefreshToken();
-
-      if (!refreshToken) {
-        throw new Error('No refresh token available');
-      }
-
-      const response = await apiClient.post('/auth/refresh-tokens', {
-        refreshToken,
-      });
-
-      const newTokens: AuthTokens = response.data;
-
-      // Update stored tokens
-      await Promise.all([
-        AsyncStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, newTokens.access.token),
-        AsyncStorage.setItem(
-          STORAGE_KEYS.REFRESH_TOKEN,
-          newTokens.refresh.token
-        ),
-        AsyncStorage.setItem(
-          STORAGE_KEYS.TOKEN_EXPIRES,
-          newTokens.access.expires
-        ),
-      ]);
-
-      return newTokens;
-    } catch (error: any) {
-      console.error('Token refresh error:', error);
-
-      // Only clear auth data if refresh token is invalid (401/403)
-      // Don't clear on network errors or temporary server issues
-      if (error.response?.status === 401 || error.response?.status === 403) {
-        await this.clearAuthData();
-      }
-
-      return null;
+      return await refreshInFlight;
+    } finally {
+      refreshInFlight = null;
     }
   },
 

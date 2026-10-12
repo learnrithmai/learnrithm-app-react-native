@@ -1351,14 +1351,9 @@ export default function QuizTakingScreen() {
       // Mark quiz as completed in persistence
       await persistQuizComplete(quizResults.score, questions.length, true);
 
-      // Log quiz completed event with quiz type metadata
-      logQuizEvent('QUIZ_COMPLETED', {
-        [ANALYTICS_PARAMS.SCORE]: quizResults.score,
-        [ANALYTICS_PARAMS.TOTAL_QUESTIONS]: questions.length,
-        [ANALYTICS_PARAMS.PASS_RATE]: quizResults.percentage,
-        [ANALYTICS_PARAMS.QUIZ_TYPE]: quizMetadata.quizType,
-        [ANALYTICS_PARAMS.TOPICS_COVERED]: quizMetadata.topicsCovered.length,
-      }).catch(console.error);
+      // QUIZ_COMPLETED analytics fire lives on the RESULTS screen (results.tsx
+      // trackQuizCompletion, richer params) — firing here too double-counted
+      // every quiz in the funnel (H1 finding, BUG-012).
 
       // Handle gamification award + navigation.
       if (gamificationAward) {

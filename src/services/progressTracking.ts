@@ -8,6 +8,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
 import { quizErrorHandler } from '@/utils/quizErrorHandler';
+// Funnel instrumentation (BUG-012): the lesson screens call this service to
+// record completion, so the service is the allowed chokepoint for the
+// `module_completed` event — the screens themselves are owned by another
+// agent this sprint. Imported lazily at fire time (not statically): a static
+// import would pull the native Firebase Analytics module into every flow that
+// merely imports progressTracking.
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -195,6 +201,11 @@ class ProgressTrackingService {
       const topic = topics[topicIndex];
       const now = new Date().toISOString();
 
+      // Pre-mutation state: used below so `module_completed` fires only on the
+      // actual pending/in-progress → completed TRANSITION, never on repeat
+      // (idempotent) completion calls for an already-completed topic.
+      const wasCompleted = topic.status === 'completed';
+
       if (update.status !== undefined) {
         topic.status = update.status;
       }
@@ -249,6 +260,23 @@ class ProgressTrackingService {
       // Save updated progress
       topics[topicIndex] = topic;
       await this.saveCourseProgress(courseId, topics);
+
+      // Funnel event (BUG-012): fire `module_completed` exactly once, on the
+      // first transition of this topic to completed — regardless of which path
+      // completed it (lesson finished without quiz, quiz passed, quiz score).
+      // Best-effort: import + call failures are swallowed so instrumentation
+      // can never break progress tracking.
+      if (!wasCompleted && topic.status === 'completed') {
+        import('@/services/analytics')
+          .then(({ logModuleCompleted }) =>
+            logModuleCompleted({
+              moduleId: topic.id,
+              courseId,
+              moduleTitle: topic.title,
+            })
+          )
+          .catch(() => {});
+      }
 
       // Update overall progress
       await this.updateOverallProgress(courseId);

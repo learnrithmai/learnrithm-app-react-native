@@ -72,7 +72,13 @@ export default function ForgotPasswordScreen() {
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
+    // GO_BACK is unhandled when this screen is first in history (cold start
+    // from an email link) — fall back to the auth entry screen.
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/auth/AuthChoiceScreen');
+    }
   };
 
   const handleResend = () => {

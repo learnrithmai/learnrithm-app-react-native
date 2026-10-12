@@ -37,6 +37,34 @@ const IOS_ACCESS_KEY =
 /** Brand blue — applied to the iOS SDK UI so the chat screens match the app. */
 const BRAND_HEX = '#0269E0';
 
+/**
+ * Support-widget policy (BUG-001 + BUG-009 quick wins) — single source of
+ * truth for how the support entry point is labeled, sized and dismissed.
+ *
+ * - chatWindowTitle / conversationListTitle are pushed into the SDK's own UI
+ *   at init via ZohoSalesIQ.setChatTitle() / setConversationListTitle(), so
+ *   the OPENED chat window is explicitly titled "Customer Support". SalesIQ
+ *   transcripts showed visitors believed they were talking to the in-app AI
+ *   assistant; the toolbar title is the moment-of-truth fix.
+ * - launcher* strings feed our custom launcher pill (components/
+ *   ZohoChatBubble.tsx). The native launcher has NO text/label API (only
+ *   visibility via Launcher.show(mode) and position/icon via
+ *   setLauncherPropertiesForAndroid), so "Support" labeling can only live on
+ *   our own pill — which is why the SDK launcher stays hidden.
+ * - The pill is small (34pt disc) and fully dismissible for the session: ✕
+ *   removes it until the next app session (in-memory, intentionally not
+ *   persisted). Support stays reachable via settings + openZohoSalesIQChat().
+ */
+export const SUPPORT_WIDGET = {
+  chatWindowTitle: 'Customer Support',
+  conversationListTitle: 'Customer Support',
+  launcherLabel: 'Support',
+  launcherA11yLabel: 'Customer support',
+  launcherA11yHint: 'Opens live chat with the Learnrithm support team. Drag to move.',
+  dismissA11yLabel: 'Hide customer support chat button',
+  dismissA11yHint: 'Removes the button until the app restarts.',
+} as const;
+
 let zoho: ZohoModule | null = null;
 
 /**
@@ -64,10 +92,22 @@ export function initZohoSalesIQ(): Promise<ZohoModule | null> {
       await ZohoSalesIQ.initialize({ appKey, accessKey });
 
       // Hide the SDK's own floating launcher (it's fixed to the bottom-right
-      // and was blocking UI). Our <ZohoChatBubble /> — draggable — is the
-      // launcher instead. NEVER = never render the built-in bubble; the chat
-      // window itself still opens via openChat().
+      // and was blocking UI). Our <ZohoChatBubble /> — draggable, labeled
+      // "Support", session-dismissible — is the launcher instead. NEVER =
+      // never render the built-in bubble; the chat window itself still opens
+      // via openChat(). (The SDK also offers
+      // Launcher.setVisibilityModeToCustomLauncher(), which drives our custom
+      // launcher via the EVENT_HANDLE_CUSTOM_LAUNCHER_VISIBILITY event — not
+      // needed: we manage the pill's visibility entirely in RN state.)
       ZohoSalesIQ.Launcher.show(ZohoSalesIQ.Launcher.VisibilityMode.NEVER);
+
+      // BUG-009: title the SDK chat UI "Customer Support" so the window
+      // visitors land in says support — not a brand/bot name that reads as
+      // the AI assistant. Both methods bridge to native on both platforms
+      // (mobilisten lib/components/index.js:69,135 → RNZohoSalesIQMobilisten.mm
+      // :68,70 and RNZohoSalesIQ.kt:672,835).
+      ZohoSalesIQ.setChatTitle(SUPPORT_WIDGET.chatWindowTitle);
+      ZohoSalesIQ.setConversationListTitle(SUPPORT_WIDGET.conversationListTitle);
 
       // iOS-only theming (Android is themed via the console/manifest).
       if (Platform.OS === 'ios') {

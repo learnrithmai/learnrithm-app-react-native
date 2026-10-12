@@ -109,6 +109,61 @@ export const logRegistrationEvent = async (userId: string, method: string = 'ema
 };
 
 /**
+ * Log the canonical `course_created` funnel event (BUG-012).
+ *
+ * Distinct from `course_generation_completed`: this is the PM-funnel event
+ * counted when a user's course is actually created, under the name the funnel
+ * dashboards expect. Firebase-only — AppsFlyer already receives its own
+ * course events via logCourseCompleted.
+ *
+ * WIRING NOTE: both natural call sites (CourseCreatedSuccess.tsx, the
+ * course-creation success screen, and quizApi.createCourse in lib/api/client.ts)
+ * are owned by other agents this sprint. The export below is the hand-off —
+ * wire `logCourseCreated({ courseId })` right after `quizApi.createCourse`
+ * resolves in CourseCreatedSuccess.tsx.
+ */
+export const logCourseCreated = async (params: {
+  courseId: string;
+  courseName?: string;
+  lessonCount?: number;
+}): Promise<void> => {
+  try {
+    await fbLogEvent(analyticsInstance, ANALYTICS_EVENTS.COURSE_CREATED, {
+      course_id: params.courseId,
+      ...(params.courseName ? { course_name: params.courseName } : {}),
+      ...(typeof params.lessonCount === 'number'
+        ? { lesson_count: params.lessonCount }
+        : {}),
+    });
+  } catch (error) {
+    console.error('[Analytics] Failed to log course created:', error);
+  }
+};
+
+/**
+ * Log the canonical `module_completed` funnel event (BUG-012).
+ *
+ * A "module" in this app is a course topic; the event fires from the
+ * progress-tracking service when a topic FIRST transitions to completed, so
+ * repeat/idempotent completion calls never double-count.
+ */
+export const logModuleCompleted = async (params: {
+  moduleId: string;
+  courseId?: string;
+  moduleTitle?: string;
+}): Promise<void> => {
+  try {
+    await fbLogEvent(analyticsInstance, ANALYTICS_EVENTS.MODULE_COMPLETED, {
+      module_id: params.moduleId,
+      ...(params.courseId ? { course_id: params.courseId } : {}),
+      ...(params.moduleTitle ? { module_title: params.moduleTitle } : {}),
+    });
+  } catch (error) {
+    console.error('[Analytics] Failed to log module completed:', error);
+  }
+};
+
+/**
  * Log lesson completed event to both Firebase and AppsFlyer
  * @param lessonId - Lesson ID
  * @param lessonName - Lesson name
@@ -468,6 +523,8 @@ export const AnalyticsService = {
   logQuizEvent,
   logSubscriptionEvent,
   logEngagementEvent,
+  logCourseCreated,
+  logModuleCompleted,
   constants: {
     EVENTS: ANALYTICS_EVENTS,
     PARAMS: ANALYTICS_PARAMS,

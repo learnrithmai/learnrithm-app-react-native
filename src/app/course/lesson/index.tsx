@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Modal, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,10 +56,13 @@ export default function CourseLessonScreen() {
   const [showQuizModal, setShowQuizModal] = useState(false);
   /** Set when a checkpoint quiz finished and the next lesson is ready to open.
    *  Shows an explicit "Continue" button instead of a silent auto-jump. */
-  const [pendingNextLesson, setPendingNextLesson] = useState<{ id: string; title: string; content: string } | null>(null);
+  const [pendingNextLesson, setPendingNextLesson] = useState<{ id: string; title: string; content: string; youtubeVideoId?: string; videoUrl?: string } | null>(null);
   const [loadingNextStep, setLoadingNextStep] = useState(false);
   const [completionStatus, setCompletionStatus] = useState<'idle' | 'completing' | 'completed' | 'error'>('idle');
   const [completionError, setCompletionError] = useState<string | null>(null);
+  /** Synchronous rapid-tap lock: state (`loadingNextStep`) re-renders a frame
+   *  late, so two fast taps could double-run the completion flow. */
+  const nextStepInFlightRef = useRef(false);
 
   // Final quiz handling
   const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
@@ -130,7 +133,7 @@ export default function CourseLessonScreen() {
                 console.log('[Lesson] Looking for lesson with ID:', lessonData.id);
 
                 if (topicsResponse.success && Array.isArray(topicsResponse.topics)) {
-                  console.log('[Lesson] Found', topicsResponse.topics.length, 'topics from', topicsResponse.source || 'unknown source');
+                  console.log('[Lesson] Found', topicsResponse.topics.length, 'topics from', (topicsResponse as any).source || 'unknown source');
                   setTopics(topicsResponse.topics);
                   setTopicsError(null); // Clear any previous errors
                   setRetryCount(0); // Reset retry counter on success
@@ -212,9 +215,9 @@ export default function CourseLessonScreen() {
                 } else {
                   console.warn('[Lesson] No topics returned from API or success is false');
                   // Enhanced error handling with more specific messages
-                  if (topicsResponse.message) {
-                    console.log('[Lesson] API message:', topicsResponse.message);
-                    setTopicsError(topicsResponse.message);
+                  if ((topicsResponse as any).message) {
+                    console.log('[Lesson] API message:', (topicsResponse as any).message);
+                    setTopicsError((topicsResponse as any).message);
                   } else {
                     setTopicsError('Unable to load course topics. Please try again.');
                   }
@@ -372,6 +375,9 @@ export default function CourseLessonScreen() {
       return;
     }
 
+    if (nextStepInFlightRef.current) return;
+    nextStepInFlightRef.current = true;
+
     try {
       setLoadingNextStep(true);
       setCompletionStatus('completing');
@@ -441,8 +447,16 @@ export default function CourseLessonScreen() {
         await AsyncStorage.setItem('currentLessonData', JSON.stringify(nextLessonData));
         router.replace('/course/lesson');
       } else {
-        // No more lessons - course complete
+        // No more lessons - course complete. Exit to the course detail page
+        // (lesson picker) instead of leaving a dead-end lesson screen where
+        // Next silently does nothing (BUG-006: "stuck after finishing a
+        // module"). refreshProgress also re-syncs the hook's topic state so
+        // the completed-lesson guard above is accurate on re-entry.
         console.log('[Lesson] Course completed - no more lessons');
+        await refreshProgress();
+        if (lesson.courseId) {
+          router.replace(`/course/detail/${lesson.courseId}`);
+        }
       }
     } catch (error) {
       console.error('Error getting next step:', error);
@@ -457,6 +471,7 @@ export default function CourseLessonScreen() {
       }
     } finally {
       setLoadingNextStep(false);
+      nextStepInFlightRef.current = false;
     }
   };
 
@@ -489,8 +504,8 @@ export default function CourseLessonScreen() {
         }
 
         // Check for error response
-        if (quizResponse.error) {
-          throw new Error(quizResponse.details || quizResponse.error);
+        if ((quizResponse as any).error) {
+          throw new Error((quizResponse as any).details || (quizResponse as any).error);
         }
 
         // The v2 API returns the quiz data structure
@@ -585,6 +600,24 @@ export default function CourseLessonScreen() {
     setShowPremiumModal(false);
     router.push('/pricing');
   };
+
+  // QuizModal restarts generation whenever its `quizConfig` identity changes.
+  // A fresh object literal here re-fired the AI generation call on EVERY
+  // lesson-screen re-render while the checkpoint was open (progress refresh,
+  // completion-status changes…) — flipping the quiz to a spinner mid-save
+  // and re-hitting the flaky generation endpoint. Memoize on the inputs.
+  const quizModalConfig = useMemo(() => {
+    if (!nextStep) return null;
+    return {
+      quizType: 'topic' as const,
+      // Quiz the lesson JUST COMPLETED (quizTopic*), not the next one.
+      // Older backends don't send quizTopicContent — fall back to the
+      // current lesson's own theory so the quiz is never on unseen material.
+      topicId: nextStep.quizTopicId || lesson?.id || null,
+      topicsCovered: [] as string[],
+      theoryContent: nextStep.quizTopicContent || lesson?.theory || lesson?.content || '',
+    };
+  }, [nextStep, lesson?.id, lesson?.theory, lesson?.content]);
 
   const handleQuizComplete = async (results: any) => {
     if (!lesson?.id || !lesson?.courseId) {
@@ -749,7 +782,7 @@ export default function CourseLessonScreen() {
     router.replace('/course/lesson');
   };
 
-  const handleQuizClose = async () => {
+  const handleQuizClose = async (info?: { quizFailedToLoad?: boolean }) => {
     if (!lesson?.id || !lesson?.courseId) {
       setShowQuizModal(false);
       setNextStep(null);
@@ -757,6 +790,17 @@ export default function CourseLessonScreen() {
     }
 
     try {
+      // A checkpoint that never loaded has nothing to complete — blocking the
+      // exit there traps the learner on a full-screen modal with no way back
+      // or forward (BUG-006). Allow the close; Next can be tapped to retry.
+      if (info?.quizFailedToLoad) {
+        console.log('[Lesson] Checkpoint quiz failed to load — allowing exit');
+        setShowQuizModal(false);
+        setNextStep(null);
+        setCompletionStatus('idle');
+        return;
+      }
+
       // Check if quiz is required
       const currentTopicProgress = topicProgress.find(t => t.id === lesson.id);
       const quizIsRequired = currentTopicProgress?.quizRequired || false;
@@ -1133,6 +1177,11 @@ export default function CourseLessonScreen() {
         style={[styles.enhancedStickyNavigationBar, { paddingBottom: insets.bottom }]}
         entering={SlideInDown.duration(400).easing(Easing.bezier(0.25, 0.1, 0.25, 1))}
       >
+        {/* Prev/Next row — kept in its own row container. The post-quiz
+            "Continue" bar below is a full-width sibling; as a row sibling it
+            (width:'100%', flexShrink 0) squeezed both flex:1 buttons to zero
+            width, hiding Previous/Next entirely (BUG-006). */}
+        <View style={styles.navButtonsRow}>
         {/* Previous Button */}
         <Animated.View
           style={[styles.navButtonContainer, { flex: 1 }]}
@@ -1186,6 +1235,7 @@ export default function CourseLessonScreen() {
             }
           />
         </Animated.View>
+        </View>
 
         {/* Enhanced Completion Status Messages */}
         {completionStatus === 'error' && completionError && (
@@ -1417,19 +1467,7 @@ export default function CourseLessonScreen() {
       {/* Quiz Modal for interleaved flow */}
       <QuizModal
         visible={showQuizModal}
-        quizConfig={
-          nextStep
-            ? {
-                quizType: 'topic',
-                // Quiz the lesson JUST COMPLETED (quizTopic*), not the next one.
-                // Older backends don't send quizTopicContent — fall back to the
-                // current lesson's own theory so the quiz is never on unseen material.
-                topicId: nextStep.quizTopicId || lesson?.id || null,
-                topicsCovered: [],
-                theoryContent: nextStep.quizTopicContent || lesson?.theory || lesson?.content || '',
-              }
-            : null
-        }
+        quizConfig={quizModalConfig}
         onClose={handleQuizClose}
         onComplete={handleQuizComplete}
         canSkip={true}
@@ -1788,7 +1826,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...Shadows.lg,
   },
-  // Enhanced navigation bar styles
+  // Enhanced navigation bar styles — column so the full-width post-quiz
+  // "Continue" row stacks UNDER the Prev/Next row instead of squeezing both
+  // flex:1 buttons to zero width (BUG-006).
   enhancedStickyNavigationBar: {
     position: 'absolute',
     bottom: 0,
@@ -1799,10 +1839,13 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.ui.border,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
     ...Shadows.lg,
+  },
+  navButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   navButtonContainer: {
     alignItems: 'stretch',

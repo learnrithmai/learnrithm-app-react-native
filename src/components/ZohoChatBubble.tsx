@@ -2,14 +2,23 @@
  * ZohoChatBubble — the draggable replacement for Mobilisten's native chat
  * launcher.
  *
- * The native floating bubble's position is fixed (bottom-right) and was
- * blocking UI, so the SDK runs in "custom launcher" mode
- * (Launcher.setVisibilityModeToCustomLauncher — see zohoSalesIQ service) and
+ * The native floating bubble's position is fixed (bottom-right) and it has
+ * no text/label or size API (only visibility + position/icon), so the SDK
+ * launcher is hidden (Launcher.show(NEVER) — see zohoSalesIQ service) and
  * this component is the launcher instead:
  *
+ *   - SMALL: a compact pill ("Support" + 34pt disc) that stays out of the
+ *     content's way (BUG-001).
+ *   - LABELED SUPPORT: pill text + accessibility labels come from
+ *     SUPPORT_WIDGET in the zohoSalesIQ service, so nobody mistakes the
+ *     entry point for the AI assistant (BUG-009). The opened chat window is
+ *     titled "Customer Support" too (set at SDK init).
  *   - DRAG anywhere on screen; snaps to the nearest left/right edge on
  *     release and remembers the spot across launches (AsyncStorage, stored
  *     as side + vertical ratio so it survives rotation/resizes).
+ *   - DISMISS: ✕ removes the pill for the rest of the session (in-memory —
+ *     a fresh app session brings it back; support stays reachable via
+ *     settings / openZohoSalesIQChat()).
  *   - TAP (release without meaningful movement) opens the Mobilisten chat
  *     window (the native overlay renders above all RN views).
  *   - Renders nothing on web or when the native SDK is unavailable.
@@ -27,22 +36,17 @@ import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { initZohoSalesIQ, openZohoSalesIQChat } from '@/services/zohoSalesIQ';
+import { SUPPORT_WIDGET, initZohoSalesIQ, openZohoSalesIQChat } from '@/services/zohoSalesIQ';
 import { Colors, Shadows } from '@/styles/theme';
 
-// The launcher pill: blue icon disc + straight text label, side by side.
-const BUBBLE = 44;
+// The launcher pill: blue icon disc + "Support" text label, side by side.
+const BUBBLE = 34;
 // Fallback width until onLayout measures the real pill (used for clamping).
-const PILL_W_FALLBACK = 216;
+const PILL_W_FALLBACK = 120;
 const EDGE = 12;
 const POS_KEY = 'zoho_chat_bubble_pos';
-// Whether the user collapsed the label to icon-only ("✕") — persisted so
-// the choice survives restarts. Tapping the icon still opens the chat in
-// either state.
-const COLLAPSED_KEY = 'zoho_chat_bubble_collapsed';
 const TAP_MAX_DIST = 10;
 const TAP_MAX_MS = 350;
-const LABEL = 'Chat with customer support';
 
 interface StoredPos {
   left: boolean;
@@ -86,9 +90,9 @@ export default function ZohoChatBubble() {
     y: Math.min(Math.max(spot.y, bounds.minY), bounds.maxY),
   };
 
-  // Label collapsed (icon-only)? Defaults to expanded; restored alongside
-  // the position below.
-  const [expanded, setExpanded] = useState(true);
+  // Dismissed for this session? ✕ sets it; in-memory only — a fresh app
+  // session restores the button (deliberately not persisted).
+  const [dismissed, setDismissed] = useState(false);
 
   // Gate on SDK availability + restore the saved spot.
   useEffect(() => {
@@ -96,11 +100,6 @@ export default function ZohoChatBubble() {
     initZohoSalesIQ().then((mod) => {
       if (cancelled || !mod) return; // web / old dev build → stay hidden
       setReady(true);
-      AsyncStorage.getItem(COLLAPSED_KEY)
-        .then((v) => {
-          if (!cancelled) setExpanded(v !== '1');
-        })
-        .catch(() => undefined);
       AsyncStorage.getItem(POS_KEY)
         .then((raw) => {
           if (!raw || cancelled) return;
@@ -165,19 +164,17 @@ export default function ZohoChatBubble() {
     if (w > 0) setPillW(w);
   }, []);
 
-  // ✕ — collapse the label to icon-only (persisted).
-  const handleCollapse = useCallback(() => {
-    setExpanded(false);
-    AsyncStorage.setItem(COLLAPSED_KEY, '1').catch(() => undefined);
+  // ✕ — dismiss the launcher for the rest of the session.
+  const handleDismiss = useCallback(() => {
+    setDismissed(true);
   }, []);
 
-  if (!ready) return null;
+  if (!ready || dismissed) return null;
 
   return (
     <AnimatedBubble
       spot={displaySpot}
-      expanded={expanded}
-      onCollapse={handleCollapse}
+      onDismiss={handleDismiss}
       onGrant={handleGrant}
       onMove={handleMove}
       onRelease={handleRelease}
@@ -193,16 +190,14 @@ export default function ZohoChatBubble() {
  */
 const AnimatedBubble = React.memo(function AnimatedBubble({
   spot,
-  expanded,
-  onCollapse,
+  onDismiss,
   onGrant,
   onMove,
   onRelease,
   onLayout,
 }: {
   spot: { x: number; y: number };
-  expanded: boolean;
-  onCollapse: () => void;
+  onDismiss: () => void;
   onGrant: (e: { nativeEvent: { pageX: number; pageY: number } }) => void;
   onMove: (e: { nativeEvent: { pageX: number; pageY: number } }) => void;
   onRelease: (e: { nativeEvent: { pageX: number; pageY: number } }) => void;
@@ -216,63 +211,51 @@ const AnimatedBubble = React.memo(function AnimatedBubble({
       onResponderMove={onMove}
       onResponderRelease={onRelease}
       onLayout={onLayout}
-      style={[
-        styles.pill,
-        !expanded && styles.pillCollapsed,
-        { transform: [{ translateX: spot.x }, { translateY: spot.y }] },
-      ]}
+      style={[styles.pill, { transform: [{ translateX: spot.x }, { translateY: spot.y }] }]}
       accessibilityRole="button"
-      accessibilityLabel="Chat with customer support"
-      accessibilityHint="Tap to chat. Drag to move."
+      accessibilityLabel={SUPPORT_WIDGET.launcherA11yLabel}
+      accessibilityHint={SUPPORT_WIDGET.launcherA11yHint}
     >
       <View style={styles.bubble}>
-        <Ionicons name="chatbubbles" size={20} color={Colors.text.inverse} />
+        <Ionicons name="chatbubbles" size={16} color={Colors.text.inverse} />
       </View>
-      {expanded ? (
-        <>
-          <Text style={styles.label} allowFontScaling={false}>
-            {LABEL}
-          </Text>
-          {/* Nested Touchable wins the responder negotiation, so tapping ✕
-              collapses the label without dragging or opening the chat. */}
-          <TouchableOpacity
-            onPress={onCollapse}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Hide chat label"
-            accessibilityHint="Shows only the chat icon."
-          >
-            <Ionicons name="close" size={16} color={Colors.text.tertiary} />
-          </TouchableOpacity>
-        </>
-      ) : null}
+      <Text style={styles.label} allowFontScaling={false}>
+        {SUPPORT_WIDGET.launcherLabel}
+      </Text>
+      {/* Nested Touchable wins the responder negotiation, so tapping ✕
+          dismisses the pill without dragging or opening the chat. */}
+      <TouchableOpacity
+        onPress={onDismiss}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={SUPPORT_WIDGET.dismissA11yLabel}
+        accessibilityHint={SUPPORT_WIDGET.dismissA11yHint}
+      >
+        <Ionicons name="close" size={14} color={Colors.text.tertiary} />
+      </TouchableOpacity>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   // The launcher pill — white rounded container holding the blue icon disc
-  // and the straight text label side by side. Also the hit area/draggable.
+  // and the "Support" text label side by side. Also the hit area/draggable.
   pill: {
     position: 'absolute',
     top: 0,
     left: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 6,
-    paddingRight: 14,
-    paddingLeft: 6,
+    gap: 6,
+    paddingVertical: 5,
+    paddingRight: 10,
+    paddingLeft: 5,
     borderRadius: 999,
     backgroundColor: Colors.background.secondary,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.ui.border,
     ...Shadows.medium,
     elevation: 4,
-  },
-  // Icon-only state after ✕ — symmetric padding around the disc.
-  pillCollapsed: {
-    paddingRight: 6,
   },
   bubble: {
     width: BUBBLE,
@@ -284,7 +267,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: 'Syne_500Medium',
-    fontSize: 13,
+    fontSize: 12,
     color: Colors.text.primary,
     letterSpacing: 0.2,
   },
