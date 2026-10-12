@@ -22,6 +22,9 @@ interface TokenRefreshState {
   refreshPromise: Promise<string | null> | null;
   failedAttempts: number;
   lastFailedAttempt: number;
+  // BUG-007: true only when the most recent refresh failure was a definitive
+  // server rejection (401/403) — never a network error.
+  lastRefreshWasDefinitive: boolean;
 }
 
 // Refresh configuration
@@ -41,7 +44,8 @@ export class TokenRefreshService {
     isRefreshing: false,
     refreshPromise: null,
     failedAttempts: 0,
-    lastFailedAttempt: 0
+    lastFailedAttempt: 0,
+    lastRefreshWasDefinitive: false
   };
 
   private config: RefreshConfig = {
@@ -77,16 +81,27 @@ export class TokenRefreshService {
   /**
    * Check if token is expired or will expire soon
    */
-  public isTokenExpiredOrExpiring(): boolean {
+  public async isTokenExpiredOrExpiring(): Promise<boolean> {
     try {
-      const expires = AsyncStorage.getItem(TOKEN_KEYS.EXPIRES);
+      // BUG-007 follow-up: this read was missing `await` — the Promise object
+      // was always truthy, parseInt coerced it to NaN, and NaN <= buffer was
+      // false, so proactive refresh NEVER fired. Also: the stored value is an
+      // ISO date string (authService.storeAuthData), not epoch millis.
+      const expires = await AsyncStorage.getItem(TOKEN_KEYS.EXPIRES);
       if (!expires) return false;
 
-      const expirationTime = parseInt(expires, 10);
+      const parsed = Date.parse(expires);
+      if (Number.isNaN(parsed)) {
+        // Epoch-millis legacy format support
+        const asMillis = parseInt(expires, 10);
+        if (Number.isNaN(asMillis)) return false;
+        return asMillis - Date.now() <= this.config.refreshBufferMs;
+      }
+
       const now = Date.now();
       const bufferTime = this.config.refreshBufferMs;
 
-      return expirationTime - now <= bufferTime;
+      return parsed - now <= bufferTime;
     } catch (error) {
       console.error('[Token Refresh] Error checking token expiration:', error);
       return false;
@@ -175,11 +190,15 @@ export class TokenRefreshService {
    * Perform the actual token refresh
    */
   private async performRefresh(): Promise<string | null> {
+    // BUG-007: false until a DEFINITIVE rejection proves otherwise — a refresh
+    // that failed merely because the network was down must never clear auth.
+    this.state.lastRefreshWasDefinitive = false;
     try {
       const refreshToken = await this.getRefreshToken();
 
       if (!refreshToken) {
         console.warn('[Token Refresh] No refresh token available');
+        this.state.lastRefreshWasDefinitive = true;
         return null;
       }
 
@@ -209,12 +228,18 @@ export class TokenRefreshService {
         return tokens.access.token;
       } else {
         console.error('[Token Refresh] Invalid response from refresh endpoint');
-        this.trackFailedAttempt();
+        this.trackFailedAttempt(false);
         return null;
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('[Token Refresh] Token refresh failed:', error);
-      this.trackFailedAttempt();
+      // BUG-007: only a 401/403 from the refresh endpoint is a definitive auth
+      // rejection. Counting OFFLINE attempts toward the failure cap and then
+      // wiping the session logged Android users out during plain network blips.
+      const status = error?.response?.status;
+      const definitive = status === 401 || status === 403;
+      this.state.lastRefreshWasDefinitive = definitive;
+      this.trackFailedAttempt(definitive);
       return null;
     }
   }
@@ -222,15 +247,17 @@ export class TokenRefreshService {
   /**
    * Track failed refresh attempt
    */
-  private trackFailedAttempt(): void {
+  private trackFailedAttempt(definitive: boolean): void {
     this.state.failedAttempts++;
     this.state.lastFailedAttempt = Date.now();
 
     console.warn(`[Token Refresh] Failed attempt ${this.state.failedAttempts}/${this.config.maxRetryAttempts}`);
 
-    // If max attempts reached, clear tokens to force logout
-    if (this.state.failedAttempts >= this.config.maxRetryAttempts) {
-      console.error('[Token Refresh] Max retry attempts reached, clearing tokens');
+    // If max attempts reached AND the failure was a definitive server
+    // rejection, clear tokens to force logout. Transient (network) failures
+    // never clear the session — see BUG-007.
+    if (definitive && this.state.failedAttempts >= this.config.maxRetryAttempts) {
+      console.error('[Token Refresh] Refresh definitively rejected, clearing tokens');
       this.clearAllTokens();
     }
   }
@@ -281,12 +308,15 @@ export class TokenRefreshService {
     } else {
       console.error('[Token Refresh] Token refresh failed, rejecting request');
 
-      // Clear tokens and force logout
-      await this.clearAllTokens();
+      // BUG-007: only a DEFINITIVE rejection by the refresh endpoint may clear
+      // the session and force logout. A network-blip failure must preserve it.
+      if (this.state.lastRefreshWasDefinitive) {
+        await this.clearAllTokens();
 
-      // Trigger global auth error handler if available
-      if (typeof global !== 'undefined' && (global as any).handleAuthError) {
-        (global as any).handleAuthError();
+        // Trigger global auth error handler if available
+        if (typeof global !== 'undefined' && (global as any).handleAuthError) {
+          (global as any).handleAuthError();
+        }
       }
 
       throw originalError;

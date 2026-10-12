@@ -94,6 +94,7 @@ export const countries: Country[] = [
   { code: 'MN', name: 'Mongolia', flag: '🇲🇳', dialCode: '+976' },
   { code: 'MA', name: 'Morocco', flag: '🇲🇦', dialCode: '+212' },
   { code: 'MM', name: 'Myanmar', flag: '🇲🇲', dialCode: '+95' },
+  { code: 'NA', name: 'Namibia', flag: '🇳🇦', dialCode: '+264' },
   { code: 'NP', name: 'Nepal', flag: '🇳🇵', dialCode: '+977' },
   { code: 'NL', name: 'Netherlands', flag: '🇳🇱', dialCode: '+31' },
   { code: 'NZ', name: 'New Zealand', flag: '🇳🇿', dialCode: '+64' },

@@ -6,7 +6,7 @@
  * Handles token management, auto-login, and auth events.
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -46,7 +46,7 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
   refreshSubscriptionStatus: () => Promise<void>;
   refreshUsageStats: () => Promise<void>;
-  fetchUserFromBackend: () => Promise<void>;
+  fetchUserFromBackend: () => Promise<AuthUser | null>;
   updateUser: (userData: Partial<AuthUser>) => Promise<void>;
   setUser: (user: AuthUser | null) => void;
 }
@@ -229,7 +229,21 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     }
   };
 
+  // BUG-007: serialize forced logouts. Several parallel API calls can hit a
+  // definitive 401 in the same tick; without this debounce each one would
+  // stack another state reset + navigation on top of the first.
+  const lastForcedLogoutAtRef = useRef(0);
+
   const handleLogoutDueToAuthError = () => {
+    const now = Date.now();
+    if (now - lastForcedLogoutAtRef.current < 2500) {
+      console.warn(
+        '[Auth] Forced logout already in progress — ignoring duplicate trigger'
+      );
+      return;
+    }
+    lastForcedLogoutAtRef.current = now;
+
     setUser(null);
     setIsAuthenticated(false);
     setAuthError('Your session has expired. Please log in again.');
@@ -586,9 +600,13 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       }
 
       // Call backend to update user
+      // BUG-015: birthDate was silently dropped here, so the Profile
+      // screen's DOB save posted {id} with no fields -> backend answered
+      // 400 "No data to update" and the date never persisted.
       const updatedUser = await authService.updateUser({
         id: user.id,
         name: userData.name,
+        birthDate: userData.birthDate,
       });
 
       // Update local state with backend response

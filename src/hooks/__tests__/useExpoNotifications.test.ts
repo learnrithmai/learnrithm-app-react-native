@@ -3,6 +3,8 @@ import {
   useExpoNotifications,
   resolveDestination,
   handleNotificationResponse,
+  buildNotificationTapKey,
+  resetNotificationTapDedupe,
 } from '../useExpoNotifications';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
@@ -12,6 +14,17 @@ import {
   reportNotificationOpen,
   deregisterExpoToken,
 } from '@/services/notificationService';
+
+// Mock the analytics service so the hook's optional `logAnalyticsEvent` is
+// wired to a jest.fn — lets us assert notification_opened fires exactly once
+// per tap (BUG-011) without touching the real Firebase module.
+jest.mock('../../services/analytics', () => ({
+  logEvent: jest.fn().mockResolvedValue(undefined),
+}));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { logEvent: mockAnalyticsLogEvent } = require('../../services/analytics') as {
+  logEvent: jest.Mock;
+};
 
 // Mock expo-router (push + replace used by the centralized handler).
 jest.mock('expo-router', () => ({
@@ -402,6 +415,151 @@ describe('handleNotificationResponse', () => {
     expect(() => handleNotificationResponse({ unexpected: true })).not.toThrow();
     // Still routes to the /dashboard fallback.
     expect(router.push).toHaveBeenCalledWith('/dashboard');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// notification_opened dedupe (BUG-011) — Firebase showed 7.7k events from 8
+// users because ONE tap can be delivered to the JS layer more than once:
+//   - cold start from a tap: useColdStartNotification consumes the launch
+//     response while the Android emitter ALSO replays it to the warm-tap
+//     listener;
+//   - stacked response listeners (extra hook instances / initialize() races).
+// The same tap must produce exactly ONE notification_opened (and one
+// navigation), while different notifications and re-taps after the window
+// still count.
+// ---------------------------------------------------------------------------
+
+describe('handleNotificationResponse — notification_opened dedupe (BUG-011)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetNotificationTapDedupe();
+  });
+
+  // Shape mirrors what expo-notifications delivers: native identity on
+  // `notification.request.identifier` + `notification.date` (identical across
+  // the listener and cold-start deliveries of the same tap).
+  const buildNativeTap = (
+    identifier: string,
+    notificationId: string,
+    date = 1_700_000_000_000
+  ) => ({
+    notification: {
+      date,
+      request: {
+        identifier,
+        content: { data: { type: 'dashboard', notificationId } },
+      },
+    },
+  });
+
+  it('fires notification_opened exactly once when the SAME tap is delivered twice (listener + cold-start replay)', () => {
+    const tap = buildNativeTap('msg-1', 'n-1');
+
+    const first = handleNotificationResponse(tap); // warm-tap listener delivery
+    const second = handleNotificationResponse(tap, {
+      replace: true,
+    }); // cold-start delivery of the same tap
+
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(1);
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledWith(
+      'notification_opened',
+      expect.objectContaining({ type: 'dashboard' })
+    );
+    // Navigation also collapses to one (no double push).
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    // Open attribution POST also fires once.
+    expect(reportNotificationOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts each DIFFERENT notification separately', () => {
+    handleNotificationResponse(buildNativeTap('msg-1', 'n-1'));
+    handleNotificationResponse(buildNativeTap('msg-2', 'n-2'));
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts a legitimate re-tap of the same notification after the dedupe window', () => {
+    const nowSpy = jest.spyOn(Date, 'now');
+    nowSpy.mockReturnValue(1_000_000);
+    handleNotificationResponse(buildNativeTap('msg-1', 'n-1'));
+
+    nowSpy.mockReturnValue(1_000_000 + 60_000); // one minute later: real re-tap
+    const retap = handleNotificationResponse(buildNativeTap('msg-1', 'n-1'));
+
+    expect(retap).toBe(true);
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(2);
+    nowSpy.mockRestore();
+  });
+
+  it('honours a custom dedupeWindowMs override', () => {
+    const nowSpy = jest.spyOn(Date, 'now');
+    nowSpy.mockReturnValue(1_000_000);
+    handleNotificationResponse(buildNativeTap('msg-1', 'n-1'), {
+      dedupeWindowMs: 5_000,
+    });
+
+    nowSpy.mockReturnValue(1_000_000 + 6_000); // past the custom window
+    handleNotificationResponse(buildNativeTap('msg-1', 'n-1'));
+
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(2);
+    nowSpy.mockRestore();
+  });
+
+  it('suppresses duplicates within the default window via fake timestamps', () => {
+    const nowSpy = jest.spyOn(Date, 'now');
+    nowSpy.mockReturnValue(2_000_000);
+    handleNotificationResponse(buildNativeTap('msg-3', 'n-3'));
+
+    nowSpy.mockReturnValue(2_000_000 + 1_000); // 1s later — inside the window
+    handleNotificationResponse(buildNativeTap('msg-3', 'n-3'));
+
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(1);
+    nowSpy.mockRestore();
+  });
+
+  it('falls back to payload notificationId identity when native identity is absent', () => {
+    const tap = {
+      notification: {
+        request: {
+          content: { data: { type: 'dashboard', notificationId: 'n-9' } },
+        },
+      },
+    };
+    handleNotificationResponse(tap);
+    handleNotificationResponse(tap);
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('never dedupes when the tap has no identity at all (count rather than drop)', () => {
+    const tap = {
+      notification: { request: { content: { data: { type: 'dashboard' } } } },
+    };
+    handleNotificationResponse(tap);
+    handleNotificationResponse(tap);
+    expect(mockAnalyticsLogEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('buildNotificationTapKey prefers native identity, falls back, then null', () => {
+    expect(buildNotificationTapKey(buildNativeTap('msg-1', 'n-1'))).toBe(
+      'msg-1|1700000000000'
+    );
+    expect(
+      buildNotificationTapKey({
+        notification: {
+          request: { content: { data: { notificationId: 'n-2' } } },
+        },
+      })
+    ).toBe('id:n-2');
+    expect(
+      buildNotificationTapKey({
+        notification: { request: { content: { data: {} } } },
+      })
+    ).toBeNull();
+    expect(buildNotificationTapKey(null)).toBeNull();
+    expect(buildNotificationTapKey({ unexpected: true })).toBeNull();
   });
 });
 

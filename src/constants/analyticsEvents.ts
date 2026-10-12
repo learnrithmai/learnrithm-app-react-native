@@ -26,9 +26,11 @@ export const ANALYTICS_EVENTS = {
   COURSE_GENERATION_INITIATED: 'course_generation_initiated',
   COURSE_GENERATION_COMPLETED: 'course_generation_completed',
   COURSE_GENERATION_FAILED: 'course_generation_failed',
+  COURSE_CREATED: 'course_created',
   COURSE_LIMIT_REACHED: 'course_limit_reached',
   COURSE_OPENED: 'course_opened',
   LESSON_COMPLETED: 'lesson_completed',
+  MODULE_COMPLETED: 'module_completed',
   WIZARD_STEP_COMPLETED: 'wizard_step_completed',
 
   // Quiz
@@ -123,6 +125,8 @@ export const ANALYTICS_PARAMS = {
   LESSON_COUNT: 'lesson_count',
   COURSE_ID: 'course_id',
   LESSON_INDEX: 'lesson_index',
+  MODULE_ID: 'module_id',
+  MODULE_TITLE: 'module_title',
   WIZARD_STEP: 'wizard_step',
   ERROR_TYPE: 'error_type',
   ERROR_SEVERITY: 'error_severity',

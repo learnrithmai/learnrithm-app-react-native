@@ -105,6 +105,22 @@ export default function Settings() {
     });
   };
 
+  // Live chat with the support team (Zoho SalesIQ) — lives HERE in Settings,
+  // not as a floating bubble on every screen (BUG-001/009 follow-up).
+  const handleChatWithSupport = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      const { openZohoSalesIQChat } = await import('@/services/zohoSalesIQ');
+      await openZohoSalesIQChat();
+    } catch (err) {
+      Alert.alert(
+        'Chat unavailable',
+        'Live chat could not be opened right now. Reach us at ' +
+          (process.env.EXPO_PUBLIC_SUPPORT_EMAIL || 'support@learnrithm.com'),
+      );
+    }
+  };
+
   const handleRateApp = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     // Native in-app review dialog when available (user stays in the app),
@@ -655,9 +671,15 @@ export default function Settings() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Support</Text>
           {renderSettingItem(
-            'chatbubble-outline',
+            'chatbubbles-outline',
+            'Chat with Customer Support',
+            'Live chat with our support team',
+            handleChatWithSupport
+          )}
+          {renderSettingItem(
+            'mail-outline',
             'Contact Support',
-            'Get help with issues',
+            'Email the team',
             handleContactSupport
           )}
           {renderSettingItem(
