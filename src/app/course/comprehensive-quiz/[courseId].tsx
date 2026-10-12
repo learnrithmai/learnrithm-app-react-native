@@ -12,7 +12,7 @@
  * - Animated progress indicators and transitions
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -30,6 +30,7 @@ import * as Haptics from 'expo-haptics';
 import * as Progress from 'react-native-progress';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
+import { describeGenerationError, DescribedGenerationError } from '@/lib/api/aiApi';
 import { progressTracking, TopicProgress, CourseProgress } from '@/services/progressTracking';
 import AppButton from '@/components/AppButton';
 import ExplanationVideo from '@/components/quiz/ExplanationVideo';
@@ -88,6 +89,24 @@ export default function ComprehensiveQuizScreen() {
   const [topics, setTopics] = useState<TopicProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // BUG-018: the final quiz used to fail with one opaque message and only a
+  // "Go Back" button — no retry, even when the backend's typed 502 said the
+  // failure was retryable ("AI service busy"). Classify the failure and
+  // offer the retry affordance it asks for.
+  const [describedError, setDescribedError] = useState<DescribedGenerationError | null>(null);
+  const [retryCountdown, setRetryCountdown] = useState<number | null>(null);
+  const isLoadingRef = useRef(false); // single-flight guard for reload/retry
+
+  // 429 Retry-After countdown for the Try Again button.
+  useEffect(() => {
+    if (retryCountdown === null) return;
+    if (retryCountdown <= 0) {
+      setRetryCountdown(null);
+      return;
+    }
+    const timer = setTimeout(() => setRetryCountdown((s) => (s === null ? null : s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [retryCountdown]);
   const [currentStep, setCurrentStep] = useState<'intro' | 'quiz' | 'results'>('intro');
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -104,64 +123,100 @@ export default function ComprehensiveQuizScreen() {
   const progressAnim = React.useRef(new Animated.Value(0)).current;
   const celebrationAnim = React.useRef(new Animated.Value(0)).current;
 
-  // Load quiz data
-  useEffect(() => {
-    const loadQuizData = async () => {
-      if (!courseId) {
-        setError('Course ID not provided');
+  // Load quiz data — shared by the mount effect and the manual retry, with
+  // a synchronous single-flight guard (a double-tapped Try Again must not
+  // run two generateTopicQuiz chains — double API fire, double rate-limit
+  // burn). The `loading` state alone lags one render and cannot do this.
+  const loadQuizData = async () => {
+    if (!courseId) {
+      setError('Course ID not provided');
+      setDescribedError({
+        kind: 'permanent',
+        message: 'Course ID not provided',
+        retryable: false,
+        retryAfterSeconds: null,
+      });
+      setLoading(false);
+      return;
+    }
+    if (isLoadingRef.current) return;
+    isLoadingRef.current = true;
+
+    try {
+      setLoading(true);
+      setError(null);
+      setDescribedError(null);
+      setRetryCountdown(null);
+
+      // Fetch course data and topics
+      const [courseResponse, progressData, topicsData] = await Promise.all([
+        quizApi.getCourse(courseId as string),
+        progressTracking.getOverallProgress(courseId as string),
+        progressTracking.getCourseTopics(courseId as string),
+      ]);
+
+      if (!courseResponse.success || !courseResponse.course) {
+        setError('Course not found');
+        setDescribedError({
+          kind: 'permanent',
+          message: 'Course not found',
+          retryable: false,
+          retryAfterSeconds: null,
+        });
         setLoading(false);
         return;
       }
 
-      try {
-        setLoading(true);
+      const course = courseResponse.course;
 
-        // Fetch course data and topics
-        const [courseResponse, progressData, topicsData] = await Promise.all([
-          quizApi.getCourse(courseId as string),
-          progressTracking.getOverallProgress(courseId as string),
-          progressTracking.getCourseTopics(courseId as string),
-        ]);
+      // Generate REAL comprehensive questions from the course's actual
+      // lesson content (previously this fabricated placeholder questions
+      // with random correct answers).
+      const questions = await generateComprehensiveQuestions(
+        courseId as string,
+        course.title || 'Course',
+        topicsData,
+        course.content
+      );
 
-        if (!courseResponse.success || !courseResponse.course) {
-          setError('Course not found');
-          setLoading(false);
-          return;
-        }
+      setQuizData({
+        courseId: courseId as string,
+        courseName: course.title || 'Course',
+        topics: topicsData.map((t) => ({ id: t.id, name: t.title, order: t.order })),
+        questions,
+        passingScore: 70,
+      });
 
-        const course = courseResponse.course;
+      setCourseProgress(progressData);
+      setTopics(topicsData);
 
-        // Generate REAL comprehensive questions from the course's actual
-        // lesson content (previously this fabricated placeholder questions
-        // with random correct answers).
-        const questions = await generateComprehensiveQuestions(
-          courseId as string,
-          course.title || 'Course',
-          topicsData,
-          course.content
-        );
+      // Animate intro
+      animateIntro();
+    } catch (err: any) {
+      console.error('Error loading quiz data:', err);
+      // BUG-018: map onto the typed backend contract. A1's total-failure
+      // 502 is `{error, retryable: true, message: "The AI service is busy
+      // right now. Please try again in a few seconds.", detail}` — the old
+      // code surfaced only `err.message` (or a generic fallback) with no
+      // retry path at all.
+      const described = describeGenerationError(err);
+      setDescribedError(described);
+      setRetryCountdown(described.retryAfterSeconds ?? null);
+      setError(described.message || err.message || 'Failed to load quiz');
+    } finally {
+      isLoadingRef.current = false;
+      setLoading(false);
+    }
+  };
 
-        setQuizData({
-          courseId: courseId as string,
-          courseName: course.title || 'Course',
-          topics: topicsData.map((t) => ({ id: t.id, name: t.title, order: t.order })),
-          questions,
-          passingScore: 70,
-        });
+  /** Manual retry — same single-flight guard as the loader, so a rapid
+   *  double-tap runs exactly one reload (one API fire), never two. */
+  const handleRetryLoad = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    loadQuizData();
+  };
 
-        setCourseProgress(progressData);
-        setTopics(topicsData);
-
-        // Animate intro
-        animateIntro();
-      } catch (err: any) {
-        console.error('Error loading quiz data:', err);
-        setError(err.message || 'Failed to load quiz');
-      } finally {
-        setLoading(false);
-      }
-    };
-
+  useEffect(() => {
     loadQuizData();
   }, [courseId]);
 
@@ -213,6 +268,11 @@ export default function ComprehensiveQuizScreen() {
       `Create questions that span the whole course, testing the most important concepts from across the lessons.`;
 
     const questions: QuizQuestion[] = [];
+    // Preserve the underlying typed failure (429 + Retry-After, retryable
+    // 502) so the caller's describeGenerationError mapping sees the REAL
+    // server contract — the old final throw created a fresh generic Error
+    // that erased it (BUG-018).
+    let lastGenerationError: any = null;
 
     // Primary: one comprehensive generation over the whole corpus
     try {
@@ -247,6 +307,7 @@ export default function ComprehensiveQuizScreen() {
       }
     } catch (err) {
       console.error('[ComprehensiveQuiz] combined generation failed, trying per-topic:', err);
+      lastGenerationError = err;
     }
 
     // Fallback: generate per-topic (still REAL content — topic titles + any
@@ -280,14 +341,18 @@ export default function ComprehensiveQuizScreen() {
               topicName: topic.title,
             });
           }
-        } catch {
-          // skip this topic
+        } catch (err) {
+          // skip this topic, but keep the typed failure for the final throw
+          lastGenerationError = lastGenerationError || err;
         }
       }
     }
 
     if (questions.length === 0) {
-      throw new Error('Could not generate final quiz questions. Please check your connection and try again.');
+      // Rethrow the server's typed error when we have one (rate limit /
+      // retryable 502); only fall back to the generic message when there is
+      // no server error to describe.
+      throw lastGenerationError ?? new Error('Could not generate final quiz questions. Please check your connection and try again.');
     }
 
     return questions;
@@ -403,7 +468,7 @@ export default function ComprehensiveQuizScreen() {
 
     // Mark final quiz as completed in progress tracking
     if (courseId) {
-      await progressTracking.markFinalQuizCompleted(courseId, score, passed);
+      await progressTracking.markFinalQuizCompleted(courseId as string, score, passed);
     }
 
     if (passed) {
@@ -524,7 +589,7 @@ export default function ComprehensiveQuizScreen() {
 
   const handleShare = async (platform: string) => {
     try {
-      await Haptics.triggerImpactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       console.log(`[ComprehensiveQuiz] Sharing result on ${platform}`);
     } catch (error) {
       console.error('Error in share callback:', error);
@@ -702,7 +767,7 @@ export default function ComprehensiveQuizScreen() {
         <View style={styles.progressContainer}>
           <Animated.View style={styles.animatedProgressBar}>
             <Progress.Bar
-              progress={progressAnim}
+              progress={progressAnim as unknown as number}
               width={SCREEN_WIDTH - 120}
               height={6}
               color={Colors.primary}
@@ -979,12 +1044,29 @@ export default function ComprehensiveQuizScreen() {
   }
 
   if (error || !quizData) {
+    // BUG-018: typed error surface. Retryable failures (A1's 502 "AI is
+    // busy", 429 with Retry-After, network blips) get an explicit Try Again
+    // affordance — with the server's countdown for rate limits — instead of
+    // stranding the user on a dead end with only "Go Back".
+    const retryable = describedError?.retryable ?? false;
+    const rateLimitedWaiting =
+      describedError?.kind === 'rate_limited' && retryCountdown !== null && retryCountdown > 0;
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle" size={60} color={Colors.error} />
           <Text style={styles.errorTitle}>Error</Text>
           <Text style={styles.errorMessage}>{error || 'Failed to load quiz'}</Text>
+          {retryable && (
+            <AppButton
+              title={rateLimitedWaiting ? `Wait ${retryCountdown}s` : 'Try Again'}
+              onPress={handleRetryLoad}
+              loading={loading}
+              disabled={loading || rateLimitedWaiting}
+              style={styles.errorButton}
+              accessibilityLabel="Try generating the quiz again"
+            />
+          )}
           <AppButton
             title="Go Back"
             onPress={handleBackToCourse}
@@ -1056,7 +1138,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF3C7',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.pill,
     gap: Spacing.xs,
     marginBottom: Spacing.lg,
     ...Shadows.small,
@@ -1273,7 +1355,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryLight,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.pill,
     marginBottom: Spacing.md,
   },
   topicBadgeText: {
@@ -1561,7 +1643,7 @@ const styles = StyleSheet.create({
   topicResultBadge: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.pill,
   },
   topicResultScore: {
     ...Typography.body,

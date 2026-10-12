@@ -41,10 +41,10 @@ import { NotificationPermissionWrapper } from '@/components/NotificationPermissi
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeQuizNotificationManager } from '@/services/quizNotificationManager';
 import { initializeAppsFlyer } from '@/services/appsflyer';
+import { attachAppsFlyerDeepLinkRouting } from '@/services/deepLinkRouter';
 import { initializeFacebook } from '@/services/facebook';
 import { initZohoSalesIQ, setZohoSalesIQVisitor } from '@/services/zohoSalesIQ';
 import { useZohoScreenTracking } from '@/hooks/useZohoScreenTracking';
-import ZohoChatBubble from '@/components/ZohoChatBubble';
 
 // ADD SENTRY IMPORT
 import { initializeSentry } from '../lib/sentry';
@@ -82,6 +82,12 @@ function ExpoNotificationsInitializer() {
         initializeAppsFlyer().catch((error) => {
           console.warn('[AppLayout] AppsFlyer initialization failed:', error);
         });
+
+        // Route OneLink payloads (Jerry assignment emails: deep_link_value=
+        // learnrithm://assignments/<id>) to their in-app screens. Without this
+        // the attribution payload arrived and nothing navigated — tapping the
+        // email link after installing just opened the app at home.
+        attachAppsFlyerDeepLinkRouting();
 
         // Initialize Facebook SDK for App Events (auto install/launch/session)
         // + ad attribution. Native auto-init already ran; this completes the
@@ -350,9 +356,9 @@ function RootLayout() {
         </NetworkProvider>
       </SentryErrorBoundary>
       <StatusBar style="auto" />
-      {/* Draggable Zoho chat launcher (custom-launcher mode) — mounted last
-          so it floats above every screen. */}
-      <ZohoChatBubble />
+      {/* Zoho floating launcher REMOVED (BUG-001/009): the chat lives in
+          Settings → "Chat with Customer Support" instead of floating over
+          every screen and being mistaken for an AI assistant. */}
     </SafeAreaProvider>
   );
 }

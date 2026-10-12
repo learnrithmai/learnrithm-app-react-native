@@ -190,6 +190,12 @@ jest.mock('expo-notifications', () => ({
   getExpoPushTokenAsync: jest.fn(() => Promise.resolve({ data: 'test-token' })),
   setNotificationHandler: jest.fn(),
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  // The tap-response listener was missing from this mock, which made any
+  // spyOn(Notifications, 'addNotificationResponseReceivedListener') throw
+  // (property undefined) and two useExpoNotifications cleanup tests fail.
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponseAsync: jest.fn(() => Promise.resolve(null)),
+  clearLastNotificationResponse: jest.fn(),
 }));
 
 jest.mock('expo-print', () => ({

@@ -20,8 +20,10 @@ import AdDock from '@/components/AdDock';
 
 export default function OnboardingLayout() {
   const pathname = usePathname();
-  // No ad on the paywall step (purchase UI).
-  const showAd = !pathname.includes('Paywall');
+  // No ad on the paywall step (purchase UI), and none on the Meet-Your-
+  // Teacher step — Olivia's intro is the emotional hook of the flow and an
+  // ad there undercuts it.
+  const showAd = !pathname.includes('Paywall') && !pathname.includes('MeetYourTeacher');
 
   return (
     <GamifiedOnboardingProvider>

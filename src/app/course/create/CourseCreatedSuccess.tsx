@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useCourseCreation } from '../../../context/CourseCreationContext';
 import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
-import { aiApi } from '../../../lib/api/aiApi';
+import { aiApi, describeGenerationError, DescribedGenerationError } from '../../../lib/api/aiApi';
 import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
@@ -25,11 +25,29 @@ export default function CourseCreatedSuccess() {
   const [showProgress, setShowProgress] = useState(true);
   const [generatedCourse, setGeneratedCourse] = useState<GeneratedCourse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Typed error classification (BUG-013/004): drives the honest copy and the
+  // retry affordance below instead of one generic "generation failed" card.
+  const [describedError, setDescribedError] = useState<DescribedGenerationError | null>(null);
+  const [retryCountdown, setRetryCountdown] = useState<number | null>(null);
   const [jobId, setJobId] = useState<string | null>(null); // Store jobId in component state
   const [isInitializing, setIsInitializing] = useState(false); // Prevent duplicate initialization
   const [isRetrying, setIsRetrying] = useState(false); // A manual "Try Again" is in flight
+  const retryInFlightRef = useRef(false); // synchronous double-tap guard (state lags a render)
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
   const [initializationFailed, setInitializationFailed] = useState(false); // Prevent retries after errors
+
+  // 429 Retry-After countdown — the Try Again button stays disabled until
+  // the server's window elapses, so "retry" never fires straight into
+  // another 429 (BUG-018-class honest surfaces).
+  useEffect(() => {
+    if (retryCountdown === null) return;
+    if (retryCountdown <= 0) {
+      setRetryCountdown(null);
+      return;
+    }
+    const timer = setTimeout(() => setRetryCountdown((s) => (s === null ? null : s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [retryCountdown]);
 
   const trackCourseCreation = async (courseId: string, courseData: GeneratedCourse) => {
     try {
@@ -166,6 +184,8 @@ export default function CourseCreatedSuccess() {
 
       setGeneratedCourse(transformedResult);
       setShowProgress(false);
+      setDescribedError(null);
+      setRetryCountdown(null);
 
       // Create the course in the database with AI-generated content
       const courseId = await createCourseWithAIContent(result);
@@ -199,7 +219,22 @@ export default function CourseCreatedSuccess() {
 
   const handleAIGenerationError = (error: Error, phase: string) => {
     console.error('AI generation error:', error);
-    setError(error.message || 'Failed to generate course content. Please try again.');
+    // Classify against the typed backend contract (429 + Retry-After,
+    // retryable 502, 409 duplicate, 403 quota) and surface the specific,
+    // honest message + retry affordance for what actually happened. The
+    // client-side limit check throws the plain 'Course limit reached'
+    // sentinel — map it onto the same quota surface as the server's 403.
+    const described: DescribedGenerationError = error.message === 'Course limit reached'
+      ? {
+          kind: 'quota',
+          message: "You've reached your free course limit. Upgrade to Pro for unlimited courses.",
+          retryable: false,
+          retryAfterSeconds: null,
+        }
+      : describeGenerationError(error);
+    setDescribedError(described);
+    setRetryCountdown(described.retryAfterSeconds ?? null);
+    setError(described.message || 'Failed to generate course content. Please try again.');
     setShowProgress(false);
 
     // aiApi's throwWithDiagnostics attaches the parsed error code + HTTP
@@ -226,9 +261,13 @@ export default function CourseCreatedSuccess() {
    * old Alert that bounced the user back through the wizard.
    */
   const handleRetryGeneration = async () => {
-    if (isInitializing || isRetrying) return;
+    if (isInitializing || isRetrying || retryInFlightRef.current) return;
+    retryInFlightRef.current = true; // synchronous guard — isRetrying alone
+    // leaves a one-render window where a rapid double-tap fires twice.
     setIsRetrying(true);
     setError(null);
+    setDescribedError(null);
+    setRetryCountdown(null);
     setShowProgress(true);
     setInitializationFailed(false);
     setJobId(null); // drop the dead job so AIGenerationProgress stops polling it
@@ -246,6 +285,7 @@ export default function CourseCreatedSuccess() {
       setInitializationFailed(true);
       handleAIGenerationError(retryError as Error, PARAM_VALUES.FAILURE_PHASE.INITIATE);
     } finally {
+      retryInFlightRef.current = false;
       setIsRetrying(false);
     }
   };
@@ -354,6 +394,10 @@ export default function CourseCreatedSuccess() {
       // Store the actual course ID for navigation
       if (response.course?.id) {
         setCreatedCourseId(response.course.id);
+        // Firebase course_created funnel event (BUG-012) — fire-and-forget
+        void import('@/services/analytics')
+          .then(({ logCourseCreated }) => logCourseCreated({ courseId: response.course.id }))
+          .catch(() => {});
         return response.course.id; // Return the course ID for immediate use
       }
 
@@ -480,19 +524,41 @@ export default function CourseCreatedSuccess() {
     // Inline error card — replaces the AIGenerationProgress component that
     // was on screen when generation failed. Retry restarts in place; the
     // wizard state survives, so no re-entry needed.
+    //
+    // Typed surfaces (BUG-013/018): the copy and the retry affordance come
+    // from describeGenerationError — 429 shows a real countdown before
+    // retry unlocks, retryable 502 says the AI is busy (and retry is the
+    // affordance), 403 quota offers the upgrade path, and only genuinely
+    // permanent failures skip the retry promise.
+    const isRateLimited = describedError?.kind === 'rate_limited';
+    const retryDisabled = isRetrying || (isRateLimited && retryCountdown !== null && retryCountdown > 0);
+    const retryTitle = isRateLimited && retryCountdown !== null && retryCountdown > 0
+      ? `Wait ${retryCountdown}s`
+      : 'Try Again';
+
     return (
       <View style={styles.container}>
         <View style={styles.errorWrap}>
           <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Generation Failed</Text>
+            <Text style={styles.errorTitle}>
+              {describedError?.kind === 'quota' ? 'Course Limit Reached' : 'Generation Failed'}
+            </Text>
             <Text style={styles.errorMessage}>{error}</Text>
-            <AppButton
-              title="Try Again"
-              onPress={handleRetryGeneration}
-              loading={isRetrying}
-              disabled={isRetrying}
-              accessibilityLabel="Try generating the course again"
-            />
+            {describedError?.kind === 'quota' ? (
+              <AppButton
+                title="Upgrade to Pro"
+                onPress={() => router.push('/pricing')}
+                accessibilityLabel="Upgrade for unlimited courses"
+              />
+            ) : (
+              <AppButton
+                title={retryTitle}
+                onPress={handleRetryGeneration}
+                loading={isRetrying}
+                disabled={retryDisabled}
+                accessibilityLabel="Try generating the course again"
+              />
+            )}
             <TouchableOpacity
               style={styles.errorLink}
               onPress={() => router.push('/dashboard')}

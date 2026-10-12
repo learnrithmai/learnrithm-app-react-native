@@ -2,11 +2,14 @@
  * Screen 10 — Post-Signup Storyline: Intro/CTA → Generate → Topics → Create Course
  *
  * Two-step flow on a single screen (no new route — a phase transition):
- *   1. INTRO (Page A) — "Saw you took a quiz on {subject} — let's take a
- *      course on it so you understand it better." + a prominent ember CTA
- *      ("Generate my topics"). NO fetch on mount — the roadmap is only
- *      requested when the learner taps the button. If a `sampleResult` is
- *      present, the headline references the score ("You scored X/Y on …").
+ *   1. INTRO (Page A) — a headline built ONLY from what actually happened:
+ *      if the learner took the Screen 5 sample quiz, it references the real
+ *      score ("You scored X/Y on {subject}"); if they skipped it, it credits
+ *      the subject they chose on Screen 3 ("You chose {subject}") — it NEVER
+ *      claims a quiz was taken (BUG-017: the old fallback said "Saw you took
+ *      a quiz on {subject}" even when the sample was skipped). + a prominent
+ *      ember CTA ("Generate my topics"). NO fetch on mount — the roadmap is
+ *      only requested when the learner taps the button.
  *   2. LOADING — spinner with "Building your topics…" while
  *      `courseApi.generateRoadmap(subject, studyLevel?)` resolves.
  *   3. READY (Page B) — the roadmap rendered TopicsSelection-style: each
@@ -52,6 +55,7 @@ import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 import { isHardPaywall } from '@/services/remoteConfig';
 import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
+import { submitOnboardingContextSafe } from '@/lib/api/onboardingContextApi';
 
 // Light + ember palette (warm paper, deep ink, ember accents).
 // Ember is defined locally — the shared Colors theme is intentionally untouched.
@@ -222,6 +226,17 @@ export default function Screen10_CourseReady() {
       [ANALYTICS_PARAMS.SUBJECT]: gamifiedData.subject || 'Unknown',
     }).catch(console.error);
 
+    // PASSIVE, fail-safe telemetry emit — fire-and-forget POST of the answers
+    // collected during onboarding. Never awaited, deduped inside the api
+    // module, errors swallowed: a backend outage must never affect onboarding.
+    submitOnboardingContextSafe({
+      subject: gamifiedData.subject?.trim() || undefined,
+      educationLevel: gamifiedData.studyLevel || undefined,
+      interests: gamifiedData.painPoints?.length
+        ? gamifiedData.painPoints
+        : undefined,
+    });
+
     // Through the teacher first — the Olivia video ends on "Ready? Tap Teach
     // Me Now", so the paywall becomes the answer to the student's own tap.
     router.push('/onboarding/Screen11_MeetYourTeacher');
@@ -330,10 +345,12 @@ export default function Screen10_CourseReady() {
 }
 
 /**
- * Page A — intro + CTA. Visible first: a clear headline referencing the quiz
- * on {subject} (and the score, when the Screen 5 sample is available) plus a
- * short supporting line. NO spinner here — the fetch only starts when the
- * learner taps "Generate my topics" in the bottom bar.
+ * Page A — intro + CTA. Visible first: a headline that only ever claims what
+ * actually happened — the real sample score when the learner took the Screen
+ * 5 quiz, otherwise the subject they chose on Screen 3 (never a fabricated
+ * "took a quiz" claim) — plus a short supporting line. NO spinner here — the
+ * fetch only starts when the learner taps "Generate my topics" in the bottom
+ * bar.
  */
 function IntroCtaView({
   subject,
@@ -361,8 +378,11 @@ function IntroCtaView({
             let&apos;s take a course on it so you understand it better.
           </>
         ) : (
+          // No sampleResult = the learner skipped the Screen 5 sample (or it
+          // failed to load). Credit what we actually know — the subject they
+          // chose on Screen 3 — never a quiz they didn't take (BUG-017).
           <>
-            Saw you took a quiz on{' '}
+            You chose{' '}
             <Text style={styles.headlineSubject}>{subject}</Text>
             {' — '}
             let&apos;s take a course on it so you understand it better.

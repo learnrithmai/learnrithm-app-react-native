@@ -138,6 +138,9 @@ export default function Step5Country() {
                 ]}
                 onPress={() => handleSelectCountry(countryItem)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${countryItem.name}`}
+                testID={`country-option-${countryItem.code}`}
               >
                 <View style={styles.countryFlag}>
                   <Text style={styles.flag}>{countryItem.flag}</Text>
@@ -153,6 +156,13 @@ export default function Step5Country() {
               </TouchableOpacity>
             );
           })}
+
+          {filteredCountries.length === 0 && (
+            <View style={styles.emptyState} testID="countries-empty-state">
+              <Text style={styles.emptyStateTitle}>{courseCopy.step5.noResults}</Text>
+              <Text style={styles.emptyStateHint}>{courseCopy.step5.noResultsHint}</Text>
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -192,5 +202,8 @@ const styles = StyleSheet.create({
   countryName: { flex: 1, fontFamily: 'Syne_400Regular', fontSize: 16, color: Colors.text.primary, fontWeight: '600' },
   countryNameSelected: { color: Colors.primary },
   checkmark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  emptyState: { alignItems: 'center', paddingVertical: Spacing.xl },
+  emptyStateTitle: { fontFamily: 'Urbanist_600SemiBold', fontSize: 18, color: Colors.text.primary, marginBottom: Spacing.xs },
+  emptyStateHint: { fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.secondary },
   bottomBar: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, backgroundColor: Colors.background.primary, borderTopWidth: 1, borderTopColor: Colors.ui.divider },
 });

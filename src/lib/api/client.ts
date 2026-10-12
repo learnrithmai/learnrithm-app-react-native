@@ -189,6 +189,107 @@ export interface InviteStudentsRequest {
 }
 
 // Create axios instance
+
+// ─── 401 recovery (BUG-007: Android "logged out at random") ─────────────────
+// Old behaviour: ANY 401 from any endpoint wiped the stored session and
+// navigated to sign-in. The backend access token expires after ~6h, so every
+// Android cold start (the OS kills backgrounded processes aggressively, so
+// cold starts are frequent) raced an expired token straight into a forced
+// logout. The response interceptor now:
+//   1. attempts ONE silent token refresh (single-flight — parallel 401s share
+//      it) and retries the original request once with the fresh token;
+//   2. logs the user out ONLY on a definitive rejection ('invalid' — the
+//      refresh endpoint said 401/403, or no refresh token exists);
+//   3. NEVER logs out on transient refresh failures (offline, timeout, 5xx).
+type RefreshOutcome = 'refreshed' | 'invalid' | 'transient';
+
+// One in-flight refresh per burst, shared by every concurrent 401.
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+const attemptTokenRefresh = (): Promise<RefreshOutcome> => {
+  if (!refreshInFlight) {
+    // Lazy require (same pattern as the analytics hook below): authService
+    // imports this module, so a static import here would create a cycle.
+    const { authService } = require('./authService');
+    refreshInFlight = authService
+      .refreshTokensDetailed()
+      .then((result: { outcome: RefreshOutcome }) => result.outcome)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+};
+
+// Serialized forced logout: N parallel definitive 401s produce ONE session
+// clear + ONE navigation, not N stacked navigations (AuthContext debounces
+// too — this is the request-side half).
+const FORCED_LOGOUT_DEDUPE_MS = 3000;
+let lastForcedLogoutAt = 0;
+
+const clearAuthAndNotify = async (
+  url: string,
+  status: number,
+  data: any
+): Promise<void> => {
+  // An anonymous 401 (no session tokens at all — pre-login public endpoint)
+  // has nothing to clear and must NEVER navigate the user anywhere: found
+  // live when the Welcome screen's /ads/intent 401'd mid-signup.
+  const [accessToken, refreshToken] = await Promise.all([
+    AsyncStorage.getItem(ACCESS_TOKEN_KEY),
+    AsyncStorage.getItem('auth_refresh_token').catch(() => null),
+  ]);
+  if (!accessToken && !refreshToken) {
+    console.warn(
+      `[API Client] 401 on ${url} with NO session tokens — anonymous request, not logging out`
+    );
+    return;
+  }
+
+  try {
+    await AsyncStorage.multiRemove([
+      'auth_access_token',
+      'auth_refresh_token',
+      'auth_user_data',
+      'auth_token_expires',
+    ]);
+  } catch (clearError) {
+    console.error('Error clearing auth data on 401:', clearError);
+  }
+
+  if (Date.now() - lastForcedLogoutAt < FORCED_LOGOUT_DEDUPE_MS) {
+    console.warn(
+      `[API Client] Forced logout already dispatched — skipping duplicate for ${url}`
+    );
+    return;
+  }
+  lastForcedLogoutAt = Date.now();
+
+  // Diagnostic trail (BUG-007): record exactly WHY a session was destroyed.
+  console.error(
+    `[API Client] FORCED LOGOUT: definitive auth rejection — url=${url} status=${status} code=${
+      data?.code || 'n/a'
+    } error=${data?.error || 'n/a'}`
+  );
+  Sentry.addBreadcrumb({
+    category: 'auth',
+    message: `Forced logout after definitive auth rejection (${status}) on ${url}`,
+    level: 'error',
+    data: { url, status, errorCode: data?.code },
+  });
+
+  if (typeof global !== 'undefined' && (global as any).handleAuthError) {
+    (global as any).handleAuthError();
+  }
+};
+
+/** Test hook: reset the module-scoped 401 recovery state (in-flight refresh +
+ *  forced-logout dedupe window). App code never calls this. */
+export const __resetAuthRecoveryStateForTests = (): void => {
+  refreshInFlight = null;
+  lastForcedLogoutAt = 0;
+};
+
 const createApiClient = (): AxiosInstance => {
   const client = axios.create({
     baseURL: API_BASE_URL,
@@ -333,7 +434,7 @@ const createApiClient = (): AxiosInstance => {
             // Bad Request - often due to validation errors
             console.warn('Bad Request:', data?.error || 'Please check your input and try again.');
             break;
-          case 401:
+          case 401: {
             // Check if this is an AI service error (don't logout for AI API issues)
             const url = error.config?.url || '';
             const isAIError = url.includes('/ai/') || url.includes('/openai/');
@@ -341,25 +442,72 @@ const createApiClient = (): AxiosInstance => {
             if (isAIError) {
               // Don't logout for AI service errors - let the caller handle it
               console.error('AI Service Error:', data?.error || 'AI service temporarily unavailable. Please try again.');
-            } else {
-              console.error('Session Expired:', data?.error || 'Please log in again to continue.');
-              // Clear auth data and force logout
-              try {
-                await AsyncStorage.multiRemove([
-                  'auth_access_token',
-                  'auth_refresh_token',
-                  'auth_user_data',
-                  'auth_token_expires',
-                ]);
-                // Call global auth error handler if available
-                if (typeof global !== 'undefined' && (global as any).handleAuthError) {
-                  (global as any).handleAuthError();
-                }
-              } catch (clearError) {
-                console.error('Error clearing auth data on 401:', clearError);
-              }
+              break;
             }
+
+            // Ads endpoints serve ANONYMOUS users too (/ads/intent fires on the
+            // pre-login Welcome screen) — a 401 there is "no session", never a
+            // reason to destroy one. Found live: tapping Get Started while the
+            // ad intent 401'd force-logged-out mid-signup.
+            if (url.includes('/ads/')) {
+              console.warn('[API Client] 401 on ads endpoint (anonymous) — ignoring');
+              break;
+            }
+
+            // BUG-007: a 401 on a DATA endpoint no longer force-logs-out. The
+            // access token expires server-side after ~6h, so a plain 401
+            // usually just means "expired — refresh silently and retry". Only
+            // a definitive rejection by the refresh flow clears the session.
+            if (!url.includes('/auth/')) {
+              const retryConfig = error.config as
+                | (ExtendedAxiosRequestConfig & { __authRetried401?: boolean })
+                | undefined;
+
+              if (retryConfig && !retryConfig.__authRetried401) {
+                const outcome = await attemptTokenRefresh();
+
+                if (outcome === 'refreshed') {
+                  console.log(
+                    `[API Client] 401 recovered after token refresh, retrying ${url}`
+                  );
+                  retryConfig.__authRetried401 = true; // never retry more than once
+                  // Belt-and-braces: the request interceptor re-attaches the
+                  // fresh token from storage, but set it explicitly too so the
+                  // retry is deterministic even if that read hiccups.
+                  const freshToken = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+                  if (freshToken) {
+                    retryConfig.headers = (retryConfig.headers ?? {}) as any;
+                    (retryConfig.headers as any).Authorization = `Bearer ${freshToken}`;
+                  }
+                  return client(retryConfig);
+                }
+
+                if (outcome === 'transient') {
+                  // Offline / 5xx while refreshing: keep the session, let the
+                  // caller see the original 401 and its own error handling.
+                  console.warn(
+                    `[API Client] 401 on ${url} with transient refresh failure — session preserved`
+                  );
+                  break;
+                }
+
+                // 'invalid' → refresh endpoint definitively rejected the session.
+                await clearAuthAndNotify(url, status, data);
+                break;
+              }
+
+              // No config to retry, or already retried once and STILL 401 →
+              // the server has definitively rejected the (refreshed) session.
+              await clearAuthAndNotify(url, status, data);
+              break;
+            }
+
+            // Auth endpoints (/auth/login, /auth/refresh-tokens, /auth/logout):
+            // a 401 here IS the definitive verdict on the credentials/session.
+            console.error('Session Expired:', data?.error || 'Please log in again to continue.');
+            await clearAuthAndNotify(url, status, data);
             break;
+          }
           case 403:
             console.warn('Access Denied:', data?.error || 'You don\'t have permission to access this resource.');
             break;
@@ -650,6 +798,11 @@ export const quizApi = {
     } as any);
 
     const response = await apiClient.post('/quiz/upload-document', formData, {
+      // KEEP this manual header: axios goes through RN's native XHR, where
+      // {uri,name,type} FormData works — and the manual multipart header
+      // stops axios's transformRequest from JSON.stringifying the FormData.
+      // (The "Unsupported FormDataPart" error only comes from the new
+      // expo/fetch converter — a different code path.)
       headers: {
         'Content-Type': 'multipart/form-data',
       },
