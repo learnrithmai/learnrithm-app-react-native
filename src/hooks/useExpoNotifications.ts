@@ -166,8 +166,8 @@ export type NotificationData = Record<string, unknown>;
  *   1. Explicit `data.destination` — already a full router path (e.g.
  *      `/course/<id>`). Returned as-is; we prepend nothing.
  *   2. `data.type` → path switch using the id fields. Matches the deep-link
- *      contract: course / lesson / quiz / quiz_result / streak_* /
- *      welcome_pro|dashboard / limit_*.
+ *      contract: assignment(s) / daily_tasks_reminder / course / lesson /
+ *      quiz / quiz_result / streak_* / welcome_pro|dashboard / limit_*.
  *   3. Anything unresolved (unknown type, missing id fields, null data) falls
  *      back to `/dashboard` so a tap never dead-ends.
  */
@@ -184,8 +184,30 @@ export function resolveDestination(data: NotificationData | null | undefined): s
   const topicId = data.topicId == null ? '' : String(data.topicId);
   const quizId = data.quizId == null ? '' : String(data.quizId);
   const resultId = data.resultId == null ? '' : String(data.resultId);
+  const assignmentId = data.assignmentId == null ? '' : String(data.assignmentId);
 
   // 2. type → path fallback.
+
+  // BUG-024: the local "Daily tasks — today's task list is ready" reminder
+  // (dailyTasksNotificationService) carries only `type`, no destination. It
+  // used to fall through to the /dashboard fallback — the tap opened the
+  // dashboard and the student saw no task. The task list IS the assignments
+  // screen, so land there.
+  if (type === 'daily_tasks_reminder') {
+    return '/assignments';
+  }
+
+  // Assignment notifications (Professor Jerry reminders / new-assignment
+  // pushes). The backend senders attach `destination: assignments/<id>` — the
+  // explicit-destination branch above already routes those — but a payload
+  // that lost its destination must still land on the assignment, not the
+  // dashboard fallback. entityId is the engine's generic id for an assignment
+  // candidate.
+  if (type === 'assignment' || type === 'assignment_due' || type === 'new_assignment') {
+    const id = assignmentId || (data.entityId == null ? '' : String(data.entityId));
+    return id ? `/assignments/${id}` : '/assignments';
+  }
+
   if (type === 'course') {
     return courseId ? `/course/${courseId}` : '/dashboard';
   }

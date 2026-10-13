@@ -192,3 +192,77 @@ describe('deepLinkRouter — attachment + navigation', () => {
     expect(await AsyncStorage.getItem('pending_deep_link_route')).toBeNull();
   }, 60000);
 });
+
+// -------------------------------------------------------------------------
+// holdPendingRoute — BUG-023. A cold universal-link / scheme open of
+// learnrithm://assignments/<id> mounts the target screen DIRECTLY (it never
+// passes through the AppsFlyer listeners), so a signed-out tapper needs a way
+// to hand the route to this module: the screen persists it here, and the next
+// attach() (post sign-in launch) resumes it exactly like a held OneLink.
+// -------------------------------------------------------------------------
+
+describe('deepLinkRouter — holdPendingRoute (BUG-023 handoff)', () => {
+  const AsyncStorageMod = require('@react-native-async-storage/async-storage');
+
+  beforeEach(async () => {
+    store.clear();
+    jest.clearAllMocks();
+    jest.useFakeTimers(); // same timer mode as the attachment tests above
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('persists the route under the pending key', async () => {
+    const mod = require('../deepLinkRouter');
+    await mod.holdPendingRoute('/assignments/abc123');
+    expect(AsyncStorageMod.default.setItem).toHaveBeenCalledWith(
+      'pending_deep_link_route',
+      '/assignments/abc123'
+    );
+    expect(await AsyncStorage.getItem('pending_deep_link_route')).toBe(
+      '/assignments/abc123'
+    );
+  });
+
+  it('trims the route and ignores blank values', async () => {
+    const mod = require('../deepLinkRouter');
+    await mod.holdPendingRoute('  /assignments/trim-me  ');
+    expect(await AsyncStorage.getItem('pending_deep_link_route')).toBe(
+      '/assignments/trim-me'
+    );
+
+    await mod.holdPendingRoute('   ');
+    await mod.holdPendingRoute('');
+    // Blank calls must not have overwritten the stored route.
+    expect(await AsyncStorage.getItem('pending_deep_link_route')).toBe(
+      '/assignments/trim-me'
+    );
+  });
+
+  it('never throws when storage write fails', async () => {
+    const mod = require('../deepLinkRouter');
+    (AsyncStorageMod.default.setItem as jest.Mock).mockRejectedValueOnce(
+      new Error('disk full')
+    );
+    await expect(mod.holdPendingRoute('/assignments/x')).resolves.toBeUndefined();
+  });
+
+  it('the held route is consumed by the next launch attach() once a session exists', async () => {
+    const mod1 = require('../deepLinkRouter');
+    await mod1.holdPendingRoute('/assignments/held-1');
+
+    // NEXT LAUNCH: fresh module, session exists → attach resumes the hold.
+    let mod: typeof import('../deepLinkRouter');
+    jest.isolateModules(() => {
+      mod = require('../deepLinkRouter');
+    });
+    mod!.resetForTests();
+    AsyncStorage.setItem('auth_access_token', 'tok');
+    mod!.attachAppsFlyerDeepLinkRouting();
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(mockPush).toHaveBeenCalledWith('/assignments/held-1');
+    expect(await AsyncStorage.getItem('pending_deep_link_route')).toBeNull();
+  }, 30000);
+});
