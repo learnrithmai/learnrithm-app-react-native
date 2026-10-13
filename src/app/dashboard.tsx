@@ -10,7 +10,7 @@
  * - Horizontal scrolling for recent activity
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -41,6 +41,7 @@ import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
+import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -57,7 +58,7 @@ export default function Dashboard() {
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, isPro, refreshSubscriptionStatus } = useAuth();
   const userName = user?.name || 'there';
 
   // State for real quiz results and courses
@@ -182,14 +183,67 @@ export default function Dashboard() {
     })();
   }, [isAuthLoading, isAuthenticated]);
 
-  // Auto-refresh when screen comes into focus (e.g., after login)
+  // ── Pro status (BUG-022) ────────────────────────────────────────────────
+  // The "Go Pro" prompt must disappear the moment the user is actually Pro
+  // and stay hidden. Two sources are checked — the prompt hides when EITHER
+  // says Pro:
+  //   1. AuthContext.isPro — backend-verified status across ALL payment
+  //      providers (RevenueCat + Polar + Paystack), refreshed on focus.
+  //   2. The RevenueCat entitlement itself — instant local truth for IAP that
+  //      is correct the second a purchase completes, even before the backend
+  //      webhook lands and /subscriptions/verify flips over.
+  // RevenueCat customerInfo changes (purchase, renewal, restore, billing
+  // issue) re-evaluate both, so the prompt can never outlive an upgrade.
+  const [rcEntitlementActive, setRcEntitlementActive] = useState(false);
+
+  // refreshSubscriptionStatus's identity changes with usageStats; keep it in
+  // a ref so the focus/customerInfo handlers don't re-arm on every change.
+  const refreshSubscriptionRef = useRef(refreshSubscriptionStatus);
+  useEffect(() => {
+    refreshSubscriptionRef.current = refreshSubscriptionStatus;
+  }, [refreshSubscriptionStatus]);
+
+  const reevaluateProStatus = useCallback(async () => {
+    try {
+      const { isPro: entitlementActive } = await getSubscriptionStatus();
+      setRcEntitlementActive(entitlementActive);
+    } catch (error) {
+      console.warn('[Dashboard] Failed to re-evaluate Pro status:', error);
+    }
+  }, []);
+
+  // Evaluate once when auth resolves, then re-evaluate on every RevenueCat
+  // customerInfo change (purchase on this device, renewal, cross-device
+  // restore, billing issue). Unsubscribes when auth drops or on unmount.
+  useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) {
+      return;
+    }
+
+    reevaluateProStatus();
+
+    const unsubscribe = subscribeToCustomerInfo(() => {
+      reevaluateProStatus();
+      // Sync the backend-verified status too so usage limits and the rest of
+      // the app pick up the change in the same tick.
+      refreshSubscriptionRef.current().catch(() => {});
+    });
+
+    return unsubscribe;
+  }, [isAuthLoading, isAuthenticated, reevaluateProStatus]);
+
+  // Auto-refresh when screen comes into focus (e.g., after login). Returning
+  // from the paywall (pricing dismisses back here) must also re-evaluate Pro
+  // status — a successful purchase lands on this exact transition (BUG-022).
   useFocusEffect(
     useCallback(() => {
       if (!isAuthLoading && isAuthenticated) {
         console.log('Dashboard: Screen focused, refreshing data...');
         fetchData();
+        reevaluateProStatus();
+        refreshSubscriptionRef.current().catch(() => {});
       }
-    }, [isAuthLoading, isAuthenticated])
+    }, [isAuthLoading, isAuthenticated, reevaluateProStatus])
   );
 
   if (isAuthLoading) {
@@ -211,6 +265,11 @@ export default function Dashboard() {
   const handleUpgradeToPro = () => {
     router.push('/pricing');
   };
+
+  // BUG-022: show the upgrade prompt only to users who are NOT already Pro.
+  // `isPro` is the backend-verified status (all payment providers);
+  // `rcEntitlementActive` is the live RevenueCat entitlement from this device.
+  const isProUser = isPro || rcEntitlementActive;
 
   const tabItems = [
     { icon: 'book-outline' as any, label: 'Courses', route: '/courses', id: 'courses' },
@@ -328,16 +387,29 @@ export default function Dashboard() {
             </TouchableOpacity>
             <StreakBadge />
             <XpBadge />
-            <TouchableOpacity
-              style={styles.upgradeButton}
-              onPress={handleUpgradeToPro}
-              activeOpacity={0.9}
-            >
-              <View style={styles.upgradeButtonContent}>
-                <Ionicons name="diamond" size={16} color={Colors.secondary} />
-                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            {isProUser ? (
+              // Pro user: show their status instead of nagging them to
+              // upgrade (BUG-022). Same pill shape as the upgrade button so
+              // the header row keeps its rhythm.
+              <View style={styles.proBadge} testID="dashboard-pro-badge">
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={14} color={Colors.primary} />
+                  <Text style={styles.proBadgeText}>Pro</Text>
+                </View>
               </View>
-            </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={handleUpgradeToPro}
+                activeOpacity={0.9}
+                testID="dashboard-go-pro-button"
+              >
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={16} color={Colors.secondary} />
+                  <Text style={styles.upgradeButtonText}>Go Pro</Text>
+                </View>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.headerActionButton}
               onPress={() => handleNavigate('/settings')}
@@ -573,6 +645,28 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
+  // Pro-status pill — same shape as the upgrade button, blue-tinted to read
+  // as "active status" rather than "call to action" (#EDF6FC is the header's
+  // existing tint, used by the profile button above).
+  proBadge: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#EDF6FC',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  proBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 11,
+    color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

@@ -2,6 +2,7 @@ import { renderHook, act } from '@testing-library/react-native';
 import {
   useExpoNotifications,
   resolveDestination,
+  normalizeAppRoute,
   handleNotificationResponse,
   buildNotificationTapKey,
   resetNotificationTapDedupe,
@@ -605,5 +606,112 @@ describe('useExpoNotifications.deregisterToken', () => {
     });
     expect(didThrow).toBe(false);
     expect(deregisterExpoToken).toHaveBeenCalledWith('ExponentPushToken[abc]');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// BUG-023 / BUG-024 — assignment + daily-task destinations must land on the
+// task, never the dashboard.
+//
+//   - The Professor Jerry reminder push carries
+//     `{ destination: 'assignments/<id>', type: 'assignment', assignmentId }`
+//     (bare path, NO leading slash — backend notifications/sender.ts contract).
+//   - The local daily-tasks reminder carries only
+//     `{ type: 'daily_tasks_reminder' }`.
+// Each destination shape below is asserted through the FULL tap pipeline
+// (resolveDestination → normalizeAppRoute → router), matching what the warm
+// listener and the cold-start consumer both run.
+// ---------------------------------------------------------------------------
+
+describe('BUG-023/024 — assignment + daily-task tap routing', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetNotificationTapDedupe();
+  });
+
+  const buildResponse = (data: Record<string, unknown>) => ({
+    notification: {
+      date: 1_700_000_000_000,
+      request: {
+        identifier: 'tap-under-test',
+        content: { data },
+      },
+    },
+  });
+
+  // ---- Jerry reminder push: explicit bare-path destination ----
+
+  it('routes destination "assignments/<id>" (bare, no slash) → /assignments/<id>', () => {
+    expect(resolveDestination({ destination: 'assignments/a-77' })).toBe(
+      'assignments/a-77'
+    );
+    handleNotificationResponse(buildResponse({ destination: 'assignments/a-77' }));
+    expect(router.push).toHaveBeenCalledWith('/assignments/a-77');
+  });
+
+  it('routes the full Jerry reminder payload (destination + type + assignmentId) → /assignments/<id>', () => {
+    handleNotificationResponse(
+      buildResponse({
+        destination: 'assignments/a-77',
+        type: 'assignment',
+        assignmentId: 'a-77',
+      })
+    );
+    expect(router.push).toHaveBeenCalledWith('/assignments/a-77');
+  });
+
+  it('normalizes an assignment destination that already has a leading slash', () => {
+    handleNotificationResponse(buildResponse({ destination: '/assignments/a-8' }));
+    expect(router.push).toHaveBeenCalledWith('/assignments/a-8');
+  });
+
+  // ---- type-based fallbacks (payload that lost its destination) ----
+
+  it('routes type "assignment" with assignmentId → /assignments/<id>', () => {
+    expect(resolveDestination({ type: 'assignment', assignmentId: 'a-9' })).toBe(
+      '/assignments/a-9'
+    );
+  });
+
+  it('routes type "assignment" with only entityId → /assignments/<entityId>', () => {
+    expect(resolveDestination({ type: 'assignment', entityId: 'ent-3' })).toBe(
+      '/assignments/ent-3'
+    );
+  });
+
+  it('routes type "assignment" with no id → /assignments (the task list), not /dashboard', () => {
+    expect(resolveDestination({ type: 'assignment' })).toBe('/assignments');
+  });
+
+  it('routes assignment_due / new_assignment like assignment', () => {
+    expect(
+      resolveDestination({ type: 'assignment_due', assignmentId: 'a-2' })
+    ).toBe('/assignments/a-2');
+    expect(
+      resolveDestination({ type: 'new_assignment', assignmentId: 'a-3' })
+    ).toBe('/assignments/a-3');
+  });
+
+  // ---- the local "solve your task for the day" reminder (BUG-024) ----
+
+  it('routes the local daily-tasks reminder (type only, no destination) → /assignments', () => {
+    // dailyTasksNotificationService schedules exactly this payload.
+    expect(resolveDestination({ type: 'daily_tasks_reminder' })).toBe(
+      '/assignments'
+    );
+    handleNotificationResponse(buildResponse({ type: 'daily_tasks_reminder' }));
+    expect(router.push).toHaveBeenCalledWith('/assignments');
+    expect(router.push).not.toHaveBeenCalledWith('/dashboard');
+  });
+
+  // ---- other bare-path destinations the backend engine emits ----
+
+  it('routes bare-path engine destinations to their screens', () => {
+    expect(normalizeAppRoute('dashboard')).toBe('/dashboard');
+    expect(normalizeAppRoute('course/c-1')).toBe('/course/detail/c-1');
+    expect(normalizeAppRoute('streak')).toBe('/streak');
+    expect(normalizeAppRoute('pricing')).toBe('/pricing');
+    expect(normalizeAppRoute('quiz/q-1')).toBe('/quiz/q-1');
+    expect(normalizeAppRoute('quiz-result/r-1')).toBe('/quiz-result/r-1');
   });
 });

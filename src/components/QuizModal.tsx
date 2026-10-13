@@ -51,8 +51,10 @@ interface QuizModalProps {
     theoryContent?: string;
   } | null;
   /** `quizFailedToLoad` lets the host screen allow an exit when the checkpoint
-   *  never loaded — blocking close then is a hard trap (BUG-006). */
-  onClose: (info?: { quizFailedToLoad?: boolean }) => void;
+   *  never loaded — blocking close then is a hard trap (BUG-006).
+   *  `skipped` marks exits driven by the Skip Quiz control (BUG-026): the
+   *  host must close but grant NO completion for them. */
+  onClose: (info?: { quizFailedToLoad?: boolean; skipped?: boolean }) => void;
   onComplete: (results: any) => void;
   canSkip?: boolean;
 }
@@ -292,10 +294,11 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     };
   }, [state.answers, state.quiz]);
 
-  // Validate skip permission
-  const validateSkip = useCallback((): boolean => {
+  // Validate skip permission. Returns the FRESH result so the deny dialog can
+  // quote this attempt's actual reason (the old code wrote errors into state
+  // and read them straight back — always the previous attempt's values).
+  const validateSkip = useCallback(() => {
     const stats = getCurrentStats();
-    const remainingQuestions = stats.totalQuestions - stats.answeredQuestions;
 
     const validationContext: SkipValidationContext = {
       currentScore: stats.currentScore,
@@ -312,18 +315,11 @@ export const QuizModal: React.FC<QuizModalProps> = ({
       numberOfQuestions: stats.totalQuestions,
     };
 
-    const permissionResult = validateSkipPermission(metadata, validationContext);
+    return validateSkipPermission(metadata, validationContext);
+  }, [state.quiz, initialCanSkip, getCurrentStats]);
 
-    updateState({
-      skipValidationErrors: permissionResult.errors,
-      skipValidationWarnings: permissionResult.warnings,
-    });
-
-    return permissionResult.canSkip;
-  }, [state.answers, state.quiz, initialCanSkip, getCurrentStats]);
-
-  // Check quiz requirements before allowing skip
-  const checkRequirements = useCallback((): boolean => {
+  // Check quiz requirements before allowing skip (fresh result, same as above)
+  const checkRequirements = useCallback(() => {
     const stats = getCurrentStats();
 
     const requirements = {
@@ -348,40 +344,52 @@ export const QuizModal: React.FC<QuizModalProps> = ({
       topicProgress: state.quiz?.topicProgress,
     };
 
-    const requirementsResult = checkQuizRequirements(requirements);
-
-    if (!requirementsResult.meetsRequirements) {
-      updateState({ skipValidationErrors: requirementsResult.errors });
-      return false;
-    }
-
-    return true;
-  }, [state.answers, state.quiz, state.currentQuestion, initialCanSkip, getCurrentStats]);
+    return checkQuizRequirements(requirements);
+  }, [state.quiz, state.currentQuestion, initialCanSkip, getCurrentStats]);
 
   // Handle skip request
   const handleSkipRequest = useCallback(() => {
+    // A denied skip must never dead-end on the modal (BUG-026: "Skip quiz
+    // does not respond … stuck"). The old code alert-blocked here, and with
+    // the host also blocking Close for a required checkpoint, the learner
+    // had no way out at all. Keep the explanation, but ALWAYS pair it with
+    // an exit: "Exit Quiz" closes the modal WITHOUT completing — the host
+    // grants nothing, and Next re-offers the checkpoint.
+    const offerSkipDeniedExit = (reason: string) => {
+      Alert.alert(t('skipValidation.cannotSkip'), reason, [
+        { text: t('skipValidation.continueQuiz'), style: 'cancel' },
+        {
+          text: 'Exit Quiz',
+          style: 'destructive',
+          onPress: () => onClose({ quizFailedToLoad: state.loadFailed, skipped: true }),
+        },
+      ]);
+    };
+
     // First check quiz requirements
-    if (!checkRequirements()) {
-      Alert.alert(t('skipValidation.cannotSkip'), state.skipValidationErrors[0] || t('skipValidation.skipQuizRequirements'));
+    const requirementsResult = checkRequirements();
+    if (!requirementsResult.meetsRequirements) {
+      offerSkipDeniedExit(requirementsResult.errors[0] || t('skipValidation.skipQuizRequirements'));
       return;
     }
 
     // Then validate skip permission
-    if (!validateSkip()) {
-      Alert.alert(
-        t('skipValidation.cannotSkip'),
-        state.skipValidationErrors[0] || t('skipValidation.noSkipPermission')
-      );
+    const permissionResult = validateSkip();
+    if (!permissionResult.canSkip) {
+      offerSkipDeniedExit(permissionResult.errors[0] || t('skipValidation.noSkipPermission'));
       return;
     }
 
-    // If validation passes, show confirmation
-    if (state.skipValidationWarnings.length > 0) {
-      updateState({ showSkipWarning: true });
-    } else {
-      updateState({ showSkipConfirmation: true });
-    }
-  }, [validateSkip, checkRequirements, state.skipValidationErrors, state.skipValidationWarnings]);
+    // Validation passed — record the warnings for the confirm dialogs, then
+    // run the existing skip flow: confirming submits the answers answered so
+    // far via handleComplete (the host counts that as completion).
+    updateState({
+      skipValidationErrors: [],
+      skipValidationWarnings: permissionResult.warnings,
+      showSkipWarning: permissionResult.warnings.length > 0,
+      showSkipConfirmation: permissionResult.warnings.length === 0,
+    });
+  }, [validateSkip, checkRequirements, onClose, state.loadFailed, updateState, t]);
 
   // Confirm skip action
   const handleSkipConfirm = useCallback(() => {
