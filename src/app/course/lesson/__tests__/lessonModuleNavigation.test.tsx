@@ -15,7 +15,9 @@
  *  3. Checkpoint generation fails → the full-screen modal must be escapable
  *     ("Back to Lesson"), must NOT alert-block the close, and the skip bar
  *     must be gone (skipping a null quiz used to crash).
- *  4. Loaded + required checkpoint: Close is still blocked (product rule).
+ *  4. Loaded + required checkpoint: Close/back always EXITS cleanly
+ *     (BUG-026: the old alert-block trapped testers) — no completion is
+ *     granted and Next re-offers the checkpoint.
  *  5. Dead end: getNextStep returns no nextTopicId → the screen must exit to
  *     course detail (not sit on a no-op "Completed" button) and re-sync the
  *     progress hook.
@@ -23,10 +25,14 @@
  *  7. The screen stays interactive during the completion save (back/breadcrumb
  *     nav works while the next-step request is in flight).
  *  8. Final lesson of the final module → final-quiz trigger surfaces.
+ *  9. Skip Quiz on a loaded checkpoint (validator allows) → confirm submits
+ *     answered-so-far, completion IS granted, post-quiz Continue appears.
+ * 10. Hardware back during checkpoint LOADING escapes cleanly (skip bar
+ *     hidden) and Next re-offers the checkpoint.
  */
 
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import CourseLessonScreen from '../index';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -322,6 +328,22 @@ async function renderLessonScreen(contentText = 'Content A1') {
   return utils;
 }
 
+/** Simulate Android hardware back on the CHECKPOINT modal: walk up from a
+ *  node inside the quiz modal to the enclosing RN Modal's onRequestClose
+ *  (other modals on this screen — topics sheet, premium — have their own).
+ *  Wrapped in act: onClose runs host setStates synchronously and must flush
+ *  before the assertions below poll the tree. */
+async function fireQuizHardwareBack(screen: any) {
+  let node: any = screen.getByLabelText('Close quiz');
+  while (node && typeof node.props.onRequestClose !== 'function') {
+    node = node.parent;
+  }
+  expect(node).toBeTruthy();
+  await act(async () => {
+    node.props.onRequestClose();
+  });
+}
+
 // ── tests ───────────────────────────────────────────────────────────────────
 beforeEach(() => {
   jest.clearAllMocks();
@@ -404,15 +426,26 @@ describe('BUG-006: stuck module navigation', () => {
     await waitFor(() => expect(quizApi.getNextStep).toHaveBeenCalledTimes(2), WAIT);
   });
 
-  it('4. loaded + required checkpoint: Close is still blocked (product rule preserved)', async () => {
+  it('4. loaded + required checkpoint: Close/back always exits — no completion, Next re-offers', async () => {
     setupApi();
     const screen = await renderLessonScreen();
 
     fireEvent.press(screen.getByLabelText('Go to next lesson'));
     await waitFor(() => expect(screen.getByText('Q:What is 2+2?')).toBeTruthy(), WAIT);
 
+    // BUG-026: the old build alert-blocked Close for a required checkpoint
+    // ("This quiz is required…"), stranding testers on the quiz screen.
+    // Close must now exit cleanly and grant NO quiz completion — only the
+    // quiz's own complete/submit path may call completeQuiz. (completeLesson
+    // fires when the checkpoint OPENS — pre-existing host behavior, not the
+    // close's doing.) Next must re-offer the same checkpoint.
     fireEvent.press(screen.getByLabelText('Close quiz'));
-    expect((global as any).alert).toHaveBeenCalled();
+    expect((global as any).alert).not.toHaveBeenCalled();
+    expect(progressTracking.completeQuiz).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByLabelText('Go to next lesson'));
+    await waitFor(() => expect(quizApi.getNextStep).toHaveBeenCalledTimes(2), WAIT);
+    await waitFor(() => expect(screen.getByText('Q:What is 2+2?')).toBeTruthy(), WAIT);
   });
 
   it('5. dead end (no nextTopicId, no quiz) → screen exits to course detail instead of freezing', async () => {
@@ -508,5 +541,52 @@ describe('BUG-006: stuck module navigation', () => {
       expect(mockRouter.replace).toHaveBeenCalledWith(`/course/detail/${COURSE_ID}`);
     }, WAIT);
     expect(screen.queryByText('FINAL_QUIZ_TRIGGER_VISIBLE')).toBeNull();
+  });
+
+  it('9. Skip Quiz on a loaded checkpoint (validator allows) submits and completes → Continue appears', async () => {
+    setupApi();
+    const screen = await renderLessonScreen();
+
+    fireEvent.press(screen.getByLabelText('Go to next lesson'));
+    await waitFor(() => expect(screen.getByText('Q:What is 2+2?')).toBeTruthy(), WAIT);
+
+    // Skip validation is mocked permissive → the confirm dialog opens and
+    // confirming submits the answers so far (submit-early semantics — the
+    // preserved completion grant for a validated skip).
+    fireEvent.press(screen.getByText('Skip Quiz'));
+    fireEvent.press(screen.getByText('skipValidation.confirmSkipButton'));
+
+    await waitFor(() => expect(progressTracking.completeQuiz).toHaveBeenCalled(), WAIT);
+    // The checkpoint modal is gone and the post-quiz Continue drives nav.
+    await waitFor(() => expect(screen.queryByText('Q:What is 2+2?')).toBeNull(), WAIT);
+    expect(await screen.findByLabelText('Continue to next lesson', {}, WAIT)).toBeTruthy();
+  });
+
+  it('10. hardware back during checkpoint LOADING escapes cleanly and Next re-offers', async () => {
+    setupApi();
+    // Generation hangs — the modal sits on the spinner with no skip bar.
+    // (Once-queue: jest.clearAllMocks keeps implementations, so a plain
+    // mockReturnValue would hang the Next re-offer below.)
+    (quizApi.generateTopicQuiz as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    const screen = await renderLessonScreen();
+
+    fireEvent.press(screen.getByLabelText('Go to next lesson'));
+    // Cheap waits: assert the generation call, then the settled loading UI
+    // (full-tree text scans are slow under parallel jest workers).
+    await waitFor(() => expect(quizApi.generateTopicQuiz).toHaveBeenCalledTimes(1), WAIT);
+    await waitFor(() => expect(screen.queryByText('Skip Quiz')).toBeNull(), WAIT);
+
+    // BUG-026: hardware back must escape the loading modal even though the
+    // checkpoint is required — the old host blocked every close path, and a
+    // close never grants quiz completion.
+    await fireQuizHardwareBack(screen);
+    expect((global as any).alert).not.toHaveBeenCalled();
+    expect(progressTracking.completeQuiz).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText('Loading quiz...')).toBeNull(), WAIT);
+
+    // The lesson is intact; Next re-enters the checkpoint flow.
+    fireEvent.press(screen.getByLabelText('Go to next lesson'));
+    await waitFor(() => expect(quizApi.getNextStep).toHaveBeenCalledTimes(2), WAIT);
+    await waitFor(() => expect(quizApi.generateTopicQuiz).toHaveBeenCalledTimes(2), WAIT);
   });
 });

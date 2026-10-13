@@ -116,6 +116,25 @@ async function navigateWhenReady(route: string): Promise<void> {
 
 let attached = false;
 
+/**
+ * Hold a deep-link route for a student who tapped it BEFORE signing in
+ * (BUG-023: a cold universal-link / scheme open of
+ * `learnrithm://assignments/<id>` mounts the target screen directly, so the
+ * navigateWhenReady hold in this module never sees that tap). The screen calls
+ * this when it finds no session; the pending route is consumed by
+ * `attachAppsFlyerDeepLinkRouting` on the next launch, once the session exists.
+ * Never throws.
+ */
+export async function holdPendingRoute(route: string): Promise<void> {
+  if (!route || !route.trim()) return;
+  try {
+    await AsyncStorage.setItem(PENDING_KEY, route.trim());
+    log(`${route} held for the next launch (no session yet)`);
+  } catch (err) {
+    warn(`could not hold pending route: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
 /** Register the AppsFlyer listeners. Idempotent — safe to call from boot. */
 export function attachAppsFlyerDeepLinkRouting(): void {
   if (attached) return;

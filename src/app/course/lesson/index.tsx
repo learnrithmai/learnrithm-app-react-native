@@ -782,7 +782,7 @@ export default function CourseLessonScreen() {
     router.replace('/course/lesson');
   };
 
-  const handleQuizClose = async (info?: { quizFailedToLoad?: boolean }) => {
+  const handleQuizClose = async (info?: { quizFailedToLoad?: boolean; skipped?: boolean }) => {
     if (!lesson?.id || !lesson?.courseId) {
       setShowQuizModal(false);
       setNextStep(null);
@@ -790,35 +790,26 @@ export default function CourseLessonScreen() {
     }
 
     try {
-      // A checkpoint that never loaded has nothing to complete — blocking the
-      // exit there traps the learner on a full-screen modal with no way back
-      // or forward (BUG-006). Allow the close; Next can be tapped to retry.
+      // BUG-026: hardware back, ✕ Close, and skip-exits must ALWAYS leave the
+      // modal. The old required-quiz branch alert-blocked every close path
+      // for a LOADED checkpoint ("This quiz is required…") — combined with a
+      // denying Skip button that trapped learners on the quiz screen with no
+      // way back. The product rule is preserved honestly: a required
+      // checkpoint still GATES completion — exiting without finishing marks
+      // nothing (no completeLesson/completeQuiz), and because nextStep is
+      // cleared while the lesson stays incomplete, tapping Next re-runs
+      // getNextStep, which re-offers the checkpoint.
       if (info?.quizFailedToLoad) {
         console.log('[Lesson] Checkpoint quiz failed to load — allowing exit');
-        setShowQuizModal(false);
-        setNextStep(null);
-        setCompletionStatus('idle');
-        return;
+      } else if (info?.skipped) {
+        console.log('[Lesson] Checkpoint exited via Skip — no completion granted');
+      } else {
+        console.log('[Lesson] Checkpoint closed without completing — no completion granted');
       }
 
-      // Check if quiz is required
-      const currentTopicProgress = topicProgress.find(t => t.id === lesson.id);
-      const quizIsRequired = currentTopicProgress?.quizRequired || false;
-
-      if (quizIsRequired) {
-        // Quiz is required - don't allow closing without completion
-        alert('This quiz is required to complete the lesson. Please complete the quiz to continue.');
-        return;
-      }
-
-      // Quiz is not required - allow skipping
-      console.log('Quiz skipped (not required)');
-
-      // Hide quiz modal
       setShowQuizModal(false);
       setNextStep(null);
       setCompletionStatus('idle');
-
     } catch (error) {
       console.error('Error handling quiz close:', error);
       setShowQuizModal(false);

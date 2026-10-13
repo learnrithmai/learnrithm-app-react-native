@@ -12,6 +12,7 @@ import Purchases, {
   PurchasesPackage,
   CustomerInfo,
   PurchasesError,
+  CustomerInfoUpdateListener,
 } from 'react-native-purchases';
 import { logPurchaseEvent } from './firebaseAnalytics';
 import { appsFlyerService } from './appsflyer';
@@ -298,6 +299,46 @@ export async function getSubscriptionStatus(): Promise<{
   } catch (error) {
     console.error('[RevenueCat] Failed to get subscription status:', error);
     return { isPro: false, customerInfo: null };
+  }
+}
+
+/**
+ * Subscribe to RevenueCat customer info changes.
+ *
+ * The SDK fires the listener whenever the user's entitlements change —
+ * purchases on this device, renewals, cancellations, refunds, restores and
+ * cross-device transfers. Screens can use this to re-evaluate Pro status
+ * reactively instead of only at login (BUG-022).
+ *
+ * @param {Function} callback — receives the updated CustomerInfo
+ * @returns {Function} Unsubscribe function (always safe to call, even if
+ *                     subscription failed).
+ */
+export function subscribeToCustomerInfo(
+  callback: (customerInfo: CustomerInfo) => void
+): () => void {
+  try {
+    const listener: CustomerInfoUpdateListener = (customerInfo) => {
+      try {
+        callback(customerInfo);
+      } catch (callbackError) {
+        // A throwing callback must never break the SDK's own dispatch.
+        console.error('[RevenueCat] customerInfo listener callback failed:', callbackError);
+      }
+    };
+
+    Purchases.addCustomerInfoUpdateListener(listener);
+
+    return () => {
+      try {
+        Purchases.removeCustomerInfoUpdateListener(listener);
+      } catch (error) {
+        console.warn('[RevenueCat] Failed to remove customerInfo listener:', error);
+      }
+    };
+  } catch (error) {
+    console.error('[RevenueCat] Failed to subscribe to customerInfo updates:', error);
+    return () => {};
   }
 }
 
