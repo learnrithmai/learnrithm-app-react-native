@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "scheme": "learnrithm",
   "runtimeVersion": {
     "policy": "fingerprint"
@@ -128,7 +128,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "buildNumber": "10",
+    "buildNumber": "11",
     "associatedDomains": ["applinks:app.learnrithm.com"],
     "icon": "./icon.png",
     "config": {
