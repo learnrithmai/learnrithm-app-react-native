@@ -170,7 +170,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 15,
+    "versionCode": 16,
     "intentFilters": [
       {
         "action": "VIEW",
