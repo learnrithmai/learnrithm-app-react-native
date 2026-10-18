@@ -43,6 +43,7 @@ import { useQuizRetry } from '@/hooks/useQuizRetry';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { scheduleQuizCompletionNotification } from '@/services/quizNotificationSchedule';
 import { useAuth } from '@/context/AuthContext';
+import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -757,7 +758,13 @@ export default function QuizResultsScreen() {
                             {answer.explanation && (
                               <View style={styles.explanationContainer}>
                                 <Text style={styles.explanationLabel}>Explanation:</Text>
-                                <Text style={styles.explanationText}>{answer.explanation}</Text>
+                                {/* AI explanations can carry LaTeX ($...$ / $$...$$)
+                                    — route through the math renderer (A5), with a
+                                    minimal style so it inherits the row layout. */}
+                                <MarkdownMathRenderer
+                                  content={answer.explanation}
+                                  style={styles.explanationText}
+                                />
                               </View>
                             )}
                           </View>
