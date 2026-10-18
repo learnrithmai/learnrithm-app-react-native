@@ -346,7 +346,7 @@ export default function QuizCreation() {
         // not to touch any "API key settings" (that wording was a dev leftover).
         errorTitle = 'Session Expired';
         errorMessage = 'Your session has expired. Please sign in again to create quizzes.';
-        router.push('/auth/signin');
+        router.push('/auth/SignInScreen' as never); // house mobile sign-in route
       } else if (error.response?.status === 429) {
         errorTitle = 'Rate Limited';
         errorMessage = 'Too many quiz creation attempts. Please try again later.';
