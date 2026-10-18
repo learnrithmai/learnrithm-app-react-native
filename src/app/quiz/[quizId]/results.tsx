@@ -42,11 +42,13 @@ import { logQuizEvent } from '@/services/analytics';
 import { useQuizRetry } from '@/hooks/useQuizRetry';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { scheduleQuizCompletionNotification } from '@/services/quizNotificationSchedule';
+import { useAuth } from '@/context/AuthContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function QuizResultsScreen() {
   const router = useRouter();
+  const { isPro } = useAuth();
   const insets = useSafeAreaInsets();
   // Server-authoritative XP/level (UserProgress) — the card previously used
   // placeholder local math (flat 500-XP-per-level off this quiz's points).
@@ -479,16 +481,27 @@ export default function QuizResultsScreen() {
           >
             <Ionicons name="close" size={24} color={Colors.text.secondary} />
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.upgradeButton}
-            onPress={handleUpgradeToPro}
-            activeOpacity={0.9}
-          >
-            <View style={styles.upgradeButtonContent}>
-              <Ionicons name="diamond" size={14} color={Colors.secondary} />
-              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+          {isPro ? (
+            // Pro user: show their status, never nag them to upgrade
+            // (BUG-022 parity with the dashboard header).
+            <View style={styles.proBadge} testID="quiz-results-pro-badge">
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={14} color={Colors.primary} />
+                <Text style={styles.proBadgeText}>Pro</Text>
+              </View>
             </View>
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={14} color={Colors.secondary} />
+                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+              </View>
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -866,6 +879,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  proBadge: {
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EDF6FC',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 11,
+    color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

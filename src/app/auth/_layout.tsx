@@ -25,6 +25,7 @@ export default function AuthLayout() {
   return (
     <OnboardingProvider>
       <View style={styles.container}>
+        {showAd && <AdDock position="top" />}
         <Stack
           screenOptions={{
             headerShown: false,
@@ -96,8 +97,8 @@ export default function AuthLayout() {
           />
         </Stack>
 
-        {/* Ad dock — two banners below the wizard (hidden on sign-in/reset). */}
-        {showAd && <AdDock />}
+        {/* Ad docks — one above, one below the wizard (hidden on sign-in/reset). */}
+        {showAd && <AdDock position="bottom" />}
       </View>
     </OnboardingProvider>
   );
