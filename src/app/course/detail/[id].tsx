@@ -14,6 +14,7 @@ import { quizApi } from '@/lib/api/client';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
+import { useAuth } from '@/context/AuthContext';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { CourseProgressIndicator, Topic } from '@/components/CourseProgressIndicator';
 import { progressTracking, CourseProgress as CourseProgressType } from '@/services/progressTracking';
@@ -29,6 +30,7 @@ type TabType = 'overview' | 'syllabus';
 
 export default function CourseDetailScreen() {
   const router = useRouter();
+  const { isPro } = useAuth();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams();
 
@@ -608,16 +610,27 @@ export default function CourseDetailScreen() {
           <View style={styles.titleRow}>
             <Text style={styles.courseTitle}>{course.title}</Text>
             <View style={styles.titleActions}>
-              <TouchableOpacity
-                style={styles.upgradeButton}
-                onPress={handleUpgradeToPro}
-                activeOpacity={0.9}
-              >
-                <View style={styles.upgradeButtonContent}>
-                  <Ionicons name="diamond" size={14} color={Colors.secondary} />
-                  <Text style={styles.upgradeButtonText}>Go Pro</Text>
+              {isPro ? (
+                // Pro user: show their status, never nag them to upgrade
+                // (BUG-022 parity with the dashboard header).
+                <View style={styles.proBadge} testID="course-detail-pro-badge">
+                  <View style={styles.upgradeButtonContent}>
+                    <Ionicons name="diamond" size={12} color={Colors.primary} />
+                    <Text style={styles.proBadgeText}>Pro</Text>
+                  </View>
                 </View>
-              </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={styles.upgradeButton}
+                  onPress={handleUpgradeToPro}
+                  activeOpacity={0.9}
+                >
+                  <View style={styles.upgradeButtonContent}>
+                    <Ionicons name="diamond" size={14} color={Colors.secondary} />
+                    <Text style={styles.upgradeButtonText}>Go Pro</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.bookmarkButton} activeOpacity={0.7}>
                 <Ionicons name="bookmark-outline" size={24} color={Colors.primary} />
               </TouchableOpacity>
@@ -862,6 +875,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 10,
     color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  proBadge: {
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EDF6FC',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 10,
+    color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

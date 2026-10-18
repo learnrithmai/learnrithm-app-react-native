@@ -290,7 +290,13 @@ export function buildAdHtml(
      measured height wins and the excess is invisible (transparent,
      non-scrollable, clipped by the fixed-height wrapper in ChatAdBanner —
      which is the fix for the native side of this same failure). */
-    html, body { margin: 0; padding: 0; background: transparent; width: 100%; min-height: 250px; }
+    /* Ad shrink knob: uniform page zoom so the whole creative (text, image,
+       CTA) renders ~20% smaller without clipping anything. zoom (not
+       transform) is layout-affecting, so the size observer's measured height
+       follows automatically and the native wrapper shrinks to match. Tuning:
+       0.8 keeps text and tap targets usable; below ~0.75 CTR suffers. Set
+       to 1 to revert to the creative's natural size. */
+    html, body { margin: 0; padding: 0; background: transparent; width: 100%; min-height: 250px; zoom: 0.8; }
     #${placementId} { width: 100%; }
     /* Image-bearing native fills render ~340px tall on a phone-width slot
        (3:2 asset at full width ≈ 250px alone) — too much chrome in-chat.

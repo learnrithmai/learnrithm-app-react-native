@@ -4,12 +4,11 @@
  * Stack navigator for the gamified onboarding flow.
  * Wraps all onboarding screens with GamifiedOnboardingProvider.
  *
- * An AdDock (two Hola banners) sits below the Stack on every step — EXCEPT
- * the paywall (Screen12): ads on a purchase screen hurt conversion and can
- * violate ad-network policy, so it's gated by pathname. The dock mounts once
- * for the whole flow: its persistent slot keeps a filled creative on screen
- * across navigations (preloaded for the next step) while the other slot
- * re-auctions per screen.
+ * Two AdDocks (one Hola banner each) bracket the Stack on every step — one
+ * above, one below — EXCEPT the paywall (Screen12): ads on a purchase screen
+ * hurt conversion and can violate ad-network policy, so they're gated by
+ * pathname. The top dock is the persistent slot (creative preloaded across
+ * navigations, never reloads); the bottom dock re-auctions per screen.
  */
 
 import { Stack, usePathname } from 'expo-router';
@@ -28,6 +27,7 @@ export default function OnboardingLayout() {
   return (
     <GamifiedOnboardingProvider>
       <View style={styles.container}>
+        {showAd && <AdDock position="top" />}
         <Stack
           screenOptions={{
             headerShown: false,
@@ -106,9 +106,9 @@ export default function OnboardingLayout() {
           />
         </Stack>
 
-        {/* Ad dock — two banners under every onboarding step (non-intrusive:
-            below the step content, hidden on the paywall). */}
-        {showAd && <AdDock />}
+        {/* Ad docks — one banner above, one below every onboarding step
+            (non-intrusive: never over step content, hidden on the paywall). */}
+        {showAd && <AdDock position="bottom" />}
       </View>
     </GamifiedOnboardingProvider>
   );

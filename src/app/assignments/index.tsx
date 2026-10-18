@@ -29,6 +29,7 @@ import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
+import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 
@@ -89,6 +90,7 @@ type Assignment = {
 
 export default function Assignments() {
   const router = useRouter();
+  const { isPro } = useAuth();
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
   const userName = state.name || 'there';
@@ -327,16 +329,27 @@ export default function Assignments() {
             <Text style={styles.welcomeText}>Your Assignments</Text>
             <Text style={styles.userName}>Keep learning, {userName}!</Text>
           </View>
-          <TouchableOpacity
-            style={styles.upgradeButton}
-            onPress={handleUpgradeToPro}
-            activeOpacity={0.9}
-          >
-            <View style={styles.upgradeButtonContent}>
-              <Ionicons name="diamond" size={16} color={Colors.secondary} />
-              <Text style={styles.upgradeButtonText}>Go Pro</Text>
+          {isPro ? (
+            // Pro user: show their status, never nag them to upgrade (BUG-022
+            // parity with the dashboard header).
+            <View style={styles.proBadge} testID="assignments-pro-badge">
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={14} color={Colors.primary} />
+                <Text style={styles.proBadgeText}>Pro</Text>
+              </View>
             </View>
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.upgradeButton}
+              onPress={handleUpgradeToPro}
+              activeOpacity={0.9}
+            >
+              <View style={styles.upgradeButtonContent}>
+                <Ionicons name="diamond" size={16} color={Colors.secondary} />
+                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+              </View>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Filter Buttons */}
@@ -477,6 +490,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  proBadge: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#EDF6FC',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 11,
+    color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

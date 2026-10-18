@@ -25,9 +25,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
+import { useAuth } from '@/context/AuthContext';
 import { fetchAdIntent } from '@/lib/api/adIntentService';
 import {
   areAdsEnabled,
@@ -61,6 +63,11 @@ interface ChatAdBannerProps {
    * the measured height takes over.
    */
   minVisibleHeight?: number;
+  /**
+   * Show the "Upgrade to Pro — see zero ads" strip under the creative.
+   * Defaults to true; the top dock passes false so a screen shows one nudge.
+   */
+  showUpgradeNudge?: boolean;
   /**
    * Origin the inline page should run under. Header-bidding bundles check the
    * page hostname against the publisher's allow-list, so this must be the
@@ -262,7 +269,11 @@ export default function ChatAdBanner({
   pageBaseUrl = DEFAULT_PAGE_BASE_URL,
   adaptive = true,
   context,
+  /** Show the "Upgrade to Pro — see zero ads" strip under the creative.
+   * Off for the top dock banner (two nudges per screen reads as nagging). */
+  showUpgradeNudge = true,
 }: ChatAdBannerProps) {
+  const router = useRouter();
   // Remote Config master switches. The synchronous reads cover the common
   // case (the root layout initializes config at startup); the effect re-reads
   // once initialize() settles so a Firebase Console flip unmounts banners
@@ -270,6 +281,9 @@ export default function ChatAdBanner({
   // flashing the defaults.
   const [adsEnabled, setAdsEnabled] = useState(areAdsEnabled);
   const [androidAdsEnabled, setAndroidAdsEnabled] = useState(areAndroidAdsEnabled);
+  // Pro subscribers (any plan) never see ads — ads exist to convert free
+  // users; showing them to paying users is pure downside.
+  const { isPro } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
@@ -338,22 +352,43 @@ export default function ChatAdBanner({
   // off). Also checked before the WebView mounts. iOS and web are unaffected.
   if (Platform.OS === 'android' && !androidAdsEnabled) return null;
 
+  // Pro subscribers see no ads anywhere. Checked before the WebView mounts,
+  // so a paying user never fires an ad request at all.
+  if (isPro) return null;
+
   // Adaptive mode still waiting on the intent round-trip — render nothing
   // rather than burn an auction on the fallback context we're about to replace.
   if (!intentResolved) return null;
 
   // key=html remounts the WebView for each new conversation context, giving every
   // ad request a fresh sizing lifecycle without resetting state in an effect.
+  // The upgrade strip sits BELOW the creative, outside the WebView — publisher
+  // chrome, never an overlay on the ad (keeps Hola's alteration policy clean).
+  // Only free users reach this point (isPro returns null above), so the strip
+  // is exactly where it converts.
   return (
-    <AdWebView
-      key={html}
-      html={html}
-      placementId={placementId}
-      chatId={chatId}
-      messageCount={messages.length}
-      pageBaseUrl={pageBaseUrl}
-      minVisibleHeight={minVisibleHeight}
-    />
+    <View>
+      <AdWebView
+        key={html}
+        html={html}
+        placementId={placementId}
+        chatId={chatId}
+        messageCount={messages.length}
+        pageBaseUrl={pageBaseUrl}
+        minVisibleHeight={minVisibleHeight}
+      />
+      {showUpgradeNudge && (
+        <Pressable
+          testID="ad-upgrade-strip"
+          onPress={() => router.push('/pricing')}
+          style={styles.upgradeStrip}
+          accessibilityRole="button"
+          accessibilityLabel="Upgrade to Pro and see zero ads"
+        >
+          <Text style={styles.upgradeText}>⚡ Upgrade to Pro — see zero ads</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -375,5 +410,17 @@ const styles = StyleSheet.create({
   withBorder: {
     borderTopWidth: 1,
     borderTopColor: Colors.ui.border,
+  },
+  upgradeStrip: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+    paddingVertical: 6,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  upgradeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.primary,
   },
 });

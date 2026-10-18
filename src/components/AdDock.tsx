@@ -1,27 +1,30 @@
 /**
- * AdDock — double Hola banner for full-screen flows (onboarding, signup,
- * course creation).
+ * AdDock — Hola banner dock for full-screen flows (onboarding, signup,
+ * course creation). Rendered TWICE per flow to bracket the screen content:
+ * one dock ABOVE the Stack, one BELOW it (one up, one down) instead of two
+ * banners stacked at the bottom, which crowded the CTA area and read as an
+ * ad wall.
  *
- * Two placements stacked BELOW the Stack, so they can never cover screen
- * content or a CTA — the flow screens simply lay out above the dock.
+ *  - position="top": the PERSISTENT slot. It mounts once per flow and its
+ *    creative stays rendered across navigations (that IS the preload), so the
+ *    top of the screen never flashes or reloads mid-flow — a reloading banner
+ *    at the top reads as broken UI.
+ *  - position="bottom" (default): the CONTEXTUAL slot — keyed by pathname so
+ *    it remounts per screen and sends a screen-specific context to
+ *    /ads/intent (fresh auction + fresh AI-phrased message every step).
+ *    Per-step rotation at the bottom reads as normal footer-ad behavior.
  *
- *  - Slot A (top) remounts per screen — keyed by pathname — and sends a
- *    screen-specific context to /ads/intent, so every step fires a fresh
- *    auction with a fresh AI-phrased message (Hola never sees one static
- *    string repeated down the funnel).
- *  - Slot B (bottom) mounts once per flow. Its creative stays rendered across
- *    navigations — that IS the preload: an ad is already on screen the moment
- *    the user lands on the next step — and the SDK's own refresh
- *    (adDisplaySeconds × adMaxRefresh) rotates it in place.
- *
- * Renders nothing when the Remote Config switches are off (`feature_ads`
- * master, `feature_ads_android` on Android — ChatAdBanner returns null per
- * banner). Callers gate visibility by conditionally rendering the dock (e.g.
- * hidden on the paywall and sign-in screens).
+ * Each dock renders one banner only. Callers render the top dock above the
+ * Stack and the bottom dock below it. Renders nothing visible when the
+ * Remote Config switches are off (`feature_ads` master, `feature_ads_android`
+ * on Android — ChatAdBanner returns null per banner). Callers gate visibility
+ * by conditionally rendering the docks (e.g. hidden on the paywall and
+ * sign-in screens).
  */
 import React from 'react';
 import { usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { Spacing } from '@/styles/theme';
 
@@ -62,26 +65,40 @@ function contextForPath(pathname: string): string | undefined {
   return SCREEN_CONTEXTS.find(([re]) => re.test(pathname))?.[1];
 }
 
-export default function AdDock() {
+export default function AdDock({ position = 'bottom' }: { position?: 'top' | 'bottom' }) {
   const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  if (position === 'top') {
+    // Persistent slot — creative preloaded across screen changes. Mounted
+    // once per flow, so the top banner never reloads between steps.
+    // paddingTop: the dock sits ABOVE the Stack at y=0, so without the
+    // safe-area inset the banner renders behind the notch/camera cutout.
+    // No upgrade nudge here — one per screen (bottom banner) is enough.
+    return (
+      <View style={[styles.topDock, { paddingTop: insets.top }]}>
+        <ChatAdBanner messages={AD_MESSAGES} showUpgradeNudge={false} />
+      </View>
+    );
+  }
   return (
-    <View style={styles.dock}>
+    <View style={styles.bottomDock}>
       <ChatAdBanner
         key={pathname}
         messages={AD_MESSAGES}
         context={contextForPath(pathname)}
       />
-      {/* Persistent slot — creative preloaded across screen changes. */}
-      <ChatAdBanner messages={AD_MESSAGES} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: {
+  topDock: {
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  bottomDock: {
     paddingHorizontal: Spacing.lg,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
-    gap: Spacing.xs,
   },
 });

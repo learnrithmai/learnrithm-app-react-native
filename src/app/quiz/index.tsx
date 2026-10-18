@@ -57,6 +57,7 @@ import {
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
+import { useAuth } from '@/context/AuthContext';
 
 /** Module-scope so the impure Date.now/Math.random calls stay out of the
  * component body (react-hooks/purity flags them in render scope). */
@@ -891,16 +892,27 @@ export default function QuizCreation() {
             >
               <Ionicons name="close" size={24} color={Colors.text.primary} />
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.upgradeButton}
-              onPress={handleUpgradeToPro}
-              activeOpacity={0.9}
-            >
-              <View style={styles.upgradeButtonContent}>
-                <Ionicons name="diamond" size={14} color={Colors.secondary} />
-                <Text style={styles.upgradeButtonText}>Go Pro</Text>
+            {isPro ? (
+              // Pro user: show their status, never nag them to upgrade
+              // (BUG-022 parity with the dashboard header).
+              <View style={styles.proBadge} testID="quiz-pro-badge">
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={14} color={Colors.primary} />
+                  <Text style={styles.proBadgeText}>Pro</Text>
+                </View>
               </View>
-            </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={handleUpgradeToPro}
+                activeOpacity={0.9}
+              >
+                <View style={styles.upgradeButtonContent}>
+                  <Ionicons name="diamond" size={14} color={Colors.secondary} />
+                  <Text style={styles.upgradeButtonText}>Go Pro</Text>
+                </View>
+              </TouchableOpacity>
+            )}
           </View>
           <Text style={styles.heroTitle}>Create Your Quiz</Text>
           <Text style={styles.heroSubtitle}>
@@ -1474,6 +1486,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne_400Regular',
     fontSize: 11,
     color: '#D97706',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  proBadge: {
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EDF6FC',
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proBadgeText: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 11,
+    color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
