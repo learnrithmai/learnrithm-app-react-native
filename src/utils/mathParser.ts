@@ -5,8 +5,24 @@ export interface Segment {
   isBlock?: boolean;
 }
 
+/**
+ * Some models emit \( ... \) and \[ ... \] instead of $...$ / $$...$$ (the
+ * backend prompts only mandate the dollar forms, and older generation
+ * prompts said nothing about delimiters). remark-style renderers and the
+ * segment scanner below only understand dollar delimiters, so rewrite the
+ * paren/bracket forms first. We deliberately do NOT rewrite arbitrary
+ * "(... \frac ...)" groups — that corrupts ordinary parenthetical prose.
+ */
+export function normalizeLatexDelimiters(content: string): string {
+  if (!content) return content;
+  return content
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_f, inner: string) => `$${inner.trim()}$`)
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_f, inner: string) => `$$${inner.trim()}$$`);
+}
+
 export function parseContent(content: string): Segment[] {
   const segments: Segment[] = [];
+  content = normalizeLatexDelimiters(content);
   let lastIndex = 0;
   let match;
 

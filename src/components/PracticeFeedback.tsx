@@ -29,6 +29,8 @@ import {
   Shadows,
 } from '@/styles/theme';
 import { PracticeFeedback as PracticeFeedbackType } from '@/types/quizPractice';
+import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
+import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 
 interface PracticeFeedbackProps {
   /** Feedback data to display */
@@ -137,7 +139,11 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
       {/* Explanation */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Explanation</Text>
-        <Text style={styles.explanation}>{feedback.explanation}</Text>
+        {/* Explanations can contain LaTeX ($...$ / $$...$$); render through the
+            math-aware renderer instead of raw Text. */}
+        <MarkdownMathErrorBoundary>
+          <MarkdownMathRenderer content={feedback.explanation} />
+        </MarkdownMathErrorBoundary>
       </View>
 
       {/* Video explanation */}
