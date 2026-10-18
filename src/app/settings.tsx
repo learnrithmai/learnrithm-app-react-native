@@ -41,6 +41,7 @@ import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import ProBadge from '@/components/ProBadge';
 import AppButton from '@/components/AppButton';
 import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
@@ -611,6 +612,20 @@ export default function Settings() {
           )}
         </View>
 
+        {/* Language Section — BUG A1: this control did not exist, so the
+            supported languages (en/fr/es/ar) were unreachable in-app.
+            LanguageSwitcher persists locally (AsyncStorage) and
+            LanguageContext syncs the choice to the backend profile, where
+            attachUserLanguage feeds it into AI prompts. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Language</Text>
+          <LanguageSwitcher />
+          <Text style={styles.languageHint}>
+            Translates quiz screens. Your lessons, quizzes and AI answers also
+            follow this language.
+          </Text>
+        </View>
+
         {/* Linked Accounts Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Linked Accounts</Text>
@@ -900,6 +915,12 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     marginBottom: Spacing.md,
     marginTop: Spacing.md,
+  },
+  languageHint: {
+    fontFamily: 'Urbanist_400Regular',
+    fontSize: 13,
+    color: Colors.text.tertiary,
+    marginTop: Spacing.sm,
   },
 
   accountHeader: {

@@ -4,9 +4,10 @@
  */
 
 import React, { ReactNode } from 'react';
-import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { render, renderHook, act, waitFor } from '@testing-library/react-native';
 import { LanguageProvider, useLanguage, useLanguageContext } from '../LanguageContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '@/lib/api/client';
 
 // Mock AsyncStorage
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -15,18 +16,46 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(),
 }));
 
-// Mock i18n
-jest.mock('@/i18n/i18n.config', () => ({
-  initI18n: jest.fn(() => Promise.resolve()),
-  getSupportedLanguages: jest.fn(() => [
-    { code: 'en', name: 'English', nativeName: 'English', isRTL: false },
-    { code: 'fr', name: 'French', nativeName: 'Français', isRTL: false },
-    { code: 'es', name: 'Spanish', nativeName: 'Español', isRTL: false },
-    { code: 'ar', name: 'Arabic', nativeName: 'العربية', isRTL: true },
-  ]),
-  isLanguageRTL: jest.fn((lang: string) => lang === 'ar'),
-  getFallbackLanguage: jest.fn((lang?: string) => lang && ['en', 'fr', 'es', 'ar'].includes(lang) ? lang : 'en'),
+// Mock the API client (profile sync) — never hit the network in tests.
+jest.mock('@/lib/api/client', () => ({
+  __esModule: true,
+  default: { post: jest.fn(() => Promise.resolve({ data: {} })) },
 }));
+
+// Mock i18n
+// NOTE: the mock must export everything LanguageContext imports — a missing
+// export (e.g. changeLanguage/getCurrentLanguage/i18n) made 9 of these tests
+// fail with "TypeError: changeLanguage is not a function" (pre-existing).
+jest.mock('@/i18n/i18n.config', () => {
+  // Track the active language so getCurrentLanguage reflects init/change.
+  let activeLanguage = 'en';
+  const SUPPORTED = ['en', 'fr', 'es', 'ar'];
+  return {
+    initI18n: jest.fn((savedLanguage?: string) => {
+      activeLanguage =
+        savedLanguage && SUPPORTED.includes(savedLanguage) ? savedLanguage : 'en';
+      return Promise.resolve();
+    }),
+    getSupportedLanguages: jest.fn(() => [
+      { code: 'en', name: 'English', nativeName: 'English', isRTL: false },
+      { code: 'fr', name: 'French', nativeName: 'Français', isRTL: false },
+      { code: 'es', name: 'Spanish', nativeName: 'Español', isRTL: false },
+      { code: 'ar', name: 'Arabic', nativeName: 'العربية', isRTL: true },
+    ]),
+    isLanguageRTL: jest.fn((lang: string) => lang === 'ar'),
+    getFallbackLanguage: jest.fn((lang?: string) => lang && SUPPORTED.includes(lang) ? lang : 'en'),
+    changeLanguage: jest.fn((languageCode: string) => {
+      activeLanguage = languageCode;
+      return Promise.resolve();
+    }),
+    getCurrentLanguage: jest.fn(() => activeLanguage),
+    getQuizTranslations: jest.fn(() => ({})),
+    i18n: {
+      t: jest.fn((key: string) => key),
+      language: 'en',
+    },
+  };
+});
 
 describe('LanguageContext', () => {
   beforeEach(() => {
@@ -221,6 +250,71 @@ describe('LanguageContext', () => {
     });
   });
 
+  describe('Profile sync (BUG A1)', () => {
+    it('syncs the language choice to the backend profile after a change', async () => {
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) => {
+        if (key === 'auth_user_data') {
+          return Promise.resolve(JSON.stringify({ id: 'user-1', email: 'a@b.c' }));
+        }
+        return Promise.resolve(null);
+      });
+
+      const { result } = renderHook(() => useLanguage(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.currentLanguage).toBe('en');
+      });
+
+      await act(async () => {
+        await result.current.changeLanguage('fr');
+      });
+
+      await waitFor(() => {
+        expect(apiClient.post).toHaveBeenCalledWith('/user/update-language', {
+          id: 'user-1',
+          language: 'French',
+        });
+      });
+    });
+
+    it('does not sync when signed out (no stored user)', async () => {
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+
+      const { result } = renderHook(() => useLanguage(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.currentLanguage).toBe('en');
+      });
+
+      await act(async () => {
+        await result.current.changeLanguage('fr');
+      });
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith('app_language', 'fr');
+      });
+      expect(apiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('does not sync for an invalid language code', async () => {
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
+        JSON.stringify({ id: 'user-1' })
+      );
+
+      const { result } = renderHook(() => useLanguage(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.currentLanguage).toBe('en');
+      });
+
+      await act(async () => {
+        await result.current.changeLanguage('de');
+      });
+
+      expect(apiClient.post).not.toHaveBeenCalled();
+    });
+  });
+
   describe('RTL detection', () => {
     it('should return true for Arabic', async () => {
       const { result } = renderHook(() => useLanguage(), { wrapper });
@@ -357,24 +451,43 @@ describe('LanguageContext', () => {
 });
 
 describe('LanguageContext integration', () => {
+  // This describe sits outside the main one, so it needs its own reset —
+  // otherwise the setItem rejection staged by the "Error handling" tests
+  // leaks into it.
+  beforeEach(() => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+    (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
+  });
+
   it('should provide context to multiple consumers', async () => {
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <LanguageProvider>{children}</LanguageProvider>
+    // Two consumers must live under ONE provider to share state — separate
+    // renderHook calls each mount their own provider and can never see each
+    // other's changes (this test previously died on the missing i18n mock
+    // before ever exercising propagation).
+    const captured: Array<ReturnType<typeof useLanguage>> = [];
+    const Consumer: React.FC = () => {
+      captured.push(useLanguage());
+      return null;
+    };
+
+    render(
+      <LanguageProvider>
+        <Consumer />
+        <Consumer />
+      </LanguageProvider>
     );
 
-    const { result: result1 } = renderHook(() => useLanguage(), { wrapper });
-    const { result: result2 } = renderHook(() => useLanguage(), { wrapper });
-
     await waitFor(() => {
-      expect(result1.current.currentLanguage).toBe(result2.current.currentLanguage);
+      expect(captured.length).toBeGreaterThanOrEqual(2);
+      expect(captured[0].currentLanguage).toBe('en');
     });
 
     await act(async () => {
-      await result1.current.changeLanguage('fr');
+      await captured[0].changeLanguage('fr');
     });
 
     await waitFor(() => {
-      expect(result2.current.currentLanguage).toBe('fr');
+      expect(captured[captured.length - 1].currentLanguage).toBe('fr');
     });
   });
 });

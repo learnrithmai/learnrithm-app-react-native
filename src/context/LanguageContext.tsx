@@ -6,6 +6,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '@/lib/api/client';
 import {
   initI18n,
   getSupportedLanguages,
@@ -29,6 +30,41 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 const LANGUAGE_STORAGE_KEY = 'app_language';
+
+/**
+ * Locale-code → human-readable name matching the format the web settings
+ * control stores on the backend profile (`user.language`). The backend's
+ * attachUserLanguage middleware feeds this value into AI prompts.
+ */
+const LANGUAGE_DISPLAY_NAMES: Record<string, string> = {
+  en: 'English',
+  fr: 'French',
+  es: 'Spanish',
+  ar: 'Arabic',
+};
+
+/**
+ * Fire-and-forget sync of the language choice to the backend profile
+ * (POST /user/update-language), so AI answers (chat, quizzes, lessons)
+ * follow the same language on every platform (BUG A1). Never blocks or
+ * fails the local switch: signed-out users and network errors are silently
+ * skipped — the local preference still applies.
+ */
+const syncLanguageToProfile = async (languageCode: string): Promise<void> => {
+  try {
+    const userDataRaw = await AsyncStorage.getItem('auth_user_data');
+    if (!userDataRaw) return; // signed out — nothing to sync
+    const userData = JSON.parse(userDataRaw);
+    if (!userData?.id) return;
+
+    await apiClient.post('/user/update-language', {
+      id: userData.id,
+      language: LANGUAGE_DISPLAY_NAMES[languageCode] || languageCode,
+    });
+  } catch (error) {
+    console.warn('Failed to sync language preference to profile:', error);
+  }
+};
 
 interface LanguageProviderProps {
   children: ReactNode;
@@ -92,6 +128,9 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
       // Persist preference
       await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, languageCode);
+
+      // Sync to the backend profile (non-blocking; AI answers follow it)
+      void syncLanguageToProfile(languageCode);
     } catch (error) {
       console.error('Failed to change language:', error);
       throw error;
