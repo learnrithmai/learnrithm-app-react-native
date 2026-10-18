@@ -57,7 +57,6 @@ import {
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
-import { useAuth } from '@/context/AuthContext';
 
 /** Module-scope so the impure Date.now/Math.random calls stay out of the
  * component body (react-hooks/purity flags them in render scope). */
@@ -106,9 +105,13 @@ export default function QuizCreation() {
   const checkQuizGenerationLimit = (requestedQuestions: number): boolean => {
     if (isPro) return true;
 
+    // Pro status not resolved yet (session/usage fetch pending or failed):
+    // NEVER block on missing data — the backend enforces the real limit
+    // authoritatively (isPro is exempt server-side). Blocking here showed
+    // paying users the 'quiz stash full' modal on a stale session.
     if (!usageStats) {
       refreshUsageStats();
-      return false;
+      return true;
     }
 
     return usageStats.remainingQuizQuestions >= requestedQuestions;
