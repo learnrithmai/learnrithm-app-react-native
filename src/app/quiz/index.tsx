@@ -76,7 +76,12 @@ export default function QuizCreation() {
 
   // Validation states
   const [topicValidation, setTopicValidation] = useState<ValidationState>(createValidationState());
-  const [questionCountValidation, setQuestionCountValidation] = useState<ValidationState>(createValidationState());
+  // Initialize with the default '10' already validated — the generate button
+  // used to stay greyed out until the stepper was touched (initial state was
+  // unvalidated, and the +/- steppers never ran validation).
+  const [questionCountValidation, setQuestionCountValidation] = useState<ValidationState>(
+    validateQuestionCount('10')
+  );
   const [isTopicFocused, setIsTopicFocused] = useState(false);
   const [isQuestionCountFocused, setIsQuestionCountFocused] = useState(false);
 
@@ -122,6 +127,7 @@ export default function QuizCreation() {
     if (currentCount < 100) {
       const newCount = Math.min(currentCount + 10, 100);
       setQuestionCount(newCount.toString());
+      setQuestionCountValidation(updateValidationState(questionCountValidation, validateQuestionCount(newCount.toString())));
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   };
@@ -131,10 +137,7 @@ export default function QuizCreation() {
     if (currentCount > 1) {
       const newCount = Math.max(currentCount - 10, 1);
       setQuestionCount(newCount.toString());
-
-      // Validate new count
-      const validation = validateQuestionCount(newCount.toString());
-      setQuestionCountValidation(updateValidationState(questionCountValidation, validation));
+      setQuestionCountValidation(updateValidationState(questionCountValidation, validateQuestionCount(newCount.toString())));
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
@@ -339,8 +342,11 @@ export default function QuizCreation() {
       let errorTitle = 'Quiz Creation Failed';
 
       if (error.response?.status === 401) {
-        errorTitle = 'AI Service Error';
-        errorMessage = 'The quiz AI service is not configured correctly. Please check your API key settings.';
+        // Session expired/invalid on the backend — the fix is to sign in again,
+        // not to touch any "API key settings" (that wording was a dev leftover).
+        errorTitle = 'Session Expired';
+        errorMessage = 'Your session has expired. Please sign in again to create quizzes.';
+        router.push('/auth/signin');
       } else if (error.response?.status === 429) {
         errorTitle = 'Rate Limited';
         errorMessage = 'Too many quiz creation attempts. Please try again later.';
