@@ -20,6 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import AppButton from '@/components/AppButton';
+import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
+import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 
@@ -287,7 +289,11 @@ export default function QuizResultDetailsScreen() {
                         {question.explanation && (
                           <View style={styles.explanationContainer}>
                             <Text style={styles.explanationLabel}>Explanation:</Text>
-                            <Text style={styles.explanationText}>{question.explanation}</Text>
+                            {/* Explanations can contain LaTeX ($...$ / $$...$$); render
+                                through the math-aware renderer instead of raw Text. */}
+                            <MarkdownMathErrorBoundary>
+                              <MarkdownMathRenderer content={question.explanation} />
+                            </MarkdownMathErrorBoundary>
                           </View>
                         )}
                       </View>
