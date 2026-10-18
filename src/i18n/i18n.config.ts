@@ -1781,14 +1781,17 @@ const translationResources = {
  * Initialize i18next with configuration
  */
 export const initI18n = async (savedLanguage?: string): Promise<void> => {
-  // Get device language with fallback for web/development environments
-  const deviceLanguage = Localization.locale
-    ? Localization.locale.split('-')[0]
-    : 'en';
+  // Get device language with fallback for web/development environments.
+  // expo-localization >= 16 (SDK 57) removed the `locale` constant — use
+  // getLocales(); the old `Localization.locale` read was a TS error AND a
+  // silent runtime undefined (device language never detected).
+  const deviceLanguage = Localization.getLocales()?.[0]?.languageCode ?? 'en';
   const fallbackLanguage = getFallbackLanguage(savedLanguage || deviceLanguage);
 
   await i18n.use(initReactI18next).init({
-    compatibilityJSON: 'v3',
+    // i18next 26 only supports the v4 JSON format; the legacy 'v3' value
+    // here was a TS error (suite could not compile) and a runtime no-op.
+    compatibilityJSON: 'v4',
     lng: savedLanguage || fallbackLanguage,
     fallbackLng: 'en',
     resources: translationResources,
