@@ -347,10 +347,23 @@ export default function StreakScreen() {
         await refresh();
       }
     } catch (e) {
-      Alert.alert(
-        "Couldn't equip freeze",
-        e instanceof Error ? e.message : 'Please try again later.'
-      );
+      // Friendly copy only — never surface raw axios messages
+      // ("request failed with status code 404"). The purchase endpoint's
+      // two meaningful 400s (insufficient coins / cap reached) carry their
+      // reason in the body, so use it when present.
+      const err = e as {
+        response?: { data?: { message?: string; cost?: number; cap?: number } };
+      };
+      const msg = err?.response?.data?.message ?? '';
+      let body = "Couldn't equip the freeze — try again.";
+      if (/insufficient/i.test(msg)) {
+        const cost = err?.response?.data?.cost ?? T.FREEZE_COST;
+        body = `Not enough coins yet — a freeze costs ${cost} coins. Keep earning to top up!`;
+      } else if (/cap/i.test(msg)) {
+        const cap = err?.response?.data?.cap ?? T.FREEZE_MAX;
+        body = `You already have ${cap} freezes equipped — that's the max.`;
+      }
+      Alert.alert("Couldn't equip freeze", body);
     } finally {
       setPurchasing(false);
     }
