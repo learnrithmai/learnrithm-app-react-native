@@ -1007,14 +1007,24 @@ export const quizApi = {
     coins?: number;
   }> => {
     const response = await apiClient.post('/user/streak-freeze/purchase');
-    const data = response.data ?? {};
+    const raw = response.data ?? {};
+    // Backend nests the payload under `data`
+    // ({success, data:{streakFreezeCount, remainingCoins, cap}}); accept a
+    // flat top-level shape too so legacy/mock responses keep working.
+    const d = (raw.data && typeof raw.data === 'object' ? raw.data : raw) as Record<string, any>;
     return {
-      success: data.success ?? true,
+      success: raw.success ?? true,
       streakFreezeCount:
-        data.streakFreezeCount != null
-          ? safeNum(data.streakFreezeCount, 0)
+        d.streakFreezeCount != null
+          ? safeNum(d.streakFreezeCount, 0)
           : undefined,
-      coins: data.coins != null ? safeNum(data.coins, 0) : undefined,
+      // Backend names the balance `remainingCoins`; keep a `coins` fallback.
+      coins:
+        d.remainingCoins != null
+          ? safeNum(d.remainingCoins, 0)
+          : d.coins != null
+            ? safeNum(d.coins, 0)
+            : undefined,
     };
   },
 
@@ -1027,11 +1037,13 @@ export const quizApi = {
     currentStreak?: number;
   }> => {
     const response = await apiClient.post('/user/streak/restore');
-    const data = response.data ?? {};
+    const raw = response.data ?? {};
+    // Same nested `data` envelope as purchaseStreakFreeze; accept both shapes.
+    const d = (raw.data && typeof raw.data === 'object' ? raw.data : raw) as Record<string, any>;
     return {
-      success: data.success ?? true,
+      success: raw.success ?? true,
       currentStreak:
-        data.currentStreak != null ? safeNum(data.currentStreak, 0) : undefined,
+        d.currentStreak != null ? safeNum(d.currentStreak, 0) : undefined,
     };
   },
 
@@ -1388,6 +1400,69 @@ export const courseApi = {
           : subject,
       topics,
     };
+  },
+};
+
+/**
+ * Server-side course bookmarks (BUG-035 — they follow the user across
+ * devices, unlike the local quiz bookmark collections).
+ *
+ * Backend: PUT/DELETE/GET /course/:id/bookmark + GET /course/bookmarks
+ * (authenticated via the shared apiClient interceptor).
+ */
+export const courseBookmarkApi = {
+  /** Bookmark a course. Idempotent on the backend. */
+  add: async (courseId: string): Promise<{ success: boolean; bookmarked: boolean; message?: string }> => {
+    const response = await apiClient.put(`/course/${courseId}/bookmark`);
+    return response.data;
+  },
+
+  /** Remove a bookmark. Idempotent on the backend. */
+  remove: async (courseId: string): Promise<{ success: boolean; bookmarked: boolean; message?: string }> => {
+    const response = await apiClient.delete(`/course/${courseId}/bookmark`);
+    return response.data;
+  },
+
+  /**
+   * Toggle a bookmark to the desired state. `shouldBeBookmarked` is the state
+   * the CALLER JUST RENDERED (the optimistic flip), so an optimistic UI passes
+   * its new state and this fires the matching add/remove.
+   */
+  toggle: async (courseId: string, shouldBeBookmarked: boolean) =>
+    shouldBeBookmarked
+      ? courseBookmarkApi.add(courseId)
+      : courseBookmarkApi.remove(courseId),
+
+  /** Bookmark status for one course. */
+  status: async (courseId: string): Promise<{ success: boolean; bookmarked: boolean }> => {
+    const response = await apiClient.get(`/course/${courseId}/bookmark`);
+    return response.data;
+  },
+
+  /** All of the user's bookmarked courses (small payload — no content blobs). */
+  list: async (): Promise<{
+    success: boolean;
+    bookmarks?: Array<{
+      bookmarkedAt: string;
+      course: {
+        id: string;
+        title: string;
+        description?: string;
+        mainTopic: string;
+        subtopic: string;
+        contentType?: string;
+        difficulty?: string;
+        progress: number;
+        completed: boolean;
+        videoId?: string | null;
+        createdAt: Date;
+        updatedAt: Date;
+      };
+    }>;
+    count?: number;
+  }> => {
+    const response = await apiClient.get('/course/bookmarks');
+    return response.data;
   },
 };
 

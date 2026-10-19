@@ -428,7 +428,11 @@ export default function Profile() {
             <View style={styles.infoIcon}>
               <Ionicons name="globe-outline" size={20} color={Colors.text.tertiary} />
             </View>
-            <Text style={styles.infoText}>{user?.country || 'Not set'}</Text>
+            {/* BUG-032 belt-and-braces: legacy users may still carry the
+                'Unknown' sentinel — render it as "Not set" */}
+            <Text style={styles.infoText}>
+              {user?.country && user.country !== 'Unknown' ? user.country : 'Not set'}
+            </Text>
           </View>
         </View>
 

@@ -3,6 +3,7 @@
   "slug": "learnrithm",
   "version": "1.0.5",
   "scheme": "learnrithm",
+  "userInterfaceStyle": "light",
   "runtimeVersion": {
     "policy": "fingerprint"
   },
@@ -179,7 +180,7 @@
           {
             "scheme": "https",
             "host": "app.learnrithm.com",
-            "pathPattern": "/assignments/.*"
+            "pathPattern": "/.*"
           }
         ],
         "category": ["BROWSABLE", "DEFAULT"]

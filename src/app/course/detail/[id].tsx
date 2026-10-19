@@ -10,7 +10,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Dimensions, Alert
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { quizApi } from '@/lib/api/client';
+import { quizApi, courseBookmarkApi } from '@/lib/api/client';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
@@ -48,6 +48,10 @@ export default function CourseDetailScreen() {
   const [showFinalQuizTrigger, setShowFinalQuizTrigger] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
 
+  // BUG-035: server-side bookmark state (follows the user across devices)
+  const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+
   useEffect(() => {
     const fetchCourse = async () => {
       try {
@@ -82,6 +86,48 @@ export default function CourseDetailScreen() {
 
     fetchCourse();
   }, [id]);
+
+  // BUG-035: load the server-side bookmark state for this course. Fails soft —
+  // an error just leaves the button in its default (not-bookmarked) state.
+  useEffect(() => {
+    if (!id || typeof id !== 'string') return;
+    let cancelled = false;
+    courseBookmarkApi
+      .status(id)
+      .then((res) => {
+        if (!cancelled && res.success) setBookmarked(!!res.bookmarked);
+      })
+      .catch((err) => console.warn('[Course] Failed to load bookmark status:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  // BUG-035: optimistic bookmark toggle — flip the icon immediately, fire the
+  // request, revert + alert if the server rejects it.
+  const handleToggleBookmark = async () => {
+    if (!course?.id || bookmarkBusy) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const next = !bookmarked;
+    setBookmarked(next);
+    setBookmarkBusy(true);
+    try {
+      const res = await courseBookmarkApi.toggle(course.id, next);
+      if (!res.success) throw new Error(res.message || 'Bookmark request failed');
+      setBookmarked(res.bookmarked);
+    } catch (err) {
+      setBookmarked(!next); // revert the optimistic flip
+      console.error('[Course] Bookmark toggle failed:', err);
+      Alert.alert(
+        'Bookmark',
+        next
+          ? 'Could not save this course. Please try again.'
+          : 'Could not remove this course from your saved list. Please try again.'
+      );
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
 
   // Cleanup theories when course is exited
   useEffect(() => {
@@ -631,8 +677,20 @@ export default function CourseDetailScreen() {
                   </View>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={styles.bookmarkButton} activeOpacity={0.7}>
-                <Ionicons name="bookmark-outline" size={24} color={Colors.primary} />
+              <TouchableOpacity
+                style={styles.bookmarkButton}
+                activeOpacity={0.7}
+                onPress={handleToggleBookmark}
+                disabled={bookmarkBusy}
+                testID="course-detail-bookmark-button"
+                accessibilityRole="button"
+                accessibilityLabel={bookmarked ? 'Remove bookmark' : 'Bookmark this course'}
+              >
+                <Ionicons
+                  name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+                  size={24}
+                  color={Colors.primary}
+                />
               </TouchableOpacity>
             </View>
           </View>
