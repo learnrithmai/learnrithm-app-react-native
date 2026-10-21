@@ -17,6 +17,7 @@ import {
   assignmentApi,
   Assignment as ApiAssignment,
   AssignmentQuestion,
+  ReadingPassage,
 } from '@/lib/api/client';
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
@@ -58,6 +59,11 @@ export default function AssignmentDetailScreen() {
 
   const [assignment, setAssignment] = useState<ApiAssignment | null>(null);
   const [questions, setQuestions] = useState<AssignmentQuestion[]>([]);
+  // Reading-comprehension passages (IELTS-style) — the texts questions cite.
+  // BUG (user report 2026-10-20): questions referenced passages that were never
+  // generated; the generator now requires them, the API returns them, and this
+  // screen renders them above the questions.
+  const [passages, setPassages] = useState<ReadingPassage[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -83,10 +89,11 @@ export default function AssignmentDetailScreen() {
     try {
       const [detailRes, questionsRes] = await Promise.all([
         assignmentApi.getAssignment(assignmentId),
-        assignmentApi.getAssignmentQuestions(assignmentId).catch(() => ({ success: false, questions: [] })),
+        assignmentApi.getAssignmentQuestions(assignmentId).catch(() => ({ success: false, questions: [] as AssignmentQuestion[], readingPassages: [] as ReadingPassage[] })),
       ]);
       setAssignment(detailRes.assignment);
       setQuestions(questionsRes.questions || []);
+      setPassages(Array.isArray(questionsRes.readingPassages) ? questionsRes.readingPassages : []);
       if (detailRes.assignment?.grade) setGrade(detailRes.assignment.grade);
     } catch (e: any) {
       // The axios client rejects with the raw error, so the status is on
@@ -341,6 +348,23 @@ export default function AssignmentDetailScreen() {
           </View>
         ) : null}
 
+        {/* ─── Reading passages ─── */}
+        {!isGraded && passages.length > 0 ? (
+          <View style={S.passagesWrap}>
+            {passages.map((p, idx) => (
+              <View key={`${p.title}-${idx}`} style={S.passageCard}>
+                <View style={S.passageHeader}>
+                  <Ionicons name="book-outline" size={16} color={Colors.primary} />
+                  <Text style={S.passageTitle}>
+                    {passages.length > 1 ? `Passage ${idx + 1}: ${p.title}` : p.title}
+                  </Text>
+                </View>
+                <Text style={S.passageText}>{p.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* ─── Questions ─── */}
         {!isGraded && questions.length > 0 ? (
           <View style={S.questionsWrap}>
@@ -487,6 +511,12 @@ const S = StyleSheet.create({
   qrItem: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, alignSelf: 'stretch' },
   qrText: { fontSize: 14, color: Colors.text.tertiary, flex: 1 },
   questionsWrap: { padding: Spacing.lg, gap: 16 },
+  // Reading passages — a calm reading surface above the questions
+  passagesWrap: { padding: Spacing.lg, paddingBottom: 0, gap: 12 },
+  passageCard: { backgroundColor: '#fff', borderRadius: BorderRadius.md, padding: Spacing.md, borderWidth: 1, borderColor: '#eef2ff' },
+  passageHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  passageTitle: { fontSize: 15, fontWeight: '600', color: Colors.primary, flex: 1 },
+  passageText: { fontSize: 15, lineHeight: 24, color: Colors.text.primary },
   questionCard: { backgroundColor: '#fff', borderRadius: BorderRadius.md, padding: Spacing.md },
   qPrompt: { fontSize: 16, fontWeight: '500', marginBottom: 12, lineHeight: 22, color: Colors.text.primary },
   qNumber: { fontWeight: '700', color: Colors.primary },
