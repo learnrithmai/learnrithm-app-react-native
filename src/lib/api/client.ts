@@ -1558,6 +1558,12 @@ export interface AssignmentQuestion {
   order: number;
 }
 
+/** Reading-comprehension passages (IELTS-style) — the texts questions cite. */
+export interface ReadingPassage {
+  title: string;
+  text: string;
+}
+
 export interface AssignmentQuestionResult {
   questionId: string;
   correct?: boolean | null;
@@ -1597,7 +1603,7 @@ export const assignmentApi = {
   /**
    * Get a single assignment by ID
    */
-  getAssignmentQuestions: async (id: string): Promise<{ success: boolean; questions: AssignmentQuestion[] }> => {
+  getAssignmentQuestions: async (id: string): Promise<{ success: boolean; questions: AssignmentQuestion[]; readingPassages?: ReadingPassage[] }> => {
     const response = await apiClient.get(`/assignments/${id}/questions`);
     return response.data;
   },
