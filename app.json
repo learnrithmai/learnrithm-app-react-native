@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "scheme": "learnrithm",
   "userInterfaceStyle": "light",
   "runtimeVersion": {
@@ -130,7 +130,9 @@
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
     "buildNumber": "11",
-    "associatedDomains": ["applinks:app.learnrithm.com"],
+    "associatedDomains": [
+      "applinks:app.learnrithm.com"
+    ],
     "icon": "./icon.png",
     "config": {
       "usesNonExemptEncryption": false
@@ -171,7 +173,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 16,
+    "versionCode": 17,
     "intentFilters": [
       {
         "action": "VIEW",
@@ -183,7 +185,10 @@
             "pathPattern": "/.*"
           }
         ],
-        "category": ["BROWSABLE", "DEFAULT"]
+        "category": [
+          "BROWSABLE",
+          "DEFAULT"
+        ]
       }
     ],
     "permissions": [
