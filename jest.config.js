@@ -26,7 +26,9 @@ module.exports = {
     ],
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
-  testMatch: ['**/__tests__/**/*.test.ts', '**/__tests__/**/*.test.tsx', '**/e2e/**/*.e2e.ts'],
+  // quizFlow.e2e was renamed .ts -> .tsx (its JSX is invalid in .ts files and
+  // aborted `tsc --noEmit` with 49 TS1005 errors before any semantic check).
+  testMatch: ['**/__tests__/**/*.test.ts', '**/__tests__/**/*.test.tsx', '**/__tests__/**/*.test.js', '**/e2e/**/*.e2e.ts', '**/e2e/**/*.e2e.tsx'],
   testPathIgnorePatterns: ['/node_modules/', '/dist/', '/.worktrees/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
