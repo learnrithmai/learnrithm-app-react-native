@@ -48,3 +48,10 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### `IOS_DIST_CERT_PASSWORD` (iOS distribution-certificate `.p12` password)
+
+`credentials.json` is gitignored (legacy `expo build` layout; regenerable via
+`eas credentials`) and its `password` field was scrubbed — the password lives in
+`IOS_DIST_CERT_PASSWORD` instead. Store it wherever you store `SENTRY_AUTH_TOKEN`
+(`.env` locally, EAS secret / GitHub secret for automation). Store builds use EAS
+remote credentials and don't need it.
