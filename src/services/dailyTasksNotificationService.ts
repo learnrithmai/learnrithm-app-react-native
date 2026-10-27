@@ -12,6 +12,12 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+// Type-only import: erased at runtime, so the lazy-require guard below stays
+// the only place expo-notifications is ever loaded.
+import type {
+  CalendarTriggerInput,
+  SchedulableTriggerInputTypes,
+} from 'expo-notifications';
 
 const SCHEDULED_ID_KEY = '@daily_tasks_reminder_id';
 const DEFAULT_HOUR = 9; // 9:00 AM local
@@ -28,6 +34,32 @@ try {
     '[DailyTasksReminder] expo-notifications not available:',
     (error as Error)?.message || error
   );
+}
+
+/**
+ * Build the recurring trigger for the daily reminder.
+ *
+ * This MUST be a CALENDAR trigger: it is the only repeatable component match
+ * in expo-notifications (`repeats: true` on a calendar trigger fires every day
+ * the hour/minute components match). A DATE trigger fires exactly once no
+ * matter what `repeats` claims, so a date+repeats combination would silently
+ * deliver a single notification and never reschedule.
+ *
+ * The type literal is the string 'calendar' (SchedulableTriggerInputTypes
+ * .CALENDAR) spelled out because the enum is a runtime value and this module
+ * must keep working where expo-notifications is absent (web / Expo Go).
+ */
+export function buildDailyTasksTrigger(
+  hour: number,
+  minute: number
+): CalendarTriggerInput {
+  return {
+    type: 'calendar' as SchedulableTriggerInputTypes.CALENDAR,
+    hour,
+    minute,
+    repeats: true,
+    channelId: 'default',
+  };
 }
 
 export interface DailyTasksReminderParams {
@@ -77,15 +109,7 @@ export async function scheduleDailyTasksReminder(
         },
         sound: 'default',
       },
-      trigger: {
-        // Use a Date trigger for tomorrow at the target time (prevents immediate fire)
-        // then repeats daily from there
-        type: 'calendar',
-        hour,
-        minute,
-        repeats: true,
-        channelId: 'default',
-      } as any,
+      trigger: buildDailyTasksTrigger(hour, minute),
     });
 
     await AsyncStorage.setItem(SCHEDULED_ID_KEY, notificationId);
