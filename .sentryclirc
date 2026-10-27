@@ -1,5 +1,11 @@
 [auth]
-token=[REDACTED]==_humRabjQcfuEAKJeD5HGFhwnjBXxFfzQEqzflJfwk0Q
+# Auth token is NOT stored in this file (removed 2026-10-27 due-diligence).
+# Sentry CLI reads SENTRY_AUTH_TOKEN from the environment, which overrides
+# everything here. Where it comes from:
+#   - local source-map upload: export SENTRY_AUTH_TOKEN=<token> (put it in .env, gitignored)
+#   - EAS builds: eas secret:create --name SENTRY_AUTH_TOKEN
+#   - CI: GitHub secret SENTRY_AUTH_TOKEN (already wired in .github/workflows/ios-testflight.yml)
+# token=REPLACE_WITH_SENTRY_AUTH_TOKEN_ENV_VAR
 
 [defaults]
 org=learnrithm-ai
