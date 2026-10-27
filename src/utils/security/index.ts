@@ -3,6 +3,20 @@
  *
  * Main entry point for all security utilities.
  * Exports all security modules for easy importing.
+ *
+ * ⚠️ DEPRECATED / INACTIVE — NOT WIRED INTO THE APP (2026-10-27).
+ *
+ * Nothing outside this directory imports it (verified by a repo-wide import
+ * sweep): no screen, hook, service or route consumes these utilities, so none
+ * of the protections described in SECURITY_AUDIT_REPORT.md are active in the
+ * shipped app. The module's encryption core (dataEncryption.ts) also depends
+ * on WebCrypto (`crypto.subtle`), which is NOT available in Hermes — the
+ * JavaScript engine this app ships on — so even a future consumer could not
+ * use the encryption path on device without an RN-compatible crypto library.
+ *
+ * Treat every file here as reference/unwired code until it is either wired in
+ * (after replacing the WebCrypto dependency) or removed. Do not cite
+ * SECURITY_AUDIT_REPORT.md as evidence of shipped protections.
  */
 
 // Core security classes

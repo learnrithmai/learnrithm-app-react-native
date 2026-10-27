@@ -1,5 +1,13 @@
 # Quiz Cheat Detection Implementation - COMPLETE ✅
 
+<!-- STATUS CORRECTION (2026-10-27, due diligence): READ THIS FIRST -->
+> ⚠️ **STATUS: INACTIVE — "COMPLETE" HERE MEANS "CODE WRITTEN", NOT "SHIPPED".**
+> No component in the cheat-detection chain is imported by any quiz screen,
+> route or layout (repo-wide import sweep, 2026-10-27), so the system described
+> below never runs in the app. See also: Hermes does not provide WebCrypto,
+> which the related `src/utils/security` encryption core depends on.
+
+
 ## Summary
 Successfully implemented comprehensive quiz cheat detection system with TDD approach. The system detects various forms of cheating, warns users, applies penalties, and can cancel quizzes for severe violations.
 
