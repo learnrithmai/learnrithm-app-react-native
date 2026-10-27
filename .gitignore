@@ -49,3 +49,7 @@ app-example
 .worktrees/
 
 .env.local
+
+# legacy EAS/expo credentials (password field + cert paths; regenerable via `eas credentials`)
+credentials.json
+credentials/
