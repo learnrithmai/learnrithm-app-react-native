@@ -1,5 +1,17 @@
 # Security Audit Report - Learnrithm Quiz System
 
+<!-- STATUS CORRECTION (2026-10-27, due diligence): READ THIS FIRST -->
+> ⚠️ **STATUS: INACTIVE — NOT WIRED INTO THE APP.** This report describes the
+> `src/utils/security` module's *design and intended* protections. A repo-wide
+> import sweep found **zero consumers outside the module itself**: no screen,
+> hook, service or route imports it, so none of the "Implemented Security
+> Features" below run in the shipped app. Additionally the module's encryption
+> core (`dataEncryption.ts`) requires WebCrypto (`crypto.subtle`), which is
+> **absent from Hermes**, the JavaScript engine this app ships on. Read this
+> document as an audit of unwired reference code, not as evidence of shipped
+> protections.
+
+
 **Audit Date:** June 25, 2026
 **Auditor:** Claude Security Analysis
 **System:** Learnrithm Quiz System - React Native Expo Frontend

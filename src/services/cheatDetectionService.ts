@@ -3,6 +3,23 @@
  *
  * Main service for detecting and managing quiz cheating
  * Coordinates all detection methods and manages warnings/penalties
+ *
+ * ⚠️ DEPRECATED / INACTIVE — NOT WIRED INTO ANY QUIZ SCREEN (2026-10-27).
+ *
+ * This service and its chain (types/cheatDetection → utils/cheatDetection →
+ * cheatDetectionStorage → this service → hooks/useQuizCheatDetection →
+ * components/QuizCheatDetection + CheatWarningModal) have no importers outside
+ * the chain itself — no route, screen or layout mounts them, so cheat detection
+ * described in CHEAT_DETECTION_IMPLEMENTATION_GUIDE.md / CHEAT_DETECTION_SUMMARY.md
+ * does NOT run in the shipped app. (CHEAT_DETECTION_IMPLEMENTATION_GUIDE.md is an
+ * integration manual, not evidence of an integration.)
+ *
+ * Related but separate: the ~4.5k-LOC src/utils/security module is likewise
+ * unwired, and its dataEncryption core needs WebCrypto (`crypto.subtle`),
+ * which Hermes does not provide.
+ *
+ * Either wire the chain into the quiz screens or delete it; until then treat
+ * it as dead reference code.
  */
 
 import { AppState, AppStateStatus } from 'react-native';

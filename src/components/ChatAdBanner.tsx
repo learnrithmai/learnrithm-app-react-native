@@ -13,6 +13,9 @@
  *  - Size itself to the creative via the height reports the page posts back.
  *  - Route ad click-throughs to the system browser and block automatic/script
  *    top-frame redirects so the user isn't kicked out of the app.
+ *  - Retry a failed request (WebView load error, or no fill within the grace
+ *    window) a bounded number of times by remounting the page — a fresh page is
+ *    a fresh auction — before collapsing the dead slot.
  *
  * It deliberately does NOT inject the bundle programmatically, call
  * `window.tpc.requestAd()`, force a slot min-height, or collapse from a fragile
@@ -99,6 +102,14 @@ interface ChatAdBannerProps {
 const INITIAL_LAYOUT_HEIGHT = 120;
 /** How long to keep the slot visible waiting for an auction before collapsing. */
 const NO_FILL_GRACE_MS = 6000;
+/**
+ * How many times a failed request (WebView load error, or no fill within the
+ * grace window) is retried by remounting the WebView with a fresh page — a
+ * fresh page is a fresh auction. Bounded so a persistently failing placement
+ * can't burn auctions in a loop; after the last retry the slot collapses to
+ * `minVisibleHeight` exactly as before.
+ */
+const MAX_LOAD_RETRIES = 2;
 /** Guard against a runaway creative blowing up the chat layout. */
 const MAX_HEIGHT = 400;
 /** The SDK injects a ~20px shell into the placement before/without a creative.
@@ -133,18 +144,40 @@ function AdWebView({
   minVisibleHeight,
 }: AdWebViewProps) {
   const [adHeight, setAdHeight] = useState(INITIAL_LAYOUT_HEIGHT);
+  // Load-failure retry counter (see MAX_LOAD_RETRIES). Bumping it remounts the
+  // WebView below via `key`, which restarts the page — and with it the auction.
+  const [retryCount, setRetryCount] = useState(0);
   // Touched only in handlers/effects (never during render), so the refs rule is
   // satisfied. `sawFill` records whether any creative height has been reported.
+  // Deliberately NOT reset on retry: once a creative has rendered, a late load
+  // error must not restart the auction over live ad inventory.
   const sawFillRef = useRef(false);
 
-  // Give the auction a grace window to fill before collapsing an empty slot.
-  // The setState here lives in a timer callback (not the effect body).
+  /**
+   * WebView load error (page failed to load). One bounded attempt of the
+   * request lifecycle: bumping retryCount remounts the WebView (fresh page =
+   * fresh auction). When a creative already rendered, do not retry.
+   */
+  const handleLoadError = useCallback((e: { nativeEvent: unknown }) => {
+    console.error('[ChatAdBanner] WebView error:', e.nativeEvent);
+    if (sawFillRef.current) return;
+    setRetryCount((c) => (c < MAX_LOAD_RETRIES ? c + 1 : c));
+  }, []);
+
+  // Give the auction a grace window to fill before retrying/collapsing an
+  // empty slot. The setState here lives in a timer callback (not the effect
+  // body), and the effect re-runs per attempt so each retry gets a full window.
+  // Only when the retries are exhausted does an unfilled slot collapse to
+  // `minVisibleHeight` (the pre-retry behavior).
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (!sawFillRef.current) setAdHeight(0);
+      if (!sawFillRef.current) {
+        if (retryCount < MAX_LOAD_RETRIES) setRetryCount(retryCount + 1);
+        else setAdHeight(0);
+      }
     }, NO_FILL_GRACE_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [retryCount]);
 
   // iOS can fire onShouldStartLoadWithRequest twice for one navigation; remember
   // the last URL we handed off so we don't open the browser twice. Reset on each
@@ -230,6 +263,12 @@ function AdWebView({
   return (
     <View style={[styles.webviewWrapper, { height }, height > 0 && styles.withBorder]}>
       <WebView
+        // key=bump-on-retry remounts the native WebView so a failed request
+        // restarts from a clean page (and a clean auction). testID encodes the
+        // attempt so tests can observe the retry state machine; the first
+        // attempt keeps the plain 'ad-webview' id.
+        key={retryCount}
+        testID={retryCount === 0 ? 'ad-webview' : `ad-webview-retry-${retryCount}`}
         source={{ html, baseUrl: pageBaseUrl }}
       // The prebid bundle is third-party; allow it to load over https.
         originWhitelist={['*']}
@@ -251,7 +290,7 @@ function AdWebView({
           })
         }
         onMessage={handleMessage}
-        onError={(e) => console.error('[ChatAdBanner] WebView error:', e.nativeEvent)}
+        onError={handleLoadError}
         onHttpError={(e) => console.warn('[ChatAdBanner] HTTP error:', e.nativeEvent)}
       />
     </View>

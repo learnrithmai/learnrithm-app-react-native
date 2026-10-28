@@ -30,8 +30,10 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files (keep .env.example tracked, ignore every real env file)
 .env
+.env.*
+!.env.example
 .env*.local
 
 # typescript
@@ -47,3 +49,7 @@ app-example
 .worktrees/
 
 .env.local
+
+# legacy EAS/expo credentials (password field + cert paths; regenerable via `eas credentials`)
+credentials.json
+credentials/
