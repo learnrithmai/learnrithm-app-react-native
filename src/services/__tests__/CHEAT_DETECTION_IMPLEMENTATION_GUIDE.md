@@ -1,5 +1,15 @@
 # Quiz Cheat Detection Implementation Guide
 
+<!-- STATUS CORRECTION (2026-10-27, due diligence): READ THIS FIRST -->
+> ⚠️ **STATUS: INACTIVE — THE INTEGRATION BELOW WAS NEVER APPLIED.** The cheat
+> detection chain (types/cheatDetection → utils/cheatDetection →
+> services/cheatDetectionStorage → services/cheatDetectionService →
+> hooks/useQuizCheatDetection → components/QuizCheatDetection +
+> CheatWarningModal) has **no importers outside the chain itself** — no quiz
+> screen, route or layout mounts it. This file is an integration *manual*, not
+> evidence of an integration: the shipped app performs no cheat detection.
+
+
 ## Overview
 The Quiz Cheat Detection system provides comprehensive cheating detection for quiz sessions including:
 - Tab switching detection
