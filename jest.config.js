@@ -16,6 +16,10 @@ module.exports = {
           // "Cannot find name 'describe'".
           types: ['jest'],
         },
+        // Pulling real expo packages into tests (expo-updates for the OTA gate)
+        // drags their .ts sources into the program; their dual declarations
+        // (src/ vs build/) collide. Our source is what these tests gate on.
+        diagnostics: { exclude: ['**/node_modules/**'] },
       },
     ],
     '^.+\\.(js|jsx)$': [
@@ -42,6 +46,6 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testTimeout: 10000,
   transformIgnorePatterns: [
-    'node_modules/(?!(@expo/vector-icons|@expo|react-native|expo-asset|expo-constants|expo-font|expo-image|expo-localization|expo-modules-core|expo-splash-screen|expo-status-bar|react-native-reanimated|react-native-safe-area-context|react-native-screens|react-native-web|react-native|@sentry|@sentry/react-native)/)',
+    'node_modules/(?!(@expo/vector-icons|@expo|react-native|expo-asset|expo-constants|expo-font|expo-image|expo-localization|expo-modules-core|expo-splash-screen|expo-status-bar|expo-updates|react-native-reanimated|react-native-safe-area-context|react-native-screens|react-native-web|react-native|@sentry|@sentry/react-native)/)',
   ],
 };
