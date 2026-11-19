@@ -10,7 +10,7 @@
   "updates": {
     "url": "https://u.expo.dev/43c06f5d-8c86-447c-ba6e-d2f30a5a387e",
     "checkAutomatically": "ON_LOAD",
-    "fallbackToCacheTimeout": 5000
+    "fallbackToCacheTimeout": 0
   },
   "icon": "./icon.png",
   "plugins": [

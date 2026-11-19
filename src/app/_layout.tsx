@@ -51,6 +51,7 @@ import { initializeSentry } from '../lib/sentry';
 import SentryErrorBoundary from '../components/SentryErrorBoundary';
 import { useSentryNavigationTracking } from '../hooks/useSentryNavigationTracking';
 import { installGlobalErrorHandlers } from '../lib/errorHandling/globalHandlers';
+import { OtaUpdateGate } from '../components/updates/useOtaUpdate';
 
 // EAS Observe — per-route startup + interactive metrics (expo-router
 // integration gives cold/warm render + TTI per screen, feeding the EAS
@@ -318,6 +319,7 @@ function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <OtaUpdateGate>
       <SentryErrorBoundary>
         <NetworkProvider enableOfflineMode={true} updateInterval={5000}>
           <LanguageProvider>
@@ -359,6 +361,7 @@ function RootLayout() {
       {/* Zoho floating launcher REMOVED (BUG-001/009): the chat lives in
           Settings → "Chat with Customer Support" instead of floating over
           every screen and being mistaken for an AI assistant. */}
+      </OtaUpdateGate>
     </SafeAreaProvider>
   );
 }
