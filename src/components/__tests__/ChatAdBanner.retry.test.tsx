@@ -169,4 +169,36 @@ describe('ChatAdBanner — ad failure/retry state machine', () => {
     expect(mockWebViewMounts).toHaveLength(1);
     expect(currentTestId()).toBe('ad-webview');
   });
+
+  it('clamps a reported creative height to maxAdHeight', () => {
+    const { toJSON } = render(
+      <ChatAdBanner messages={MSGS} adaptive={false} maxAdHeight={150} />,
+    );
+
+    // A taller-than-cap creative reports 300 — the dock asked for ≤150 so the
+    // bracketed wizard screen keeps its CTA visible (auth layout squeeze fix).
+    act(() => {
+      mockWebViewMounts[0].onMessage({
+        nativeEvent: { data: JSON.stringify({ type: 'tpc_size', height: 300 }) },
+      });
+    });
+
+    const wrapper = wrapperOf(toJSON());
+    expect(flattenStyle(wrapper.props.style).height).toBe(150);
+  });
+
+  it('ignores maxAdHeight when the report is below it (no inflation, no fight with MIN_CREATIVE_HEIGHT)', () => {
+    const { toJSON } = render(
+      <ChatAdBanner messages={MSGS} adaptive={false} maxAdHeight={150} />,
+    );
+
+    act(() => {
+      mockWebViewMounts[0].onMessage({
+        nativeEvent: { data: JSON.stringify({ type: 'tpc_size', height: 120 }) },
+      });
+    });
+
+    const wrapper = wrapperOf(toJSON());
+    expect(flattenStyle(wrapper.props.style).height).toBe(120);
+  });
 });

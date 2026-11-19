@@ -65,7 +65,15 @@ function contextForPath(pathname: string): string | undefined {
   return SCREEN_CONTEXTS.find(([re]) => re.test(pathname))?.[1];
 }
 
-export default function AdDock({ position = 'bottom' }: { position?: 'top' | 'bottom' }) {
+export default function AdDock({
+  position = 'bottom',
+  maxBannerHeight,
+}: {
+  position?: 'top' | 'bottom';
+  /** Cap for both slots' creative height — bracketed fixed-layout flows pass
+   * a smaller cap so an uncapped creative can't squeeze the screen's CTA. */
+  maxBannerHeight?: number;
+}) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   if (position === 'top') {
@@ -76,7 +84,11 @@ export default function AdDock({ position = 'bottom' }: { position?: 'top' | 'bo
     // No upgrade nudge here — one per screen (bottom banner) is enough.
     return (
       <View style={[styles.topDock, { paddingTop: insets.top }]}>
-        <ChatAdBanner messages={AD_MESSAGES} showUpgradeNudge={false} />
+        <ChatAdBanner
+          messages={AD_MESSAGES}
+          showUpgradeNudge={false}
+          maxAdHeight={maxBannerHeight}
+        />
       </View>
     );
   }
@@ -86,6 +98,7 @@ export default function AdDock({ position = 'bottom' }: { position?: 'top' | 'bo
         key={pathname}
         messages={AD_MESSAGES}
         context={contextForPath(pathname)}
+        maxAdHeight={maxBannerHeight}
       />
     </View>
   );

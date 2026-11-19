@@ -25,7 +25,11 @@ export default function AuthLayout() {
   return (
     <OnboardingProvider>
       <View style={styles.container}>
-        {showAd && <AdDock position="top" />}
+        {/* maxBannerHeight 150: the wizard screens are fixed-height columns
+            (two steps still have no ScrollView) and an uncapped 200-400px
+            creative squeezed the Continue button off-screen on small Android
+            phones. 150 + the upgrade strip keeps ≤~200dp per dock. */}
+        {showAd && <AdDock position="top" maxBannerHeight={150} />}
         <Stack
           screenOptions={{
             headerShown: false,
@@ -98,7 +102,7 @@ export default function AuthLayout() {
         </Stack>
 
         {/* Ad docks — one above, one below the wizard (hidden on sign-in/reset). */}
-        {showAd && <AdDock position="bottom" />}
+        {showAd && <AdDock position="bottom" maxBannerHeight={150} />}
       </View>
     </OnboardingProvider>
   );
