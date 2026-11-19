@@ -14,6 +14,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -76,53 +77,63 @@ export default function SignupStepWhoAreYou() {
         </TouchableOpacity>
       </View>
 
-      {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <Text style={styles.progressText}>
-          Step {stepNumber} of {totalSteps}
-        </Text>
-        <View style={styles.progressBarContainer}>
-          <View style={styles.progressBar} />
-          <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
+      {/* Scrollable middle: the auth layout brackets this screen with ad
+          docks (up to ~200dp each with a fill), and this column's intrinsic
+          height exceeds what's left on small phones — without a ScrollView
+          the Continue button ended up beneath the bottom dock, unreachable
+          (user report 2026-11). Same pattern as SignupStepAge. */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Progress Bar */}
+        <View style={styles.progressContainer}>
+          <Text style={styles.progressText}>
+            Step {stepNumber} of {totalSteps}
+          </Text>
+          <View style={styles.progressBarContainer}>
+            <View style={styles.progressBar} />
+            <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
+          </View>
         </View>
-      </View>
 
-      {/* Header */}
-      <View style={styles.headerContainer}>
-        <Text style={styles.title}>{copy.signup.step5.title}</Text>
-        <Text style={styles.subtitle}>{copy.signup.step5.subtitle}</Text>
-      </View>
+        {/* Header */}
+        <View style={styles.headerContainer}>
+          <Text style={styles.title}>{copy.signup.step5.title}</Text>
+          <Text style={styles.subtitle}>{copy.signup.step5.subtitle}</Text>
+        </View>
 
-      {/* Role Cards Grid */}
-      <View style={styles.cardsContainer}>
-        {roleOptions.map((role) => {
-          const isSelected = selectedRole === role.id;
+        {/* Role Cards Grid */}
+        <View style={styles.cardsContainer}>
+          {roleOptions.map((role) => {
+            const isSelected = selectedRole === role.id;
 
-          return (
-            <TouchableOpacity
-              key={role.id}
-              style={[styles.card, isSelected && styles.cardSelected]}
-              onPress={() => handleSelectRole(role)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.emoji}>{role.emoji}</Text>
-              <Text style={styles.roleLabel}>{role.label}</Text>
-              {role.subtitle && (
-                <Text style={styles.roleSubtitle}>{role.subtitle}</Text>
-              )}
-              {isSelected && (
-                <View style={styles.checkmarkContainer}>
-                  <Ionicons
-                    name="checkmark"
-                    size={20}
-                    color={Colors.secondary}
-                  />
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+            return (
+              <TouchableOpacity
+                key={role.id}
+                style={[styles.card, isSelected && styles.cardSelected]}
+                onPress={() => handleSelectRole(role)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.emoji}>{role.emoji}</Text>
+                <Text style={styles.roleLabel}>{role.label}</Text>
+                {role.subtitle && (
+                  <Text style={styles.roleSubtitle}>{role.subtitle}</Text>
+                )}
+                {isSelected && (
+                  <View style={styles.checkmarkContainer}>
+                    <Ionicons
+                      name="checkmark"
+                      size={20}
+                      color={Colors.secondary}
+                    />
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ScrollView>
 
       {/* Continue Button - Fixed at bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
@@ -141,6 +152,16 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.background.primary,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
   },
 
   topBar: {

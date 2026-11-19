@@ -16,6 +16,7 @@ import {
   Modal,
   FlatList,
   TextInput,
+  ScrollView,
   TouchableOpacity,
   StyleSheet,
   Pressable,
@@ -106,40 +107,49 @@ export default function SignupStepCountry() {
         </TouchableOpacity>
       </View>
 
-      {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <Text style={styles.progressText}>
-          Step {stepNumber} of {totalSteps}
-        </Text>
-        <View style={styles.progressBarContainer}>
-          <View style={styles.progressBar} />
-          <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
-        </View>
-      </View>
-
-      {/* Header */}
-      <View style={styles.headerContainer}>
-        <Text style={styles.title}>{copy.signup.step4.title}</Text>
-        <Text style={styles.subtitle}>{copy.signup.step4.subtitle}</Text>
-      </View>
-
-      {/* Country Selector Button */}
-      <TouchableOpacity
-        style={styles.countrySelector}
-        onPress={() => setShowModal(true)}
-        activeOpacity={0.8}
+      {/* Scrollable middle: the auth layout brackets this screen with ad
+          docks, and without a ScrollView a squeezed viewport clips the
+          bottom bar (same fix as SignupStepWhoAreYou / pattern of the other
+          signup steps). */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
       >
-        <Text style={styles.countrySelectorText}>
-          {selectedCountry ? selectedCountry.name : copy.signup.step4.selectButton}
-        </Text>
-        {selectedCountry && <Text style={styles.countrySelectorFlag}>{selectedCountry.flag}</Text>}
-        <Ionicons
-          name="chevron-down"
-          size={20}
-          color={Colors.text.primary}
-          style={styles.countrySelectorIcon}
-        />
-      </TouchableOpacity>
+        {/* Progress Bar */}
+        <View style={styles.progressContainer}>
+          <Text style={styles.progressText}>
+            Step {stepNumber} of {totalSteps}
+          </Text>
+          <View style={styles.progressBarContainer}>
+            <View style={styles.progressBar} />
+            <View style={[styles.progressBarFill, { width: `${(stepNumber / totalSteps) * 100}%` }]} />
+          </View>
+        </View>
+
+        {/* Header */}
+        <View style={styles.headerContainer}>
+          <Text style={styles.title}>{copy.signup.step4.title}</Text>
+          <Text style={styles.subtitle}>{copy.signup.step4.subtitle}</Text>
+        </View>
+
+        {/* Country Selector Button */}
+        <TouchableOpacity
+          style={styles.countrySelector}
+          onPress={() => setShowModal(true)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.countrySelectorText}>
+            {selectedCountry ? selectedCountry.name : copy.signup.step4.selectButton}
+          </Text>
+          {selectedCountry && <Text style={styles.countrySelectorFlag}>{selectedCountry.flag}</Text>}
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color={Colors.text.primary}
+            style={styles.countrySelectorIcon}
+          />
+        </TouchableOpacity>
+      </ScrollView>
 
       {/* Country Picker Modal */}
       <Modal
@@ -207,6 +217,16 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.background.primary,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
   },
 
   topBar: {

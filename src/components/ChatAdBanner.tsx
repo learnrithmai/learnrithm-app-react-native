@@ -72,6 +72,14 @@ interface ChatAdBannerProps {
    */
   showUpgradeNudge?: boolean;
   /**
+   * Ceiling for the rendered creative height (and for the pre-auction slot).
+   * MAX_HEIGHT (400) stays the hard cap; a smaller maxAdHeight wins. The auth
+   * layout passes 150: its docks bracket a Stack of fixed (non-scrollable in
+   * two steps) wizard screens, and an uncapped 200-400px creative squeezed
+   * the Continue button off-screen on small Android phones.
+   */
+  maxAdHeight?: number;
+  /**
    * Origin the inline page should run under. Header-bidding bundles check the
    * page hostname against the publisher's allow-list, so this must be the
    * publisher's real site origin (NOT the CDN, NOT about:blank).
@@ -132,6 +140,7 @@ interface AdWebViewProps {
   messageCount: number;
   pageBaseUrl: string;
   minVisibleHeight: number;
+  maxAdHeight: number;
 }
 
 /** Inner WebView that owns the per-request sizing lifecycle. Remounted per ad request. */
@@ -142,8 +151,13 @@ function AdWebView({
   messageCount,
   pageBaseUrl,
   minVisibleHeight,
+  maxAdHeight,
 }: AdWebViewProps) {
-  const [adHeight, setAdHeight] = useState(INITIAL_LAYOUT_HEIGHT);
+  // Both the pre-auction state and any accepted fill respect the caller's cap
+  // (MAX_HEIGHT remains the absolute ceiling).
+  const [adHeight, setAdHeight] = useState(
+    Math.min(INITIAL_LAYOUT_HEIGHT, maxAdHeight),
+  );
   // Load-failure retry counter (see MAX_LOAD_RETRIES). Bumping it remounts the
   // WebView below via `key`, which restarts the page — and with it the auction.
   const [retryCount, setRetryCount] = useState(0);
@@ -224,7 +238,7 @@ function AdWebView({
       const h = msg.height ?? 0;
       if (h >= MIN_CREATIVE_HEIGHT) {
         sawFillRef.current = true;
-        setAdHeight(Math.min(h, MAX_HEIGHT));
+        setAdHeight(Math.min(h, MAX_HEIGHT, maxAdHeight));
       }
       // Smaller reports (0, or the SDK's ~20px empty shell) are ignored here:
       // the grace timer handles collapse so we don't yank the slot away
@@ -247,7 +261,7 @@ function AdWebView({
         resources: (msg as any).resources,
       }));
     }
-  }, []);
+  }, [maxAdHeight]);
 
   const height = Math.max(adHeight, minVisibleHeight);
 
@@ -311,6 +325,7 @@ export default function ChatAdBanner({
   /** Show the "Upgrade to Pro — see zero ads" strip under the creative.
    * Off for the top dock banner (two nudges per screen reads as nagging). */
   showUpgradeNudge = true,
+  maxAdHeight = MAX_HEIGHT,
 }: ChatAdBannerProps) {
   const router = useRouter();
   // Remote Config master switches. The synchronous reads cover the common
@@ -415,6 +430,7 @@ export default function ChatAdBanner({
         messageCount={messages.length}
         pageBaseUrl={pageBaseUrl}
         minVisibleHeight={minVisibleHeight}
+        maxAdHeight={maxAdHeight}
       />
       {showUpgradeNudge && (
         <Pressable
