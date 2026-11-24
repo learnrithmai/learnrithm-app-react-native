@@ -95,6 +95,22 @@ const fireLoadError = () =>
 /** One no-fill grace window (component constant is 6s). */
 const expireGraceWindow = () => act(() => jest.advanceTimersByTime(6_000));
 
+describe('ChatAdBanner — intent gating (conversation-less surfaces)', () => {
+  it('never calls /ads/intent when no real chatId exists (dock screens)', async () => {
+    const { fetchAdIntent } = require('@/lib/api/adIntentService');
+    render(<ChatAdBanner messages={MSGS} adaptive />);
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchAdIntent).not.toHaveBeenCalled();
+  });
+
+  it('calls /ads/intent when a real chatId exists (AI-helper)', async () => {
+    const { fetchAdIntent } = require('@/lib/api/adIntentService');
+    render(<ChatAdBanner messages={MSGS} adaptive chatId="chat-real-1" />);
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchAdIntent).toHaveBeenCalled();
+  });
+});
+
 describe('ChatAdBanner — ad failure/retry state machine', () => {
   beforeEach(() => {
     mockWebViewMounts.length = 0;
