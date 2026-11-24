@@ -43,15 +43,15 @@ import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundar
 
 import { TpcMessage } from '@/components/ChatAdBanner';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { useChatAdMessages } from '@/hooks/useChatAdMessages';
 import AppButton from '@/components/AppButton';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useConversations } from '@/context/ConversationContext';
 
-// Static ad bar content — a stable module-level constant so the banner's
-// WebView never remounts when the conversation changes. The bar itself is
-// always present; creative rotation is handled inside the ad by Hola's SDK,
-// so sending/receiving messages does not touch it.
+// Ad bar context BEFORE the learner has sent anything — a stable
+// module-level constant. Once they send a message the bar gets the real
+// last few turns instead (useChatAdMessages), refreshed at most every 30s.
 const CHAT_AD_MESSAGES: TpcMessage[] = [
   { role: 'user', content: 'user is chatting with the AI helper' },
 ];
@@ -93,6 +93,8 @@ export default function AIHelper() {
 
   // Chat State
   const [messages, setMessages] = useState<Message[]>([]);
+  // Real conversation turns for the ad bar (throttled; see the hook).
+  const adMessages = useChatAdMessages(messages, CHAT_AD_MESSAGES);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<any>(null);
@@ -630,11 +632,11 @@ export default function AIHelper() {
       />
 
 
-      {/* Static ad bar — shown to all users (free + paid). Mounts once per
-          screen visit and never remounts; Hola's SDK rotates the creative in
-          place, so sending a message never disturbs it (no key on message
-          count). */}
-      <RefreshAdBank messages={CHAT_AD_MESSAGES} context="user is chatting with the AI helper" slots={1} />
+      {/* Ad bar — its context is the real conversation (last few turns),
+          advanced only when the learner sends a message and at most every
+          30s, so a fast exchange does not reload the ad per message. The
+          current ad stays up while the next context resolves. */}
+      <RefreshAdBank messages={adMessages} context="user is chatting with the AI helper" slots={1} />
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: isKeyboardVisible ? Spacing.md : insets.bottom + Spacing.md, marginBottom: isKeyboardVisible ? 0 : 0 }]}>
