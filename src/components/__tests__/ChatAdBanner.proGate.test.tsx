@@ -22,6 +22,7 @@ jest.mock('@/services/remoteConfig', () => ({
 // under the jest TS transform and the real fetch must never run in tests.
 jest.mock('@/lib/api/adIntentService', () => ({
   fetchAdIntent: jest.fn().mockResolvedValue(null),
+  adMessagesFingerprint: () => 'test',
 }));
 
 jest.mock('react-native-webview', () => {
