@@ -33,7 +33,7 @@ import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
-import { fetchAdIntent } from '@/lib/api/adIntentService';
+import { adMessagesFingerprint, fetchAdIntent } from '@/lib/api/adIntentService';
 import {
   areAdsEnabled,
   areAndroidAdsEnabled,
@@ -358,34 +358,44 @@ export default function ChatAdBanner({
   // 5-7s, so the ~0.5s intent round-trip costs nothing perceptible.
   const [intent, setIntent] = useState<TpcMessage | null>(null);
   const [intentResolved, setIntentResolved] = useState(!adaptive);
-  // Latest messages without re-firing the effect on identity-only changes —
-  // the conversation is considered "changed" by message count (matching the
-  // callers' key={messages.length} remount).
+  // Latest messages without re-firing the effect on identity-only changes.
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+
+  // The conversation "changed" when its turn count OR the content of its
+  // latest turns changes (a rolling window keeps the same length).
+  const conversationState = `${messages.length}:${adMessagesFingerprint(messages)}`;
+  const hasIntentRef = useRef(false);
 
   useEffect(() => {
     if (!adaptive) return;
     let cancelled = false;
-    setIntentResolved(false);
+    // Hide the banner only while the FIRST message is being resolved. When
+    // the conversation moves on, the current ad stays up until the new
+    // message arrives (the wait can be several seconds), and a failed
+    // refresh keeps the message we already have.
+    if (!hasIntentRef.current) setIntentResolved(false);
     fetchAdIntent(messagesRef.current, chatId, context)
       .then((result) => {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (result) {
+          hasIntentRef.current = true;
           setIntent(result);
-          setIntentResolved(true);
+        } else if (!hasIntentRef.current) {
+          setIntent(null);
         }
+        setIntentResolved(true);
       })
       .catch(() => {
         // Service already catches internally; belt-and-braces fallback.
-        if (!cancelled) {
-          setIntent(null);
-          setIntentResolved(true);
-        }
+        if (cancelled) return;
+        if (!hasIntentRef.current) setIntent(null);
+        setIntentResolved(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [adaptive, chatId, context, messages.length]);
+  }, [adaptive, chatId, context, conversationState]);
 
   const html = useMemo(
     () =>

@@ -45,6 +45,7 @@ jest.mock('@/services/remoteConfig', () => ({
 
 jest.mock('@/lib/api/adIntentService', () => ({
   fetchAdIntent: jest.fn().mockResolvedValue(null),
+  adMessagesFingerprint: () => 'test',
 }));
 
 jest.mock('expo-router', () => ({
