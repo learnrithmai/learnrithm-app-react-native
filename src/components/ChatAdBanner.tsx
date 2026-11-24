@@ -328,6 +328,14 @@ export default function ChatAdBanner({
   maxAdHeight = MAX_HEIGHT,
 }: ChatAdBannerProps) {
   const router = useRouter();
+  // AI intent only where a REAL conversation exists (AI-helper passes chatId).
+  // Conversation-less surfaces (onboarding/auth/course docks) send their own
+  // screen-context message instead: Hola's adgentek bidder validates the
+  // session its SDK synthesizes for us, and a fabricated chatId is refused
+  // ("imp has no conversation messages") — that made every dock auction
+  // no-fill after the intent path shipped. Force-fill is also blocked by the
+  // provider, so the fallback everywhere is the screen's own context message.
+  const effectiveAdaptive = adaptive && !!chatId;
   // Remote Config master switches. The synchronous reads cover the common
   // case (the root layout initializes config at startup); the effect re-reads
   // once initialize() settles so a Firebase Console flip unmounts banners
@@ -357,7 +365,7 @@ export default function ChatAdBanner({
   // Until it resolves the banner renders nothing; the auction itself takes
   // 5-7s, so the ~0.5s intent round-trip costs nothing perceptible.
   const [intent, setIntent] = useState<TpcMessage | null>(null);
-  const [intentResolved, setIntentResolved] = useState(!adaptive);
+  const [intentResolved, setIntentResolved] = useState(!effectiveAdaptive);
   // Latest messages without re-firing the effect on identity-only changes.
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -368,7 +376,7 @@ export default function ChatAdBanner({
   const hasIntentRef = useRef(false);
 
   useEffect(() => {
-    if (!adaptive) return;
+    if (!effectiveAdaptive) return;
     let cancelled = false;
     // Hide the banner only while the FIRST message is being resolved. When
     // the conversation moves on, the current ad stays up until the new
@@ -395,14 +403,14 @@ export default function ChatAdBanner({
     return () => {
       cancelled = true;
     };
-  }, [adaptive, chatId, context, conversationState]);
+  }, [effectiveAdaptive, chatId, context, conversationState]);
 
   const html = useMemo(
     () =>
       buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, {
         settings,
         dev: __DEV__,
-        forceFill: FORCE_FILL_ADS,
+        forceFill: false, // provider blocks synthetic-intent fills (2026-11)
         intent,
       }),
     [placementId, bundleUrl, messages, chatId, userId, settings, intent],
