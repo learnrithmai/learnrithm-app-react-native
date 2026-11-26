@@ -81,10 +81,17 @@ export default function Screen11_MeetYourTeacher() {
     // 3. Hard timeout fallback (~44s render + grace).
     const timeout = setTimeout(() => finish('completed'), 50_000);
 
+    // 4. Surface the CTA early so users aren't forced to sit through the whole
+    // video (many read the hidden button as a frozen screen and quit before
+    // the paywall). The video keeps playing; analytics still wait for the
+    // real end/error/timeout above.
+    const earlyCta = setTimeout(() => setShowCta(true), 5_000);
+
     return () => {
       clearInterval(poll);
       sub.remove();
       clearTimeout(timeout);
+      clearTimeout(earlyCta);
     };
   }, [player]);
 

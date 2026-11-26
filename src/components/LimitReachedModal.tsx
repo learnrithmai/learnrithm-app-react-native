@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -30,8 +30,28 @@ export default function LimitReachedModal({
 }: LimitReachedModalProps) {
   const router = useRouter();
 
+  // Hitting a free-tier limit is the moment of highest intent — open the
+  // paywall directly instead of an intermediate "Upgrade?" dialog that
+  // most users cancel out of. The modal UI below is kept only as a
+  // fallback should navigation fail.
+  const openedPaywall = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      openedPaywall.current = false;
+      return;
+    }
+    if (openedPaywall.current) return;
+    openedPaywall.current = true;
+    try {
+      router.push({ pathname: '/pricing', params: { trigger: 'limit_reached', limit: limitType } });
+      onDismiss();
+    } catch (error) {
+      console.error('[LimitReachedModal] Failed to open paywall:', error);
+    }
+  }, [visible]);
+
   const handleUpgrade = () => {
-    router.push('/pricing');
+    router.push({ pathname: '/pricing', params: { trigger: 'limit_reached', limit: limitType } });
     onDismiss();
   };
 

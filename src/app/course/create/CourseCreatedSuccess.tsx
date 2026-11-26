@@ -414,15 +414,9 @@ export default function CourseCreatedSuccess() {
       if (!isPro && usageStats && usageStats.remainingCourses <= 0) {
         // Send limit reached notification
         await sendLimitReachedNotification('course');
-        // Show limit modal
-        Alert.alert(
-          'Course Limit Reached',
-          'You\'ve reached your free tier limit of 5 courses. Upgrade to Pro for unlimited courses!',
-          [
-            { text: 'Upgrade', onPress: () => router.push('/pricing') },
-            { text: 'Cancel', onPress: () => router.push('/dashboard') }
-          ]
-        );
+        // Go straight to the paywall (highest-intent moment). Replace so
+        // dismissing the paywall doesn't return to this dead-end screen.
+        router.replace({ pathname: '/pricing', params: { trigger: 'limit_reached', limit: 'course' } });
         throw new Error('Course limit reached');
       }
 
