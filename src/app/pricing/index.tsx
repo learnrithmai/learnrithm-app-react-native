@@ -7,7 +7,7 @@ import {
   Text,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
@@ -31,10 +31,16 @@ export default function Pricing() {
   // Paywall dwell time — captured on mount, read when the user acts.
   const paywallViewedAt = useRef(Date.now());
 
-  // RC-3 | Paywall viewed — fire once on mount (manual entry from /pricing route)
+  const { trigger } = useLocalSearchParams<{ trigger?: string }>();
+
+  // RC-3 | Paywall viewed — fire once on mount. Limit-triggered opens are
+  // tagged separately so limit-paywall conversion can be measured.
   useEffect(() => {
     logSubscriptionEvent('PAYWALL_VIEWED', {
-      [ANALYTICS_PARAMS.TRIGGER_SOURCE]: PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
+      [ANALYTICS_PARAMS.TRIGGER_SOURCE]:
+        trigger === PARAM_VALUES.PAYWALL_TRIGGER.LIMIT_REACHED
+          ? PARAM_VALUES.PAYWALL_TRIGGER.LIMIT_REACHED
+          : PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
     }).catch(console.error);
   }, []);
 
