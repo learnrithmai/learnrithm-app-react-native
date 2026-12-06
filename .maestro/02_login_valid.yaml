@@ -55,7 +55,12 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "Not Now"
 
-# One last look for the consent dialog, which can land this late.
-- runFlow: common/dismiss.yaml
+# The consent dialog always follows a first sign-in but can take most of a
+# minute on a slow emulator: wait for it rather than race it.
+- extendedWaitUntil:
+    visible: "Got it!"
+    timeout: 45000
+    optional: true
+- runFlow: common/popups.yaml
 - assertVisible: "Good to see you.*"
 - takeScreenshot: login_success
