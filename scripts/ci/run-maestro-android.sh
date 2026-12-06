@@ -65,7 +65,14 @@ for name in $LIST; do
   start=$(date +%s)
   # The onboarding walk is also filmed, so motion can be reviewed, not just stills.
   if [ "$name" = "22_onboarding_walk" ]; then
-    adb shell screenrecord --time-limit 175 --bit-rate 4000000 /sdcard/onboarding_walk.mp4 &
+    # screenrecord stops after three minutes, so film back-to-back segments.
+    rm -f /tmp/walk_rec_stop
+    (
+      for i in 1 2 3 4; do
+        [ -f /tmp/walk_rec_stop ] && break
+        adb shell screenrecord --time-limit 170 --bit-rate 4000000 "/sdcard/onboarding_walk_$i.mp4" || true
+      done
+    ) &
     REC_PID=$!
   fi
   if maestro test "$f" \
@@ -79,10 +86,13 @@ for name in $LIST; do
     adb exec-out screencap -p > "FAILED_$name.png" 2>/dev/null || true
   fi
   if [ "$name" = "22_onboarding_walk" ]; then
+    touch /tmp/walk_rec_stop
     adb shell pkill -INT screenrecord 2>/dev/null || true
     wait "$REC_PID" 2>/dev/null || true
     sleep 3
-    adb pull /sdcard/onboarding_walk.mp4 "$ROOT/$OUT/onboarding_walk.mp4" >/dev/null 2>&1 || true
+    for i in 1 2 3 4; do
+      adb pull "/sdcard/onboarding_walk_$i.mp4" "$ROOT/$OUT/onboarding_walk_$i.mp4" >/dev/null 2>&1 || true
+    done
   fi
   secs=$(( $(date +%s) - start ))
   echo "::endgroup::"

@@ -48,3 +48,33 @@ appId: com.learnrithm.learnrithmai
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: walk_06_demo
+- tapOn:
+    text: "Skip for now.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: walk_07_goal
+- tapOn:
+    text: "10 minutes"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: walk_08_reviews
+- tapOn:
+    text: "I'm ready.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    text: "Enter your name"
+    optional: true
+- inputText: "Ada"
+- takeScreenshot: walk_09_name
+- hideKeyboard
+- tapOn:
+    text: "Let's go.*"
+    optional: true
+- takeScreenshot: walk_10_building
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: walk_11_signup
