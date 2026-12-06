@@ -1,0 +1,95 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Screenshot tour of every signed-in screen that opens without an id.
+- launchApp
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 45000
+- runFlow:
+    when:
+      visible: "Enable Notifications"
+    commands:
+      - tapOn: "Not Now"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://dashboard"
+      NAME: "in_01_dashboard"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://courses"
+      NAME: "in_02_courses"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://course/create"
+      NAME: "in_03_course_create"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://course/tutor"
+      NAME: "in_04_course_tutor"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://ai-helper"
+      NAME: "in_05_ai-helper"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://quiz"
+      NAME: "in_06_quiz"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://quiz/group"
+      NAME: "in_07_quiz_group"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://quiz/statistics"
+      NAME: "in_08_quiz_statistics"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://assignments"
+      NAME: "in_09_assignments"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://leaderboard"
+      NAME: "in_10_leaderboard"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://streak"
+      NAME: "in_11_streak"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://bookmark-collections"
+      NAME: "in_12_bookmark-collections"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://profile"
+      NAME: "in_13_profile"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://settings"
+      NAME: "in_14_settings"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://pricing"
+      NAME: "in_15_pricing"
+- openLink: "learnrithm://dashboard"

@@ -1,0 +1,12 @@
+appId: com.learnrithm.learnrithmai
+---
+# Opens one route by deep link and captures it at the top and after one scroll.
+# Never asserts: the tour is for screenshots, the numbered flows test behaviour.
+- openLink: ${LINK}
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: ${NAME}
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${NAME}_scrolled
