@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Mascot from '@/components/mascot/Mascot';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Modal, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -837,7 +838,10 @@ export default function CourseLessonScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-        <Text>Loading lesson...</Text>
+        <Mascot mood="think" size={120} />
+        <Text style={{ fontFamily: 'Urbanist_600SemiBold', fontSize: 16, color: Colors.text.primary, marginTop: 12 }}>
+          Loading lesson...
+        </Text>
       </View>
     );
   }

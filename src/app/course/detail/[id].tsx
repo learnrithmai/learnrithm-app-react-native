@@ -23,6 +23,7 @@ import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import CachedCourseThumbnail from '@/components/CachedCourseThumbnail';
 import AppButton from '@/components/AppButton';
+import Mascot from '@/components/mascot/Mascot';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -575,7 +576,7 @@ export default function CourseDetailScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <Mascot mood="think" size={120} />
         <Text style={styles.loadingText}>Loading course...</Text>
       </View>
     );
