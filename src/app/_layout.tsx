@@ -184,7 +184,7 @@ function RootLayoutNav({
 
   return (
     <NotificationPermissionWrapper>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: '#FAF9F6' }}>
         <AppBackground />
         <Stack
           screenOptions={{

@@ -589,8 +589,9 @@ export default function Dashboard() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent so the shared AppBackground (site grid + glow) shows through.
-    backgroundColor: 'transparent',
+    // Solid: when left transparent, phones in dark mode showed the dark
+    // system window colour behind the dashboard instead of the app backdrop.
+    backgroundColor: Colors.background.primary,
   },
 
   scrollView: {
