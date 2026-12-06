@@ -1,29 +1,27 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Typography, Spacing, BorderRadius } from '@/styles/theme';
+import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 
-/** "Talk to your teacher" CTA card — placed at the TOP of the lesson content
+/** "Talk to your teacher" card, placed at the top of the lesson content
  *  (directly under the title) so every student sees it before reading. */
 export default function TutorCTACard({ onPress }: { onPress: () => void }) {
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
-      {/* Green accent bar — draws the eye immediately */}
-      <View style={styles.accentBar} />
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Talk to your teacher. Olivia can teach you this lesson one on one."
+    >
       <View style={styles.iconWrap}>
-        <Ionicons name="videocam" size={24} color="#0B1210" />
+        <Ionicons name="videocam" size={22} color="#FFFFFF" />
       </View>
       <View style={styles.textWrap}>
         <Text style={styles.title}>Talk to your teacher</Text>
-        <Text style={styles.subtitle}>
-          Olivia is ready to teach you this lesson 1-on-1 — just talk to her.
-        </Text>
+        <Text style={styles.subtitle}>Olivia can teach you this lesson 1-on-1.</Text>
       </View>
-      <View style={styles.ctaArrow}>
-        <Text style={styles.ctaText}>Start</Text>
-        <Ionicons name="arrow-forward" size={16} color="#4ADE80" />
-      </View>
-    </TouchableOpacity>
+      <Ionicons name="chevron-forward" size={22} color={Colors.primary} />
+    </Pressable>
   );
 }
 
@@ -32,59 +30,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    backgroundColor: '#12211C',
+    backgroundColor: Colors.background.secondary,
     borderRadius: BorderRadius.lg,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: Colors.ui.border,
     padding: Spacing.md,
     marginTop: Spacing.md,
     marginBottom: Spacing.lg,
-    // Subtle green border makes it pop against the lesson content
-    borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.3)',
-    overflow: 'hidden',
   },
-  accentBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    backgroundColor: '#4ADE80',
+  cardPressed: {
+    borderBottomWidth: 2,
+    marginTop: Spacing.md + 3,
   },
   iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.pill,
-    backgroundColor: '#4ADE80',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: Spacing.xs,
   },
   textWrap: {
     flex: 1,
     gap: 2,
   },
   title: {
-    color: '#fff',
-    fontSize: Typography.fontSize.md,
-    fontWeight: '700',
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 16,
+    color: Colors.text.primary,
   },
   subtitle: {
-    color: 'rgba(255,255,255,0.65)',
-    fontSize: Typography.fontSize.sm,
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 13,
     lineHeight: 18,
-  },
-  ctaArrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(74, 222, 128, 0.15)',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.pill,
-  },
-  ctaText: {
-    color: '#4ADE80',
-    fontSize: Typography.fontSize.sm,
-    fontWeight: '700',
+    color: Colors.text.secondary,
   },
 });

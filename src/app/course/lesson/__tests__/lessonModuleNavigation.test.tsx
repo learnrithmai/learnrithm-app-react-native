@@ -500,9 +500,9 @@ describe('BUG-006: stuck module navigation', () => {
     const screen = await renderLessonScreen();
     fireEvent.press(screen.getByLabelText('Go to next lesson'));
 
-    // "Completing..." in flight — breadcrumb navigation still works.
-    fireEvent.press(screen.getByText('Courses'));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/courses');
+    // "Completing..." in flight — the header back button still works.
+    fireEvent.press(screen.getByLabelText('Back to course'));
+    expect(mockRouter.back).toHaveBeenCalled();
 
     resolveNextStep({ success: true });
     await waitFor(() => expect(progressTracking.completeLesson).toHaveBeenCalled(), WAIT);
