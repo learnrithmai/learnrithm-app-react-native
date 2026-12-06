@@ -360,7 +360,14 @@ export default function Dashboard() {
       activeOpacity={0.8}
     >
       <Ionicons name={tab.icon} size={24} color={tab.active ? Colors.primary : Colors.text.secondary} />
-      <Text style={[styles.tabLabel, tab.active && styles.tabLabelActive]}>{tab.label}</Text>
+      <Text
+        style={[styles.tabLabel, tab.active && styles.tabLabelActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
+        {tab.label}
+      </Text>
     </TouchableOpacity>
   );
 
@@ -605,8 +612,7 @@ const styles = StyleSheet.create({
 
   header: {
     flexDirection: 'column',
-    paddingVertical: Spacing.lg,
-    marginBottom: Spacing.md,
+    paddingTop: Spacing.md,
   },
 
   welcomeContainer: {
@@ -637,13 +643,14 @@ const styles = StyleSheet.create({
 
   headerActions: {
     flexDirection: 'row',
-    gap: screenWidth >= 380 ? Spacing.sm : 6,
+    gap: screenWidth >= 380 ? Spacing.sm : 4,
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
 
   headerActionButton: {
-    width: 44,
-    height: 44,
+    width: screenWidth >= 380 ? 44 : 36,
+    height: screenWidth >= 380 ? 44 : 36,
     borderRadius: 22,
     backgroundColor: Colors.background.secondary,
     alignItems: 'center',
@@ -662,7 +669,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF3E7',
     borderColor: '#FED7AA',
     borderWidth: 2,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: screenWidth >= 380 ? Spacing.md : Spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: 'rgba(245, 158, 11, 0.2)',
@@ -695,7 +702,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDF6FC',
     borderWidth: 2,
     borderColor: Colors.ui.border,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: screenWidth >= 380 ? Spacing.md : Spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -255,8 +255,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Capped and centred so the mascot stays beside the trail on tablets.
   trail: {
     marginTop: Spacing.sm,
+    width: '100%',
+    maxWidth: 380,
+    alignSelf: 'center',
   },
   step: {
     position: 'absolute',
