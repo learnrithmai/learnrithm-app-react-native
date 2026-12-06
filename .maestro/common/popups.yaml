@@ -10,4 +10,6 @@ appId: com.learnrithm.learnrithmai
     when:
       visible: ".*day streak"
     commands:
-      - tapOn: "CONTINUE"
+      - tapOn:
+          text: "CONTINUE"
+          optional: true
