@@ -585,7 +585,8 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     marginTop: Spacing.sm,
     textAlign: 'center',
-    maxWidth: 80,
+    // Wide enough that a two-word topic breaks between words, not inside one.
+    width: 116,
   },
   currentLabel: {
     color: Colors.primary,

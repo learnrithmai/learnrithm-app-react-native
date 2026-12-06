@@ -927,10 +927,12 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.ui.cardShadow,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     marginBottom: Spacing.sm,
   },
   searchInput: {
@@ -946,14 +948,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   filterChip: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Colors.ui.cardShadow,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.pill,
+    backgroundColor: Colors.background.secondary,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
     marginRight: Spacing.xs,
   },
   activeFilter: {
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   filterChipText: {
     fontSize: 14,
@@ -961,7 +966,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.body.fontFamily,
   },
   activeFilterText: {
-    color: Colors.background.secondary,
+    color: Colors.primary,
     fontWeight: '600',
   },
   viewToggle: {

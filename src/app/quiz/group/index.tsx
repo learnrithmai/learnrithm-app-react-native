@@ -31,7 +31,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
-import GamificationDisplay from '@/components/GamificationDisplay';
 import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
@@ -726,8 +725,6 @@ export default function GroupQuiz() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <GamificationDisplay />
-
             <View style={styles.hero}>
               <View style={styles.headerActions}>
                 <TouchableOpacity
@@ -847,8 +844,6 @@ export default function GroupQuiz() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <GamificationDisplay />
-
             <View style={styles.header}>
               <TouchableOpacity
                 style={styles.backButton}
@@ -945,8 +940,6 @@ export default function GroupQuiz() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <GamificationDisplay />
-
             <View style={styles.header}>
               <TouchableOpacity
                 style={styles.backButton}
