@@ -4,6 +4,7 @@
  * User types what they want to learn as free text.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -105,15 +106,14 @@ export default function Step1CourseSubject() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step1.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step1.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step1.title}
+          detail={courseCopy.step1.subtitle}
+          mood="think"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.inputContainer}>
-          <View style={styles.iconWrapper}>
-            <Ionicons name="book-outline" size={40} color={Colors.primary} />
-          </View>
           <TextInput
             style={[styles.input, { borderColor: effectiveSubject.length > 0 ? Colors.primary : Colors.ui.border }]}
             placeholder="e.g., Math, Programming, History"

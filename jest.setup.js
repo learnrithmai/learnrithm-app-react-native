@@ -261,3 +261,31 @@ jest.mock('@expo/vector-icons', () => ({
 global.__DEV__ = true;
 process.env.EXPO_PUBLIC_API_URL = 'https://test-api.example.com/api/v2';
 process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID = 'pro';
+// The mascot is drawn with react-native-svg, which needs native Touchable
+// internals that the per-test react-native mocks do not provide.
+jest.mock('react-native-svg', () => ({
+  __esModule: true,
+  default: 'Svg',
+  Svg: 'Svg',
+  Circle: 'Circle',
+  Ellipse: 'Ellipse',
+  Path: 'Path',
+  G: 'G',
+  Rect: 'Rect',
+}));
+
+// Tests care about what the mascot says, not how it is drawn or animated.
+jest.mock('@/components/mascot/Mascot', () => ({ __esModule: true, default: 'Mascot' }));
+jest.mock('@/components/mascot/MascotSays', () => {
+  const React = require('react');
+  return {
+    __esModule: true,
+    default: ({ text, detail }) =>
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement('Text', null, text),
+        detail ? React.createElement('Text', null, detail) : null,
+      ),
+  };
+});

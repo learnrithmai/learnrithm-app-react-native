@@ -4,6 +4,7 @@
  * User selects their country with searchable list.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -119,10 +120,12 @@ export default function Step5Country() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step5.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step5.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step5.title}
+          detail={courseCopy.step5.subtitle}
+          mood="talk"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.countriesList}>
           {filteredCountries.map((countryItem) => {

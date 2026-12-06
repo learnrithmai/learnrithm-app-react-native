@@ -4,6 +4,7 @@
  * User enters their school name (optional).
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -99,10 +100,12 @@ export default function Step6SchoolName() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step6.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step6.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step6.title}
+          detail={courseCopy.step6.subtitle}
+          mood="think"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.inputContainer}>
           <View style={styles.iconWrapper}>

@@ -48,6 +48,7 @@ import AppButton from '@/components/AppButton';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useConversations } from '@/context/ConversationContext';
+import MascotSays from '@/components/mascot/MascotSays';
 
 // Ad bar context BEFORE the learner has sent anything — a stable
 // module-level constant. Once they send a message the bar gets the real
@@ -627,6 +628,16 @@ export default function AIHelper() {
         contentContainerStyle={styles.messagesContainer}
         showsVerticalScrollIndicator={false}
         ListFooterComponent={renderTypingIndicator}
+        ListEmptyComponent={
+          // A fresh chat opens on the mascot rather than a blank page.
+          <View style={{ paddingTop: 48, paddingHorizontal: 8 }}>
+            <MascotSays
+              text="Stuck on something? Ask me."
+              detail="A topic, a past question, or a photo of your notes."
+              mood="wave"
+            />
+          </View>
+        }
         ListFooterComponentStyle={styles.listFooter}
         keyboardShouldPersistTaps="handled"
       />

@@ -931,7 +931,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: Spacing.md,
     marginBottom: Spacing.sm,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
   },
 
@@ -975,7 +976,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: Spacing.md,
     marginBottom: Spacing.sm,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
   },
 
@@ -1025,7 +1027,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     borderRadius: 12,
     padding: Spacing.lg,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
   },
 

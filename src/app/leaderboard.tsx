@@ -159,7 +159,7 @@ export default function LeaderboardScreen() {
         >
           <Ionicons name="chevron-back" size={28} color="#4B4B4B" />
         </Pressable>
-        <Text style={styles.title}>🏆 XP Leaderboard</Text>
+        <Text style={styles.title}>XP Leaderboard</Text>
         <View style={{ width: 28 }} />
       </View>
 

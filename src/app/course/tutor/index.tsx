@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { avatarApi } from '@/lib/api/avatarApi';
 import CreditPackSheet from '@/components/CreditPackSheet';
 import { Typography, BorderRadius, Spacing } from '@/styles/theme';
+import Mascot from '@/components/mascot/Mascot';
 
 type Phase = 'idle' | 'connecting' | 'live' | 'ended' | 'error';
 
@@ -273,7 +274,7 @@ export default function TutorScreen() {
         ) : (
           <View style={styles.placeholder}>
             {phase === 'error'
-              ? <Text style={styles.errorText}>{errorMsg}</Text>
+              ? <><Mascot mood="sad" size={120} /><Text style={styles.errorText}>{errorMsg}</Text></>
               : <><ActivityIndicator size="large" color="#fff" />
                  <Text style={styles.connectingText}>
                    {awaitingCredits ? 'Adding your purchased credits…' : 'Connecting you to your teacher…'}

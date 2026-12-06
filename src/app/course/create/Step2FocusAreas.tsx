@@ -4,6 +4,7 @@
  * User types specific areas which show up as selectable pills.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo, useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -148,10 +149,12 @@ export default function Step2FocusAreas() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step2.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step2.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step2.title}
+          detail={courseCopy.step2.subtitle}
+          mood="think"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         {/* Status Badge */}
         {focusAreas.length > 0 && (

@@ -4,6 +4,7 @@
  * User selects difficulty level with progressive color scheme.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -103,10 +104,12 @@ export default function Step4DifficultyLevel() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step4.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step4.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step4.title}
+          detail={courseCopy.step4.subtitle}
+          mood="talk"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.cardsContainer}>
           {difficultyLevelOptions.map((level, index) => {

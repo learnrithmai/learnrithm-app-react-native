@@ -32,6 +32,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import * as Haptics from 'expo-haptics';
 import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
+import Mascot from '@/components/mascot/Mascot';
 
 // Transform backend assignment to frontend display format
 const transformAssignment = (apiAssignment: ApiAssignment): Assignment => {
@@ -405,7 +406,7 @@ export default function Assignments() {
 
             {filteredAssignments.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="clipboard-outline" size={64} color={Colors.text.tertiary} />
+                <Mascot mood={filter === 'pending' ? 'cheer' : 'think'} size={120} />
                 <Text style={styles.emptyStateText}>No {filter} assignments</Text>
                 <Text style={styles.emptyStateSubtext}>
                   {filter === 'pending' ? 'Great job! You\'re all caught up.' : 'Complete some assignments to see them here.'}
@@ -578,9 +579,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
-    ...Shadows.small,
   },
   assignmentIcon: {
     width: 56,
