@@ -4,6 +4,7 @@
  * User selects their curriculum from available options.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -88,10 +89,12 @@ export default function Step7Curriculum() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step7.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step7.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step7.title}
+          detail={courseCopy.step7.subtitle}
+          mood="talk"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         {country && (
           <View style={styles.countryBadge}>

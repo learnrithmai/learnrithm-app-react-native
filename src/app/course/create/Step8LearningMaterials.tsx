@@ -4,6 +4,7 @@
  * User selects between text-based (free) or video+text (premium).
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -109,10 +110,12 @@ export default function Step8LearningMaterials() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step8.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step8.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step8.title}
+          detail={courseCopy.step8.subtitle}
+          mood="think"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.cardsContainer}>
           {learningMaterialsOptions.map((option) => {

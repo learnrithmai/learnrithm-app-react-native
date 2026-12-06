@@ -4,6 +4,7 @@
  * User selects their education level from 4 options.
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -103,10 +104,12 @@ export default function Step3EducationLevel() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{courseCopy.step3.title}</Text>
-          <Text style={styles.subtitle}>{courseCopy.step3.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={courseCopy.step3.title}
+          detail={courseCopy.step3.subtitle}
+          mood="talk"
+          style={{ paddingHorizontal: Spacing.md }}
+        />
 
         <View style={styles.cardsContainer}>
           {educationLevelOptions.map((level) => {
