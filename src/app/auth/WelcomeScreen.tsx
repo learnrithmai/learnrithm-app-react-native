@@ -30,6 +30,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
 import AppButton from '@/components/AppButton';
+import Mascot from '@/components/mascot/Mascot';
 import { logOnboardingEvent } from '@/services/analytics';
 import { attService } from '@/services/att';
 import { syncFacebookAdvertiserTracking } from '@/services/facebook';
@@ -159,20 +160,9 @@ export default function WelcomeScreen() {
           },
         ]}
       >
-        <Animated.View
-          style={[
-            styles.illustrationCircle,
-            {
-            transform: [{ translateY: floatAnim }],
-          },
-          ]}
-        />
-        <View style={styles.decorativeElements}>
-          {/* Decorative shapes for visual interest */}
-          <View style={[styles.decorCircle, { backgroundColor: Colors.primary }]} />
-          <View style={[styles.decorCircle, { backgroundColor: Colors.secondary, top: '50%', left: '70%' }]} />
-          <View style={[styles.decorLine, { backgroundColor: Colors.warning }]} />
-        </View>
+        {/* The mascot greets new learners; the soft disc grounds it. */}
+        <View style={styles.mascotDisc} />
+        <Mascot mood="wave" size={isCompact ? 112 : 190} />
       </Animated.View>
 
       {/* Logo with distinctive branding */}
@@ -276,11 +266,18 @@ const styles = StyleSheet.create({
   illustrationContainer: {
     // Short phones: a smaller, clipped illustration so both buttons fit on
     // screen above the ad dock.
-    height: isCompact ? 80 : Math.min(SCREEN_HEIGHT * 0.45, 320),
-    overflow: 'hidden',
+    height: isCompact ? 124 : Math.min(SCREEN_HEIGHT * 0.36, 260),
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: isCompact ? Spacing.md : Spacing.xl,
+  },
+
+  mascotDisc: {
+    position: 'absolute',
+    width: isCompact ? 124 : 210,
+    height: isCompact ? 124 : 210,
+    borderRadius: 105,
+    backgroundColor: Colors.primaryLight,
   },
 
   illustrationCircle: {

@@ -30,6 +30,8 @@
  * bar) stays on the shared app palette to remain consistent with siblings.
  */
 
+import Mascot from '@/components/mascot/Mascot';
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -304,20 +306,12 @@ export default function Screen5_ProductDemo() {
             <Text style={styles.monoLabel}>SAMPLE</Text>
           </View>
 
-          {/* Inline loading card in the quiz content area */}
-          <Animated.View
-            entering={FadeInUp.delay(80).duration(400)}
-            style={styles.questionCard}
-          >
-            <View style={styles.loadingRow}>
-              <ActivityIndicator size="small" color={EMBER.ember} />
-              <Text style={styles.loadingRowText}>Preparing your sample quiz…</Text>
-            </View>
-            <Text style={styles.questionSubtext}>
-              Pulling a real {subjectLabel} question — this usually takes a few seconds. You can
-              also skip ahead and keep moving.
-            </Text>
-          </Animated.View>
+          {/* The mascot fills the wait instead of a spinner. */}
+          <MascotSays
+            text={`Finding a real ${subjectLabel} question for you…`}
+            detail="This usually takes a few seconds."
+            mood="think"
+          />
 
           {/* Skip (available during loading) */}
           <TouchableOpacity
@@ -508,6 +502,7 @@ export default function Screen5_ProductDemo() {
               <Text style={styles.resultHeadline}>
                 {lastCorrect ? 'Nice!' : 'Good attempt.'}
               </Text>
+              <Mascot mood={lastCorrect ? 'cheer' : 'sad'} size={56} style={styles.resultMascot} />
             </View>
 
             {/* Explanation TEXT (above the video). */}
@@ -759,12 +754,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 13,
     backgroundColor: Colors.background.secondary,
-    borderWidth: 1.5,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 15,
     minHeight: 56,
+  },
+  resultMascot: {
+    marginLeft: 'auto',
   },
   optionSelected: {
     borderColor: EMBER.ember,

@@ -11,6 +11,7 @@
  * - Strength label changes with password quality
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -144,10 +145,11 @@ export default function SignupStepPassword() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step2.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step2.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step2.title}
+          detail={copy.signup.step2.subtitle}
+          mood="think"
+        />
 
         {/* Password Input */}
         <View style={styles.form}>
