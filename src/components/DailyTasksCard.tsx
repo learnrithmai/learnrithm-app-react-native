@@ -126,6 +126,18 @@ export default function DailyTasksCard() {
         </Text>
       </View>
 
+      {/* How much of today is done, as one thick bar. */}
+      {tasks.length > 0 && (
+        <View style={styles.questBar}>
+          <View
+            style={[
+              styles.questBarFill,
+              { width: `${Math.max(8, Math.round((completedCount / tasks.length) * 100))}%` },
+            ]}
+          />
+        </View>
+      )}
+
       <View style={styles.card}>
         {isLoading ? (
           // Lightweight skeleton that mirrors the task-row layout so the card
@@ -216,9 +228,23 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.background.secondary,
     borderRadius: BorderRadius.lg,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  questBar: {
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: Colors.ui.border,
+    overflow: 'hidden',
+    marginBottom: Spacing.sm + 2,
+  },
+  questBarFill: {
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: Colors.secondary,
   },
   skeletonIcon: {
     width: 32,
@@ -257,9 +283,9 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   taskIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
@@ -282,10 +308,16 @@ const styles = StyleSheet.create({
   taskXp: {
     ...Typography.body,
     fontSize: Typography.body.fontSize.small,
-    color: Colors.warning,
-    fontWeight: '700',
+    color: '#B77900',
+    fontWeight: '800',
+    backgroundColor: '#FFF4D1',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   taskXpCompleted: {
     color: Colors.secondary,
+    backgroundColor: '#E3F3EA',
   },
 });
