@@ -25,6 +25,8 @@ import Animated, {
   Easing,
   FadeInUp,
 } from 'react-native-reanimated';
+import OptionTile from '@/components/OptionTile';
+import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -139,54 +141,17 @@ export default function Screen6_GoalSetting() {
                 key={option.id}
                 entering={FadeInUp.delay(200 + index * 80).duration(400)}
               >
-                <TouchableOpacity
-                  style={[
-                    styles.optionCard,
-                    isSelected && styles.selectedCard,
-                  ]}
-                  onPress={() => handleGoalSelect(option.id, option.minutes)}
-                  activeOpacity={0.8}
+                <OptionTile
+                  layout="row"
+                  label={option.label}
+                  sublabel={option.sublabel || undefined}
+                  icon={iconForOption(option.id)}
+                  selected={isSelected}
                   disabled={!!selectedGoal}
-                  accessibilityLabel={`${option.label} - ${option.sublabel}`}
+                  badge={isRecommended ? ONBOARDING_COPY.screen6.recommended : undefined}
+                  onPress={() => handleGoalSelect(option.id, option.minutes)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                >
-                  <View style={styles.optionContent}>
-                    <View style={styles.optionLeft}>
-                      <Text style={styles.emoji}>{option.emoji}</Text>
-                      <View style={styles.optionTextContainer}>
-                        <Text
-                          style={[
-                            styles.optionLabel,
-                            isSelected && styles.selectedLabel,
-                          ]}
-                        >
-                          {option.label}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.optionSublabel,
-                            isSelected && styles.selectedSublabel,
-                          ]}
-                        >
-                          {option.sublabel}
-                        </Text>
-                      </View>
-                    </View>
-                    {isRecommended && !selectedGoal && (
-                      <View style={styles.recommendedBadge}>
-                        <Text style={styles.recommendedText}>
-                          {ONBOARDING_COPY.screen6.recommended}
-                        </Text>
-                      </View>
-                    )}
-                    {isSelected && (
-                      <View style={styles.checkmark}>
-                        <Text style={styles.checkmarkText}>✓</Text>
-                      </View>
-                    )}
-                  </View>
-                </TouchableOpacity>
+                />
               </Animated.View>
             );
           })}

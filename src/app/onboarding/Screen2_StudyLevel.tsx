@@ -24,6 +24,8 @@ import Animated, {
   Easing,
   FadeInUp,
 } from 'react-native-reanimated';
+import OptionTile from '@/components/OptionTile';
+import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -137,30 +139,16 @@ export default function Screen2_StudyLevel() {
               entering={FadeInUp.delay(200 + index * 80).duration(400)}
               style={styles.gridItem}
             >
-              <TouchableOpacity
-                style={[
-                  styles.optionCard,
-                  selectedLevel === option.id && styles.selectedCard,
-                ]}
-                onPress={() => handleLevelSelect(option.id)}
-                activeOpacity={0.8}
+              <OptionTile
+                layout="grid"
+                label={option.label}
+                sublabel={option.sublabel || undefined}
+                icon={iconForOption(option.id)}
+                selected={selectedLevel === option.id}
                 disabled={!!selectedLevel}
-                accessibilityLabel={option.label}
+                onPress={() => handleLevelSelect(option.id)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: selectedLevel === option.id }}
-              >
-                <View style={styles.optionContent}>
-                  <Text style={styles.emoji}>{option.emoji}</Text>
-                  <View style={styles.optionTextContainer}>
-                    <Text style={styles.optionLabel}>{option.label}</Text>
-                    {option.sublabel && (
-                      <Text style={styles.optionSublabel}>
-                        {option.sublabel}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
+              />
             </Animated.View>
           ))}
         </View>

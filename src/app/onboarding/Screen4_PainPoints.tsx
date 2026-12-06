@@ -16,6 +16,8 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInUp } from 'react-native-reanimated';
+import OptionTile from '@/components/OptionTile';
+import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -95,36 +97,14 @@ export default function Screen4_PainPoints() {
                 entering={FadeInUp.delay(300 + index * 60).duration(400)}
                 style={styles.gridItem}
               >
-                <TouchableOpacity
-                  style={[
-                    styles.optionCard,
-                    isSelected && styles.selectedCard,
-                  ]}
+                <OptionTile
+                  layout="grid"
+                  label={option.label}
+                  icon={iconForOption(option.id)}
+                  selected={isSelected}
                   onPress={() => handlePainPointToggle(option.id)}
-                  activeOpacity={0.8}
-                  accessibilityLabel={option.label}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ selected: isSelected }}
-                >
-                  <View style={styles.optionContent}>
-                    <Text style={styles.emoji}>{option.emoji}</Text>
-                    <View style={styles.optionTextContainer}>
-                      <Text
-                        style={[
-                          styles.optionLabel,
-                          isSelected && styles.selectedLabel,
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                    </View>
-                    {isSelected && (
-                      <View style={styles.checkmark}>
-                        <Text style={styles.checkmarkText}>✓</Text>
-                      </View>
-                    )}
-                  </View>
-                </TouchableOpacity>
+                />
               </Animated.View>
             );
           })}
