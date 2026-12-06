@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 60
 
     env:
-      NODE_ENV: production
       APP_ID: com.learnrithmai.learnrithmaiteacher
       # No source-map upload for a throwaway test build.
       SENTRY_DISABLE_AUTO_UPLOAD: 'true'
@@ -99,8 +98,12 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # NODE_ENV is set here only: at install time it would make npm skip the
+      # dev dependencies the production bundle needs (babel plugins).
       - name: Build release APK (x86_64 only)
         if: steps.apk.outputs.cache-hit != 'true'
+        env:
+          NODE_ENV: production
         run: |
           (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g")
           mkdir -p apk && cp android/app/build/outputs/apk/release/*.apk apk/
