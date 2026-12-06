@@ -105,7 +105,13 @@ jobs:
         env:
           NODE_ENV: production
         run: |
-          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g")
+          # The runner has ~7 GB: keep Gradle small and add swap, or the final
+          # dex/packaging step gets the whole runner killed.
+          sudo swapoff -a || true
+          sudo fallocate -l 10G /mnt/e2e-swap && sudo chmod 600 /mnt/e2e-swap && sudo mkswap /mnt/e2e-swap && sudo swapon /mnt/e2e-swap
+          free -h
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process)
           mkdir -p apk && cp android/app/build/outputs/apk/release/*.apk apk/
 
       - name: Save APK
