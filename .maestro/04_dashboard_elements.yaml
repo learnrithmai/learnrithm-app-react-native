@@ -13,6 +13,8 @@ appId: com.learnrithm.learnrithmai
 - extendedWaitUntil:
     visible: "Your Progress|.*day streak"
     timeout: 30000
+# The tracking-consent dialog lands a few seconds after the dashboard does.
+- runFlow: common/dismiss.yaml
 - runFlow: common/popups.yaml
 - extendedWaitUntil:
     visible: "Your Progress"
