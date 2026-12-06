@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Signup wizard validation only (does NOT create an account)
 - launchApp
+- runFlow: common/dismiss.yaml
 - tapOn: "I already have an account"
 - assertVisible: "Welcome back."
 

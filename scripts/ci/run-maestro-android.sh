@@ -25,6 +25,9 @@ if [ -n "${SCREEN:-}" ]; then
   adb shell wm density "${SCREEN#*@}"
 fi
 adb shell cmd uimode night "${NIGHT:-no}"
+# A resized emulator throws "System UI isn't responding" dialogs over the app.
+adb shell settings put global hide_error_dialogs 1
+[ -n "${SCREEN:-}" ] && sleep 20
 adb shell wm size; adb shell wm density
 
 APK=$(ls "${APK_DIR:-android/app/build/outputs/apk/release}"/*.apk | head -1)

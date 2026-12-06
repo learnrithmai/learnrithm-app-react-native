@@ -5,6 +5,7 @@ appId: com.learnrithm.learnrithmai
 # Screenshot tour of the sign-in, sign-up and onboarding screens (signed out).
 - launchApp:
     clearState: true
+- runFlow: common/dismiss.yaml
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: out_00_first_launch

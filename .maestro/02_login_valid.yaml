@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Valid login with real account
 - launchApp
+- runFlow: common/dismiss.yaml
 
 - runFlow:
     when:
