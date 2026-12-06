@@ -39,6 +39,7 @@ jest.mock('react-native', () => ({
 // theme.ts pulls Dimensions/Platform at module scope — AdDock only uses Spacing.
 jest.mock('@/styles/theme', () => ({
   Spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+  Colors: { background: { primary: '#FAF9F6' } },
 }));
 
 import AdDock from '@/components/AdDock';
