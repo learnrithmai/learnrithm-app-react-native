@@ -3,6 +3,12 @@ appId: com.learnrithm.learnrithmai
 # Prompts that sit on top of every screen until answered. The tracking-consent
 # dialog can take several seconds to appear after launch, so wait for it
 # instead of checking once.
+# A slow emulator sometimes reports its own launcher as not responding.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "Got it!"
     timeout: 20000

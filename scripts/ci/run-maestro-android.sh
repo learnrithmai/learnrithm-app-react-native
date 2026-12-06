@@ -27,6 +27,7 @@ fi
 adb shell cmd uimode night "${NIGHT:-no}"
 # A resized emulator throws "System UI isn't responding" dialogs over the app.
 adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0 || true
 [ -n "${SCREEN:-}" ] && sleep 20
 adb shell wm size; adb shell wm density
 
