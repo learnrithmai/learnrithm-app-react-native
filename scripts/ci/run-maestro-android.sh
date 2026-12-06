@@ -39,7 +39,10 @@ adb install -r "$APK" || exit 1
 cp -r .maestro "$FLOWS"
 find "$FLOWS" -name '*.yaml' -exec sed -i "s/^appId: .*/appId: ${APP_ID}/" {} +
 
-if [ "$SUITE" = "tour" ]; then
+if [ "$SUITE" = "quick" ]; then
+  # Fast look at the signed-in screens only.
+  LIST="02_login_valid 20_tour_signed_in"
+elif [ "$SUITE" = "tour" ]; then
   LIST="22_onboarding_walk 02_login_valid 20_tour_signed_in 21_tour_signed_out"
 else
   # Tours run while still signed in (20) and after sign-out (21).

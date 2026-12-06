@@ -313,6 +313,22 @@ export default function StreakCompletionAnimation({
       T.CELEBR_STAGGER_BASE_MS + T.CELEBR_STAGGER_STEP_MS * 3,
       withTiming(1, slideOpts),
     );
+
+    // Safety net: if the animations above never run (seen with system
+    // animations switched off), the card would stay invisible over a dimmed
+    // screen. Once they should be long finished, put everything at its end
+    // state directly.
+    const settle = setTimeout(() => {
+      cardOpacity.value = 1;
+      oldNumberOpacity.value = 0;
+      newNumberScale.value = 1;
+      newNumberColorT.value = 1;
+      slideLabel.value = 1;
+      slideWeek.value = 1;
+      slideMessage.value = 1;
+      slideButton.value = 1;
+    }, T.CELEBR_STAGGER_BASE_MS + T.CELEBR_STAGGER_STEP_MS * 3 + T.CELEBR_STAGGER_ITEM_MS + 400);
+    return () => clearTimeout(settle);
   }, [
     visible,
     cardOpacity,
