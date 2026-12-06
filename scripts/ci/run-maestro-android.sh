@@ -1,26 +1,46 @@
 #!/usr/bin/env bash
-# Runs every .maestro flow, in file order, against the booted emulator.
+# Runs the .maestro flows, in file order, against the booted emulator.
 # A failing flow does not stop the run: all flows execute, results go to
 # e2e-results/, and the script exits non-zero if any flow failed.
+#
+#   SUITE=full  every flow (functional flows + screenshot tours)
+#   SUITE=tour  sign in, then only the screenshot tours
+#   SCREEN=WxH@density   override the display (e.g. 720x1280@360), optional
+#   NIGHT=yes|no         system dark mode
 set -u
 
 APP_ID="${APP_ID:-com.learnrithmai.learnrithmaiteacher}"
+SUITE="${SUITE:-full}"
 OUT="e2e-results"
 FLOWS="$OUT/flows"
-mkdir -p "$OUT" "$FLOWS"
+ROOT="$PWD"
+rm -rf "$OUT" && mkdir -p "$OUT/screenshots"
 
 if [ -z "${LOGIN_EMAIL:-}" ] || [ -z "${LOGIN_PASSWORD:-}" ]; then
   echo "::warning::LOGIN_EMAIL / LOGIN_PASSWORD secrets are not set - flows that sign in will fail."
 fi
 
-APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+if [ -n "${SCREEN:-}" ]; then
+  adb shell wm size "${SCREEN%@*}"
+  adb shell wm density "${SCREEN#*@}"
+fi
+adb shell cmd uimode night "${NIGHT:-no}"
+adb shell wm size; adb shell wm density
+
+APK=$(ls "${APK_DIR:-android/app/build/outputs/apk/release}"/*.apk | head -1)
 echo "Installing $APK"
 adb install -r "$APK" || exit 1
 
 # The flows carry the iOS bundle id; run copies that point at the Android package.
-for f in .maestro/*.yaml; do
-  sed "s/^appId: .*/appId: ${APP_ID}/" "$f" > "$FLOWS/$(basename "$f")"
-done
+cp -r .maestro "$FLOWS"
+find "$FLOWS" -name '*.yaml' -exec sed -i "s/^appId: .*/appId: ${APP_ID}/" {} +
+
+if [ "$SUITE" = "tour" ]; then
+  LIST="02_login_valid 20_tour_signed_in 21_tour_signed_out"
+else
+  # Tours run while still signed in (20) and after sign-out (21).
+  LIST="01_login_edge_cases 02_login_valid 03_tabs_navigation 04_dashboard_elements 05_quiz_create_complete 06_ai_helper 07_profile 08_settings 09_course_create 20_tour_signed_in 10_logout 11_forgot_password 12_signup_validation 21_tour_signed_out"
+fi
 
 adb logcat -c || true
 adb logcat '*:W' > "$OUT/logcat.txt" 2>&1 &
@@ -28,39 +48,38 @@ LOGCAT_PID=$!
 
 SUMMARY="$OUT/summary.md"
 {
-  echo "## Android E2E (Maestro)"
+  echo "## Android E2E - ${RUN_LABEL:-default}"
   echo
   echo "| Flow | Result | Time |"
   echo "|---|---|---|"
 } > "$SUMMARY"
 
 failed=0
-for f in "$FLOWS"/*.yaml; do
-  name=$(basename "$f" .yaml)
+cd "$OUT/screenshots" || exit 1   # takeScreenshot writes into the working directory
+for name in $LIST; do
+  f="$ROOT/$FLOWS/$name.yaml"
   echo "::group::$name"
   start=$(date +%s)
   if maestro test "$f" \
       -e LOGIN_EMAIL="${LOGIN_EMAIL:-}" -e LOGIN_PASSWORD="${LOGIN_PASSWORD:-}" \
-      --format junit --output "$OUT/$name.xml" \
-      --debug-output "$OUT/debug/$name" --flatten-debug-output; then
+      --format junit --output "$ROOT/$OUT/$name.xml" \
+      --debug-output "$ROOT/$OUT/debug/$name" --flatten-debug-output; then
     result="PASS"
   else
     result="FAIL"
     failed=$((failed + 1))
-    adb exec-out screencap -p > "$OUT/$name-failure.png" 2>/dev/null || true
+    adb exec-out screencap -p > "FAILED_$name.png" 2>/dev/null || true
   fi
   secs=$(( $(date +%s) - start ))
   echo "::endgroup::"
   echo "RESULT $name $result ${secs}s"
-  echo "| $name | $result | ${secs}s |" >> "$SUMMARY"
+  echo "| $name | $result | ${secs}s |" >> "$ROOT/$SUMMARY"
 done
+cd "$ROOT"
 
 kill "$LOGCAT_PID" 2>/dev/null || true
-# Screenshots taken by the flows themselves land in the working directory.
-mkdir -p "$OUT/screenshots" && mv ./*.png "$OUT/screenshots/" 2>/dev/null || true
-[ -d .maestro/screenshots ] && cp -r .maestro/screenshots "$OUT/" 2>/dev/null || true
-
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
 cat "$SUMMARY"
+echo "Screenshots: $(ls "$OUT/screenshots" | wc -l)"
 echo "Failed flows: $failed"
 [ "$failed" -eq 0 ]

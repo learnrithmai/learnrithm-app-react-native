@@ -1,9 +1,11 @@
 name: Android E2E (Maestro)
 
-# Builds a release APK on the runner, boots an Android emulator and runs every
-# flow in .maestro/ against it. Screenshots, logs and a JUnit report per flow
-# are uploaded as the "maestro-results" artifact; a pass/fail table is written
-# to the run summary.
+# Builds a release APK on the runner (reused from cache when only the flows
+# changed), then runs the .maestro flows on Android emulators:
+#   - phone / light: every flow (functional + screenshot tours)
+#   - small phone, large screen and dark mode: the screenshot tours
+# Screenshots, logs and a JUnit report per flow are uploaded as
+# "maestro-results-<device>"; a pass/fail table is written to the run summary.
 #
 # Needs two repository secrets: LOGIN_EMAIL and LOGIN_PASSWORD (a dedicated
 # test account). The EXPO_PUBLIC_* secrets are the same ones the iOS workflow
@@ -17,12 +19,12 @@ on:
 
 concurrency:
   group: android-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  e2e:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     env:
       NODE_ENV: production
@@ -42,37 +44,53 @@ jobs:
       # Keep test runs out of production error reporting.
       EXPO_PUBLIC_SENTRY_DSN: ''
       EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS: 'false'
-      LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
-      LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The APK only depends on app code, not on the flows or this workflow.
+      - name: Compute app source hash
+        id: src
+        run: echo "hash=$(git ls-files -s -- . ':!.maestro' ':!scripts/ci' ':!.github' ':!*.md' | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore APK from cache
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: apk
+          key: e2e-apk-${{ steps.src.outputs.hash }}
+
       - name: Free disk space
+        if: steps.apk.outputs.cache-hit != 'true'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL" || true
           df -h /
 
       - name: Setup Node.js
+        if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Setup Java
+        if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Install dependencies
+        if: steps.apk.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Generate Android project
+        if: steps.apk.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform android --no-install
 
       - name: Cache Gradle
+        if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -82,16 +100,66 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
 
       - name: Build release APK (x86_64 only)
-        working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g")
+          mkdir -p apk && cp android/app/build/outputs/apk/release/*.apk apk/
 
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:
           name: learnrithm-android-e2e-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          path: apk/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 411dp wide, the common phone size: every flow.
+          - label: phone-light
+            suite: full
+            screen: ''
+            night: 'no'
+          - label: phone-dark
+            suite: tour
+            screen: ''
+            night: 'yes'
+          # 320dp wide: the narrowest phones still in use.
+          - label: small-light
+            suite: tour
+            screen: 720x1280@360
+            night: 'no'
+          # 600dp wide: foldables and small tablets.
+          - label: large-light
+            suite: tour
+            screen: 1200x2000@320
+            night: 'no'
+
+    env:
+      APP_ID: com.learnrithmai.learnrithmaiteacher
+      APK_DIR: apk
+      SUITE: ${{ matrix.suite }}
+      SCREEN: ${{ matrix.screen }}
+      NIGHT: ${{ matrix.night }}
+      RUN_LABEL: ${{ matrix.label }}
+      LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
+      LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: learnrithm-android-e2e-apk
+          path: apk
 
       - name: Install Maestro
         run: |
@@ -121,7 +189,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: maestro-results
+          name: maestro-results-${{ matrix.label }}
           path: e2e-results
           if-no-files-found: warn
           retention-days: 14

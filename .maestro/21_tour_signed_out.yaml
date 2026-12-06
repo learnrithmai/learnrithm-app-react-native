@@ -1,0 +1,125 @@
+commandTimeout: 20000
+waitForIdleTimeout: 8000
+appId: com.learnrithm.learnrithmai
+---
+# Screenshot tour of the sign-in, sign-up and onboarding screens (signed out).
+- launchApp:
+    clearState: true
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: out_00_first_launch
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/WelcomeScreen"
+      NAME: "out_01_auth_WelcomeScreen"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/AuthChoiceScreen"
+      NAME: "out_02_auth_AuthChoiceScreen"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/SignInScreen"
+      NAME: "out_03_auth_SignInScreen"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/ForgotPasswordScreen"
+      NAME: "out_04_auth_ForgotPasswordScreen"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepNameEmail"
+      NAME: "out_05_auth_signup_SignupStepNameEmail"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepPassword"
+      NAME: "out_06_auth_signup_SignupStepPassword"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepAge"
+      NAME: "out_07_auth_signup_SignupStepAge"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepCountry"
+      NAME: "out_08_auth_signup_SignupStepCountry"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepWhoAreYou"
+      NAME: "out_09_auth_signup_SignupStepWhoAreYou"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepInstitution"
+      NAME: "out_10_auth_signup_SignupStepInstitution"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://auth/signup/SignupStepDiscoveryReferral"
+      NAME: "out_11_auth_signup_SignupStepDiscoveryReferral"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen1_GradeCheck"
+      NAME: "out_12_onboarding_Screen1_GradeCheck"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen2_StudyLevel"
+      NAME: "out_13_onboarding_Screen2_StudyLevel"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen3_SubjectInput"
+      NAME: "out_14_onboarding_Screen3_SubjectInput"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen4_PainPoints"
+      NAME: "out_15_onboarding_Screen4_PainPoints"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen5_ProductDemo"
+      NAME: "out_16_onboarding_Screen5_ProductDemo"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen6_GoalSetting"
+      NAME: "out_17_onboarding_Screen6_GoalSetting"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen7_SocialProof"
+      NAME: "out_18_onboarding_Screen7_SocialProof"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen8_NameInput"
+      NAME: "out_19_onboarding_Screen8_NameInput"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen9_Signup"
+      NAME: "out_20_onboarding_Screen9_Signup"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen10_CourseReady"
+      NAME: "out_21_onboarding_Screen10_CourseReady"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen11_MeetYourTeacher"
+      NAME: "out_22_onboarding_Screen11_MeetYourTeacher"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      LINK: "learnrithm://onboarding/Screen12_Paywall"
+      NAME: "out_23_onboarding_Screen12_Paywall"
