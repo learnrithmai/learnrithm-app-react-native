@@ -23,7 +23,7 @@ appId: com.learnrithm.learnrithmai
 # Tab 1: Courses
 - tapOn: "Courses"
 - extendedWaitUntil:
-    visible: "Begin Your Learning Journey"
+    visible: "Add a course"
     timeout: 20000
 - takeScreenshot: tab_courses
 - tapOn:

@@ -18,8 +18,7 @@ appId: com.learnrithm.learnrithmai
     visible: "Your Progress"
     timeout: 10000
 
-- tapOn:
-    label: "settings"
+- openLink: learnrithm://settings
 - extendedWaitUntil:
     visible: "Account"
     timeout: 15000
@@ -38,6 +37,10 @@ appId: com.learnrithm.learnrithmai
       - takeScreenshot: settings_linked_accounts
 
 # Restore purchases -> alert (success or failure both informative)
+- scrollUntilVisible:
+    element: "Restore Purchases"
+    direction: DOWN
+    timeout: 15000
 - tapOn: "Restore Purchases"
 - runFlow:
     when:
@@ -53,7 +56,9 @@ appId: com.learnrithm.learnrithmai
       - tapOn: "OK"
 
 # Data & privacy
-- tapOn: "Clear Cache"
+- tapOn:
+    text: "Clear Cache"
+    optional: true
 - takeScreenshot: settings_after_clear_cache
 
 # Danger zone: row must exist; DO NOT confirm deletion

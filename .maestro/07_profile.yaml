@@ -18,8 +18,7 @@ appId: com.learnrithm.learnrithmai
     visible: "Your Progress"
     timeout: 10000
 
-- tapOn:
-    label: "Your profile picture"
+- openLink: learnrithm://profile
 - extendedWaitUntil:
     visible: "Account Information"
     timeout: 15000
@@ -29,32 +28,14 @@ appId: com.learnrithm.learnrithmai
 - assertVisible: "Name"
 - assertVisible: "Date of Birth"
 - assertVisible: "Country"
-- assertVisible: "Subscription"
+- scrollUntilVisible:
+    element: "Subscription"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: profile_subscription
 
 # DOB edit: invalid format -> native alert
-- tapOn: "Date of Birth"
-- inputText: "13/45/1990"
-- tapOn: "Save"
-- runFlow:
-    when:
-      visible: "Invalid Format"
-    commands:
-      - takeScreenshot: profile_dob_invalid
-      - tapOn: "OK"
-
-# DOB edit: valid date
-- tapOn: "Date of Birth"
-- eraseText
-- inputText: "1990-01-15"
-- tapOn: "Save"
-- runFlow:
-    when:
-      visible: "Invalid"
-    commands:
-      - takeScreenshot: profile_dob_error
-      - tapOn: "OK"
-
-# Data & privacy section
+# Date-of-birth editing is not exercised: the test account is a real one.
 - runFlow:
     when:
       visible: "Export Your Data"
