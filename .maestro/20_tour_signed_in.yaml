@@ -99,4 +99,27 @@ appId: com.learnrithm.learnrithmai
     env:
       LINK: "learnrithm://pricing"
       NAME: "in_15_pricing"
+# The course screens have no deep link of their own: go in through the
+# dashboard's next-lesson button. Optional taps so a missing course never
+# fails the tour.
+- openLink: "learnrithm://dashboard"
+- waitForAnimationToEnd:
+    timeout: 8000
+- runFlow: common/popups.yaml
+- tapOn:
+    id: "dashboard-next-up"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: in_16_course_detail
+- scroll
+- takeScreenshot: in_16_course_detail_scrolled
+- tapOn:
+    id: "course-detail-start"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: in_17_course_lesson
+- scroll
+- takeScreenshot: in_17_course_lesson_scrolled
 - openLink: "learnrithm://dashboard"

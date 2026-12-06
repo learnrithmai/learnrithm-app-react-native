@@ -772,6 +772,7 @@ export default function CourseDetailScreen() {
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
         <AppButton
           title="Start Learning"
+          testID="course-detail-start"
           onPress={handleStartLearning}
           disabled={loading || !course?.id || parsedModules.length === 0}
           fill
