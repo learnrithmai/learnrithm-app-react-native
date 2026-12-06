@@ -156,6 +156,14 @@ interface AdWebViewProps {
   /** Height held for the slot before an ad arrives. */
   initialHeight?: number;
   onEmpty?: () => void;
+  /**
+   * When true the slot takes no room in the layout until a creative arrives:
+   * it waits as an invisible overlay (the page still gets a real, measurable
+   * viewport to bid on) and only then becomes part of the column.
+   */
+  floatUntilFilled?: boolean;
+  /** Called once, when the first creative has rendered. */
+  onFill?: () => void;
 }
 
 /** Inner WebView that owns the per-request sizing lifecycle. Remounted per ad request. */
@@ -169,7 +177,10 @@ function AdWebView({
   maxAdHeight,
   initialHeight = INITIAL_LAYOUT_HEIGHT,
   onEmpty,
+  floatUntilFilled = false,
+  onFill,
 }: AdWebViewProps) {
+  const [filled, setFilled] = useState(false);
   // Both the pre-auction state and any accepted fill respect the caller's cap
   // (MAX_HEIGHT remains the absolute ceiling).
   const [adHeight, setAdHeight] = useState(
@@ -257,6 +268,10 @@ function AdWebView({
     if (msg.type === 'tpc_size') {
       const h = msg.height ?? 0;
       if (h >= MIN_CREATIVE_HEIGHT) {
+        if (!sawFillRef.current) {
+          setFilled(true);
+          onFill?.();
+        }
         sawFillRef.current = true;
         setAdHeight(Math.min(h, MAX_HEIGHT, maxAdHeight));
       }
@@ -281,9 +296,10 @@ function AdWebView({
         resources: (msg as any).resources,
       }));
     }
-  }, [maxAdHeight]);
+  }, [maxAdHeight, onFill]);
 
   const height = Math.max(adHeight, minVisibleHeight);
+  const floating = floatUntilFilled && !filled;
 
   // The WebView is pinned inside a fixed-height wrapper (flex:1) rather than
   // styled with an explicit height. On iOS, RNCWebView participates in Auto
@@ -295,7 +311,14 @@ function AdWebView({
   // fixed height + flex:1 child pins all four edges, which Auto Layout
   // respects regardless of content size.
   return (
-    <View style={[styles.webviewWrapper, { height }, height > 0 && styles.withBorder]}>
+    <View
+      pointerEvents={floating ? 'none' : 'auto'}
+      style={[
+        styles.webviewWrapper,
+        { height },
+        floating ? styles.floating : height > 0 && styles.withBorder,
+      ]}
+    >
       <WebView
         // key=bump-on-retry remounts the native WebView so a failed request
         // restarts from a clean page (and a clean auction). testID encodes the
@@ -448,6 +471,10 @@ export default function ChatAdBanner({
 
   const slotEmpty = emptyHtml === html;
   const handleEmpty = useCallback(() => setEmptyHtml(html), [html]);
+  // Compact banners take no room until they have an ad to show.
+  const [filledHtml, setFilledHtml] = useState<string | null>(null);
+  const handleFill = useCallback(() => setFilledHtml(html), [html]);
+  const waitingForAd = compact && filledHtml !== html;
 
   // Remote Config master switch (`feature_ads`). Checked first and before the
   // WebView mounts, so a disabled config never fires an ad request anywhere.
@@ -484,8 +511,10 @@ export default function ChatAdBanner({
         minVisibleHeight={minVisibleHeight}
         maxAdHeight={compact ? Math.min(maxAdHeight, COMPACT_MAX_HEIGHT) : maxAdHeight}
         initialHeight={compact ? COMPACT_INITIAL_HEIGHT : undefined}
+        floatUntilFilled={compact}
+        onFill={handleFill}
       />
-      {showUpgradeNudge && !slotEmpty && (
+      {showUpgradeNudge && !slotEmpty && !waitingForAd && (
         <Pressable
           testID="ad-upgrade-strip"
           onPress={() => router.push('/pricing')}
@@ -514,6 +543,14 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     backgroundColor: 'transparent',
+  },
+  // Waiting for an ad: out of the column, unseen, and not catching touches.
+  floating: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0,
   },
   withBorder: {
     borderTopWidth: 1,

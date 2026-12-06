@@ -147,7 +147,8 @@ export function AdDockFrame({
           <AdDock position="bottom" maxBannerHeight={maxBannerHeight} />
         </View>
       )}
-      {keyboardOpen && <View style={{ height: keyboardHeight }} />}
+      {/* The reported keyboard height leaves out the system navigation bar. */}
+      {keyboardOpen && <View style={{ height: keyboardHeight + insets.bottom }} />}
     </View>
   );
 }

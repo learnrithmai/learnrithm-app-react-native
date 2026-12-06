@@ -116,7 +116,11 @@ export default function AppButton({
           {loading ? (
             <ActivityIndicator color={v.label} />
           ) : (
-            <Text style={[styles.label, { color: v.label }]} allowFontScaling={false}>
+            <Text style={[styles.label, { color: v.label }]} allowFontScaling={false}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {title}
             </Text>
           )}

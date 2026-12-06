@@ -465,7 +465,9 @@ export default function Screen9_Signup() {
         </View>
 
         {/* The mascot asks this step's question and reacts to the answer. */}
-        <MascotSays text={ONBOARDING_COPY.screen9.headline.replace('{subject}', gamifiedData.subject || 'your course')} mood={'cheer'} />
+        <MascotSays text={(gamifiedData.subject
+          ? ONBOARDING_COPY.screen9.headline.replace('{subject}', gamifiedData.subject)
+          : "Don't lose your personalised course.")} mood={'cheer'} />
 
         {/* Subtext */}
         <Text style={styles.subtext}>
