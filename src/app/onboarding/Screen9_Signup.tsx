@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -463,17 +464,8 @@ export default function Screen9_Signup() {
           </Text>
         </View>
 
-        {/* Rithm Placeholder */}
-        <View style={styles.rithmPlaceholder}>
-          <View style={styles.rithmCircle}>
-            <Text style={styles.rithmEmoji}>🏆</Text>
-          </View>
-        </View>
-
-        {/* Headline */}
-        <Text style={styles.headline}>
-          {ONBOARDING_COPY.screen9.headline.replace('{subject}', gamifiedData.subject || 'your course')}
-        </Text>
+        {/* The mascot asks this step's question and reacts to the answer. */}
+        <MascotSays text={ONBOARDING_COPY.screen9.headline.replace('{subject}', gamifiedData.subject || 'your course')} mood={'cheer'} />
 
         {/* Subtext */}
         <Text style={styles.subtext}>

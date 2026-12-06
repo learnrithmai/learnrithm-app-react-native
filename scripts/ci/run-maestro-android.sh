@@ -39,10 +39,10 @@ cp -r .maestro "$FLOWS"
 find "$FLOWS" -name '*.yaml' -exec sed -i "s/^appId: .*/appId: ${APP_ID}/" {} +
 
 if [ "$SUITE" = "tour" ]; then
-  LIST="02_login_valid 20_tour_signed_in 21_tour_signed_out"
+  LIST="22_onboarding_walk 02_login_valid 20_tour_signed_in 21_tour_signed_out"
 else
   # Tours run while still signed in (20) and after sign-out (21).
-  LIST="01_login_edge_cases 02_login_valid 03_tabs_navigation 04_dashboard_elements 05_quiz_create_complete 06_ai_helper 07_profile 08_settings 09_course_create 20_tour_signed_in 10_logout 11_forgot_password 12_signup_validation 21_tour_signed_out"
+  LIST="22_onboarding_walk 01_login_edge_cases 02_login_valid 03_tabs_navigation 04_dashboard_elements 05_quiz_create_complete 06_ai_helper 07_profile 08_settings 09_course_create 20_tour_signed_in 10_logout 11_forgot_password 12_signup_validation 21_tour_signed_out"
 fi
 
 adb logcat -c || true
@@ -63,6 +63,11 @@ for name in $LIST; do
   f="$ROOT/$FLOWS/$name.yaml"
   echo "::group::$name"
   start=$(date +%s)
+  # The onboarding walk is also filmed, so motion can be reviewed, not just stills.
+  if [ "$name" = "22_onboarding_walk" ]; then
+    adb shell screenrecord --time-limit 175 --bit-rate 4000000 /sdcard/onboarding_walk.mp4 &
+    REC_PID=$!
+  fi
   if maestro test "$f" \
       -e LOGIN_EMAIL="${LOGIN_EMAIL:-}" -e LOGIN_PASSWORD="${LOGIN_PASSWORD:-}" \
       --format junit --output "$ROOT/$OUT/$name.xml" \
@@ -72,6 +77,12 @@ for name in $LIST; do
     result="FAIL"
     failed=$((failed + 1))
     adb exec-out screencap -p > "FAILED_$name.png" 2>/dev/null || true
+  fi
+  if [ "$name" = "22_onboarding_walk" ]; then
+    adb shell pkill -INT screenrecord 2>/dev/null || true
+    wait "$REC_PID" 2>/dev/null || true
+    sleep 3
+    adb pull /sdcard/onboarding_walk.mp4 "$ROOT/$OUT/onboarding_walk.mp4" >/dev/null 2>&1 || true
   fi
   secs=$(( $(date +%s) - start ))
   echo "::endgroup::"

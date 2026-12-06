@@ -252,7 +252,14 @@ export function buildAdHtml(
   placementId: string,
   bundleUrl: string,
   context: { messages: TpcMessage[]; chatId?: string; userId?: string },
-  options: { settings?: TpcSettings; dev?: boolean; forceFill?: boolean; intent?: TpcMessage | null } = {},
+  options: {
+    settings?: TpcSettings;
+    dev?: boolean;
+    forceFill?: boolean;
+    intent?: TpcMessage | null;
+    /** Page zoom for the whole creative (default 0.8). Compact docks pass less. */
+    zoom?: number;
+  } = {},
 ): string {
   const conversationMessages = context.messages.length > 0
     ? context.messages
@@ -298,7 +305,7 @@ export function buildAdHtml(
        to 1 to revert to the creative's natural size. */
     /* Light-only app: stop a dark-mode phone from darkening the slot. */
     :root { color-scheme: only light; }
-    html, body { margin: 0; padding: 0; background: transparent; width: 100%; min-height: 250px; zoom: 0.8; }
+    html, body { margin: 0; padding: 0; background: transparent; width: 100%; min-height: 250px; zoom: ${options.zoom ?? 0.8}; }
     #${placementId} { width: 100%; }
     /* Image-bearing native fills render ~340px tall on a phone-width slot
        (3:2 asset at full width ≈ 250px alone) — too much chrome in-chat.

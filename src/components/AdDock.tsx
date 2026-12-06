@@ -78,26 +78,17 @@ export default function AdDock({
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  // Short phones get one banner, not two: with both docks filled a wizard
-  // step was left with under 250dp and its title, field and button overlapped.
+  // Short phones get a lower cap so the banner stays a thin footer.
   const short = windowHeight < SHORT_SCREEN_HEIGHT;
   const cap = short ? Math.min(maxBannerHeight ?? SHORT_SCREEN_BANNER_CAP, SHORT_SCREEN_BANNER_CAP) : maxBannerHeight;
   if (position === 'top') {
-    // Persistent slot — creative preloaded across screen changes. Mounted
-    // once per flow, so the top banner never reloads between steps.
+    // No banner at the top any more: it sat over each step's question and
+    // squeezed the screen. The dock still owns the status-bar spacing.
     // paddingTop: the dock sits ABOVE the Stack at y=0, so without the
     // safe-area inset the banner renders behind the notch/camera cutout.
     // No upgrade nudge here — one per screen (bottom banner) is enough.
     return (
-      <View style={[styles.topDock, { paddingTop: insets.top }]}>
-        {!short && (
-          <ChatAdBanner
-            messages={AD_MESSAGES}
-            showUpgradeNudge={false}
-            maxAdHeight={cap}
-          />
-        )}
-      </View>
+      <View style={[styles.topDock, { paddingTop: insets.top }]} />
     );
   }
   return (
@@ -109,6 +100,7 @@ export default function AdDock({
         messages={AD_MESSAGES}
         context={contextForPath(pathname)}
         maxAdHeight={cap}
+        compact
       />
     </View>
   );

@@ -50,6 +50,7 @@ import {
 } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_PROGRESS } from '@/constants/onboarding';
 import AppButton from '@/components/AppButton';
+import Mascot from '@/components/mascot/Mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
@@ -364,6 +365,7 @@ function IntroCtaView({
       entering={FadeInUp.delay(80).duration(500)}
       style={styles.intro}
     >
+      <Mascot mood="cheer" size={132} style={{ alignSelf: 'center' }} />
       <View style={styles.chip}>
         <View style={styles.chipDot} />
         <Text style={styles.chipText}>Your AI learning path</Text>

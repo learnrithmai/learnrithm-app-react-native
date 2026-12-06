@@ -25,6 +25,8 @@ import Animated, {
   Easing,
   FadeInUp,
 } from 'react-native-reanimated';
+import Mascot from '@/components/mascot/Mascot';
+import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY, ANIMATION_DURATIONS } from '@/constants/onboarding';
@@ -136,19 +138,10 @@ export default function Screen8_NameInput() {
         )}
       </View>
 
-      {/* Rithm Placeholder */}
-      {!isBuilding && (
-        <View style={styles.rithmPlaceholder}>
-          <View style={styles.rithmCircle}>
-            <Text style={styles.rithmEmoji}>👋</Text>
-          </View>
-        </View>
-      )}
-
       {/* Building Animation */}
       {isBuilding && (
         <Animated.View style={[styles.buildingContainer, buildingAnimatedStyle]}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <Mascot mood="dance" size={150} />
           <Text style={styles.buildingText}>
             {ONBOARDING_COPY.screen8.building.replace('{subject}', data.subject || 'your course')}
           </Text>
@@ -157,21 +150,12 @@ export default function Screen8_NameInput() {
 
       {!isBuilding && (
         <>
-          {/* Headline */}
-          <Animated.Text
-            entering={FadeInUp.delay(100).duration(400)}
-            style={styles.headline}
-          >
-            {ONBOARDING_COPY.screen8.headline}
-          </Animated.Text>
-
-          {/* Subtext */}
-          <Animated.Text
-            entering={FadeInUp.delay(200).duration(400)}
-            style={styles.subtext}
-          >
-            {ONBOARDING_COPY.screen8.subtext}
-          </Animated.Text>
+          <MascotSays
+            style={styles.mascotRow}
+            text={ONBOARDING_COPY.screen8.headline}
+            detail={ONBOARDING_COPY.screen8.subtext}
+            mood={name.trim().length >= 2 ? 'cheer' : 'wave'}
+          />
 
           {/* Name Input */}
           <Animated.View
@@ -210,6 +194,10 @@ export default function Screen8_NameInput() {
 }
 
 const styles = StyleSheet.create({
+  mascotRow: {
+    paddingHorizontal: Spacing.md,
+    marginTop: Spacing.lg,
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.background.primary,
