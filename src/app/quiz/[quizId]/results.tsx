@@ -44,6 +44,7 @@ import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { scheduleQuizCompletionNotification } from '@/services/quizNotificationSchedule';
 import { useAuth } from '@/context/AuthContext';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
+import Mascot from '@/components/mascot/Mascot';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -512,6 +513,10 @@ export default function QuizResultsScreen() {
         >
           {/* Score Card */}
           <View style={styles.scoreCard}>
+            <Mascot
+              mood={results.percentage >= 75 ? 'cheer' : results.percentage >= 40 ? 'idle' : 'sad'}
+              size={110}
+            />
             {/* Circular Progress */}
             <View style={styles.circularProgress}>
               <Animated.Text style={[
@@ -919,11 +924,9 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     alignItems: 'center',
     marginBottom: Spacing.xl,
-    shadowColor: 'rgba(26, 95, 159, 0.15)',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 1,
-    shadowRadius: 16,
-    elevation: 8,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: '#E1E1E2',
   },
   circularProgress: {
     width: 120,
@@ -988,11 +991,9 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     alignItems: 'center',
     marginBottom: Spacing.md,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: '#E1E1E2',
   },
   statValue: {
     fontFamily: 'Urbanist_600SemiBold',
@@ -1011,11 +1012,9 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
-    shadowColor: 'rgba(26, 95, 159, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: '#E1E1E2',
   },
   levelInfo: {
     flexDirection: 'row',
