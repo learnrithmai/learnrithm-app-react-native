@@ -38,9 +38,15 @@ appId: com.learnrithm.learnrithmai
 # The tracking-consent dialog lands a few seconds after the dashboard does.
 - runFlow: common/dismiss.yaml
 - runFlow: common/popups.yaml
-- extendedWaitUntil:
-    visible: "Good to see you.*"
-    timeout: 10000
+# The consent dialog can still land after the first check; keep clearing
+# until the dashboard greeting is on top.
+- repeat:
+    times: 4
+    while:
+      notVisible: "Good to see you.*"
+    commands:
+      - runFlow: common/dismiss.yaml
+      - runFlow: common/popups.yaml
 
 # Dismiss notification permission modal if it appears
 - runFlow:
