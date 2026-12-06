@@ -13,9 +13,8 @@
 
 import { Stack, usePathname } from 'expo-router';
 import { OnboardingProvider } from '@/context/OnboardingContext';
-import { StyleSheet, View } from 'react-native';
 import { Colors } from '@/styles/theme';
-import AdDock from '@/components/AdDock';
+import { AdDockFrame } from '@/components/AdDock';
 
 export default function AuthLayout() {
   const pathname = usePathname();
@@ -24,12 +23,11 @@ export default function AuthLayout() {
 
   return (
     <OnboardingProvider>
-      <View style={styles.container}>
+      <AdDockFrame showAds={showAd} maxBannerHeight={150}>
         {/* maxBannerHeight 150: the wizard screens are fixed-height columns
             (two steps still have no ScrollView) and an uncapped 200-400px
             creative squeezed the Continue button off-screen on small Android
             phones. 150 + the upgrade strip keeps ≤~200dp per dock. */}
-        {showAd && <AdDock position="top" maxBannerHeight={150} />}
         <Stack
           screenOptions={{
             headerShown: false,
@@ -100,16 +98,8 @@ export default function AuthLayout() {
             }}
           />
         </Stack>
-
-        {/* Ad docks — one above, one below the wizard (hidden on sign-in/reset). */}
-        {showAd && <AdDock position="bottom" maxBannerHeight={150} />}
-      </View>
+      </AdDockFrame>
     </OnboardingProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});

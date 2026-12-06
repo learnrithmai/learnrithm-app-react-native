@@ -23,8 +23,9 @@
  */
 import React from 'react';
 import { usePathname } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAndroidKeyboardHeight } from '@/components/KeyboardInset';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { Spacing } from '@/styles/theme';
 
@@ -76,6 +77,11 @@ export default function AdDock({
 }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  // Short phones get one banner, not two: with both docks filled a wizard
+  // step was left with under 250dp and its title, field and button overlapped.
+  const short = windowHeight < SHORT_SCREEN_HEIGHT;
+  const cap = short ? Math.min(maxBannerHeight ?? SHORT_SCREEN_BANNER_CAP, SHORT_SCREEN_BANNER_CAP) : maxBannerHeight;
   if (position === 'top') {
     // Persistent slot — creative preloaded across screen changes. Mounted
     // once per flow, so the top banner never reloads between steps.
@@ -84,27 +90,88 @@ export default function AdDock({
     // No upgrade nudge here — one per screen (bottom banner) is enough.
     return (
       <View style={[styles.topDock, { paddingTop: insets.top }]}>
-        <ChatAdBanner
-          messages={AD_MESSAGES}
-          showUpgradeNudge={false}
-          maxAdHeight={maxBannerHeight}
-        />
+        {!short && (
+          <ChatAdBanner
+            messages={AD_MESSAGES}
+            showUpgradeNudge={false}
+            maxAdHeight={cap}
+          />
+        )}
       </View>
     );
   }
   return (
-    <View style={styles.bottomDock}>
+    // paddingBottom: the dock is the last thing on screen, so without the
+    // inset its upgrade line sat underneath Android's gesture bar.
+    <View style={[styles.bottomDock, { paddingBottom: insets.bottom }]}>
       <ChatAdBanner
         key={pathname}
         messages={AD_MESSAGES}
         context={contextForPath(pathname)}
-        maxAdHeight={maxBannerHeight}
+        maxAdHeight={cap}
       />
     </View>
   );
 }
 
+/**
+ * AdDockFrame — a flow's screens bracketed by the two docks.
+ *
+ * The docks own the top and bottom safe-area insets (they are the first and
+ * last things on screen), so the screens between them are told those insets
+ * are 0. Without that every screen added its own status-bar padding under the
+ * top dock and its own gesture-bar padding above the bottom one, which showed
+ * up as a blank band at the top of each step. With `showAds` false the frame
+ * is a plain column and the screens keep the real insets.
+ *
+ * While the Android keyboard is open the bottom dock is hidden (kept mounted,
+ * so its ad is not requested again) and the keyboard's height is reserved, so
+ * a step's Continue / Sign In button stays visible above the keyboard.
+ */
+export function AdDockFrame({
+  showAds = true,
+  maxBannerHeight,
+  children,
+}: {
+  showAds?: boolean;
+  maxBannerHeight?: number;
+  children: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useAndroidKeyboardHeight();
+  const keyboardOpen = keyboardHeight > 0;
+  const innerInsets = React.useMemo(
+    () => (showAds ? { ...insets, top: 0, bottom: 0 } : insets),
+    [insets, showAds],
+  );
+  return (
+    <View style={styles.frame}>
+      {showAds && <AdDock position="top" maxBannerHeight={maxBannerHeight} />}
+      <SafeAreaInsetsContext.Provider value={innerInsets}>
+        <View style={styles.frame}>{children}</View>
+      </SafeAreaInsetsContext.Provider>
+      {showAds && (
+        <View style={keyboardOpen ? styles.hidden : undefined}>
+          <AdDock position="bottom" maxBannerHeight={maxBannerHeight} />
+        </View>
+      )}
+      {keyboardOpen && <View style={{ height: keyboardHeight }} />}
+    </View>
+  );
+}
+
+/** Window height (dp) below which only the bottom dock shows a banner. */
+const SHORT_SCREEN_HEIGHT = 720;
+/** Banner height cap (dp) on those short screens. */
+const SHORT_SCREEN_BANNER_CAP = 110;
+
 const styles = StyleSheet.create({
+  frame: {
+    flex: 1,
+  },
+  hidden: {
+    display: 'none',
+  },
   topDock: {
     paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.xs,

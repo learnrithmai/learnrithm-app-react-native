@@ -12,6 +12,9 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "Ask App Not to Track"
 
+- scrollUntilVisible:
+    element: "I already have an account"
+    direction: DOWN
 - tapOn: "I already have an account"
 - assertVisible: "Welcome back."
 
@@ -20,6 +23,9 @@ appId: com.learnrithm.learnrithmai
 - inputText: ${LOGIN_EMAIL}
 - tapOn: "Enter your password"
 - inputText: ${LOGIN_PASSWORD}
+# The Sign In button must stay visible above the open keyboard.
+- takeScreenshot: login_keyboard_open
+- hideKeyboard
 
 - tapOn: "Sign In"
 

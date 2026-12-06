@@ -357,7 +357,9 @@ function RootLayout() {
           </LanguageProvider>
         </NetworkProvider>
       </SentryErrorBoundary>
-      <StatusBar style="auto" />
+      {/* Light-only app: always dark status-bar icons. "auto" turned them white
+          on a phone in dark mode, where they vanished against the light UI. */}
+      <StatusBar style="dark" />
       {/* Zoho floating launcher REMOVED (BUG-001/009): the chat lives in
           Settings → "Chat with Customer Support" instead of floating over
           every screen and being mistaken for an AI assistant. */}
