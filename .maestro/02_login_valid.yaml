@@ -55,5 +55,7 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "Not Now"
 
+# One last look for the consent dialog, which can land this late.
+- runFlow: common/dismiss.yaml
 - assertVisible: "Good to see you.*"
 - takeScreenshot: login_success
