@@ -375,7 +375,8 @@ export default function Dashboard() {
           {/* One row of status: logo, profile, streak, XP, plan, settings.
               The mascot below does the greeting. */}
           <View style={styles.headerActions}>
-            <Logo size={28} showWordmark={false} />
+            {/* Narrow phones drop the logo so the row fits. */}
+            {screenWidth >= 380 && <Logo size={28} showWordmark={false} />}
             <TouchableOpacity
               style={styles.headerActionButton}
               onPress={() => handleNavigate('/profile')}
@@ -430,7 +431,7 @@ export default function Dashboard() {
               {nextCourse ? 'PICK UP WHERE YOU LEFT OFF' : 'START HERE'}
             </Text>
             <Text style={styles.nextUpTitle} numberOfLines={2}>
-              {nextCourse ? nextCourse.title : 'Test yourself with a quick quiz'}
+              {nextCourse ? String(nextCourse.title ?? '').replace(/\s+/g, ' ').trim() : 'Test yourself with a quick quiz'}
             </Text>
             {nextCourse ? (
               <View style={styles.nextUpProgressRow}>
@@ -654,7 +655,7 @@ const styles = StyleSheet.create({
 
   headerActions: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: screenWidth >= 380 ? Spacing.sm : 6,
     alignItems: 'center',
   },
 
@@ -1022,10 +1023,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
 
+  // Equal shares of the bar so five tabs fit on narrow phones.
   tab: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
   },
 
   tabActive: {

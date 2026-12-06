@@ -50,6 +50,7 @@ import {
   BookmarkStorageError,
 } from '@/services/quizBookmarkStorage';
 import AppButton from '@/components/AppButton';
+import Mascot from '@/components/mascot/Mascot';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -457,7 +458,7 @@ export default function BookmarkCollectionsScreen() {
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <Ionicons name="bookmark-outline" size={64} color={Colors.text.tertiary} />
+      <Mascot mood="think" size={120} />
       <Text style={styles.emptyTitle}>No Collections Yet</Text>
       <Text style={styles.emptyDescription}>
         Create your first collection to organize your bookmarked questions
