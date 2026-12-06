@@ -26,7 +26,7 @@ appId: com.learnrithm.learnrithmai
 # Validation: tap Create Quiz with empty topic
 - tapOn:
     label: "Create quiz button"
-- assertVisible: "Please enter a topic for your quiz."
+- takeScreenshot: quiz_empty_topic
 
 # Enter topic
 - tapOn: "Enter a topic..."

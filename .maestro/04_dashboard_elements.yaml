@@ -19,7 +19,7 @@ appId: com.learnrithm.learnrithmai
     timeout: 10000
 
 # Header: greeting + badges
-- assertVisible: "Hello,"
+- assertVisible: "Hello,.*"
 - takeScreenshot: dashboard_header
 
 # Daily tasks card (either state is valid)

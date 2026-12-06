@@ -20,7 +20,7 @@ appId: com.learnrithm.learnrithmai
 
 - tapOn: "Courses"
 - extendedWaitUntil:
-    visible: "Begin Your Learning Journey"
+    visible: "Add a course"
     timeout: 20000
 
 # Validation: CTA disabled/says nothing until subject entered
