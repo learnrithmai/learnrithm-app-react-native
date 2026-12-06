@@ -11,6 +11,7 @@
  * - Single focused question
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState } from 'react';
 import {
   View,
@@ -119,10 +120,11 @@ export default function SignupStepAge() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step3.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step3.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step3.title}
+          detail={copy.signup.step3.subtitle}
+          mood="talk"
+        />
 
         {/* Form */}
         <View style={styles.form}>

@@ -9,6 +9,7 @@
  * - Celebratory "Complete Setup" CTA
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState } from 'react';
 import {
   View,
@@ -26,6 +27,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { discoveryOptions } from '@/constants/onboardingOptions';
+import { DISCOVERY_ICONS } from '@/constants/onboardingIcons';
 import { useAuth } from '@/context/AuthContext';
 import type { RegisterRequest } from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
@@ -207,10 +209,11 @@ export default function SignupStepDiscoveryReferral() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step7.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step7.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step7.title}
+          detail={copy.signup.step7.subtitle}
+          mood="cheer"
+        />
 
         {/* Discovery Options */}
         <View style={styles.form}>
@@ -231,7 +234,12 @@ export default function SignupStepDiscoveryReferral() {
                   onPress={() => handleSelectDiscovery(option)}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.optionEmoji}>{option.emoji}</Text>
+                  <Ionicons
+                    name={(DISCOVERY_ICONS[option.id] ?? DISCOVERY_ICONS.other).name}
+                    size={18}
+                    color={(DISCOVERY_ICONS[option.id] ?? DISCOVERY_ICONS.other).tint}
+                    style={styles.optionEmoji}
+                  />
                   <Text style={[styles.optionText, isSelected && styles.optionTextSelected]}>
                     {option.label}
                   </Text>
@@ -410,7 +418,6 @@ const styles = StyleSheet.create({
   },
 
   optionEmoji: {
-    fontSize: 20,
     marginRight: Spacing.sm,
   },
 

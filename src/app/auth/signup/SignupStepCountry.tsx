@@ -9,6 +9,7 @@
  * - Searchable country list
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState } from 'react';
 import {
   View,
@@ -127,10 +128,11 @@ export default function SignupStepCountry() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step4.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step4.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step4.title}
+          detail={copy.signup.step4.subtitle}
+          mood="talk"
+        />
 
         {/* Country Selector Button */}
         <TouchableOpacity

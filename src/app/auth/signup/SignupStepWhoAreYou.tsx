@@ -9,6 +9,7 @@
  * - Simple selection
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState } from 'react';
 import {
   View,
@@ -19,6 +20,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ROLE_ICONS } from '@/constants/onboardingIcons';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
@@ -98,10 +100,11 @@ export default function SignupStepWhoAreYou() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step5.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step5.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step5.title}
+          detail={copy.signup.step5.subtitle}
+          mood="talk"
+        />
 
         {/* Role Cards Grid */}
         <View style={styles.cardsContainer}>
@@ -115,7 +118,12 @@ export default function SignupStepWhoAreYou() {
                 onPress={() => handleSelectRole(role)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.emoji}>{role.emoji}</Text>
+                <Ionicons
+                  name={(ROLE_ICONS[role.id] ?? ROLE_ICONS.other).name}
+                  size={28}
+                  color={(ROLE_ICONS[role.id] ?? ROLE_ICONS.other).tint}
+                  style={styles.emoji}
+                />
                 <Text style={styles.roleLabel}>{role.label}</Text>
                 {role.subtitle && (
                   <Text style={styles.roleSubtitle}>{role.subtitle}</Text>
@@ -261,7 +269,6 @@ const styles = StyleSheet.create({
   },
 
   emoji: {
-    fontSize: 28,
     marginBottom: Spacing.xs,
   },
 

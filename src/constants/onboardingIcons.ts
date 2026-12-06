@@ -39,5 +39,26 @@ export const ONBOARDING_ICONS: Record<string, OptionIcon> = {
   '30-minutes-plus': { name: 'trophy', tint: GREEN },
 };
 
+/** Sign-up "who are you" roles. */
+export const ROLE_ICONS: Record<string, OptionIcon> = {
+  student: { name: 'school', tint: BLUE },
+  teacher: { name: 'easel', tint: GREEN },
+  parent: { name: 'people', tint: GOLD },
+  professional: { name: 'briefcase', tint: INK },
+  other: { name: 'sparkles', tint: CORAL },
+};
+
+/** Sign-up "how did you hear about us" sources. */
+export const DISCOVERY_ICONS: Record<string, OptionIcon> = {
+  instagram: { name: 'logo-instagram', tint: CORAL },
+  tiktok: { name: 'logo-tiktok', tint: INK },
+  friend: { name: 'people', tint: GREEN },
+  school: { name: 'business', tint: BLUE },
+  google: { name: 'logo-google', tint: BLUE },
+  youtube: { name: 'logo-youtube', tint: CORAL },
+  event: { name: 'calendar', tint: GOLD },
+  other: { name: 'chatbubble-ellipses', tint: INK },
+};
+
 export const iconForOption = (id: string): OptionIcon =>
   ONBOARDING_ICONS[id] ?? { name: 'ellipse', tint: BLUE };

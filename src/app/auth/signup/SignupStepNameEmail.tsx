@@ -9,6 +9,7 @@
  * - Clean form design
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -143,10 +144,11 @@ export default function SignupStepNameEmail() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step1.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step1.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step1.title}
+          detail={copy.signup.step1.subtitle}
+          mood="wave"
+        />
 
         {/* Form */}
         <View style={styles.form}>

@@ -8,6 +8,7 @@
  * - Auto-capitalize for proper names
  */
 
+import MascotSays from '@/components/mascot/MascotSays';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -112,10 +113,11 @@ export default function SignupStepInstitution() {
         </View>
 
         {/* Header */}
-        <View style={styles.headerContainer}>
-          <Text style={styles.title}>{copy.signup.step6.title}</Text>
-          <Text style={styles.subtitle}>{copy.signup.step6.subtitle}</Text>
-        </View>
+        <MascotSays
+          text={copy.signup.step6.title}
+          detail={copy.signup.step6.subtitle}
+          mood="talk"
+        />
 
         {/* Form */}
         <View style={styles.form}>
