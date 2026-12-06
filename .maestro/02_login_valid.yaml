@@ -21,11 +21,8 @@ appId: com.learnrithm.learnrithmai
 - tapOn: "your@email.com"
 - eraseText
 - inputText: ${LOGIN_EMAIL}
-# On short phones the open keyboard leaves the password field below the fold.
-- scrollUntilVisible:
-    element: "Enter your password"
-    direction: DOWN
-    timeout: 8000
+# On short phones the open keyboard covers the password field.
+- hideKeyboard
 - tapOn: "Enter your password"
 - inputText: ${LOGIN_PASSWORD}
 # The Sign In button must stay visible above the open keyboard.

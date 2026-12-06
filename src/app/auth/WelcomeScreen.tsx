@@ -152,18 +152,11 @@ export default function WelcomeScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* Illustration Zone - Unexpected generous spacing */}
-      <Animated.View
-        style={[
-          styles.illustrationContainer,
-          {
-            opacity: opacityAnim,
-          },
-        ]}
-      >
-        {/* The mascot greets new learners; the soft disc grounds it. */}
+      {/* Kept out of the fading wrapper: the mascot animates its own parts. */}
+      <View style={styles.illustrationContainer}>
         <View style={styles.mascotDisc} />
         <Mascot mood="wave" size={isCompact ? 112 : 190} />
-      </Animated.View>
+      </View>
 
       {/* Logo with distinctive branding */}
       <Animated.View style={{ opacity: opacityAnim }}>
