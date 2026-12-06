@@ -1,119 +1,129 @@
 /**
  * XpLevelHeader
  *
- * Prominent XP/Level banner for the dashboard: level badge, total XP, a progress
- * bar to the next level, and a "X XP to level N+1" near-miss nudge (goal-gradient).
- * Reads live data from the server via `useUserProgress()` (GET /user/progress).
+ * The dashboard's hero: the mascot greets the learner and tells them how far
+ * the next level is, above a thick level bar. Reads live data from the server
+ * via `useUserProgress()` (GET /user/progress).
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useUserProgress } from '@/hooks/useUserProgress';
-import { Colors } from '@/styles/theme';
+import { Colors, Spacing } from '@/styles/theme';
+import MascotSays from '@/components/mascot/MascotSays';
 
-const ACCENT = '#7C5CFC'; // XP/level accent (purple)
-const GOLD = '#F5A623';   // streak/near-miss accent
+const GOLD = '#FFC107';
+const GOLD_EDGE = '#E0A800';
 
-export default function XpLevelHeader() {
+export default function XpLevelHeader({ name }: { name?: string }) {
   const { currentLevel, currentXp, xpToNextLevel, levelProgressPct } = useUserProgress();
+  const level = currentLevel || 1;
   const pct = Math.min(100, Math.max(0, Math.round(levelProgressPct || 0)));
+  const toNext = Number(xpToNextLevel || 0);
+  // Close to the next level reads as a cheer, otherwise a friendly wave.
+  const nearlyThere = pct >= 80;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.row}>
+    <View style={styles.wrap}>
+      <MascotSays
+        text={name ? `Good to see you, ${name}!` : 'Good to see you!'}
+        detail={
+          toNext > 0
+            ? `${toNext.toLocaleString()} XP to Level ${level + 1}. ${nearlyThere ? 'So close!' : "Let's go."}`
+            : 'Ready for today?'
+        }
+        mood={nearlyThere ? 'cheer' : 'wave'}
+        style={styles.says}
+      />
+
+      <View style={styles.levelRow}>
         <View style={styles.levelBadge}>
-          <Text style={styles.levelStar}>★</Text>
-          <Text style={styles.levelNum}>{currentLevel || 1}</Text>
+          <Text style={styles.levelNum}>{level}</Text>
         </View>
-
-        <View style={styles.info}>
-          <Text style={styles.levelLabel}>Level {currentLevel || 1}</Text>
-          <Text style={styles.xpText}>{Number(currentXp || 0).toLocaleString()} XP</Text>
+        <View style={styles.barColumn}>
+          <View style={styles.barLabels}>
+            <Text style={styles.levelLabel}>Level {level}</Text>
+            <Text style={styles.xpText}>{Number(currentXp || 0).toLocaleString()} XP</Text>
+          </View>
+          <View
+            style={styles.barBg}
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: 100, now: pct }}
+          >
+            <View style={[styles.barFill, { width: `${Math.max(pct, 6)}%` }]}>
+              <View style={styles.barShine} />
+            </View>
+          </View>
         </View>
-
-        <View style={styles.toNext}>
-          <Ionicons name="trending-up" size={13} color={ACCENT} />
-          <Text style={styles.toNextText}>
-            {Number(xpToNextLevel || 0).toLocaleString()} XP to Level {(currentLevel || 1) + 1}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.barBg}>
-        <View style={[styles.barFill, { width: `${pct}%` }]} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: 'rgba(124, 92, 252, 0.3)',
+  wrap: {
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
   },
-  row: {
+  says: {
+    marginBottom: Spacing.md,
+  },
+  levelRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   levelBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ACCENT,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: GOLD,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: GOLD_EDGE,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  levelStar: {
-    position: 'absolute',
-    top: 4,
-    color: GOLD,
-    fontSize: 9,
+    marginRight: Spacing.sm + 2,
   },
   levelNum: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 16,
-    marginTop: 3,
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 18,
+    color: Colors.text.primary,
   },
-  info: {
-    marginLeft: 10,
+  barColumn: {
     flex: 1,
   },
+  barLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 6,
+  },
   levelLabel: {
-    color: '#4B4B4B',
-    fontWeight: '700',
-    fontSize: 14,
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 15,
+    color: Colors.text.primary,
   },
   xpText: {
-    color: '#777777',
-    fontSize: 12,
-    marginTop: 1,
-  },
-  toNext: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  toNextText: {
-    color: ACCENT,
-    fontSize: 11,
-    marginLeft: 3,
-    fontWeight: '600',
+    fontFamily: 'Urbanist_600SemiBold',
+    fontSize: 13,
+    color: Colors.text.secondary,
   },
   barBg: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#E5E5E5',
-    marginTop: 10,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Colors.ui.border,
     overflow: 'hidden',
   },
   barFill: {
-    height: 6,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: GOLD,
+  },
+  // The lighter strip along the top of the fill.
+  barShine: {
+    height: 5,
     borderRadius: 3,
-    backgroundColor: ACCENT,
+    marginTop: 4,
+    marginHorizontal: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
 });

@@ -36,13 +36,13 @@ appId: com.learnrithm.learnrithmai
 
 # First login after cold start can take >10s (observed 3.6-10s via API)
 - extendedWaitUntil:
-    visible: "Your Progress|.*day streak"
+    visible: "Good to see you.*|.*day streak"
     timeout: 45000
 # The tracking-consent dialog lands a few seconds after the dashboard does.
 - runFlow: common/dismiss.yaml
 - runFlow: common/popups.yaml
 - extendedWaitUntil:
-    visible: "Your Progress"
+    visible: "Good to see you.*"
     timeout: 10000
 
 # Dismiss notification permission modal if it appears
@@ -52,5 +52,5 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "Not Now"
 
-- assertVisible: "Hello,"
+- assertVisible: "Good to see you.*"
 - takeScreenshot: login_success

@@ -32,6 +32,7 @@ import { quizApi } from '@/lib/api/client';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
+import StreakWeek from '@/components/StreakWeek';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
 import StreakCelebration from '@/components/StreakCelebration';
@@ -285,13 +286,17 @@ export default function Dashboard() {
     { label: 'Avg Score', value: (stats.averageScore || 0) + '%', icon: 'trending-up' as any, color: '#FFC107' },
   ];
 
+  // The course the learner touched last and has not finished, if any.
+  const nextCourse =
+    recentCourses.find((c) => (Number(c?.progress) || 0) < 100) ?? recentCourses[0] ?? null;
+
   const renderStatCard = (item: {
     label: string;
     value: string | number;
     icon: any;
     color: string;
   }, index: number) => (
-    <View key={`stat-${index}`} style={[styles.statCard, { backgroundColor: item.color + '15' }]}>
+    <View key={`stat-${index}`} style={[styles.statCard, { borderColor: item.color + '55' }]}>
       <View style={[styles.statIcon, { backgroundColor: item.color }]}>
         <Ionicons name={item.icon} size={20} color={Colors.background.secondary} />
       </View>
@@ -367,15 +372,10 @@ export default function Dashboard() {
       >
         {/* Welcome Header with Profile and Settings */}
         <View style={styles.header}>
-          {/* Top row: logo + Hello name (full width, no overflow) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm }}>
-            <Logo size={28} showWordmark={false} />
-            <Text style={[styles.welcomeText, { marginLeft: 10, marginBottom: 0, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-              Hello, <Text style={styles.userName}>{userName}</Text>
-            </Text>
-          </View>
-          {/* Second row: action buttons (no overlap) */}
+          {/* One row of status: logo, profile, streak, XP, plan, settings.
+              The mascot below does the greeting. */}
           <View style={styles.headerActions}>
+            <Logo size={28} showWordmark={false} />
             <TouchableOpacity
               style={styles.headerActionButton}
               onPress={() => handleNavigate('/profile')}
@@ -420,13 +420,48 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* XP / Level header */}
-        <XpLevelHeader />
+        {/* The mascot greets the learner above a thick level bar. */}
+        <XpLevelHeader name={userName.split(' ')[0]} />
 
-        {/* WhatsApp community — TOP of dashboard, above the fold so every
-            user sees it without scrolling. Tapping opens WhatsApp natively
-            with the channel loaded for one-tap join. */}
-        <WhatsAppJoinCard />
+        {/* One obvious next thing to do — the screen's main action. */}
+        {!loading && (
+          <View style={styles.nextUpCard}>
+            <Text style={styles.nextUpEyebrow}>
+              {nextCourse ? 'PICK UP WHERE YOU LEFT OFF' : 'START HERE'}
+            </Text>
+            <Text style={styles.nextUpTitle} numberOfLines={2}>
+              {nextCourse ? nextCourse.title : 'Test yourself with a quick quiz'}
+            </Text>
+            {nextCourse ? (
+              <View style={styles.nextUpProgressRow}>
+                <View style={styles.nextUpBar}>
+                  <View
+                    style={[
+                      styles.nextUpBarFill,
+                      { width: `${Math.min(100, Math.max(6, Number(nextCourse.progress) || 0))}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.nextUpPct}>{Number(nextCourse.progress) || 0}%</Text>
+              </View>
+            ) : (
+              <Text style={styles.nextUpHint}>Ten questions on any topic you like.</Text>
+            )}
+            <AppButton
+              title={nextCourse ? 'CONTINUE' : 'START A QUIZ'}
+              onPress={() =>
+                handleNavigate(nextCourse ? `/course/detail/${nextCourse.id}` : '/quiz')
+              }
+              testID="dashboard-next-up"
+            />
+          </View>
+        )}
+
+        {/* This week's streak, and what today needs to keep it. */}
+        <StreakWeek />
+
+        {/* Daily Tasks */}
+        <DailyTasksCard />
 
         {/* Stats Section */}
         <View style={styles.section}>
@@ -437,17 +472,36 @@ export default function Dashboard() {
         </View>
 
         {/* Mid-scroll ad slot — the first of the dashboard's two slots,
-            placed high in the content (right under the progress stats) so it
-            reads as a distinct placement, not a second banner next to the
-            fixed one above the tab bar. Its 30s rotation is independent. */}
+            placed under the progress stats so it reads as a distinct
+            placement, not a second banner next to the fixed one above the
+            tab bar. Its 30s rotation is independent. */}
         <RefreshAdBank
           messages={DASHBOARD_AD_MESSAGES}
           context="user is on their learning dashboard"
           slots={1}
         />
 
-        {/* Daily Tasks */}
-        <DailyTasksCard />
+        {/* Weekly ranking — a tap away, with the reason to look. */}
+        <TouchableOpacity
+          style={styles.leaderboardRow}
+          onPress={() => handleNavigate('/leaderboard')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Open the XP leaderboard"
+        >
+          <View style={styles.leaderboardIcon}>
+            <Ionicons name="trophy" size={22} color="#B77900" />
+          </View>
+          <View style={styles.leaderboardText}>
+            <Text style={styles.leaderboardTitle}>Leaderboard</Text>
+            <Text style={styles.leaderboardSubtitle}>See who you can overtake this week</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+        </TouchableOpacity>
+
+        {/* WhatsApp community invite. Tapping opens WhatsApp natively with
+            the channel loaded for one-tap join. */}
+        <WhatsAppJoinCard />
 
         {/* Brand-new user (no courses AND no quizzes): one clear "Get started"
             hero instead of the two Recent sections, whose per-list empty cards
@@ -707,19 +761,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: Spacing.md,
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
-    shadowColor: 'rgba(2, 105, 224, 0.08)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
   },
 
   statIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.sm,
@@ -750,7 +800,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: Spacing.md,
     width: screenWidth - Spacing.xl * 2 - Spacing.md,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 5,
     borderColor: Colors.ui.border,
   },
 
@@ -791,6 +842,105 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.ui.border,
+  },
+
+  nextUpCard: {
+    marginBottom: Spacing.lg,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: '#B9D6F7',
+    padding: Spacing.md,
+  },
+
+  nextUpEyebrow: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: Colors.primary,
+    marginBottom: 4,
+  },
+
+  nextUpTitle: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 20,
+    lineHeight: 26,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+
+  nextUpProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+
+  nextUpBar: {
+    flex: 1,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+
+  nextUpBarFill: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.secondary,
+  },
+
+  nextUpPct: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    marginLeft: Spacing.sm,
+  },
+
+  nextUpHint: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    marginBottom: Spacing.md,
+  },
+
+  leaderboardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: Colors.ui.border,
+    padding: Spacing.md,
+  },
+
+  leaderboardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFF4D1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.sm + 2,
+  },
+
+  leaderboardText: {
+    flex: 1,
+  },
+
+  leaderboardTitle: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 16,
+    color: Colors.text.primary,
+  },
+
+  leaderboardSubtitle: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    marginTop: 2,
   },
 
   getStartedCard: {

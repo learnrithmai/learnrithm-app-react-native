@@ -118,6 +118,7 @@ jest.mock('@/components/Logo', () => 'Logo');
 jest.mock('@/components/RefreshAdBank', () => 'RefreshAdBank');
 jest.mock('@/components/DailyTasksCard', () => 'DailyTasksCard');
 jest.mock('@/components/XpLevelHeader', () => 'XpLevelHeader');
+jest.mock('@/components/StreakWeek', () => 'StreakWeek');
 jest.mock('@/components/StreakBadge', () => 'StreakBadge');
 jest.mock('@/components/StreakCelebration', () => 'StreakCelebration');
 jest.mock('@/components/XpBadge', () => 'XpBadge');

@@ -5,14 +5,14 @@
  *   [👤]  [🔥 366]  [★ 1,922]  [💎 Go Pro]  [⚙️]
  *
  * Tap navigates to /leaderboard (full XP leaderboard page).
- * Shows the user's total XP number in the Duolingo purple (#7C5CFC).
+ * Shows the user's total XP as a gold star and number on a light pill.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useUserProgress } from '@/hooks/useUserProgress';
 
-const ACCENT = '#7C5CFC';
+const GOLD = '#E39B00';
 
 export default function XpBadge() {
   const { currentXp } = useUserProgress();
@@ -40,24 +40,22 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 30,
-    borderRadius: 15,
+    height: 32,
+    borderRadius: 16,
     paddingHorizontal: 10,
-    backgroundColor: ACCENT,
-    shadowColor: ACCENT,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: '#E1E1E2',
   },
   star: {
-    color: '#FFD700',
-    fontSize: 13,
+    color: GOLD,
+    fontSize: 14,
     marginRight: 4,
     fontWeight: '700',
   },
   number: {
-    color: '#FFFFFF',
+    color: GOLD,
     fontWeight: '800',
     fontSize: 13,
     letterSpacing: 0.2,

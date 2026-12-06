@@ -11,17 +11,17 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "I already have an account"
 - extendedWaitUntil:
-    visible: "Your Progress|.*day streak"
+    visible: "Good to see you.*|.*day streak"
     timeout: 30000
 # The tracking-consent dialog lands a few seconds after the dashboard does.
 - runFlow: common/dismiss.yaml
 - runFlow: common/popups.yaml
 - extendedWaitUntil:
-    visible: "Your Progress"
+    visible: "Good to see you.*"
     timeout: 10000
 
 # Header: greeting + badges
-- assertVisible: "Hello,.*"
+- assertVisible: "Good to see you.*"
 - takeScreenshot: dashboard_header
 
 # Daily tasks card (either state is valid)
@@ -69,14 +69,14 @@ appId: com.learnrithm.learnrithmai
     optional: true
 - runFlow:
     when:
-      visible: "Your Progress"
+      visible: "Good to see you.*"
     commands:
       - takeScreenshot: dashboard_after_pricing
 
 # Settings via gear icon -> settings screen
 - runFlow:
     when:
-      visible: "Your Progress"
+      visible: "Good to see you.*"
     commands:
       - tapOn:
           label: "settings"

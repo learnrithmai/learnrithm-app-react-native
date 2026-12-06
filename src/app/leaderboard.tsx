@@ -6,7 +6,7 @@
  * and scrolls them into view.
  *
  * Light mode, Duolingo-inspired design:
- *  - Purple accent (#7C5CFC) for the current user's row
+ *  - Blue accent (#0269E0) for the current user's row
  *  - Gold (#FFC800) for top 3 crowns
  *  - Clean white cards with #E5E5E5 hairline borders
  */
@@ -30,7 +30,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { quizApi } from '@/lib/api/client';
 
-const ACCENT = '#7C5CFC';
+const ACCENT = '#0269E0';
 const GOLD = '#FFC800';
 const SILVER = '#C0C0C0';
 const BRONZE = '#CD7F32';
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0F0F0',
   },
   rowMe: {
-    backgroundColor: 'rgba(124, 92, 252, 0.06)',
+    backgroundColor: 'rgba(2, 105, 224, 0.06)',
     borderLeftWidth: 3,
     borderLeftColor: ACCENT,
   },

@@ -25,7 +25,7 @@ import { useUserProgress } from '@/hooks/useUserProgress';
 import { useAuth } from '@/context/AuthContext';
 import { Colors } from '@/styles/theme';
 
-const ACCENT = '#7C5CFC'; // XP/level accent (matches XpLevelHeader)
+const ACCENT = '#0269E0'; // XP/level accent (matches XpLevelHeader)
 const GOLD = '#F5A623'; // streak / level-up accent
 
 /**
@@ -102,11 +102,11 @@ function PersistentXpBarInner() {
 
   const flashBg = flashAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['rgba(124, 92, 252, 0.08)', 'rgba(245, 166, 35, 0.22)'],
+    outputRange: ['rgba(2, 105, 224, 0.08)', 'rgba(245, 166, 35, 0.22)'],
   });
   const flashBorder = flashAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['rgba(124, 92, 252, 0.18)', 'rgba(245, 166, 35, 0.70)'],
+    outputRange: ['rgba(2, 105, 224, 0.18)', 'rgba(245, 166, 35, 0.70)'],
   });
 
   const containerStyle: ViewStyle = {
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 8,
     borderRadius: 4,
-    backgroundColor: 'rgba(124, 92, 252, 0.14)',
+    backgroundColor: 'rgba(2, 105, 224, 0.14)',
     overflow: 'hidden',
   },
   barFill: {
