@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # AI Helper: send a message, wait for AI reply, history drawer, new chat
 - launchApp
+- runFlow: common/dismiss.yaml
 - runFlow:
     when:
       visible: "I already have an account"

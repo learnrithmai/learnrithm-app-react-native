@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Login validation edge cases (run while logged OUT)
 - launchApp
+- runFlow: common/dismiss.yaml
 
 # Dismiss ATT prompt if it appears (fires ~3s after WelcomeScreen)
 - runFlow:

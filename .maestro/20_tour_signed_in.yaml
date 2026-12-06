@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Screenshot tour of every signed-in screen that opens without an id.
 - launchApp
+- runFlow: common/dismiss.yaml
 - runFlow:
     when:
       visible: "I already have an account"

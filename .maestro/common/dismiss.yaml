@@ -1,0 +1,15 @@
+appId: com.learnrithm.learnrithmai
+---
+# First-launch prompts that sit on top of every screen until answered.
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible: "Got it!"
+    commands:
+      - tapOn: "Got it!"
+- runFlow:
+    when:
+      visible: "Ask App Not to Track"
+    commands:
+      - tapOn: "Ask App Not to Track"

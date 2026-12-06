@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Quiz creation E2E: generate 5-question quiz, answer all, see results
 - launchApp
+- runFlow: common/dismiss.yaml
 - runFlow:
     when:
       visible: "I already have an account"

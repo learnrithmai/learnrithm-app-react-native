@@ -4,6 +4,7 @@ appId: com.learnrithm.learnrithmai
 ---
 # Bottom tab bar: visit all 5 tabs, assert each screen renders
 - launchApp
+- runFlow: common/dismiss.yaml
 
 # Session persists -> WelcomeScreen -> SignIn auto-redirects to dashboard
 - runFlow:
