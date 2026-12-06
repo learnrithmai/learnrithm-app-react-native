@@ -30,18 +30,11 @@ import { Spacing, Colors } from '@/styles/theme';
 import * as Haptics from 'expo-haptics';
 import Logo from '@/components/Logo';
 import AppButton from '@/components/AppButton';
-import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { logOnboardingEvent } from '@/services/analytics';
 import { attService } from '@/services/att';
 import { syncFacebookAdvertiserTracking } from '@/services/facebook';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-// Stable module-level reference (mirrors dashboard) so the WebView isn't
-// re-mounted on re-renders.
-const WELCOME_AD_MESSAGES: TpcMessage[] = [
-  { role: 'user', content: 'Learnrithm welcome screen' },
-];
 
 // Compact layout for short screens (e.g. iPhone SE: 667pt)
 const isCompact = SCREEN_HEIGHT < 700;
@@ -259,13 +252,9 @@ export default function WelcomeScreen() {
         </TouchableOpacity>
       </Animated.View>
 
-      {/* Ad banner below the splash content — Android only (per request;
-          drop the Platform gate to serve iOS too). */}
-      {Platform.OS === 'android' && (
-        <View style={styles.adContainer}>
-          <ChatAdBanner messages={WELCOME_AD_MESSAGES} />
-        </View>
-      )}
+      {/* No banner of its own: the auth layout already brackets this screen
+          with its two ad docks, and a third one here pushed the sign-in link
+          off small screens and repeated the upgrade line. */}
     </ScrollView>
   );
 }
@@ -279,11 +268,16 @@ const styles = StyleSheet.create({
 
   screenContent: {
     flexGrow: 1,
+    // Side gutters: the headline, subtitle and button ran edge to edge.
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
 
   illustrationContainer: {
-    height: isCompact ? 200 : Math.min(SCREEN_HEIGHT * 0.45, 320),
+    // Short phones: a smaller, clipped illustration so both buttons fit on
+    // screen above the ad dock.
+    height: isCompact ? 130 : Math.min(SCREEN_HEIGHT * 0.45, 320),
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.xl,
@@ -384,7 +378,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  adContainer: {
-    marginTop: Spacing.md,
-  },
 });

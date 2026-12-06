@@ -13,13 +13,11 @@
  */
 
 import { Stack } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import AdDock from '@/components/AdDock';
+import { AdDockFrame } from '@/components/AdDock';
 
 export default function CourseCreateLayout() {
   return (
-    <View style={styles.container}>
-      <AdDock position="top" />
+    <AdDockFrame>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -39,15 +37,7 @@ export default function CourseCreateLayout() {
         <Stack.Screen name="TopicsSelection" />
         <Stack.Screen name="CourseCreatedSuccess" />
       </Stack>
-
-      {/* Ad docks — one above, one below every wizard step. */}
-      <AdDock position="bottom" />
-    </View>
+    </AdDockFrame>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});

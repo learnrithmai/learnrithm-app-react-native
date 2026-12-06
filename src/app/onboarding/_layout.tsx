@@ -12,10 +12,9 @@
  */
 
 import { Stack, usePathname } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 import { Colors } from '@/styles/theme';
 import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
-import AdDock from '@/components/AdDock';
+import { AdDockFrame } from '@/components/AdDock';
 
 export default function OnboardingLayout() {
   const pathname = usePathname();
@@ -26,8 +25,8 @@ export default function OnboardingLayout() {
 
   return (
     <GamifiedOnboardingProvider>
-      <View style={styles.container}>
-        {showAd && <AdDock position="top" />}
+      {/* One banner above, one below every step (never over step content). */}
+      <AdDockFrame showAds={showAd}>
         <Stack
           screenOptions={{
             headerShown: false,
@@ -105,17 +104,8 @@ export default function OnboardingLayout() {
             }}
           />
         </Stack>
-
-        {/* Ad docks — one banner above, one below every onboarding step
-            (non-intrusive: never over step content, hidden on the paywall). */}
-        {showAd && <AdDock position="bottom" />}
-      </View>
+      </AdDockFrame>
     </GamifiedOnboardingProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});

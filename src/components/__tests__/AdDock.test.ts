@@ -33,6 +33,7 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native', () => ({
   StyleSheet: { create: (s: unknown) => s },
   View: 'View',
+  useWindowDimensions: () => ({ width: 411, height: 914 }),
 }));
 
 // theme.ts pulls Dimensions/Platform at module scope — AdDock only uses Spacing.

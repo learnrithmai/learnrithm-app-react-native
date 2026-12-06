@@ -141,6 +141,8 @@ interface AdWebViewProps {
   pageBaseUrl: string;
   minVisibleHeight: number;
   maxAdHeight: number;
+  /** Called when the slot gave up waiting and collapsed with no ad. */
+  onEmpty?: () => void;
 }
 
 /** Inner WebView that owns the per-request sizing lifecycle. Remounted per ad request. */
@@ -152,6 +154,7 @@ function AdWebView({
   pageBaseUrl,
   minVisibleHeight,
   maxAdHeight,
+  onEmpty,
 }: AdWebViewProps) {
   // Both the pre-auction state and any accepted fill respect the caller's cap
   // (MAX_HEIGHT remains the absolute ceiling).
@@ -187,11 +190,14 @@ function AdWebView({
     const timer = setTimeout(() => {
       if (!sawFillRef.current) {
         if (retryCount < MAX_LOAD_RETRIES) setRetryCount(retryCount + 1);
-        else setAdHeight(0);
+        else {
+          setAdHeight(0);
+          onEmpty?.();
+        }
       }
     }, NO_FILL_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [retryCount]);
+  }, [retryCount, onEmpty]);
 
   // iOS can fire onShouldStartLoadWithRequest twice for one navigation; remember
   // the last URL we handed off so we don't open the browser twice. Reset on each
@@ -293,6 +299,9 @@ function AdWebView({
         allowsInlineMediaPlayback
         // Transparent so the banner blends with the themed container behind it.
         opaque={false}
+        // The app is light-only: never let a phone in dark mode darken the
+        // slot (it rendered as a black band above and below light screens).
+        forceDarkOn={false}
         style={styles.webviewInner}
         onShouldStartLoadWithRequest={handleShouldStartLoad as any}
         onLoad={() =>
@@ -405,6 +414,11 @@ export default function ChatAdBanner({
     };
   }, [effectiveAdaptive, chatId, context, conversationState]);
 
+  // "See zero ads" under a slot that ended up with no ad reads as a mistake,
+  // so the strip goes away once the slot has collapsed empty. A new ad
+  // request (new html) starts with the strip visible again.
+  const [emptyHtml, setEmptyHtml] = useState<string | null>(null);
+
   const html = useMemo(
     () =>
       buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, {
@@ -415,6 +429,9 @@ export default function ChatAdBanner({
       }),
     [placementId, bundleUrl, messages, chatId, userId, settings, intent],
   );
+
+  const slotEmpty = emptyHtml === html;
+  const handleEmpty = useCallback(() => setEmptyHtml(html), [html]);
 
   // Remote Config master switch (`feature_ads`). Checked first and before the
   // WebView mounts, so a disabled config never fires an ad request anywhere.
@@ -442,6 +459,7 @@ export default function ChatAdBanner({
     <View>
       <AdWebView
         key={html}
+        onEmpty={handleEmpty}
         html={html}
         placementId={placementId}
         chatId={chatId}
@@ -450,7 +468,7 @@ export default function ChatAdBanner({
         minVisibleHeight={minVisibleHeight}
         maxAdHeight={maxAdHeight}
       />
-      {showUpgradeNudge && (
+      {showUpgradeNudge && !slotEmpty && (
         <Pressable
           testID="ad-upgrade-strip"
           onPress={() => router.push('/pricing')}
