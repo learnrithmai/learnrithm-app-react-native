@@ -11,7 +11,7 @@ import { createClient, AnamEvent, ConnectionClosedCode } from '@anam-ai/js-sdk';
 import { Ionicons } from '@expo/vector-icons';
 import { avatarApi } from '@/lib/api/avatarApi';
 import CreditPackSheet from '@/components/CreditPackSheet';
-import { Typography, BorderRadius, Spacing } from '@/styles/theme';
+import { Typography, BorderRadius, Spacing, Colors } from '@/styles/theme';
 import Mascot from '@/components/mascot/Mascot';
 
 type Phase = 'idle' | 'connecting' | 'live' | 'ended' | 'error';
@@ -266,20 +266,24 @@ export default function TutorScreen() {
     };
   }, [endSession]);
 
+  // Dark only while the teacher's video is on screen; waiting and error
+  // states use the app's light surface like every other screen.
+  const light = !videoStreamUrl;
+
   return (
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.root, light && styles.rootLight, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.videoArea}>
         {videoStreamUrl ? (
           <RTCView streamURL={videoStreamUrl} style={styles.video} objectFit="cover" zOrder={0} />
         ) : (
           <View style={styles.placeholder}>
             {phase === 'error'
-              ? <><Mascot mood="sad" size={120} /><Text style={styles.errorText}>{errorMsg}</Text></>
-              : <><ActivityIndicator size="large" color="#fff" />
-                 <Text style={styles.connectingText}>
+              ? <><Mascot mood="sad" size={120} /><Text style={[styles.errorText, light && styles.errorTextLight]}>{errorMsg}</Text></>
+              : <><ActivityIndicator size="large" color={Colors.primary} />
+                 <Text style={[styles.connectingText, light && styles.textLight]}>
                    {awaitingCredits ? 'Adding your purchased credits…' : 'Connecting you to your teacher…'}
                  </Text>
-                 <Text style={styles.subText}>
+                 <Text style={[styles.subText, light && styles.subTextLight]}>
                    {awaitingCredits ? 'This can take a short while' : 'This can take a few seconds'}
                  </Text></>}
           </View>
@@ -294,17 +298,18 @@ export default function TutorScreen() {
             {`${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left`}
           </Text>
         ) : phase === 'ended' ? (
-          <Text style={styles.creditText}>Session ended</Text>
+          <Text style={[styles.creditText, light && styles.textLight]}>Session ended</Text>
         ) : null}
-        <TouchableOpacity
-          style={styles.endButton}
-          onPress={() => (phase === 'ended' ? router.back() : endSession())}
-          disabled={phase === 'error'}
-        >
-          <Text style={styles.endButtonText}>
-            {phase === 'live' ? 'End session' : phase === 'connecting' ? 'Cancel' : 'Close'}
-          </Text>
-        </TouchableOpacity>
+        {phase !== 'error' && (
+          <TouchableOpacity
+            style={styles.endButton}
+            onPress={() => (phase === 'ended' ? router.back() : endSession())}
+          >
+            <Text style={styles.endButtonText}>
+              {phase === 'live' ? 'End session' : phase === 'connecting' ? 'Cancel' : 'Close'}
+            </Text>
+          </TouchableOpacity>
+        )}
         {/* Manual audio-output toggle — WebRTC keeps re-asserting the earpiece
             on iOS, so the user gets the final say (call-UI style). */}
         {(phase === 'live' || phase === 'ended') && (
@@ -341,8 +346,8 @@ export default function TutorScreen() {
           </TouchableOpacity>
         )}
         {phase === 'error' && (
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.backLink}>Back to lesson</Text>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <Text style={styles.backButtonText}>BACK TO LESSON</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -403,7 +408,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   audioToggleText: { fontSize: Typography.fontSize.sm, fontWeight: '600' },
-  backLink: { color: '#4ADE80', marginTop: Spacing.sm },
+  rootLight: { backgroundColor: Colors.background.primary },
+  textLight: { color: Colors.text.primary },
+  subTextLight: { color: Colors.text.secondary },
+  errorTextLight: { color: Colors.text.primary, fontFamily: 'Urbanist_600SemiBold' },
+  backButton: {
+    alignSelf: 'stretch', alignItems: 'center',
+    backgroundColor: Colors.primary, borderRadius: BorderRadius.lg,
+    borderBottomWidth: 5, borderBottomColor: Colors.primaryDark,
+    paddingVertical: 14, marginTop: Spacing.sm,
+  },
+  backButtonText: { color: '#fff', fontFamily: 'Urbanist_700Bold', fontSize: 15, letterSpacing: 1 },
   buyButton: {
     backgroundColor: '#4ADE80', borderRadius: BorderRadius.pill,
     paddingVertical: 12, paddingHorizontal: 32, marginTop: Spacing.sm,
