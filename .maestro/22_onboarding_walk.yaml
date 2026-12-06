@@ -1,0 +1,50 @@
+appId: com.learnrithm.learnrithmai
+---
+# Walks the first onboarding steps the way a new learner would, so the run's
+# screen recording shows the mascot asking, reacting and the steps moving on.
+# Every tap is optional: this flow is for the recording, not for assertions.
+- launchApp:
+    clearState: true
+- runFlow: common/dismiss.yaml
+- takeScreenshot: walk_00_welcome
+- tapOn:
+    text: "GET STARTED"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- runFlow: common/popups.yaml
+- takeScreenshot: walk_01_grades
+- tapOn:
+    text: "Pretty good"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: walk_02_study_level
+- tapOn:
+    text: "University"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: walk_03_subject_empty
+- tapOn:
+    text: "e.g. Organic Chemistry.*"
+    optional: true
+- inputText: "Biology"
+- takeScreenshot: walk_04_subject_typed
+- hideKeyboard
+- tapOn:
+    text: "That's my subject.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: walk_05_pain_points
+- tapOn:
+    text: ".*(memor|forget|time|focus|understand).*"
+    index: 0
+    optional: true
+- tapOn:
+    text: "These are my struggles.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: walk_06_demo

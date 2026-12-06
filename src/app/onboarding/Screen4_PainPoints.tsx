@@ -16,6 +16,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInUp } from 'react-native-reanimated';
+import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { PAIN_POINTS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
@@ -73,20 +74,8 @@ export default function Screen4_PainPoints() {
           <XPBar progress={SCREEN_PROGRESS[4]} xpEarned={SCREEN_XP_VALUES[4]} />
         </View>
 
-        {/* Rithm Placeholder */}
-        <View style={styles.rithmPlaceholder}>
-          <View style={styles.rithmCircle}>
-            <Text style={styles.rithmEmoji}>😩</Text>
-          </View>
-        </View>
-
-        {/* Headline */}
-        <Animated.Text
-          entering={FadeInUp.delay(100).duration(400)}
-          style={styles.headline}
-        >
-          {ONBOARDING_COPY.screen4.headline.replace('{subject}', getSubject())}
-        </Animated.Text>
+        {/* The mascot asks this step's question and reacts to the answer. */}
+        <MascotSays text={ONBOARDING_COPY.screen4.headline.replace('{subject}', getSubject())} mood={'sad'} />
 
         {/* Instructions */}
         <Animated.Text

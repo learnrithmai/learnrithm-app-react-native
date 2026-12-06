@@ -79,6 +79,8 @@ interface ChatAdBannerProps {
    * the Continue button off-screen on small Android phones.
    */
   maxAdHeight?: number;
+  /** Smaller footer banner: scaled-down creative, less space held, low cap. */
+  compact?: boolean;
   /**
    * Origin the inline page should run under. Header-bidding bundles check the
    * page hostname against the publisher's allow-list, so this must be the
@@ -125,6 +127,15 @@ const MAX_HEIGHT = 400;
  * the slot at a blank 20px strip forever (it also set sawFill, so the no-fill
  * collapse never fired). Real creatives measure >= 100px. */
 const MIN_CREATIVE_HEIGHT = 60;
+/**
+ * Compact docks (onboarding, signup, course creation): the whole creative is
+ * scaled down rather than cropped, a smaller space is held while the ad
+ * loads, and the slot never grows past COMPACT_MAX_HEIGHT — so the banner
+ * stays a footer and cannot push a step's own content or buttons around.
+ */
+const COMPACT_ZOOM = 0.6;
+const COMPACT_INITIAL_HEIGHT = 64;
+const COMPACT_MAX_HEIGHT = 92;
 
 /** Shape of the navigation event we actually use (avoids a brittle type import). */
 type NavEvent = {
@@ -142,6 +153,8 @@ interface AdWebViewProps {
   minVisibleHeight: number;
   maxAdHeight: number;
   /** Called when the slot gave up waiting and collapsed with no ad. */
+  /** Height held for the slot before an ad arrives. */
+  initialHeight?: number;
   onEmpty?: () => void;
 }
 
@@ -154,12 +167,13 @@ function AdWebView({
   pageBaseUrl,
   minVisibleHeight,
   maxAdHeight,
+  initialHeight = INITIAL_LAYOUT_HEIGHT,
   onEmpty,
 }: AdWebViewProps) {
   // Both the pre-auction state and any accepted fill respect the caller's cap
   // (MAX_HEIGHT remains the absolute ceiling).
   const [adHeight, setAdHeight] = useState(
-    Math.min(INITIAL_LAYOUT_HEIGHT, maxAdHeight),
+    Math.min(initialHeight, maxAdHeight),
   );
   // Load-failure retry counter (see MAX_LOAD_RETRIES). Bumping it remounts the
   // WebView below via `key`, which restarts the page — and with it the auction.
@@ -335,6 +349,7 @@ export default function ChatAdBanner({
    * Off for the top dock banner (two nudges per screen reads as nagging). */
   showUpgradeNudge = true,
   maxAdHeight = MAX_HEIGHT,
+  compact = false,
 }: ChatAdBannerProps) {
   const router = useRouter();
   // AI intent only where a REAL conversation exists (AI-helper passes chatId).
@@ -426,8 +441,9 @@ export default function ChatAdBanner({
         dev: __DEV__,
         forceFill: false, // provider blocks synthetic-intent fills (2026-11)
         intent,
+        zoom: compact ? COMPACT_ZOOM : undefined,
       }),
-    [placementId, bundleUrl, messages, chatId, userId, settings, intent],
+    [placementId, bundleUrl, messages, chatId, userId, settings, intent, compact],
   );
 
   const slotEmpty = emptyHtml === html;
@@ -466,7 +482,8 @@ export default function ChatAdBanner({
         messageCount={messages.length}
         pageBaseUrl={pageBaseUrl}
         minVisibleHeight={minVisibleHeight}
-        maxAdHeight={maxAdHeight}
+        maxAdHeight={compact ? Math.min(maxAdHeight, COMPACT_MAX_HEIGHT) : maxAdHeight}
+        initialHeight={compact ? COMPACT_INITIAL_HEIGHT : undefined}
       />
       {showUpgradeNudge && !slotEmpty && (
         <Pressable

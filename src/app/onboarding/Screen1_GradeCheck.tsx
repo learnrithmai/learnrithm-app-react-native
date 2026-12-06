@@ -27,6 +27,7 @@ import Animated, {
   FadeOut,
   FadeInUp,
 } from 'react-native-reanimated';
+import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import {
@@ -135,20 +136,8 @@ export default function Screen1_GradeCheck() {
           </View>
         </View>
 
-        {/* Rithm Placeholder */}
-        <View style={styles.rithmPlaceholder}>
-          <View style={styles.rithmCircle}>
-            <Text style={styles.rithmEmoji}>😊</Text>
-          </View>
-        </View>
-
-        {/* Headline */}
-        <Animated.Text
-          entering={FadeInUp.delay(100).duration(400)}
-          style={styles.headline}
-        >
-          {ONBOARDING_COPY.screen1.headline}
-        </Animated.Text>
+        {/* The mascot asks this step's question and reacts to the answer. */}
+        <MascotSays text={ONBOARDING_COPY.screen1.headline} mood={selectedGrade ? 'cheer' : 'talk'} />
 
         {/* Grade Options Grid */}
         <View style={styles.optionsGrid}>
