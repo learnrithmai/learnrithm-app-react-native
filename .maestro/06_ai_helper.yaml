@@ -11,8 +11,12 @@ appId: com.learnrithm.learnrithmai
     commands:
       - tapOn: "I already have an account"
 - extendedWaitUntil:
-    visible: "Your Progress"
+    visible: "Your Progress|.*day streak"
     timeout: 30000
+- runFlow: common/popups.yaml
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 10000
 
 - tapOn: "AI Helper"
 - extendedWaitUntil:

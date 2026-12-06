@@ -5,7 +5,7 @@ appId: com.learnrithm.learnrithmai
 - openLink: ${LINK}
 - waitForAnimationToEnd:
     timeout: 8000
-- runFlow: dismiss.yaml
+- runFlow: popups.yaml
 - takeScreenshot: ${NAME}
 - scroll
 - waitForAnimationToEnd:

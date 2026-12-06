@@ -49,26 +49,6 @@ export default function QuizStatisticsScreen() {
         >
           <Ionicons name="arrow-back" size={24} color={Colors.text.primary} />
         </TouchableOpacity>
-        <View style={styles.headerContent}>
-          <View style={styles.headerIconContainer}>
-            <Ionicons name="stats-chart" size={24} color={Colors.primary} />
-          </View>
-          <View style={styles.headerText}>
-            <View style={styles.headerTitleRow}>
-              <View style={styles.titleLabel}>
-                <View style={styles.titleLabel}>
-                  <View style={styles.titleLabelText} />
-                </View>
-              </View>
-              <View style={styles.titleBadge}>
-                <View style={styles.titleBadgeText} />
-              </View>
-            </View>
-            <View style={styles.subtitleRow}>
-              <View style={styles.subtitleBadge} />
-            </View>
-          </View>
-        </View>
       </View>
 
       {/* Statistics Dashboard */}

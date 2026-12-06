@@ -27,7 +27,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/components/KeyboardInset';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
-import { Spacing } from '@/styles/theme';
+import { Colors, Spacing } from '@/styles/theme';
 
 const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
@@ -145,7 +145,7 @@ export function AdDockFrame({
     [insets, showAds],
   );
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, styles.frameBackground]}>
       {showAds && <AdDock position="top" maxBannerHeight={maxBannerHeight} />}
       <SafeAreaInsetsContext.Provider value={innerInsets}>
         <View style={styles.frame}>{children}</View>
@@ -168,6 +168,11 @@ const SHORT_SCREEN_BANNER_CAP = 110;
 const styles = StyleSheet.create({
   frame: {
     flex: 1,
+  },
+  // The docks are transparent; without a colour of its own the frame showed
+  // the dark window behind them on phones set to dark mode.
+  frameBackground: {
+    backgroundColor: Colors.background.primary,
   },
   hidden: {
     display: 'none',

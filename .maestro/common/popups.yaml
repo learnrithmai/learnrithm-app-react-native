@@ -1,0 +1,13 @@
+appId: com.learnrithm.learnrithmai
+---
+# Quick check (no waiting) for prompts that cover a screen.
+- runFlow:
+    when:
+      visible: "Got it!"
+    commands:
+      - tapOn: "Got it!"
+- runFlow:
+    when:
+      visible: ".*day streak"
+    commands:
+      - tapOn: "CONTINUE"
