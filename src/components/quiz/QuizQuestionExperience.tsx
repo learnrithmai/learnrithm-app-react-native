@@ -37,6 +37,7 @@ import { QuizQuestion } from '@/constants/quizData';
 import { quizCopy } from '@/constants/quizCopy';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
 import ExplanationVideo from '@/components/quiz/ExplanationVideo';
+import Mascot from '@/components/mascot/Mascot';
 
 /** The slice of QuizQuestion this experience actually renders. */
 export type QuizExperienceQuestion = Pick<
@@ -473,33 +474,12 @@ export function QuizQuestionExperience({
         </Animated.View>
       )}
 
-      {/* Confetti Effect */}
-      {showFeedback && isCorrect && !prefersReducedMotion && (
-        <Animated.View
-          style={[
-            styles.confetti,
-            {
-              opacity: confettiScale.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, 1],
-              }),
-              transform: [
-                {
-                  scale: confettiScale.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.5, 1.2],
-                  }),
-                },
-              ],
-            },
-          ]}
-          accessible={true}
-          accessibilityLabel="Celebration animation"
-          accessibilityRole="image"
-          importantForAccessibility="no"
-        >
-          <Text style={styles.confettiEmoji} accessibilityLabel="Celebration emoji">🎉</Text>
-        </Animated.View>
+      {/* The mascot reacts to the answer. A plain sibling of the fading
+          overlay: its own animated parts do not draw inside that wrapper. */}
+      {showFeedback && (
+        <View style={styles.feedbackMascot} pointerEvents="none">
+          <Mascot mood={isCorrect ? 'cheer' : 'sad'} size={104} />
+        </View>
       )}
     </>
   );
@@ -511,7 +491,9 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
-    ...Shadows.large,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: Colors.ui.border,
   },
   questionHeader: {
     flexDirection: 'row',
@@ -542,21 +524,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.secondary,
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
-    ...Shadows.medium,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: Colors.ui.border,
   },
   answerSelected: {
     borderColor: Colors.primary,
-    borderWidth: 2,
+    backgroundColor: Colors.primaryLight,
   },
   answerCorrect: {
     borderColor: Colors.secondary,
-    borderWidth: 2,
-    backgroundColor: Colors.secondary + '10',
+    backgroundColor: Colors.secondary + '14',
   },
   answerIncorrect: {
     borderColor: Colors.warning,
-    borderWidth: 2,
-    backgroundColor: Colors.warning + '10',
+    backgroundColor: Colors.warning + '14',
   },
   answerIndicator: {
     width: 40,
@@ -620,6 +602,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    // Room for the mascot pinned to the top of the overlay.
+    paddingTop: 112,
   },
   correctFeedback: {
     alignItems: 'center',
@@ -661,17 +645,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
 
-  // Confetti burst (correct answers) — emoji popping over the feedback
-  // overlay. Reconstructed after a botched style cleanup removed the tail of
-  // this styles block.
-  confetti: {
+  feedbackMascot: {
     position: 'absolute',
-    top: '38%',
+    top: Spacing.lg,
     alignSelf: 'center',
     zIndex: 10,
-  },
-  confettiEmoji: {
-    fontSize: 64,
   },
   nextButton: {
     backgroundColor: Colors.primary,
@@ -681,6 +659,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 220,
+    borderBottomWidth: 5,
+    borderBottomColor: '#0254B3',
   },
   nextButtonText: {
     ...Typography.body,

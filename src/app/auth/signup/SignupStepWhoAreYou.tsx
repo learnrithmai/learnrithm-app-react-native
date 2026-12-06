@@ -255,11 +255,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
-    shadowColor: 'rgba(2, 105, 224, 0.08)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: '#E1E1E2',
   },
 
   cardSelected: {
