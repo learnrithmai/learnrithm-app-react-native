@@ -6,7 +6,7 @@ import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
 import { MathExpression } from './MathExpression';
 import { CopyableCodeBlock } from './CopyableCodeBlock';
 import { MarkdownMathErrorBoundary } from './MarkdownMathErrorBoundary';
-import { Segment, parseContent } from '../utils/mathParser';
+import { Segment, parseContent, inlineSimpleMath } from '../utils/mathParser';
 
 interface MarkdownMathRendererProps {
   content: string;
@@ -245,7 +245,7 @@ export const MarkdownMathRenderer: React.FC<MarkdownMathRendererProps> = ({
 
   const segments = useMemo(() => {
     try {
-      return parseContent(content);
+      return parseContent(inlineSimpleMath(content));
     } catch (error) {
       console.error('Error parsing content:', error);
       return [{ type: 'markdown', content }] as Segment[];

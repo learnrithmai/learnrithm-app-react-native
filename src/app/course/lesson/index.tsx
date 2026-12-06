@@ -918,45 +918,6 @@ export default function CourseLessonScreen() {
         style={styles.headerContainer}
         entering={FadeIn.duration(400)}
       >
-        {/* Navigation Breadcrumbs */}
-        <View style={styles.enhancedBreadcrumbContainer}>
-          <TouchableOpacity
-            style={styles.breadcrumbItem}
-            onPress={() => router.replace('/courses')}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="home" size={16} color={Colors.text.tertiary} />
-            <Text style={styles.breadcrumbText}>Courses</Text>
-            <Ionicons name="chevron-forward" size={14} color={Colors.text.tertiary} />
-          </TouchableOpacity>
-
-          {course && (
-            <TouchableOpacity
-              style={styles.breadcrumbItem}
-              onPress={() => {
-                if (lesson?.courseId) {
-                  router.replace(`/course/detail/${lesson.courseId}`);
-                }
-              }}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="book" size={16} color={Colors.text.tertiary} />
-              <Text style={styles.breadcrumbText}>{course.title}</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.text.tertiary} />
-            </TouchableOpacity>
-          )}
-
-          {moduleInfo && (
-            <Animated.View
-              style={styles.breadcrumbItem}
-              entering={FadeIn.duration(600).delay(200)}
-            >
-              <Ionicons name="folder" size={16} color={Colors.primary} />
-              <Text style={styles.breadcrumbTextActive}>{moduleInfo.moduleTitle}</Text>
-            </Animated.View>
-          )}
-        </View>
-
         {/* Main Header */}
         <View style={styles.enhancedHeader}>
           <TouchableOpacity
@@ -974,40 +935,29 @@ export default function CourseLessonScreen() {
               }
             }}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Back to course"
           >
             <Ionicons name="arrow-back" size={24} color={Colors.primary} />
           </TouchableOpacity>
+          {/* One thick bar: how far through the course this lesson is. */}
           <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {course?.title || 'Course'}
-            </Text>
-            {/* Enhanced Topic Sequence Display with Progress */}
+            <View style={styles.lessonBar}>
+              <View
+                style={[
+                  styles.lessonBarFill,
+                  { width: `${topicSequence.total > 0 ? Math.max(6, (topicSequence.current / topicSequence.total) * 100) : 6}%` },
+                ]}
+              />
+            </View>
             {topicSequence.total > 0 && (
-              <Animated.View
-                style={styles.enhancedTopicSequenceBadge}
-                entering={FadeInUp.duration(500).delay(300)}
-              >
-                <View style={styles.topicSequenceProgress}>
-                  <View style={styles.topicSequenceProgressBar}>
-                    <View
-                      style={[
-                        styles.topicSequenceProgressFill,
-                        { width: `${(topicSequence.current / topicSequence.total) * 100}%` }
-                      ]}
-                    />
-                  </View>
-                </View>
-                <View style={styles.topicSequenceInfo}>
-                  <Ionicons name="library" size={14} color={Colors.primary} />
-                  <Text style={styles.topicSequenceText}>
-                    {topicSequence.current} of {topicSequence.total}
-                  </Text>
-                </View>
-              </Animated.View>
+              <Text style={styles.lessonBarText}>
+                {topicSequence.current} of {topicSequence.total}
+              </Text>
             )}
           </View>
           <TouchableOpacity style={styles.tutorHeaderButton} onPress={handleOpenTutor} activeOpacity={0.8}>
-            <Ionicons name="videocam" size={20} color="#16A34A" />
+            <Ionicons name="videocam" size={20} color={Colors.primary} />
             <View style={styles.tutorHeaderDot} />
           </TouchableOpacity>
         </View>
@@ -1553,13 +1503,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
     backgroundColor: Colors.background.secondary,
-    shadowColor: Colors.ui.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 3,
+    borderBottomWidth: 2,
+    borderBottomColor: Colors.ui.border,
+  },
+  lessonBar: {
+    flex: 1,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: Colors.ui.border,
+    overflow: 'hidden',
+  },
+  lessonBarFill: {
+    height: '100%',
+    borderRadius: 7,
+    backgroundColor: Colors.primary,
+  },
+  lessonBarText: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 13,
+    color: Colors.text.secondary,
   },
   headerBackButton: {
     width: 40,
@@ -1576,13 +1540,16 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
+    marginLeft: Spacing.md,
   },
   tutorHeaderButton: {
     width: 38,
     height: 38,
     borderRadius: BorderRadius.pill,
-    backgroundColor: 'rgba(74, 222, 128, 0.15)',
+    backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: Spacing.sm,

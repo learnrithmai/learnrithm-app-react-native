@@ -614,15 +614,6 @@ export default function CourseDetailScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={Colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={() => router.back()}
-          activeOpacity={0.6}
-          accessibilityLabel="Go back"
-          accessibilityRole="button"
-        >
-          <Ionicons name="close" size={24} color={Colors.text.primary} />
-        </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>Course</Text>
         <TouchableOpacity style={styles.shareButton} onPress={handleShare} activeOpacity={0.7}>
           <Ionicons name="share-outline" size={24} color={Colors.primary} />
@@ -636,20 +627,29 @@ export default function CourseDetailScreen() {
           onPress={handleStartLearning}
           activeOpacity={0.9}
         >
-          <CachedCourseThumbnail
-            uri={course.thumbnail}
-            width={SCREEN_WIDTH}
-            height={240}
-            borderRadius={0}
-            lazyLoad={true}
-            quality={85}
-            accessibilityLabel={`Course thumbnail for ${course.title}`}
-          />
-          <View style={styles.heroOverlay}>
-            <View style={styles.playButton}>
-              <Ionicons name="play" size={32} color={Colors.background.secondary} />
+          {course.thumbnail ? (
+            <>
+              <CachedCourseThumbnail
+                uri={course.thumbnail}
+                width={SCREEN_WIDTH}
+                height={220}
+                borderRadius={0}
+                lazyLoad={true}
+                quality={85}
+                accessibilityLabel={`Course thumbnail for ${course.title}`}
+              />
+              <View style={styles.heroOverlay}>
+                <View style={styles.playButton}>
+                  <Ionicons name="play" size={32} color="#FFFFFF" />
+                </View>
+              </View>
+            </>
+          ) : (
+            // No cover image: the mascot on brand blue instead of a grey box.
+            <View style={styles.heroPlain}>
+              <Mascot mood="wave" size={150} />
             </View>
-          </View>
+          )}
         </TouchableOpacity>
 
         {/* Course Title Section */}
@@ -847,7 +847,6 @@ const styles = StyleSheet.create({
     ...Typography.display,
     fontSize: Typography.display.fontSize.subtitle,
     color: Colors.text.primary,
-    marginHorizontal: 40,
   },
   shareButton: {
     width: 40,
@@ -879,12 +878,19 @@ const styles = StyleSheet.create({
   },
   playButton: {
     width: 72,
-    height: 72,
+    height: 68,
     borderRadius: 36,
-    backgroundColor: Colors.background.secondary,
+    backgroundColor: Colors.primary,
+    borderBottomWidth: 6,
+    borderBottomColor: Colors.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.large,
+  },
+  heroPlain: {
+    flex: 1,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
   titleSection: {
     paddingHorizontal: Spacing.lg,
