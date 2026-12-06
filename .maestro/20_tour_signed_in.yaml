@@ -111,6 +111,10 @@ appId: com.learnrithm.learnrithmai
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
+- extendedWaitUntil:
+    notVisible: "Loading course..."
+    timeout: 30000
+    optional: true
 - takeScreenshot: in_16_course_detail
 - scroll
 - takeScreenshot: in_16_course_detail_scrolled
@@ -119,6 +123,10 @@ appId: com.learnrithm.learnrithmai
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
+- extendedWaitUntil:
+    notVisible: "Loading lesson..."
+    timeout: 30000
+    optional: true
 - takeScreenshot: in_17_course_lesson
 - scroll
 - takeScreenshot: in_17_course_lesson_scrolled
