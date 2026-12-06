@@ -66,6 +66,15 @@ const FACE_FOR_MOOD: Record<MascotMood, Face> = {
   sleep: 'sleepy',
 };
 
+/**
+ * A rotation pivot in whole pixels. Sizes that do not divide evenly gave
+ * long fractions ("98.45333333333333px") and on Android those layers did
+ * not draw at all, so the fox lost its head at some sizes.
+ */
+function pivot(x: number, y: number): { transformOrigin: [number, number, number] } {
+  return { transformOrigin: [Math.round(x), Math.round(y), 0] };
+}
+
 /** One full-size drawing layer. */
 function Layer({ size, children }: { size: number; children: React.ReactNode }) {
   return (
@@ -182,14 +191,14 @@ function Arm({
   const fore = `M${sx} ${ey} L${sx} ${ey + FOREARM}`;
   return (
     <Animated.View
-      style={[styles.layer, { transformOrigin: `${sx * k}px ${SHOULDER_Y * k}px` }, upperStyle]}
+      style={[styles.layer, pivot(sx * k, SHOULDER_Y * k), upperStyle]}
     >
       <Layer size={size}>
         <Path d={upper} stroke={BLUE_DARK} strokeWidth={23} strokeLinecap="round" />
         <Path d={upper} stroke={BLUE} strokeWidth={17} strokeLinecap="round" />
       </Layer>
       <Animated.View
-        style={[styles.layer, { transformOrigin: `${sx * k}px ${ey * k}px` }, foreStyle]}
+        style={[styles.layer, pivot(sx * k, ey * k), foreStyle]}
       >
         <Layer size={size}>
           <Path d={fore} stroke={BLUE_DARK} strokeWidth={23} strokeLinecap="round" />
@@ -453,7 +462,7 @@ export default function Mascot({
     transform: [{ translateX: zzz.value * 26 * k }, { translateY: -zzz.value * 44 * k }] as const,
   }));
 
-  const origin = (x: number, y: number) => ({ transformOrigin: `${x * k}px ${y * k}px` });
+  const origin = (x: number, y: number) => pivot(x * k, y * k);
 
   return (
     <View
