@@ -159,13 +159,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # "[quick]" in the commit message runs only the standard-phone tour.
+        # "[quick]" in the commit message runs only sign-in and the signed-in tour on the standard phone.
         # Otherwise:
         #   phone (411dp wide): every flow, plus the tours again as "phone-dark"
         #   small (320dp wide): the narrowest phones still in use
         #   large (600dp wide): foldables and small tablets
         include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]')
-          && '[{"label":"phone-dark","suite":"tour","screen":"","night":"yes"}]'
+          && '[{"label":"phone-dark","suite":"quick","screen":"","night":"yes"}]'
           || '[{"label":"phone-light","suite":"full","screen":"","night":"no"},{"label":"phone-dark","suite":"tour","screen":"","night":"yes"},{"label":"small-light","suite":"tour","screen":"720x1280@360","night":"no"},{"label":"large-light","suite":"tour","screen":"1200x2000@320","night":"no"}]') }}
 
     env:
