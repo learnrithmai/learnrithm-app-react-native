@@ -14,7 +14,7 @@ import MascotSays from '@/components/mascot/MascotSays';
 const GOLD = '#FFC107';
 const GOLD_EDGE = '#E0A800';
 
-export default function XpLevelHeader({ name }: { name?: string }) {
+export default function XpLevelHeader({ name, compact }: { name?: string; compact?: boolean }) {
   const { currentLevel, currentXp, xpToNextLevel, levelProgressPct } = useUserProgress();
   const level = currentLevel || 1;
   const pct = Math.min(100, Math.max(0, Math.round(levelProgressPct || 0)));
@@ -24,7 +24,7 @@ export default function XpLevelHeader({ name }: { name?: string }) {
 
   return (
     <View style={styles.wrap}>
-      <MascotSays
+      {!compact && <MascotSays
         text={name ? `Good to see you, ${name}!` : 'Good to see you!'}
         detail={
           toNext > 0
@@ -33,7 +33,7 @@ export default function XpLevelHeader({ name }: { name?: string }) {
         }
         mood={nearlyThere ? 'cheer' : 'wave'}
         style={styles.says}
-      />
+      />}
 
       <View style={styles.levelRow}>
         <View style={styles.levelBadge}>

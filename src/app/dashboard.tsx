@@ -33,6 +33,7 @@ import RefreshAdBank from '@/components/RefreshAdBank';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import StreakWeek from '@/components/StreakWeek';
+import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
 import StreakCelebration from '@/components/StreakCelebration';
@@ -421,48 +422,20 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* The mascot greets the learner above a thick level bar. */}
-        <XpLevelHeader name={userName.split(' ')[0]} />
+        <Text style={styles.greeting} numberOfLines={1}>
+          Good to see you, {userName.split(' ')[0]}!
+        </Text>
 
-        {/* One obvious next thing to do — the screen's main action. */}
-        {!loading && (
-          <View style={styles.nextUpCard}>
-            <Text style={styles.nextUpEyebrow}>
-              {nextCourse ? 'PICK UP WHERE YOU LEFT OFF' : 'START HERE'}
-            </Text>
-            <Text style={styles.nextUpTitle} numberOfLines={2}>
-              {nextCourse ? String(nextCourse.title ?? '').replace(/\s+/g, ' ').trim() : 'Test yourself with a quick quiz'}
-            </Text>
-            {nextCourse ? (
-              <View style={styles.nextUpProgressRow}>
-                <View style={styles.nextUpBar}>
-                  <View
-                    style={[
-                      styles.nextUpBarFill,
-                      { width: `${Math.min(100, Math.max(6, Number(nextCourse.progress) || 0))}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.nextUpPct}>{Number(nextCourse.progress) || 0}%</Text>
-              </View>
-            ) : (
-              <Text style={styles.nextUpHint}>Ten questions on any topic you like.</Text>
-            )}
-            <AppButton
-              title={nextCourse ? 'CONTINUE' : 'START A QUIZ'}
-              onPress={() =>
-                handleNavigate(nextCourse ? `/course/detail/${nextCourse.id}` : '/quiz')
-              }
-              testID="dashboard-next-up"
-            />
-          </View>
-        )}
+        {/* The course as a trail of lesson buttons: the blue one is next. */}
+        {!loading && <LearningPath course={nextCourse} onOpen={handleNavigate} />}
 
         {/* This week's streak, and what today needs to keep it. */}
         <StreakWeek />
 
         {/* Daily Tasks */}
         <DailyTasksCard />
+
+        <XpLevelHeader compact />
 
         {/* Stats Section */}
         <View style={styles.section}>
@@ -651,6 +624,14 @@ const styles = StyleSheet.create({
     fontSize: 26,
     color: Colors.text.primary,
     lineHeight: 32,
+  },
+
+  greeting: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 22,
+    color: Colors.text.primary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.md,
   },
 
   headerActions: {
