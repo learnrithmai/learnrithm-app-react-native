@@ -27,6 +27,8 @@ import Animated, {
   FadeOut,
   FadeInUp,
 } from 'react-native-reanimated';
+import OptionTile from '@/components/OptionTile';
+import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -147,30 +149,16 @@ export default function Screen1_GradeCheck() {
               entering={FadeInUp.delay(200 + index * 80).duration(400)}
               style={styles.gridItem}
             >
-              <TouchableOpacity
-                style={[
-                  styles.optionCard,
-                  selectedGrade === option.id && styles.selectedCard,
-                ]}
-                onPress={() => handleGradeSelect(option.id)}
-                activeOpacity={0.8}
+              <OptionTile
+                layout="grid"
+                label={option.label}
+                sublabel={option.sublabel || undefined}
+                icon={iconForOption(option.id)}
+                selected={selectedGrade === option.id}
                 disabled={!!selectedGrade}
-                accessibilityLabel={option.label}
+                onPress={() => handleGradeSelect(option.id)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: selectedGrade === option.id }}
-              >
-                <View style={styles.optionContent}>
-                  <Text style={styles.emoji}>{option.emoji}</Text>
-                  <View style={styles.optionTextContainer}>
-                    <Text style={styles.optionLabel}>{option.label}</Text>
-                    {option.sublabel && (
-                      <Text style={styles.optionSublabel}>
-                        {option.sublabel}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
+              />
             </Animated.View>
           ))}
         </View>
