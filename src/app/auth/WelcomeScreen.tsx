@@ -276,11 +276,11 @@ const styles = StyleSheet.create({
   illustrationContainer: {
     // Short phones: a smaller, clipped illustration so both buttons fit on
     // screen above the ad dock.
-    height: isCompact ? 130 : Math.min(SCREEN_HEIGHT * 0.45, 320),
+    height: isCompact ? 80 : Math.min(SCREEN_HEIGHT * 0.45, 320),
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.xl,
+    marginBottom: isCompact ? Spacing.md : Spacing.xl,
   },
 
   illustrationCircle: {

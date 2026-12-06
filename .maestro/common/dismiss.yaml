@@ -1,8 +1,12 @@
 appId: com.learnrithm.learnrithmai
 ---
-# First-launch prompts that sit on top of every screen until answered.
-- waitForAnimationToEnd:
-    timeout: 5000
+# Prompts that sit on top of every screen until answered. The tracking-consent
+# dialog can take several seconds to appear after launch, so wait for it
+# instead of checking once.
+- extendedWaitUntil:
+    visible: "Got it!"
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible: "Got it!"

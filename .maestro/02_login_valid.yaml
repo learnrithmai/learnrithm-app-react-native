@@ -31,8 +31,12 @@ appId: com.learnrithm.learnrithmai
 
 # First login after cold start can take >10s (observed 3.6-10s via API)
 - extendedWaitUntil:
-    visible: "Your Progress"
+    visible: "Your Progress|.*day streak"
     timeout: 45000
+- runFlow: common/popups.yaml
+- extendedWaitUntil:
+    visible: "Your Progress"
+    timeout: 10000
 
 # Dismiss notification permission modal if it appears
 - runFlow:
