@@ -21,6 +21,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  Modal,
   Animated,
   StyleSheet,
   AccessibilityInfo,
@@ -38,6 +39,10 @@ import { quizCopy } from '@/constants/quizCopy';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
 import ExplanationVideo from '@/components/quiz/ExplanationVideo';
 import Mascot from '@/components/mascot/Mascot';
+
+// Feedback copy carries emoji; the sheet uses an icon and the mascot instead.
+const stripEmoji = (text: string) =>
+  text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B50}]/gu, '').trim();
 
 /** The slice of QuizQuestion this experience actually renders. */
 export type QuizExperienceQuestion = Pick<
@@ -347,119 +352,81 @@ export function QuizQuestionExperience({
         })}
       </View>
 
-      {/* Feedback Overlay */}
-      {showFeedback && (
-        <Animated.View
-          style={[
-            styles.feedbackOverlay,
-            {
-              opacity: feedbackOpacity.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, 1],
-              }),
-            },
-          ]}
-          accessible={true}
-          accessibilityLabel={isCorrect ? 'Correct answer feedback' : 'Incorrect answer feedback'}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          importantForAccessibility="yes"
-        >
-          {/* Scrollable so the explanation VIDEO (last element, 210px) is
-              always reachable — with a long text explanation the centered
-              overlay pushed it below the screen with no way to scroll.
-              flex:1 (not size-to-content) — ScrollViews without explicit
-              height can collapse to 0 inside centered overlays on iOS. */}
-          <ScrollView
-            style={styles.feedbackScroll}
-            contentContainerStyle={styles.feedbackScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-          {isCorrect ? (
-            <View
-              style={styles.correctFeedback}
-              accessible={true}
-              accessibilityLabel={`Correct! ${correctTitle}. ${streak >= 3 ? streakMessage : `You earned ${pointsLabel} points`}`}
-              accessibilityRole="text"
-            >
-              <Text
-                style={styles.feedbackTitle}
-                accessible={true}
-                accessibilityLabel={correctTitle}
-                accessibilityRole="text"
-              >
-                {correctTitle}
-              </Text>
-              <Text
-                style={styles.feedbackSubtitle}
-                accessible={true}
-                accessibilityLabel={streak >= 3 ? streakMessage : `You earned ${pointsLabel} points`}
-                accessibilityRole="text"
-              >
-                {streak >= 3 ? streakMessage : `+${pointsLabel} points`}
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={styles.incorrectFeedback}
-              accessible={true}
-              accessibilityLabel={`Incorrect. ${incorrectTitle}. The correct answer is ${question.options[question.correctAnswer]}`}
-              accessibilityRole="alert"
-            >
-              <Text
-                style={styles.feedbackTitle}
-                accessible={true}
-                accessibilityLabel={incorrectTitle}
-                accessibilityRole="text"
-              >
-                {incorrectTitle}
-              </Text>
-              <Text
-                style={styles.feedbackSubtitle}
-                accessible={true}
-                accessibilityLabel={`The correct answer is ${question.options[question.correctAnswer]}`}
-                accessibilityRole="text"
-              >
-                The correct answer is: {question.options[question.correctAnswer]}
-              </Text>
-            </View>
-          )}
-
-          {/* Explanation text for every answered question; the YouTube video
-              plays only when the learner FAILED the question — the moment
-              they want to understand why. */}
-          {question.explanation ? (
-            <Text
-              style={styles.feedbackExplanation}
-              accessible={true}
-              accessibilityLabel={`Explanation: ${question.explanation}`}
-              accessibilityRole="text"
-            >
-              {question.explanation}
-            </Text>
-          ) : null}
-          {!isCorrect && explanationVideoId && (
-            <ExplanationVideo videoId={explanationVideoId} />
-          )}
-
-          {/* Action Buttons */}
+      {/* Feedback sheet: slides up from the bottom so the question stays
+          readable above it and the Next button is always on screen. */}
+      <Modal
+        visible={showFeedback}
+        transparent
+        animationType={prefersReducedMotion ? 'none' : 'slide'}
+        statusBarTranslucent
+        onRequestClose={() => {}}
+      >
+        <View style={styles.sheetBackdrop} pointerEvents="box-none">
           <View
-            style={styles.feedbackActions}
-            accessible={true}
-            accessibilityLabel="Quiz feedback actions"
-            accessibilityRole="none"
+            style={[
+              styles.sheet,
+              isCorrect ? styles.sheetCorrect : styles.sheetIncorrect,
+            ]}
+            accessibilityLiveRegion="assertive"
           >
+            <View style={styles.sheetHeader}>
+              <Mascot mood={isCorrect ? 'cheer' : 'sad'} size={72} />
+              <View style={styles.sheetHeaderText}>
+                <View style={styles.sheetVerdictRow}>
+                  <Ionicons
+                    name={isCorrect ? 'checkmark-circle' : 'close-circle'}
+                    size={22}
+                    color={isCorrect ? Colors.secondary : Colors.error}
+                  />
+                  <Text
+                    style={[
+                      styles.feedbackTitle,
+                      { color: isCorrect ? Colors.secondaryDark : Colors.error },
+                    ]}
+                    accessibilityRole="alert"
+                  >
+                    {stripEmoji(isCorrect ? correctTitle : incorrectTitle)}
+                  </Text>
+                </View>
+                <Text style={styles.feedbackSubtitle}>
+                  {isCorrect
+                    ? streak >= 3
+                      ? stripEmoji(streakMessage)
+                      : `+${pointsLabel} points`
+                    : `Correct answer: ${question.options[question.correctAnswer]}`}
+                </Text>
+              </View>
+            </View>
+
+            {/* Explanation for every answered question; the video plays only
+                when the learner missed it. Scrolls inside the sheet. */}
+            {question.explanation || (!isCorrect && explanationVideoId) ? (
+              <ScrollView
+                style={styles.feedbackScroll}
+                showsVerticalScrollIndicator={false}
+              >
+                {question.explanation ? (
+                  <Text
+                    style={styles.feedbackExplanation}
+                    accessibilityLabel={`Explanation: ${question.explanation}`}
+                  >
+                    {question.explanation}
+                  </Text>
+                ) : null}
+                {!isCorrect && explanationVideoId && (
+                  <ExplanationVideo videoId={explanationVideoId} />
+                )}
+              </ScrollView>
+            ) : null}
+
             <TouchableOpacity
-              style={styles.nextButton}
+              style={[styles.nextButton, isCorrect && styles.nextButtonCorrect]}
               onPress={onNext}
               activeOpacity={0.8}
               accessible={true}
               accessibilityLabel={isLastQuestion
                 ? `Finish quiz. Submit all answers and see results`
                 : `Next question. Go to question ${questionIndex + 2} of ${totalQuestions}`}
-              accessibilityHint={isLastQuestion
-                ? 'Double tap to complete quiz and view results'
-                : 'Double tap to continue to next question'}
               accessibilityRole="button"
               testID="quiz-next-button"
             >
@@ -470,17 +437,8 @@ export function QuizQuestionExperience({
               </Text>
             </TouchableOpacity>
           </View>
-          </ScrollView>
-        </Animated.View>
-      )}
-
-      {/* The mascot reacts to the answer. A plain sibling of the fading
-          overlay: its own animated parts do not draw inside that wrapper. */}
-      {showFeedback && (
-        <View style={styles.feedbackMascot} pointerEvents="none">
-          <Mascot mood={isCorrect ? 'cheer' : 'sad'} size={104} />
         </View>
-      )}
+      </Modal>
     </>
   );
 }
@@ -508,9 +466,9 @@ const styles = StyleSheet.create({
   },
   questionText: {
     ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
+    fontSize: 22,
     color: Colors.text.primary,
-    lineHeight: Typography.display.fontSize.title * 1.3,
+    lineHeight: 30,
     flex: 1,
     textAlign: 'left',
     alignSelf: 'flex-start',
@@ -582,74 +540,65 @@ const styles = StyleSheet.create({
   answerTextIncorrect: {
     color: Colors.warning,
   },
-  feedbackOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(253, 248, 240, 0.95)',
-    padding: Spacing.xl,
-  },
-  // Scroll container inside the feedback overlay — fills the overlay
-  // (flex:1) and centers its content via contentContainerStyle; content
-  // scrolls when the explanation + video overflow.
-  feedbackScroll: {
+  sheetBackdrop: {
     flex: 1,
-    width: '100%',
+    justifyContent: 'flex-end',
   },
-  feedbackScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    // Room for the mascot pinned to the top of the overlay.
-    paddingTop: 112,
+  sheet: {
+    maxHeight: '72%',
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+    borderRightWidth: 2,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xl,
   },
-  correctFeedback: {
-    alignItems: 'center',
+  sheetCorrect: {
+    backgroundColor: '#E9F6EE',
+    borderColor: '#BFE3CD',
   },
-  incorrectFeedback: {
+  sheetIncorrect: {
+    backgroundColor: '#FDECEE',
+    borderColor: '#F6C6CB',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  sheetHeaderText: {
+    flex: 1,
+  },
+  sheetVerdictRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  feedbackScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    marginBottom: Spacing.sm,
   },
   feedbackTitle: {
     ...Typography.display,
-    fontSize: 32,
-    color: Colors.text.primary,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
+    fontSize: 20,
+    flex: 1,
   },
   feedbackSubtitle: {
     ...Typography.body,
-    fontSize: Typography.body.fontSize.large,
-    color: Colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: Spacing.xl,
+    fontSize: Typography.body.fontSize.regular,
+    color: Colors.text.primary,
+    marginTop: 4,
   },
-  feedbackActions: {
-    width: '100%',
-    gap: Spacing.md,
-    // Breathing room between the video block above and the Next/See Results
-    // button — they sat flush together once the video landed above it.
-    marginTop: Spacing.lg,
-  },
-  // Inline explanation text + YouTube video (feedback overlay) — mirrors
-  // onboarding Screen5. The video is rendered exactly like the course lesson
-  // page: a WebView embed with an "Open in YouTube App" fallback on error.
   feedbackExplanation: {
-    width: '100%',
     ...Typography.body,
     fontSize: Typography.body.fontSize.regular,
     color: Colors.text.secondary,
-    textAlign: 'center',
     lineHeight: Typography.body.fontSize.regular * 1.5,
     marginBottom: Spacing.md,
-  },
-
-  feedbackMascot: {
-    position: 'absolute',
-    top: Spacing.lg,
-    alignSelf: 'center',
-    zIndex: 10,
   },
   nextButton: {
     backgroundColor: Colors.primary,
@@ -658,9 +607,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 220,
+    marginTop: Spacing.sm,
     borderBottomWidth: 5,
-    borderBottomColor: '#0254B3',
+    borderBottomColor: Colors.primaryDark,
+  },
+  nextButtonCorrect: {
+    backgroundColor: Colors.secondary,
+    borderBottomColor: Colors.secondaryDark,
   },
   nextButtonText: {
     ...Typography.body,
