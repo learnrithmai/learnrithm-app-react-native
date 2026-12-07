@@ -63,9 +63,9 @@ appId: com.learnrithm.learnrithmai
 - takeScreenshot: tab_assignments
 
 # Filters
-- tapOn: "Pending"
-- tapOn: "Completed"
-- tapOn: "All"
+- tapOn: "Pending · [0-9]+"
+- tapOn: "Completed · [0-9]+"
+- tapOn: "All · [0-9]+"
 
 # Tab 5: back to Dashboard
 - tapOn: "Dashboard"

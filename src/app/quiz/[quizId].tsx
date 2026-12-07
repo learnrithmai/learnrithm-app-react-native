@@ -1512,7 +1512,7 @@ export default function QuizTakingScreen() {
         <View
           style={styles.loadingContainer}
           accessible={true}
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <ActivityIndicator
             size="large"
@@ -1575,7 +1575,7 @@ export default function QuizTakingScreen() {
         <View
           style={styles.loadingContainer}
           accessible={true}
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <ActivityIndicator
             size="large"
@@ -1611,7 +1611,7 @@ export default function QuizTakingScreen() {
         <View
           style={styles.loadingContainer}
           accessible={true}
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <Ionicons
             name="alert-circle"
@@ -1724,7 +1724,7 @@ export default function QuizTakingScreen() {
           style={styles.progressContainer}
           accessible={true}
           accessibilityLabel={`Question ${currentQuestionIndex + 1} of ${questions.length}. Progress: ${Math.round((currentQuestionIndex + 1) / questions.length * 100)} percent`}
-          accessibilityRole="progress"
+          accessibilityRole="progressbar"
           accessibilityLiveRegion="polite"
         >
           <View style={styles.progressInfo}>

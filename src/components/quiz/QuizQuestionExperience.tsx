@@ -228,13 +228,13 @@ export function QuizQuestionExperience({
         ]}
         accessible={true}
         accessibilityLabel={`Question ${questionIndex + 1} of ${totalQuestions}`}
-        accessibilityRole="region"
+        accessibilityRole="none"
         accessibilityLiveRegion="polite"
       >
         <View
           style={styles.questionHeader}
           accessible={true}
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <Text
             style={styles.questionText}
@@ -447,7 +447,7 @@ export function QuizQuestionExperience({
             style={styles.feedbackActions}
             accessible={true}
             accessibilityLabel="Quiz feedback actions"
-            accessibilityRole="region"
+            accessibilityRole="none"
           >
             <TouchableOpacity
               style={styles.nextButton}

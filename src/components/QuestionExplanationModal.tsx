@@ -150,7 +150,7 @@ export const QuestionExplanationModal: React.FC<QuestionExplanationModalProps> =
       animationType="none"
       statusBarTranslucent
       testID="question-explanation-modal"
-      accessibilityRole="modal"
+      accessibilityRole="none"
     >
       {/* Backdrop */}
       <TouchableOpacity

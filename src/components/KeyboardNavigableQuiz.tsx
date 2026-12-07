@@ -301,7 +301,7 @@ export const KeyboardNavigableQuiz: React.FC<KeyboardNavigableQuizProps> = ({
       ref={quizRef}
       style={[styles.container, style]}
       accessible={true}
-      accessibilityRole="region"
+      accessibilityRole="none"
       accessibilityLabel={`Quiz question ${currentQuestionIndex + 1} of ${totalQuestions}`}
       accessibilityHint="Use arrow keys or tab to navigate. Press number keys 1-4 to select answers. Press Enter to submit."
       accessibilityLiveRegion="polite"
@@ -340,7 +340,7 @@ export const KeyboardNavigableQuiz: React.FC<KeyboardNavigableQuizProps> = ({
         style={styles.answersContainer}
         keyboardShouldPersistTaps="handled"
         accessible={true}
-        accessibilityRole="region"
+        accessibilityRole="none"
         accessibilityLabel="Answer options"
       >
         {currentQuestion.options.map((option, index) => (

@@ -42,9 +42,12 @@ appId: com.learnrithm.learnrithmai
     timeout: 30000
 
 # Case 5: nonexistent account email
+- tapOn:
+    id: "signin-email"
 - eraseText
 - inputText: "ghost@nonexistent-test.invalid"
-- tapOn: "Enter your password"
+- tapOn:
+    id: "signin-password"
 - eraseText
 - inputText: "Whatever123!"
 - tapOn: "Sign In"

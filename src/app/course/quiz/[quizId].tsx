@@ -520,7 +520,7 @@ export default function QuizScreen() {
           style={[styles.bottomBar, { paddingBottom: insets.bottom }]}
           accessible={true}
           accessibilityLabel="Quiz result actions"
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <AppButton
             title="Retry Quiz"
@@ -675,7 +675,7 @@ export default function QuizScreen() {
         style={[styles.bottomBar, { paddingBottom: insets.bottom }]}
         accessible={true}
         accessibilityLabel="Quiz action buttons"
-        accessibilityRole="region"
+        accessibilityRole="none"
       >
         {!showExplanation ? (
           <AppButton

@@ -92,7 +92,7 @@ export const AccessibleQuizControls: React.FC<AccessibleQuizControlsProps> = ({
     <View
       style={styles.container}
       accessible={true}
-      accessibilityRole="region"
+      accessibilityRole="none"
       accessibilityLabel="Quiz controls"
     >
       {buttons.map((button, index) => (

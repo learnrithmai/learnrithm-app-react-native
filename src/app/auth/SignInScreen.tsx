@@ -20,6 +20,7 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  Keyboard,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -146,6 +147,9 @@ export default function SignInScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     if (!validate()) return;
+
+    // The sign-in error shows below the form, where an open keyboard hides it.
+    Keyboard.dismiss();
 
     try {
       clearError(); // Clear any previous auth errors
@@ -543,6 +547,7 @@ export default function SignInScreen() {
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
+                testID="signin-email"
                 placeholder="your@email.com"
                 placeholderTextColor={Colors.text.tertiary}
                 selectionColor={Colors.primary}
@@ -570,6 +575,7 @@ export default function SignInScreen() {
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
+                testID="signin-password"
                 placeholder="Enter your password"
                 placeholderTextColor={Colors.text.tertiary}
                 selectionColor={Colors.primary}

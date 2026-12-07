@@ -550,7 +550,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
             style={styles.header}
             accessible={true}
             accessibilityLabel="Quiz header"
-            accessibilityRole={'region' as any}
+            accessibilityRole="none"
           >
             <TouchableOpacity
               onPress={() => onClose({ quizFailedToLoad: state.loadFailed })}

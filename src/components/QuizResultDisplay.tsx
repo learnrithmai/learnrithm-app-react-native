@@ -305,7 +305,7 @@ export default function QuizResultDisplay({
       style={[styles.container, { paddingBottom: insets.bottom + Spacing.xl }]}
       accessible={true}
       accessibilityLabel="Quiz results screen"
-      accessibilityRole="region"
+      accessibilityRole="none"
     >
       {/* Header */}
       <View
@@ -329,7 +329,7 @@ export default function QuizResultDisplay({
         <View
           style={styles.titleContainer}
           accessible={true}
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <Text
             style={styles.title}
@@ -442,7 +442,7 @@ export default function QuizResultDisplay({
           style={styles.metricsSection}
           accessible={true}
           accessibilityLabel="Performance metrics section"
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <Text
             style={styles.sectionTitle}
@@ -586,7 +586,7 @@ export default function QuizResultDisplay({
             style={styles.topicsSection}
             accessible={true}
             accessibilityLabel="Topic performance section"
-            accessibilityRole="region"
+            accessibilityRole="none"
           >
             <Text
               style={styles.sectionTitle}
@@ -608,7 +608,7 @@ export default function QuizResultDisplay({
                 <View
                   style={styles.topicHeader}
                   accessible={true}
-                  accessibilityRole="region"
+                  accessibilityRole="none"
                 >
                   <Text
                     style={styles.topicName}
@@ -663,7 +663,7 @@ export default function QuizResultDisplay({
           style={styles.reviewSection}
           accessible={true}
           accessibilityLabel="Answer review section"
-          accessibilityRole="region"
+          accessibilityRole="none"
         >
           <Text
             style={styles.sectionTitle}
@@ -693,7 +693,7 @@ export default function QuizResultDisplay({
                 <View
                   style={styles.questionHeader}
                   accessible={true}
-                  accessibilityRole="region"
+                  accessibilityRole="none"
                 >
                   <View
                     style={[styles.answerIndicator, isCorrect ? styles.correctIndicator : styles.wrongIndicator]}

@@ -454,7 +454,7 @@ describe('QuizReview', () => {
       const { getByTestId } = render(<QuizReview {...defaultProps} />);
 
       const modal = getByTestId('quiz-review-modal');
-      expect(modal.props.accessibilityRole).toBe('modal');
+      expect(modal.props.accessibilityRole).toBe('none');
     });
 
     test('close button has accessibility label', () => {

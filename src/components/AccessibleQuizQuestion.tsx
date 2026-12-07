@@ -55,7 +55,7 @@ export const AccessibleQuizQuestion: React.FC<AccessibleQuizQuestionProps> = ({
     <View
       style={styles.container}
       accessible={true}
-      accessibilityRole="region"
+      accessibilityRole="none"
       accessibilityLabel={`Question ${questionNumber} of ${totalQuestions}`}
     >
       {/* Progress indicator */}
