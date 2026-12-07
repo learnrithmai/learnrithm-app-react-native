@@ -78,4 +78,4 @@ appId: com.learnrithm.learnrithmai
       - takeScreenshot: settings_about
 
 - tapOn:
-    label: "Go back"
+    text: "Go back"
