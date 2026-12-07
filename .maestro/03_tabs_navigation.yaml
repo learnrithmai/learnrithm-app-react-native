@@ -28,8 +28,10 @@ appId: com.learnrithm.learnrithmai
     visible: "Add a course"
     timeout: 20000
 - takeScreenshot: tab_courses
-- tapOn:
-    label: "Go back"
+- openLink: "learnrithm://dashboard"
+- extendedWaitUntil:
+    visible: "Good to see you.*"
+    timeout: 15000
 
 # Tab 2: AI Helper (no tab bar on this screen)
 - tapOn: "AI Helper"
@@ -37,8 +39,10 @@ appId: com.learnrithm.learnrithmai
     visible: "Ask me to explain anything..."
     timeout: 20000
 - takeScreenshot: tab_ai_helper
-- tapOn:
-    label: "Go back"
+- openLink: "learnrithm://dashboard"
+- extendedWaitUntil:
+    visible: "Good to see you.*"
+    timeout: 15000
 
 # Tab 3: Quiz (no tab bar on this screen, X close)
 - tapOn: "Quiz"
@@ -46,8 +50,10 @@ appId: com.learnrithm.learnrithmai
     visible: "Create Your Quiz"
     timeout: 20000
 - takeScreenshot: tab_quiz
-- tapOn:
-    label: "Close"
+- openLink: "learnrithm://dashboard"
+- extendedWaitUntil:
+    visible: "Good to see you.*"
+    timeout: 15000
 
 # Tab 4: Assignments (has tab bar)
 - tapOn: "Assignments"

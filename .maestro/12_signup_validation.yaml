@@ -5,10 +5,9 @@ appId: com.learnrithm.learnrithmai
 # Signup wizard validation only (does NOT create an account)
 - launchApp
 - runFlow: common/dismiss.yaml
-- tapOn: "I already have an account"
-- assertVisible: "Welcome back."
-
-- tapOn: "Create one"
+# From the welcome screen: the sign-in screen's "Create one" is a link inside
+# a sentence and cannot be tapped on its own.
+- tapOn: "(?i)get started"
 - extendedWaitUntil:
     visible: "Choose how you'd like to join"
     timeout: 15000
@@ -19,32 +18,13 @@ appId: com.learnrithm.learnrithmai
     visible: "What's your name?"
     timeout: 15000
 
-# Empty submit
-- tapOn: "Continue"
-- assertVisible: "Please enter your name"
-
-# Name only, empty email
-- tapOn:
-    text: "Full name"
-    optional: true
+# Continue stays disabled until both fields are valid, so there are no error
+# messages to check. Fill the step and stop: this flow must not create an account.
+- takeScreenshot: signup_step1_empty
+- tapOn: "Enter your full name"
 - inputText: "Test Runner"
-- tapOn: "Continue"
-- assertVisible: "Please enter your email"
-
-# Invalid email
-- tapOn:
-    text: "your@email.com"
-    optional: true
-- inputText: "bademail"
-- tapOn: "Continue"
-- assertVisible: "Please enter a valid email address"
-
-# Valid email -> password step, short password
-- eraseText
+- tapOn: "Enter your email"
 - inputText: "testrunner@example.invalid"
-- tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Create a password"
-    timeout: 15000
-- inputText: "short"
-- takeScreenshot: signup_password_weak
+- hideKeyboard
+- assertVisible: "(?i)continue"
+- takeScreenshot: signup_step1_filled

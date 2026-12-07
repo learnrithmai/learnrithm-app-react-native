@@ -79,7 +79,7 @@ appId: com.learnrithm.learnrithmai
       visible: "Good to see you.*"
     commands:
       - tapOn:
-          label: "settings"
+          text: "settings"
           optional: true
       - runFlow:
           when:
@@ -87,5 +87,5 @@ appId: com.learnrithm.learnrithmai
           commands:
             - takeScreenshot: settings_from_dashboard
             - tapOn:
-                label: "Go back"
+                text: "Go back"
                 optional: true

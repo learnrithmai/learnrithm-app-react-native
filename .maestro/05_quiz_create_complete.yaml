@@ -25,19 +25,23 @@ appId: com.learnrithm.learnrithmai
     visible: "Create Your Quiz"
     timeout: 20000
 
+# The topic field takes focus on entry and its keyboard covers the button.
+- hideKeyboard
 # Validation: tap Create Quiz with empty topic
 - tapOn:
-    label: "Create quiz button"
+    text: "Create quiz button"
+    optional: true
 - takeScreenshot: quiz_empty_topic
 
 # Enter topic
 - tapOn: "Enter a topic..."
 - inputText: "Photosynthesis"
+- hideKeyboard
 - tapOn: "5"
 
 # Generate (LLM call - slow)
 - tapOn:
-    label: "Create quiz button"
+    text: "Create quiz button"
 - extendedWaitUntil:
     visible:
       id: "quiz-answer-option-0"

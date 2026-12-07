@@ -30,7 +30,7 @@ appId: com.learnrithm.learnrithmai
 - tapOn: "Ask me to explain anything..."
 - inputText: "Explain photosynthesis in one sentence"
 - tapOn:
-    label: "send"
+    text: "send"
     optional: true
 # Wait for a reply bubble (AI latency) - typing indicator shows first
 - extendedWaitUntil:
@@ -40,7 +40,7 @@ appId: com.learnrithm.learnrithmai
 
 # History drawer
 - tapOn:
-    label: "time"
+    text: "time"
     optional: true
 - runFlow:
     when:

@@ -31,7 +31,7 @@ appId: com.learnrithm.learnrithmai
 - eraseText
 - inputText: ${LOGIN_EMAIL}
 - tapOn: "Sign In"
-- assertVisible: "Please enter your password"
+- assertVisible: "Please enter (a|your) password"
 
 # Case 4: valid email, WRONG password (single attempt to avoid rate-limit)
 - tapOn: "Enter your password"

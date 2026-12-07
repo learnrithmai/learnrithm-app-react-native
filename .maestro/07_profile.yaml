@@ -45,5 +45,5 @@ appId: com.learnrithm.learnrithmai
       - takeScreenshot: profile_data_privacy
 
 - tapOn:
-    label: "Go back"
+    text: "Go back"
 - assertVisible: "Good to see you.*"
