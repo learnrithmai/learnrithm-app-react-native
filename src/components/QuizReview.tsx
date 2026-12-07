@@ -267,7 +267,7 @@ export function QuizReview({
         animationType="fade"
         transparent={true}
         testID="quiz-review-modal"
-        accessibilityRole="modal"
+        accessibilityRole="none"
       >
         <View style={[styles.modalOverlay, { paddingTop: insets.top }]}>
           <View style={styles.emptyStateContainer}>
@@ -291,7 +291,7 @@ export function QuizReview({
       animationType="fade"
       transparent={true}
       testID="quiz-review-modal"
-      accessibilityRole="modal"
+      accessibilityRole="none"
     >
       <Animated.View
         style={[

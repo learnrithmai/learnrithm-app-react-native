@@ -167,7 +167,7 @@ export const KeyboardNavigableContainer: React.FC<KeyboardNavigableContainerProp
       ref={containerRef}
       style={[styles.container, style]}
       accessible={true}
-      accessibilityRole="region"
+      accessibilityRole="none"
       accessibilityLabel="Keyboard navigable container"
       accessibilityHint="Use arrow keys or tab to navigate between elements"
       focusable={true}

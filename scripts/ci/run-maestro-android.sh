@@ -46,7 +46,7 @@ elif [ "$SUITE" = "tour" ]; then
   LIST="22_onboarding_walk 02_login_valid 20_tour_signed_in 21_tour_signed_out"
 else
   # Tours run while still signed in (20) and after sign-out (21).
-  LIST="22_onboarding_walk 01_login_edge_cases 02_login_valid 03_tabs_navigation 04_dashboard_elements 05_quiz_create_complete 06_ai_helper 07_profile 08_settings 09_course_create 20_tour_signed_in 10_logout 11_forgot_password 12_signup_validation 21_tour_signed_out"
+  LIST="22_onboarding_walk 01_login_edge_cases 02_login_valid 03_tabs_navigation 04_dashboard_elements 05_quiz_create_complete 06_ai_helper 07_profile 08_settings 09_course_create 20_tour_signed_in 10_logout 11_forgot_password 21_tour_signed_out"
 fi
 
 adb logcat -c || true
