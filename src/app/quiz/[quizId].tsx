@@ -86,6 +86,7 @@ import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AppButton from '@/components/AppButton';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
 import {
@@ -1860,7 +1861,7 @@ export default function QuizTakingScreen() {
           so both slots stay visible on every question page for the whole quiz,
           rotating their auctions every 30s while the learner thinks. Never
           pushes the question card or covers the skip button. */}
-      <RefreshAdBank
+      <RefreshAdBank zone={AD_ZONES.quizTop}
         messages={QUIZ_AD_MESSAGES}
         context={
           quizMetadata?.topicsCovered?.[0]

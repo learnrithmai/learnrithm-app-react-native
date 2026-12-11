@@ -1,20 +1,20 @@
 /**
- * Pure HTML builder for the Hola AI (TPC / Prebid) ad placement.
+ * Pure HTML builder for one Hola AI ad zone, following Hola's "Learnrithm ad
+ * integration update":
  *
- * Kept in its own module (no React / react-native imports) so it is trivial to
- * unit-test in isolation and so the React component can memoize on its inputs.
- *
- * The output mirrors the publisher's reference snippet
- * (`expo/public/test-ad.html`):
- *
- *   <script>window.tpc = { settings, data };</script>
+ *   <div id="<zone>"></div>
  *   <script async src=".../prebid.js"></script>
- *   <div id="tpc-learnrithm-ad"></div>
+ *   window.tpc.requestAd({ zone, rowLabel, chatId, messages })
  *
- * The ONLY additions over the reference page are a viewport meta, a transparent
- * background, and a small purely-observational "size bridge" that reports the
- * placement's real rendered height back to React Native (a WebView needs an
- * explicit height; a browser page does not). The bridge never calls into the SDK.
+ * The container is a named zone (no old tpc-learnrithm-ad container), there
+ * are no window.tpc.settings overrides (Hola's script owns refresh), and each
+ * request carries a fresh random chatId made inside the page. No user or
+ * account id is ever sent.
+ *
+ * Kept free of React imports so it is easy to unit-test. The only additions
+ * over Hola's snippet are a viewport meta, a transparent background, and a
+ * purely observational "size bridge" that reports the rendered height back to
+ * React Native (a WebView needs an explicit height).
  */
 
 /** Message shape the provider expects under window.tpc.data.messages. */
@@ -32,11 +32,18 @@ export interface TpcSettings {
   gppSid?: number[];
 }
 
-export const DEFAULT_PLACEMENT_ID = 'tpc-learnrithm-ad';
+/** Hola zone names used in the app. Each WebView holds one container. */
+export const AD_ZONES = {
+  helper: 'tpc-learnrithm-helper',
+  quizTop: 'tpc-learnrithm-quiz-top',
+  quizBottom: 'tpc-learnrithm-quiz-bottom',
+  dashboard: 'tpc-learnrithm-dashboard',
+  course: 'tpc-learnrithm-course',
+  setup: 'tpc-learnrithm-setup',
+} as const;
+export const DEFAULT_ZONE = AD_ZONES.setup;
 export const DEFAULT_BUNDLE_URL = 'https://s3.tpcsrv.com/clients/learnrithm/prebid.js';
 export const DEFAULT_PAGE_BASE_URL = 'https://learnrithm.com/';
-/** Matches the reference page (test-ad.html). */
-export const DEFAULT_SETTINGS: TpcSettings = { adDisplaySeconds: 30, adMaxRefresh: 3 };
 
 /**
  * Force-fill policy toggle. When true (and no explicit `intent` is passed),
@@ -251,9 +258,10 @@ function devLogScript(placementId: string): string {
 export function buildAdHtml(
   placementId: string,
   bundleUrl: string,
-  context: { messages: TpcMessage[]; chatId?: string; userId?: string },
+  context: { messages: TpcMessage[] },
   options: {
-    settings?: TpcSettings;
+    /** Label Hola prints above the ad. */
+    rowLabel?: string;
     dev?: boolean;
     forceFill?: boolean;
     intent?: TpcMessage | null;
@@ -273,13 +281,7 @@ export function buildAdHtml(
       ? [FORCE_FILL_MESSAGE]
       : conversationMessages;
 
-  // One window.tpc object, EXACTLY like the reference page (test-ad.html):
-  // settings + data.messages. No extra keys (sessionId/chatId/userId were
-  // non-spec and diverged from the known-working reference).
-  const tpc = {
-    settings: options.settings || DEFAULT_SETTINGS,
-    data: { messages },
-  };
+  const request = { zone: placementId, rowLabel: options.rowLabel || 'Sponsored', messages };
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -314,7 +316,6 @@ export function buildAdHtml(
        200px. Sizing-only: links, content and tracking are untouched. */
     #${placementId} img { max-height: 150px; object-fit: cover; }
   </style>
-  <script>window.tpc = ${JSON.stringify(tpc)};</script>
   <script>
   /* Inject the TPC bundle only once the placement has a real box. Auctioning
      from a 0px frame bakes viewportWidth:0 into imprezia's bidder params and
@@ -341,6 +342,20 @@ export function buildAdHtml(
         var s = document.createElement('script');
         s.async = true;
         s.src = ${JSON.stringify(bundleUrl)};
+        s.onload = function () {
+          // Hola's bundle defines requestAd inside its own pbjs queue entry;
+          // ours runs after it.
+          var pbjs = (window.pbjs = window.pbjs || {});
+          (pbjs.que = pbjs.que || []).push(function () {
+            if (!window.tpc || typeof window.tpc.requestAd !== 'function') return;
+            var req = ${JSON.stringify(request)};
+            // A fresh random id for every request, made here and kept only in
+            // this page's memory. Never a user or account id.
+            req.chatId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+              : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+            try { window.tpc.requestAd(req); } catch (e) {}
+          });
+        };
         document.head.appendChild(s);
         return;
       }

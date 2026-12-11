@@ -9,6 +9,7 @@ import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import AppButton from '@/components/AppButton';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
@@ -626,7 +627,7 @@ export default function CourseCreatedSuccess() {
           slots re-auction on a staggered 30s rotation. Sits below the
           progress card (never covers the Cancel button) and unmounts when
           the course is ready; the layout AdDock still renders below it. */}
-      <RefreshAdBank
+      <RefreshAdBank zone={AD_ZONES.course}
         messages={AD_MESSAGES}
         context={
           state.courseSubject

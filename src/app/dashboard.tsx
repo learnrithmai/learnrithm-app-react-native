@@ -30,6 +30,7 @@ import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { quizApi } from '@/lib/api/client';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import StreakWeek from '@/components/StreakWeek';
@@ -456,7 +457,7 @@ export default function Dashboard() {
             placed under the progress stats so it reads as a distinct
             placement, not a second banner next to the fixed one above the
             tab bar. Its 30s rotation is independent. */}
-        <RefreshAdBank
+        <RefreshAdBank zone={AD_ZONES.dashboard}
           messages={DASHBOARD_AD_MESSAGES}
           context="user is on their learning dashboard"
           slots={1}
@@ -573,7 +574,7 @@ export default function Dashboard() {
           (after the daily-tasks card). The old in-scroll banner only showed
           after scrolling to the very bottom — most sessions never saw it. The
           dashboard is the highest-traffic screen in the app. */}
-      <RefreshAdBank
+      <RefreshAdBank zone={AD_ZONES.dashboard}
         messages={DASHBOARD_AD_MESSAGES}
         context="user is on their learning dashboard"
         slots={1}

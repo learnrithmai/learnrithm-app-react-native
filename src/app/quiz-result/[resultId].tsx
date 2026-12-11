@@ -23,6 +23,7 @@ import AppButton from '@/components/AppButton';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 
 const RESULT_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
@@ -365,7 +366,7 @@ export default function QuizResultDetailsScreen() {
           action buttons: always visible while the learner studies their
           score breakdown (never covers Try Again / New Quiz), rotating
           auctions every 30s if they linger on the analysis. */}
-      <RefreshAdBank
+      <RefreshAdBank zone={AD_ZONES.quizBottom}
         messages={RESULT_AD_MESSAGES}
         context={
           quizResult?.topic

@@ -28,6 +28,7 @@ import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import TutorCTACard from '@/components/TutorCTACard';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
@@ -1108,7 +1109,7 @@ export default function CourseLessonScreen() {
           sticky prev/next bar (always visible at any scroll position, never
           covering the nav buttons) and rotate their auctions every 30s for
           the entire visit. */}
-      <RefreshAdBank
+      <RefreshAdBank zone={AD_ZONES.course}
         messages={LESSON_AD_MESSAGES}
         context={
           lesson?.title

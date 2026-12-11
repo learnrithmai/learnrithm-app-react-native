@@ -35,6 +35,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
 import { TpcMessage } from '@/components/ChatAdBanner';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { useChatAdMessages } from '@/hooks/useChatAdMessages';
 
 // Ad bar context BEFORE the learner has sent anything — a stable
@@ -381,7 +382,7 @@ export default function ChatSession() {
           advanced only when the learner sends a message and at most every
           30s, so a fast exchange does not reload the ad per message. The
           current ad stays up while the next context resolves. */}
-      <RefreshAdBank messages={adMessages} context="user is chatting with the AI helper" slots={1} />
+      <RefreshAdBank zone={AD_ZONES.helper} messages={adMessages} context="user is chatting with the AI helper" slots={1} />
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.md }]}>
