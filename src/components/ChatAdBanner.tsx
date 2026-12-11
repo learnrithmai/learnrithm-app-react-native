@@ -68,7 +68,7 @@ interface ChatAdBannerProps {
   minVisibleHeight?: number;
   /**
    * Show the "Upgrade to Pro — see zero ads" strip under the creative.
-   * Defaults to true; the top dock passes false so a screen shows one nudge.
+   * Off by default: the ads are kept small and quiet, with no upgrade line.
    */
   showUpgradeNudge?: boolean;
   /**
@@ -368,9 +368,8 @@ export default function ChatAdBanner({
   pageBaseUrl = DEFAULT_PAGE_BASE_URL,
   adaptive = true,
   context,
-  /** Show the "Upgrade to Pro — see zero ads" strip under the creative.
-   * Off for the top dock banner (two nudges per screen reads as nagging). */
-  showUpgradeNudge = true,
+  /** Show the "Upgrade to Pro — see zero ads" strip under the creative. */
+  showUpgradeNudge = false,
   maxAdHeight = MAX_HEIGHT,
   compact = false,
 }: ChatAdBannerProps) {
