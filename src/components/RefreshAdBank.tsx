@@ -4,8 +4,8 @@
  *
  * Renders `slots` Hola banners that mount once and stay put for the life of
  * the screen. Creative rotation happens entirely INSIDE the WebView page —
- * Hola's SDK (`adDisplaySeconds: 30, adMaxRefresh: 3` in chatAdHtml.ts)
- * swaps the creative in place on its own timer. This component deliberately
+ * Hola's script refreshes the creative in place on its own schedule (no
+ * settings or timers on our side). This component deliberately
  * does NOT remount banners on a timer (the old 30s rotation was removed
  * 2026-10-08): a remount tore down a live creative just to re-auction the
  * same inventory the SDK was already refreshing in place — double the
@@ -29,12 +29,15 @@ interface RefreshAdBankProps {
   /** Screen hint forwarded to /ads/intent (drives per-wait relevance). */
   context?: string;
   slots?: number;
+  /** Hola zone name (see AD_ZONES in chatAdHtml.ts). */
+  zone: string;
 }
 
 export default function RefreshAdBank({
   messages,
   context,
   slots = 2,
+  zone,
 }: RefreshAdBankProps) {
   const { height: windowHeight } = useWindowDimensions();
 
@@ -47,7 +50,7 @@ export default function RefreshAdBank({
     <View style={styles.bank}>
       {Array.from({ length: slotCount }, (_, i) => (
         <View key={i}>
-          <ChatAdBanner messages={messages} context={context} />
+          <ChatAdBanner messages={messages} context={context} placementId={zone} />
         </View>
       ))}
     </View>

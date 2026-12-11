@@ -20,83 +20,66 @@ import {
   TpcMessage,
 } from '@/components/chatAdHtml';
 
-const PLACEMENT = 'tpc-learnrithm-ad';
+const PLACEMENT = 'tpc-learnrithm-helper';
 const BUNDLE = 'https://s3.tpcsrv.com/clients/learnrithm/prebid.js';
 
 const sampleMessages: TpcMessage[] = [
   { role: 'user', content: "I'm stuck on quadratic equations" },
 ];
 
-/** Pull the `window.tpc = {...}` object back out of the generated HTML. */
-function extractTpc(html: string): { settings: any; data: any } {
-  const m = html.match(/window\.tpc\s*=\s*(\{[\s\S]*?\})\s*;\s*<\/script>/);
-  if (!m) throw new Error('window.tpc assignment not found in HTML');
+/** Pull the requestAd payload back out of the generated HTML. */
+function extractRequest(html: string): { zone: string; rowLabel: string; messages: any[] } {
+  const m = html.match(/var req = (\{[\s\S]*?\});\n/);
+  if (!m) throw new Error('requestAd payload not found in HTML');
   return JSON.parse(m[1]);
 }
 
-describe('buildAdHtml (mirrors test-ad.html)', () => {
+describe('buildAdHtml (Hola integration update)', () => {
   const html = buildAdHtml(PLACEMENT, BUNDLE, { messages: sampleMessages });
 
   it('injects the bundle async, gated on a real layout (no blind inject)', () => {
     expect(html).toMatch(/createElement\(['"]script['"]\)/);
     expect(html).toContain(`s.src = ${JSON.stringify(BUNDLE)};`);
     expect(html).toMatch(/s\.async\s*=\s*true/);
-    // The inject must sit behind the layout gate (placement width > 0, body
-    // height > 0, innerHeight > 0) so a collapsed frame can't bake
-    // viewportHeight:0 into imprezia's deviceContext and 400 the auction.
     const gate = html.indexOf('window.innerHeight > 0');
     const inject = html.indexOf("document.createElement('script')");
     expect(gate).toBeGreaterThan(-1);
     expect(inject).toBeGreaterThan(gate);
-    // Retries are bounded — the boot loop gives up instead of spinning forever.
     expect(html).toMatch(/tries < 60/);
   });
 
-  it('sets window.tpc as a single object literal containing settings + data', () => {
-    const tpc = extractTpc(html);
-    expect(tpc.settings).toEqual({ adDisplaySeconds: 30, adMaxRefresh: 3 });
-    expect(Array.isArray(tpc.data.messages)).toBe(true);
-    // Must not reassign window.tpc piecewise (window.tpc = window.tpc || {}).
-    expect(html).not.toContain('window.tpc = window.tpc || {}');
-  });
-
-  it('uses the same default settings as the reference page', () => {
-    expect(html).toMatch(/"adDisplaySeconds":\s*30/);
-    expect(html).toMatch(/"adMaxRefresh":\s*3/);
-    // The old broken defaults must not come back.
-    expect(html).not.toMatch(/adDisplaySeconds":\s*3600/);
-    expect(html).not.toMatch(/adMaxRefresh":\s*0\b/);
-  });
-
-  it('renders the bare placement div', () => {
+  it('renders one container named after the zone', () => {
     expect(html).toContain(`<div id="${PLACEMENT}"></div>`);
+    expect(html).not.toContain('id="tpc-learnrithm-ad"');
   });
 
-  it('injects the conversation messages into window.tpc.data', () => {
-    const tpc = extractTpc(html);
-    expect(tpc.data.messages).toEqual(sampleMessages);
+  it('calls window.tpc.requestAd once the script is ready, with zone, label and messages', () => {
+    expect(html).toMatch(/window\.tpc\.requestAd\(req\)/);
+    expect(html).toMatch(/pbjs\.que/);
+    const req = extractRequest(html);
+    expect(req.zone).toBe(PLACEMENT);
+    expect(req.rowLabel).toBe('Sponsored');
+    expect(req.messages).toEqual(sampleMessages);
   });
 
-  it('does NOT manually drive the SDK (no requestAd / refreshAd calls)', () => {
-    expect(html).not.toMatch(/\.requestAd\s*\(/);
-    expect(html).not.toMatch(/\.refreshAd\s*\(/);
+  it('sends no settings overrides and does not preset window.tpc', () => {
+    expect(html).not.toMatch(/adDisplaySeconds|adMaxRefresh/);
+    expect(html).not.toMatch(/window\.tpc\s*=/);
+  });
+
+  it('makes a fresh random chatId in the page and never sends a user id', () => {
+    expect(html).toMatch(/req\.chatId = /);
+    expect(html).toMatch(/randomUUID/);
+    expect(html).not.toMatch(/userId|sessionId/);
+    expect(extractRequest(html)).not.toHaveProperty('chatId');
   });
 });
 
-describe('buildAdHtml (overrides)', () => {
-  it('respects explicit settings overrides', () => {
-    const html = buildAdHtml(PLACEMENT, BUNDLE, { messages: sampleMessages }, {
-      settings: { adDisplaySeconds: 60, adMaxRefresh: 5 },
-    });
-    const tpc = extractTpc(html);
-    expect(tpc.settings).toEqual({ adDisplaySeconds: 60, adMaxRefresh: 5 });
-  });
-
+describe('buildAdHtml (messages)', () => {
   it('falls back to a neutral user message when none are provided', () => {
-    const html = buildAdHtml(PLACEMENT, BUNDLE, { messages: [] });
-    const tpc = extractTpc(html);
-    expect(tpc.data.messages.length).toBe(1);
-    expect(tpc.data.messages[0].role).toBe('user');
+    const req = extractRequest(buildAdHtml(PLACEMENT, BUNDLE, { messages: [] }));
+    expect(req.messages.length).toBe(1);
+    expect(req.messages[0].role).toBe('user');
   });
 });
 
@@ -108,8 +91,7 @@ describe('buildAdHtml (adaptive intent)', () => {
       forceFill: true,
       intent,
     });
-    const tpc = extractTpc(html);
-    expect(tpc.data.messages).toEqual([intent]);
+    expect(extractRequest(html).messages).toEqual([intent]);
   });
 
   it('falls back to static force-fill when the intent is unusable (backend down / junk)', () => {
@@ -117,8 +99,7 @@ describe('buildAdHtml (adaptive intent)', () => {
       forceFill: true,
       intent: null,
     });
-    const tpc = extractTpc(html);
-    expect(tpc.data.messages).toEqual([FORCE_FILL_MESSAGE]);
+    expect(extractRequest(html).messages).toEqual([FORCE_FILL_MESSAGE]);
   });
 
   it('ignores a null intent when force-fill is off (true conversation-aware mode)', () => {
@@ -126,8 +107,7 @@ describe('buildAdHtml (adaptive intent)', () => {
       forceFill: false,
       intent: null,
     });
-    const tpc = extractTpc(html);
-    expect(tpc.data.messages).toEqual(sampleMessages);
+    expect(extractRequest(html).messages).toEqual(sampleMessages);
   });
 });
 

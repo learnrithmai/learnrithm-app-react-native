@@ -27,6 +27,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/components/KeyboardInset';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { Colors, Spacing } from '@/styles/theme';
 
 const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
@@ -101,6 +102,7 @@ export default function AdDock({
         context={contextForPath(pathname)}
         maxAdHeight={cap}
         compact
+        placementId={AD_ZONES.setup}
       />
     </View>
   );

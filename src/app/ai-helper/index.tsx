@@ -43,6 +43,7 @@ import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundar
 
 import { TpcMessage } from '@/components/ChatAdBanner';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { AD_ZONES } from '@/components/chatAdHtml';
 import { useChatAdMessages } from '@/hooks/useChatAdMessages';
 import AppButton from '@/components/AppButton';
 import { isAuthenticated, handleAuthError, showAuthAlert } from '@/lib/utils/authHelper';
@@ -647,7 +648,7 @@ export default function AIHelper() {
           advanced only when the learner sends a message and at most every
           30s, so a fast exchange does not reload the ad per message. The
           current ad stays up while the next context resolves. */}
-      <RefreshAdBank messages={adMessages} context="user is chatting with the AI helper" slots={1} />
+      <RefreshAdBank zone={AD_ZONES.helper} messages={adMessages} context="user is chatting with the AI helper" slots={1} />
 
       {/* Input Area */}
       <View style={[styles.inputArea, { paddingBottom: isKeyboardVisible ? Spacing.md : insets.bottom + Spacing.md, marginBottom: isKeyboardVisible ? 0 : 0 }]}>

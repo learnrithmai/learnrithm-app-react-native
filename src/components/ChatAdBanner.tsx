@@ -43,7 +43,7 @@ import {
   buildAdHtml,
   DEFAULT_BUNDLE_URL,
   DEFAULT_PAGE_BASE_URL,
-  DEFAULT_PLACEMENT_ID,
+  DEFAULT_ZONE,
   FORCE_FILL_ADS,
   type TpcMessage,
   type TpcSettings,
@@ -56,10 +56,9 @@ export { buildAdHtml, type TpcMessage, type TpcSettings };
 interface ChatAdBannerProps {
   messages: TpcMessage[];
   chatId?: string;
-  userId?: string;
+  /** Hola zone name (see AD_ZONES). */
   placementId?: string;
   bundleUrl?: string;
-  settings?: TpcSettings;
   /**
    * Minimum banner height (px). Defaults to 0 — the banner collapses completely
    * when no creative renders so there is no blank gap. Once a creative renders,
@@ -360,10 +359,8 @@ function AdWebView({
 export default function ChatAdBanner({
   messages,
   chatId,
-  userId,
-  placementId = DEFAULT_PLACEMENT_ID,
+  placementId = DEFAULT_ZONE,
   bundleUrl = DEFAULT_BUNDLE_URL,
-  settings,
   minVisibleHeight = 0,
   pageBaseUrl = DEFAULT_PAGE_BASE_URL,
   adaptive = true,
@@ -458,14 +455,13 @@ export default function ChatAdBanner({
 
   const html = useMemo(
     () =>
-      buildAdHtml(placementId, bundleUrl, { messages, chatId, userId }, {
-        settings,
+      buildAdHtml(placementId, bundleUrl, { messages }, {
         dev: __DEV__,
         forceFill: false, // provider blocks synthetic-intent fills (2026-11)
         intent,
         zoom: compact ? COMPACT_ZOOM : undefined,
       }),
-    [placementId, bundleUrl, messages, chatId, userId, settings, intent, compact],
+    [placementId, bundleUrl, messages, intent, compact],
   );
 
   const slotEmpty = emptyHtml === html;
