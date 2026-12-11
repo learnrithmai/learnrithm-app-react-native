@@ -60,18 +60,10 @@ describe('ChatAdBanner — Pro subscriber ad gate', () => {
     expect(queryByTestId('ad-webview')).toBeTruthy();
   });
 
-  it('shows the "Upgrade to Pro — see zero ads" strip for free users', () => {
-    mockIsPro = false;
-    const { queryByTestId } = render(
-      <ChatAdBanner messages={MSGS} adaptive={false} />,
-    );
-    expect(queryByTestId('ad-upgrade-strip')).toBeTruthy();
-  });
-
-  it('hides the upgrade strip when showUpgradeNudge is off (top dock)', () => {
+  it('shows no "Upgrade to Pro" strip by default, only the ad', () => {
     mockIsPro = false;
     const { queryByTestId, queryByTestId: q } = render(
-      <ChatAdBanner messages={MSGS} adaptive={false} showUpgradeNudge={false} />,
+      <ChatAdBanner messages={MSGS} adaptive={false} />,
     );
     expect(q('ad-upgrade-strip')).toBeNull();
     expect(queryByTestId('ad-webview')).toBeTruthy();
