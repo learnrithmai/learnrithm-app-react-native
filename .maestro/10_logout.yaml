@@ -42,6 +42,8 @@ appId: com.learnrithm.learnrithmai
     text: "Sign Out"
     index: 1
 - extendedWaitUntil:
-    visible: "Get Started"
+    # Signing out now lands on the sign-in screen.
+    visible: "Welcome back."
     timeout: 20000
+- assertVisible: "Forgot password?"
 - takeScreenshot: logout_done

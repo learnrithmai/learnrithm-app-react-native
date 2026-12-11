@@ -61,13 +61,16 @@ appId: com.learnrithm.learnrithmai
           id: "quiz-next-button"
 
 # Results
+# The redesigned results screen: score card, Correct / Incorrect tiles,
+# and Try Again / New Quiz at the bottom.
 - extendedWaitUntil:
-    visible: "Quiz Complete!"
+    visible: "Correct"
     timeout: 20000
-- assertVisible: "Your Score"
+- assertVisible: "Incorrect"
+- assertVisible: "New Quiz"
 - takeScreenshot: quiz_results
 
-- tapOn: "Create New"
+- tapOn: "New Quiz"
 - extendedWaitUntil:
     visible: "Create Your Quiz"
     timeout: 15000
