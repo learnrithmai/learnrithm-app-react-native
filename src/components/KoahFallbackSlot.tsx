@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import { KoahAdContext, KoahAxisSize, KoahTextAdComponent, type KoahEvent } from 'koah-react-native';
 import type { TpcMessage } from '@/components/ChatAdBanner';
 import { koahClient } from '@/lib/ads/koah';
+import { logAdOutcome } from '@/lib/ads/adAnalytics';
 
 /** Max height (dp) of a Koah card here: slim, like the compact Hola banner. */
 export const KOAH_MAX_HEIGHT = 120;
@@ -64,6 +65,7 @@ export default function KoahFallbackSlot({
   }, [noContext]);
   const handleEvent = useCallback(
     (event: KoahEvent) => {
+      logAdOutcome('koah', event.kind);
       if (event.kind === 'adServed') onFill?.();
       else if (event.kind === 'noAdFill' || event.kind === 'slotTooSmall') {
         setEmpty(true);

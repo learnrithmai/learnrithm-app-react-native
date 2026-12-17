@@ -37,6 +37,7 @@ import { holaHashedEmail } from '@/lib/ads/holaIdentity';
 import { useAdsConsent } from '@/lib/ads/adsConsent';
 import { koahClient } from '@/lib/ads/koah';
 import KoahFallbackSlot from '@/components/KoahFallbackSlot';
+import { logAdOutcome } from '@/lib/ads/adAnalytics';
 import { adMessagesFingerprint, fetchAdIntent } from '@/lib/api/adIntentService';
 import {
   areAdsEnabled,
@@ -618,7 +619,17 @@ function AdPairCells(props: ChatAdBannerProps & { contextKey: string }) {
   const holaProps = { ...props, compact: true, koahFallback: false };
   const holaCell =
     hola !== 'empty' ? (
-      <HolaBanner {...holaProps} onFill={() => setHola('filled')} onEmpty={() => setHola('empty')} />
+      <HolaBanner
+        {...holaProps}
+        onFill={() => {
+          setHola('filled');
+          logAdOutcome('hola', 'filled');
+        }}
+        onEmpty={() => {
+          setHola('empty');
+          logAdOutcome('hola', 'empty');
+        }}
+      />
     ) : koah !== 'empty' ? (
       // Hola had nothing: Koah takes this cell too.
       <KoahFallbackSlot messages={messages} screen={context} cacheKey={`${cacheBase}-b`} />
