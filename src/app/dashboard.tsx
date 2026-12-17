@@ -30,6 +30,8 @@ import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { quizApi } from '@/lib/api/client';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import KitoAsk from '@/components/mascot/KitoAsk';
+import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
@@ -48,12 +50,6 @@ import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/reven
 
 const screenWidth = Dimensions.get('window').width;
 
-// Force-fill (see chatAdHtml.ts) overrides these so the banner always renders;
-// kept as a stable module-level reference to avoid re-mounting the WebView on
-// every dashboard render.
-const DASHBOARD_AD_MESSAGES: TpcMessage[] = [
-  { role: 'user', content: 'Learnrithm dashboard' },
-];
 
 export default function Dashboard() {
   // Protect this route - will redirect to login if not authenticated
@@ -67,6 +63,8 @@ export default function Dashboard() {
   // State for real quiz results and courses
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
   const [recentCourses, setRecentCourses] = useState<any[]>([]);
+  const [dashAdMessages, setDashAdMessages] = useState<TpcMessage[]>([]);
+  const heldDashAdMessages = useHeldValue(dashAdMessages, MIN_AD_ON_SCREEN_MS);
   const [stats, setStats] = useState({
     coursesGenerated: 0,
     quizzesGenerated: 0,
@@ -457,8 +455,12 @@ export default function Dashboard() {
             placed under the progress stats so it reads as a distinct
             placement, not a second banner next to the fixed one above the
             tab bar. Its 30s rotation is independent. */}
+        {/* Kito check-in: what to study today. The exchange is the ads' context. */}
+        <KitoAsk kind="dashboard" topic={recentCourses[0]?.title} onExchange={setDashAdMessages} />
+
         <RefreshAdBank zone={AD_ZONES.dashboard}
-          messages={DASHBOARD_AD_MESSAGES}
+          messages={heldDashAdMessages}
+          omitEmptyMessages
           context="user is on their learning dashboard"
           slots={1}
         />
@@ -575,7 +577,8 @@ export default function Dashboard() {
           after scrolling to the very bottom — most sessions never saw it. The
           dashboard is the highest-traffic screen in the app. */}
       <RefreshAdBank zone={AD_ZONES.dashboard}
-        messages={DASHBOARD_AD_MESSAGES}
+        messages={heldDashAdMessages}
+        omitEmptyMessages
         context="user is on their learning dashboard"
         slots={1}
       />

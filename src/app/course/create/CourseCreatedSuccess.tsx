@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useCourseCreation } from '../../../context/CourseCreationContext';
@@ -9,15 +9,18 @@ import { quizApi } from '../../../lib/api/client';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import { onboardingAdMessages, useOnboardingChat } from '@/lib/ads/onboardingChat';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import AppButton from '@/components/AppButton';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 
-const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function CourseCreatedSuccess() {
+  // The course-setup chat with Kito is this wait screen's ad context.
+  const courseChat = useOnboardingChat('course');
+  const courseChatAdMessages = useMemo(() => onboardingAdMessages(courseChat), [courseChat]);
   const router = useRouter();
   const params = useLocalSearchParams();
   const { state } = useCourseCreation();
@@ -628,7 +631,8 @@ export default function CourseCreatedSuccess() {
           progress card (never covers the Cancel button) and unmounts when
           the course is ready; the layout AdDock still renders below it. */}
       <RefreshAdBank zone={AD_ZONES.course}
-        messages={AD_MESSAGES}
+        messages={courseChatAdMessages}
+        omitEmptyMessages
         context={
           state.courseSubject
             ? `user is waiting for their ${state.courseSubject} course to generate`

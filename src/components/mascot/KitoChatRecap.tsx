@@ -11,10 +11,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
-import { useOnboardingChat } from '@/lib/ads/onboardingChat';
+import { useOnboardingChat, type KitoFlow } from '@/lib/ads/onboardingChat';
 
-export default function KitoChatRecap() {
-  const turns = useOnboardingChat();
+export default function KitoChatRecap({ flow = 'onboarding' }: { flow?: KitoFlow }) {
+  const turns = useOnboardingChat(flow);
   const last = turns[turns.length - 1];
   if (!last) return null;
   return (

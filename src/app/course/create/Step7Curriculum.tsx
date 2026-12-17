@@ -5,6 +5,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,6 +19,8 @@ import { useCourseCreation } from '@/context/CourseCreationContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+
+const human = (s: string) => s.replace(/[-_]+/g, ' ');
 
 export default function Step7Curriculum() {
   const router = useRouter();
@@ -45,6 +49,7 @@ export default function Step7Curriculum() {
     logCourseEvent('WIZARD_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.WIZARD_STEP]: 'curriculum',
     }).catch(console.error);
+    recordOnboardingAnswer(courseCopy.step7.title, human(curriculum || ''), { flow: 'course' });
     goToStep(8);
     router.push('/course/create/Step8LearningMaterials');
   };
@@ -89,6 +94,7 @@ export default function Step7Curriculum() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
+        <KitoChatRecap flow="course" />
         <MascotSays
           text={courseCopy.step7.title}
           detail={courseCopy.step7.subtitle}

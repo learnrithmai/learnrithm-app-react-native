@@ -5,6 +5,7 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -58,6 +59,9 @@ export default function Step1CourseSubject() {
     if (!courseSubject) {
       update('courseSubject', onboardingSubject);
     }
+    // A new course: a fresh Kito chat.
+    resetOnboardingChat('course');
+    recordOnboardingAnswer(courseCopy.step1.title, courseSubject || onboardingSubject || '', { flow: 'course' });
     goToStep(2);
     router.push('/course/create/Step2FocusAreas');
   };

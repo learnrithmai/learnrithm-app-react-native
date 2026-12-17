@@ -5,6 +5,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -56,6 +58,7 @@ export default function Step5Country() {
     logCourseEvent('WIZARD_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.WIZARD_STEP]: 'country',
     }).catch(console.error);
+    recordOnboardingAnswer(courseCopy.step5.title, country?.name ?? '', { flow: 'course' });
     goToStep(6);
     router.push('/course/create/Step6SchoolName');
   };
@@ -120,6 +123,7 @@ export default function Step5Country() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
+        <KitoChatRecap flow="course" />
         <MascotSays
           text={courseCopy.step5.title}
           detail={courseCopy.step5.subtitle}
