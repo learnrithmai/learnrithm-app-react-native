@@ -33,6 +33,7 @@ import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
+import { holaHashedEmail } from '@/lib/ads/holaIdentity';
 import { adMessagesFingerprint, fetchAdIntent } from '@/lib/api/adIntentService';
 import {
   areAdsEnabled,
@@ -388,7 +389,8 @@ export default function ChatAdBanner({
   const [androidAdsEnabled, setAndroidAdsEnabled] = useState(areAndroidAdsEnabled);
   // Pro subscribers (any plan) never see ads — ads exist to convert free
   // users; showing them to paying users is pure downside.
-  const { isPro } = useAuth();
+  const { isPro, user } = useAuth();
+  const hashedEmail = useMemo(() => holaHashedEmail(user?.email, user?.country), [user?.email, user?.country]);
 
   useEffect(() => {
     let cancelled = false;
@@ -460,8 +462,9 @@ export default function ChatAdBanner({
         forceFill: false, // provider blocks synthetic-intent fills (2026-11)
         intent,
         zoom: compact ? COMPACT_ZOOM : undefined,
+        hashedEmail,
       }),
-    [placementId, bundleUrl, messages, intent, compact],
+    [placementId, bundleUrl, messages, intent, compact, hashedEmail],
   );
 
   const slotEmpty = emptyHtml === html;
