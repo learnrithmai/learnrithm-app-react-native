@@ -79,6 +79,7 @@
     "expo-video": "~57.0.4",
     "expo-web-browser": "~57.0.3",
     "i18next": "^26.3.2",
+    "koah-react-native": "1.1.0",
     "lucide-react-native": "^1.7.0",
     "markdown-it": "^14.1.1",
     "nativewind": "^4.2.3",

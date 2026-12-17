@@ -13,6 +13,7 @@ import {
   Urbanist_700Bold,
 } from '@expo-google-fonts/urbanist';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KoahRoot } from '@/lib/ads/koah';
 import Constants from 'expo-constants';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
@@ -319,6 +320,7 @@ function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <KoahRoot>
       <OtaUpdateGate>
       <SentryErrorBoundary>
         <NetworkProvider enableOfflineMode={true} updateInterval={5000}>
@@ -364,6 +366,7 @@ function RootLayout() {
           Settings → "Chat with Customer Support" instead of floating over
           every screen and being mistaken for an AI assistant. */}
       </OtaUpdateGate>
+      </KoahRoot>
     </SafeAreaProvider>
   );
 }
