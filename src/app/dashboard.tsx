@@ -43,7 +43,6 @@ import StreakCelebration from '@/components/StreakCelebration';
 import XpBadge from '@/components/XpBadge';
 import AppButton from '@/components/AppButton';
 import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
-import { scheduleDailyTasksReminder } from '@/services/dailyTasksNotificationService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';

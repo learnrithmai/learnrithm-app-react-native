@@ -379,6 +379,16 @@ describe('handleNotificationResponse', () => {
     notification: { request: { content: { data } } },
   });
 
+  it('routes a server "course ready" push to the course detail screen', () => {
+    handleNotificationResponse(buildResponse({ type: 'course', courseId: 'c-77' }));
+    expect(router.push).toHaveBeenCalledWith('/course/detail/c-77');
+  });
+
+  it('routes a chat push to the conversation', () => {
+    handleNotificationResponse(buildResponse({ type: 'chat', conversationId: 'conv-9' }));
+    expect(router.push).toHaveBeenCalledWith('/ai-helper/conv-9');
+  });
+
   it('pushes the resolved path for a warm tap', () => {
     handleNotificationResponse(buildResponse({ type: 'quiz', quizId: 'q-1' }));
     expect(router.push).toHaveBeenCalledWith('/quiz/q-1');

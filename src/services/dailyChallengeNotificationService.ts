@@ -234,9 +234,16 @@ class DailyChallengeNotificationService {
   }
 
   /**
-   * Schedule streak expiry warning notifications
+   * Streak expiry warnings are NOT scheduled on the device any more.
+   *
+   * The server owns streak reminders (an evening nudge in the student's local
+   * time, only if they haven't practised that day). A device-side schedule can't
+   * know the student practised on another device or later in the day, so it
+   * doubled the server's push and fired after they'd already kept the streak.
+   * Kept as a no-op so existing callers keep compiling. Legacy schedules on
+   * installed devices are cancelled at start-up by legacyLocalNotificationCleanup.
    */
-  async scheduleStreakExpiryWarning(params: {
+  async scheduleStreakExpiryWarning(_params: {
     streak: number;
     expiryTime: string; // ISO timestamp
     warningHours: number[];
@@ -246,99 +253,7 @@ class DailyChallengeNotificationService {
     notificationId?: string;
     errors: string[];
   }> {
-    if (!this.state.isInitialized) {
-      await this.initialize();
-    }
-
-    if (!this.state.hasPermission) {
-      return {
-        success: false,
-        totalScheduled: 0,
-        errors: ['No notification permissions'],
-      };
-    }
-
-    const results = {
-      success: true,
-      totalScheduled: 0,
-      errors: [] as string[],
-    };
-
-    try {
-      const { streak, expiryTime, warningHours } = params;
-      const expiryDate = new Date(expiryTime);
-
-      // Check if streak is already expired
-      if (expiryDate.getTime() < Date.now()) {
-        return {
-          success: false,
-          totalScheduled: 0,
-          errors: ['Streak already expired'],
-        };
-      }
-
-      for (const hours of warningHours) {
-        const warningTime = expiryDate.getTime() - hours * 60 * 60 * 1000;
-
-        // Only schedule if warning time is in the future
-        if (warningTime > Date.now()) {
-          const content = NOTIFICATION_TEMPLATES.STREAK_EXPIRY_WARNING({
-            streak,
-            expiryTime,
-            hoursUntilExpiry: hours,
-          });
-
-          const trigger: Notifications.NotificationTriggerInput = {
-            seconds: Math.floor((warningTime - Date.now()) / 1000),
-          };
-
-          try {
-            const notificationId = await Notifications.scheduleNotificationAsync({
-              content: {
-                title: content.title,
-                body: content.body,
-                data: content.data,
-                sound: true,
-                priority: Notifications.AndroidNotificationPriority.HIGH,
-              },
-              trigger,
-            });
-
-            // Store in state
-            this.state.scheduledChallenges.set(notificationId, {
-              id: notificationId,
-              type: 'streak_expiry_warning',
-              challengeId: `streak-${streak}`,
-              scheduledTime: warningTime,
-              data: content.data,
-              trigger,
-            });
-
-            results.totalScheduled++;
-          } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            results.errors.push(errorMessage);
-          }
-        }
-      }
-
-      // Save to storage
-      await this.saveScheduledChallenges();
-
-      if (results.errors.length > 0) {
-        results.success = false;
-      }
-
-      return results;
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('[DailyChallengeNotificationService] Failed to schedule streak warnings:', errorMessage);
-      return {
-        success: false,
-        totalScheduled: 0,
-        errors: [errorMessage],
-      };
-    }
+    return { success: true, totalScheduled: 0, errors: [] };
   }
 
   /**

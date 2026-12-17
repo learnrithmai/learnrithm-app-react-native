@@ -11,7 +11,6 @@ import { JobStatus, GeneratedCourse } from '../types/ai';
 import { aiApi } from '../lib/api/aiApi';
 import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
-import { sendLimitReachedNotification } from '@/services/usageLimitNotifications';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '@/services/analytics';
 
 // Safe hook to handle case where AuthProvider is not available
@@ -190,9 +189,6 @@ export function CourseCreationProvider({ children }: { children: ReactNode }) {
           console.log('[CourseCreation] Limit modal shown recently, skipping');
           throw new Error('Course limit reached');
         }
-
-        // Send limit reached notification
-        await sendLimitReachedNotification('course');
 
         // Store when we showed the modal
         await AsyncStorage.setItem('@course_limit_modal_last_shown', now.toString());

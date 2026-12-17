@@ -1,12 +1,17 @@
 /**
- * Usage Limit Notifications Service
+ * Usage Limit Notices
  *
- * Sends Gen Z-friendly push notifications when free tier users
- * approach their usage limits for quizzes and courses.
+ * Shows in-app notices when free tier users approach their usage limits for
+ * quizzes and courses, and a welcome notice when they upgrade.
+ *
+ * These are IN-APP only. They used to be local OS notifications with a
+ * 1-second trigger — they looked like pushes but only fired while the app was
+ * open, cluttering the tray. The "limit reached" moment is handled by
+ * LimitReachedModal / the paywall at the call site.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadPermissionData, shouldShowPermissionRequest } from './notificationPermissionManager';
+import { showInAppNotice } from './inAppNotice';
 
 interface UsageStats {
   coursesGenerated: number;
@@ -93,16 +98,6 @@ const shouldSendWarning = async (
   percentageUsed: number,
   remaining: number
 ): Promise<boolean> => {
-  // Don't send if already pro
-  const permissionData = await loadPermissionData();
-
-  // Check if notification permission was granted
-  const permissionState = await AsyncStorage.getItem('@notification_permission_modal_state');
-  if (!permissionState) return false;
-
-  const state = JSON.parse(permissionState);
-  if (state.status !== 'granted') return false;
-
   const storageKey = type === 'quiz' ? QUIZ_WARNING_SENT_KEY : COURSE_WARNING_SENT_KEY;
   const lastWarningSent = await AsyncStorage.getItem(storageKey);
 
@@ -135,58 +130,14 @@ const shouldSendWarning = async (
 };
 
 /**
- * Send usage limit notification
+ * Show the usage-limit warning in-app (tapping it opens the paywall).
  */
 const sendUsageLimitNotification = async (config: LimitNotificationConfig): Promise<void> => {
   try {
-    // Dynamic import to avoid issues when expo-notifications isn't available
-    const Notifications = require('expo-notifications');
-
-    // Check if notifications are available
-    if (!Notifications) {
-      console.log('[UsageLimitNotifications] expo-notifications not available');
-      return;
-    }
-
-    // Check if user has granted permission - if not, try to request it
-    const permissions = await Notifications.getPermissionsAsync();
-    if (!permissions.granted) {
-      console.log('[UsageLimitNotifications] Notification permissions not granted, requesting...');
-
-      // Try to request permissions
-      const { status: newStatus } = await Notifications.requestPermissionsAsync();
-
-      if (newStatus !== 'granted') {
-        console.log('[UsageLimitNotifications] Notification permissions denied');
-        // Store that we should show the permission modal next time
-        await AsyncStorage.setItem('@show_notification_permission_modal', 'true');
-        return;
-      }
-    }
-
     const { title, body } = generateGenZMessage(config);
-
-    // Schedule the notification
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        data: {
-          type: 'usage_limit_warning',
-          limitType: config.type,
-          currentUsage: config.currentUsage.toString(),
-          remaining: config.remaining.toString(),
-          percentageUsed: config.percentageUsed.toString(),
-        },
-        sound: 'default',
-      },
-      trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
-    });
-
-    console.log('[UsageLimitNotifications] Usage limit notification scheduled:', title);
+    showInAppNotice({ title, body, route: '/pricing', kind: 'usage_limit_warning' });
   } catch (error) {
-    console.error('[UsageLimitNotifications] Failed to send usage limit notification:', error);
-    // Don't break the app if notification fails
+    console.error('[UsageLimitNotifications] Failed to show usage limit notice:', error);
   }
 };
 
@@ -258,149 +209,17 @@ export const resetUsageWarnings = async (): Promise<void> => {
 };
 
 /**
- * Send pro upgrade celebration notification
- * Call this when user successfully upgrades to pro plan
+ * Pro upgrade welcome, shown in-app when the user successfully upgrades.
  */
 export const sendProUpgradeNotification = async (): Promise<void> => {
   try {
-    // Dynamic import to avoid issues when expo-notifications isn't available
-    const Notifications = require('expo-notifications');
-
-    // Check if notifications are available
-    if (!Notifications) {
-      console.log('[ProUpgradeNotification] expo-notifications not available');
-      return;
-    }
-
-    // Check if user has granted permission - if not, try to request it
-    const permissions = await Notifications.getPermissionsAsync();
-    if (!permissions.granted) {
-      console.log('[ProUpgradeNotification] Notification permissions not granted, requesting...');
-
-      // Try to request permissions
-      const { status: newStatus } = await Notifications.requestPermissionsAsync();
-
-      if (newStatus !== 'granted') {
-        console.log('[ProUpgradeNotification] Notification permissions denied');
-        return;
-      }
-    }
-
-    // Array of celebratory Gen Z messages
-    const celebratoryMessages = [
-      {
-        title: '🎉 WELCOME TO PRO LEVEL!',
-        body: 'You just unlocked unlimited learning! No cap, you\'re absolutely crushing it! Let\'s gooo! 🔥'
-      },
-      {
-        title: '💪 BOSS MOVE! Pro activated',
-        body: 'Unlimited quizzes, unlimited courses, zero limits. You\'re lowkey unstoppable now! 🚀'
-      },
-      {
-        title: '⚡ LEVEL UP COMPLETE!',
-        body: 'Pro status secured! Time to absolutely slay your learning journey! Let\'s get it! 🌟'
-      },
-      {
-        title: '🔓 UNLIMITED POWER!',
-        body: 'No more limits, just pure learning freedom. You chose wisely, fam! 💫'
-      },
-      {
-        title: '🏆 PRO PLAYER MOMENT!',
-        body: 'Welcome to the big leagues! You just invested in yourself - that\'s a major W! 🎯'
-      }
-    ];
-
-    // Pick a random message for variety
-    const randomMessage = celebratoryMessages[Math.floor(Math.random() * celebratoryMessages.length)];
-
-    // Schedule the notification
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: randomMessage.title,
-        body: randomMessage.body,
-        data: {
-          type: 'pro_upgrade',
-          timestamp: Date.now().toString(),
-        },
-        sound: 'default',
-      },
-      trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
+    showInAppNotice({
+      title: 'Welcome to Pro',
+      body: 'Unlimited quizzes and courses are unlocked. Enjoy.',
+      kind: 'pro_upgrade',
     });
-
-    console.log('[ProUpgradeNotification] Pro upgrade notification scheduled:', randomMessage.title);
-
-    // Also reset any usage limit warnings since they're now pro
     await resetUsageWarnings();
   } catch (error) {
-    console.error('[ProUpgradeNotification] Failed to send pro upgrade notification:', error);
-    // Don't break the app if notification fails
-  }
-};
-
-/**
- * Send limit reached notification
- * Call this when user has reached their usage limit and cannot proceed
- */
-export const sendLimitReachedNotification = async (type: 'quiz' | 'course'): Promise<void> => {
-  try {
-    // Dynamic import to avoid issues when expo-notifications isn't available
-    const Notifications = require('expo-notifications');
-
-    // Check if notifications are available
-    if (!Notifications) {
-      console.log('[LimitReachedNotification] expo-notifications not available');
-      return;
-    }
-
-    // Check if user has granted permission - if not, try to request it
-    const permissions = await Notifications.getPermissionsAsync();
-    if (!permissions.granted) {
-      console.log('[LimitReachedNotification] Notification permissions not granted, requesting...');
-
-      // Try to request permissions
-      const { status: newStatus } = await Notifications.requestPermissionsAsync();
-
-      if (newStatus !== 'granted') {
-        console.log('[LimitReachedNotification] Notification permissions denied');
-        // Store that we should show the permission modal next time
-        await AsyncStorage.setItem('@show_notification_permission_modal', 'true');
-        return;
-      }
-    }
-
-    let message: { title: string; body: string };
-
-    if (type === 'quiz') {
-      message = {
-        title: '⛔ Quiz limit reached! No cap, you\'ve been grinding!',
-        body: 'Free tier quiz stash empty. Upgrade to Pro for unlimited quizzes and keep the streak alive! Let\'s gooo! 🚀'
-      };
-    } else {
-      message = {
-        title: '⛔ Course limit hit! You\'ve been cooking!',
-        body: 'Free tier courses maxed out. Upgrade to Pro for unlimited courses and keep leveling up! 💪'
-      };
-    }
-
-    // Schedule the notification
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: message.title,
-        body: message.body,
-        data: {
-          type: 'limit_reached',
-          limitType: type,
-          action: 'upgrade_to_pro',
-          timestamp: Date.now().toString(),
-        },
-        sound: 'default',
-      },
-      trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
-    });
-
-    console.log('[LimitReachedNotification] Limit reached notification scheduled for:', type);
-  } catch (error) {
-    console.error('[LimitReachedNotification] Failed to send limit reached notification:', error);
-    // Don't break the app if notification fails
+    console.error('[ProUpgradeNotification] Failed to show pro upgrade notice:', error);
   }
 };

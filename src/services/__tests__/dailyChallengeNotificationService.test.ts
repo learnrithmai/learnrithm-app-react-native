@@ -179,46 +179,11 @@ describe('DailyChallengeNotificationService', () => {
   });
 
   describe('Streak Expiry Warnings', () => {
-    beforeEach(() => {
-      (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
-        granted: true,
-      });
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
-    });
-
-    test('should schedule streak expiry warning', async () => {
+    // The server owns streak reminders; the device must not schedule its own.
+    test('does not schedule any device-side streak warning', async () => {
       await service.initialize();
-
-      (Notifications.scheduleNotificationAsync as jest.Mock).mockResolvedValue(
-        'streak-notification-id'
-      );
-      (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
-
       const expiryTime = new Date();
-      expiryTime.setHours(expiryTime.getHours() + 2); // 2 hours from now
-
-      const result = await service.scheduleStreakExpiryWarning({
-        streak: 7,
-        expiryTime: expiryTime.toISOString(),
-        warningHours: [24, 6, 1],
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.notificationId).toBeDefined();
-    });
-
-    test('should schedule multiple warnings based on hours before expiry', async () => {
-      await service.initialize();
-
-      (Notifications.scheduleNotificationAsync as jest.Mock)
-        .mockResolvedValueOnce('streak-warning-1')
-        .mockResolvedValueOnce('streak-warning-2')
-        .mockResolvedValueOnce('streak-warning-3');
-
-      (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
-
-      const expiryTime = new Date();
-      expiryTime.setHours(expiryTime.getHours() + 48); // 48 hours from now
+      expiryTime.setHours(expiryTime.getHours() + 48);
 
       const result = await service.scheduleStreakExpiryWarning({
         streak: 7,
@@ -226,48 +191,8 @@ describe('DailyChallengeNotificationService', () => {
         warningHours: [24, 12, 6],
       });
 
-      expect(result.totalScheduled).toBe(3);
-      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
-    });
-
-    test('should not schedule warnings for expired streaks', async () => {
-      await service.initialize();
-
-      const expiryTime = new Date();
-      expiryTime.setHours(expiryTime.getHours() - 1); // Already expired
-
-      const result = await service.scheduleStreakExpiryWarning({
-        streak: 7,
-        expiryTime: expiryTime.toISOString(),
-        warningHours: [24, 6, 1],
-      });
-
       expect(result.totalScheduled).toBe(0);
-      expect(result.errors).toContain('Streak already expired');
-    });
-
-    test('should include streak count in notification', async () => {
-      await service.initialize();
-
-      (Notifications.scheduleNotificationAsync as jest.Mock).mockResolvedValue(
-        'streak-notification-id'
-      );
-      (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
-
-      const expiryTime = new Date();
-      expiryTime.setHours(expiryTime.getHours() + 24);
-
-      await service.scheduleStreakExpiryWarning({
-        streak: 10,
-        expiryTime: expiryTime.toISOString(),
-        warningHours: [6],
-      });
-
-      const calls = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls;
-      const scheduledArgs = calls[0][0];
-
-      expect(scheduledArgs.content.data.streak).toBe(10);
-      expect(scheduledArgs.content.title).toContain('10');
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
     });
   });
 
