@@ -77,6 +77,28 @@ describe('ChatAdBanner pair (Hola + Koah)', () => {
     expect(r.getAllByTestId('ad-webview')).toHaveLength(2);
   });
 
+  it('an all-empty spot bids again after 30s, at most twice', () => {
+    jest.useFakeTimers();
+    const r = render(<ChatAdBanner messages={MSGS} compact />);
+    const koahNoFill = () => act(() => koahEvents[koahEvents.length - 1]({ kind: 'noAdFill' }));
+    for (let round = 0; round < 3; round++) {
+      koahNoFill(); // Koah empty -> second Hola auction in its cell
+      act(() => {
+        jest.advanceTimersByTime(7000); // both Hola auctions come back empty
+      });
+      expect(r.queryByTestId('ad-webview')).toBeNull();
+      act(() => {
+        jest.advanceTimersByTime(30000);
+      });
+      // Rounds 0 and 1 start a fresh pair; after the second retry nothing more.
+      if (round < 2) expect(r.getAllByTestId('ad-webview')).toHaveLength(1);
+      else expect(r.queryByTestId('ad-webview')).toBeNull();
+    }
+    r.unmount();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
   it('pair={false} is the single Hola banner', () => {
     const r = render(<ChatAdBanner messages={MSGS} compact pair={false} />);
     expect(r.queryByTestId('ad-pair')).toBeNull();

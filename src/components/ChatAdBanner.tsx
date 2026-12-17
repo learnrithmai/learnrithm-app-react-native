@@ -587,6 +587,11 @@ const PAIR_ROW_MIN_WIDTH = 488;
 const PAIR_GAP = 8;
 type SlotState = 'wait' | 'filled' | 'empty';
 let pairTurns = 0;
+/** A spot where both networks came back empty bids again after this long… */
+const PAIR_EMPTY_RETRY_MS = 30000;
+/** …at most this many times for the same screen/context (Hola reads endless
+ * re-requests as test traffic). */
+const PAIR_EMPTY_MAX_RETRIES = 2;
 
 /**
  * AdPair — one Hola ad and one Koah ad in the same spot, both slim.
@@ -605,12 +610,30 @@ let pairTurns = 0;
 function AdPair(props: ChatAdBannerProps) {
   const visible = useAdsVisible();
   const contextKey = `${props.placementId ?? ''}|${props.context ?? ''}|${props.messages.length}:${adMessagesFingerprint(props.messages)}`;
+  // Empty-spot retries for THIS context (resets when the context changes,
+  // because a new context is a new pair anyway).
+  const [retry, setRetry] = useState({ key: contextKey, n: 0 });
+  const tries = retry.key === contextKey ? retry.n : 0;
+  const [emptyAt, setEmptyAt] = useState<string | null>(null);
+  const cellsKey = `${contextKey}#${tries}`;
+  useEffect(() => {
+    if (emptyAt !== cellsKey || tries >= PAIR_EMPTY_MAX_RETRIES) return;
+    const t = setTimeout(() => setRetry({ key: contextKey, n: tries + 1 }), PAIR_EMPTY_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [emptyAt, cellsKey, contextKey, tries]);
   if (!visible) return null;
-  return <AdPairCells key={contextKey} {...props} contextKey={contextKey} />;
+  return (
+    <AdPairCells
+      key={cellsKey}
+      {...props}
+      contextKey={contextKey}
+      onAllEmpty={() => setEmptyAt(cellsKey)}
+    />
+  );
 }
 
-function AdPairCells(props: ChatAdBannerProps & { contextKey: string }) {
-  const { messages, context, contextKey } = props;
+function AdPairCells(props: ChatAdBannerProps & { contextKey: string; onAllEmpty?: () => void }) {
+  const { messages, context, contextKey, onAllEmpty } = props;
   // One turn per mount (the key above remounts per context) → alternate sides.
   const [turn] = useState(() => pairTurns++);
   const [hola, setHola] = useState<SlotState>('wait');
@@ -651,6 +674,11 @@ function AdPairCells(props: ChatAdBannerProps & { contextKey: string }) {
       <HolaBanner {...holaProps} />
     ) : null;
 
+  const allEmpty = hola === 'empty' && koah === 'empty';
+  useEffect(() => {
+    if (allEmpty) onAllEmpty?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allEmpty]);
   const row = width >= PAIR_ROW_MIN_WIDTH;
   const holaFirst = turn % 2 === 0;
   const cells = holaFirst ? [holaCell, koahCell] : [koahCell, holaCell];
