@@ -10,6 +10,11 @@ describe('Hola hashed email (mobile)', () => {
       expect(sha256Hex(s)).toBe(node(s));
     }
   });
+  it('EU users need a yes; a no is respected everywhere', () => {
+    expect(holaHashedEmail('test@example.com', 'Germany', true)).toBe(node('test@example.com'));
+    expect(holaHashedEmail('test@example.com', 'Nigeria', false)).toBeUndefined();
+    expect(holaHashedEmail('test@example.com', 'Nigeria', null)).toBe(node('test@example.com'));
+  });
   it('normalizes the address and respects consent countries', () => {
     expect(holaHashedEmail('  Test@Example.COM ', 'Nigeria')).toBe(node('test@example.com'));
     expect(holaHashedEmail('test@example.com', 'Germany')).toBeUndefined();
