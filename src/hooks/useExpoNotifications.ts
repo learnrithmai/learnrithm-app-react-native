@@ -212,6 +212,12 @@ export function resolveDestination(data: NotificationData | null | undefined): s
     return courseId ? `/course/${courseId}` : '/dashboard';
   }
 
+  // "Kito replied" — the reply finished after the student left the chat.
+  if (type === 'chat') {
+    const conversationId = data.conversationId == null ? '' : String(data.conversationId);
+    return conversationId ? `/ai-helper/${conversationId}` : '/ai-helper';
+  }
+
   if (type === 'lesson') {
     if (courseId && topicId) return `/course/${courseId}/lesson/${topicId}`;
     if (courseId) return `/course/${courseId}`;
@@ -276,6 +282,19 @@ const COURSE_NAMED_SUBPATHS = new Set([
  *  - named subpaths (`/course/create`, `/course/quiz`, …) pass through untouched
  *  - everything else passes through with a guaranteed leading '/'
  */
+/** A push sent when a background generation job finished (see lib/api/backgroundJobs). */
+export function isBackgroundJobPush(data: NotificationData | null | undefined): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const type = typeof data.type === 'string' ? data.type : '';
+  return (
+    typeof data.jobId === 'string' &&
+    (type === 'topics' || type === 'quiz' || type === 'lesson') &&
+    data.quizId == null &&
+    data.courseId == null &&
+    !data.destination
+  );
+}
+
 export function normalizeAppRoute(path: string): string {
   let p = (path ?? '').trim();
   if (!p) return '/dashboard';
@@ -346,7 +365,11 @@ export function handleNotificationResponse(
       lastTapAt = now;
     }
 
-    const path = normalizeAppRoute(resolveDestination(data));
+    // Background generation pushes (topics/quiz/lesson ready, `jobId` and no
+    // entity id): on a warm tap the screen that started the job is still
+    // there and picks up the result itself — don't navigate away from it.
+    const stayPut = !options?.replace && isBackgroundJobPush(data);
+    const path = stayPut ? '' : normalizeAppRoute(resolveDestination(data));
 
     if (path) {
       try {

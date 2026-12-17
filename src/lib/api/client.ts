@@ -15,6 +15,7 @@ import * as Sentry from '@sentry/react-native';
 import { performanceMonitoringService } from '../../services/performanceMonitoring';
 import { apiRetryService } from '../../services/apiRetryService';
 import { offlineRequestQueue } from '../../services/offlineRequestQueue';
+import { runBackgroundJob, jobStorageKey, type JobStatusPayload } from './backgroundJobs';
 import {
   NextStepResponse,
   TopicCompletionResponse,
@@ -586,6 +587,10 @@ const createApiClient = (): AxiosInstance => {
 // Create API client instance
 const apiClient = createApiClient();
 
+/** GET /ai/jobs/:jobId — status of a background generation job (owner only). */
+const getBackgroundJobStatus = async (jobId: string): Promise<JobStatusPayload> =>
+  (await apiClient.get(`/ai/jobs/${jobId}`)).data;
+
 // Quiz API Methods
 export const quizApi = {
   /**
@@ -872,10 +877,12 @@ export const quizApi = {
   /**
    * Generate quiz questions using AI
    */
-  generateQuiz: async (data: GenerateQuizRequest): Promise<GenerateQuizResponse> => {
-    const response = await apiClient.post('/ai/generate-quiz', data);
-    return response.data;
-  },
+  generateQuiz: async (data: GenerateQuizRequest): Promise<GenerateQuizResponse> =>
+    // Background job: survives the app being backgrounded; resumes on re-call.
+    runBackgroundJob<GenerateQuizResponse>(jobStorageKey('quiz', data), {
+      start: async () => (await apiClient.post('/ai/generate-quiz', { ...data, async: true })).data,
+      getStatus: getBackgroundJobStatus,
+    }),
 
   /**
    * Fetch the public exam-bank catalog (GET /exams) — active exams with
@@ -1310,15 +1317,18 @@ export const quizApi = {
    * @param theoryContent - Optional theory content to send directly (avoids backend lookup)
    */
   generateTopicQuiz: async (topicId: string, theoryContent?: string): Promise<QuizGenerationResponse> => {
-    const response = await apiClient.post('/quiz/generate', {
+    const body = {
       quizType: 'topic',
       topicId: topicId,
       topicsCovered: [],
       theoryContent: theoryContent // Send theory content directly if provided
+    };
+    const payload: any = await runBackgroundJob(jobStorageKey('topic-quiz', body), {
+      start: async () => (await apiClient.post('/quiz/generate', { ...body, async: true })).data,
+      getStatus: getBackgroundJobStatus,
     });
     // Backend wraps the quiz in { success, data: { questions, ... } } — unwrap
     // so consumers get the quiz object directly (state.quiz.questions etc.).
-    const payload = response.data;
     return (payload?.data ?? payload) as QuizGenerationResponse;
   },
 
@@ -1326,13 +1336,16 @@ export const quizApi = {
    * Generate a comprehensive quiz covering multiple topics
    */
   generateComprehensiveQuiz: async (topicIds: string[]): Promise<ComprehensiveQuizGenerationResponse> => {
-    const response = await apiClient.post('/quiz/generate', {
+    const body = {
       quizType: 'comprehensive',
       topicId: null,
       topicsCovered: topicIds
+    };
+    const payload: any = await runBackgroundJob(jobStorageKey('comprehensive-quiz', body), {
+      start: async () => (await apiClient.post('/quiz/generate', { ...body, async: true })).data,
+      getStatus: getBackgroundJobStatus,
     });
     // Same { success, data } envelope as generateTopicQuiz — unwrap it.
-    const payload = response.data;
     return (payload?.data ?? payload) as ComprehensiveQuizGenerationResponse;
   },
 };

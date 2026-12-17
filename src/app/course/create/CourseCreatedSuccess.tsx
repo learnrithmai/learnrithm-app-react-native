@@ -6,6 +6,7 @@ import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
 import { aiApi, describeGenerationError, DescribedGenerationError } from '../../../lib/api/aiApi';
 import { AICourseGenerationRequest, GeneratedCourse, GeneratedTopic } from '../../../types/ai';
 import { quizApi } from '../../../lib/api/client';
+import { jobStorageKey, loadPersistedJob, persistJob, clearPersistedJob } from '../../../lib/api/backgroundJobs';
 import { logCourseEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '../../../services/analytics';
 import { FirstActionTracker } from '@/components/FirstActionTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
@@ -39,6 +40,9 @@ export default function CourseCreatedSuccess() {
   const retryInFlightRef = useRef(false); // synchronous double-tap guard (state lags a render)
   const [createdCourseId, setCreatedCourseId] = useState<string | null>(null); // Store the actual course ID
   const [initializationFailed, setInitializationFailed] = useState(false); // Prevent retries after errors
+  // AsyncStorage key of the running course job, so a re-mount after the app
+  // was killed resumes polling that job instead of starting a second one.
+  const courseJobKeyRef = useRef<string | null>(null);
 
   // 429 Retry-After countdown — the Try Again button stays disabled until
   // the server's window elapses, so "retry" never fires straight into
@@ -174,6 +178,7 @@ export default function CourseCreatedSuccess() {
   };
 
   const handleAIGenerationComplete = async (result: GeneratedCourse) => {
+    if (courseJobKeyRef.current) clearPersistedJob(courseJobKeyRef.current);
     try {
       // Transform result to ensure proper structure for display
       const transformedResult: GeneratedCourse = {
@@ -222,6 +227,8 @@ export default function CourseCreatedSuccess() {
   };
 
   const handleAIGenerationError = (error: Error, phase: string) => {
+    // A failed job must not be resumed by Try Again — forget it.
+    if (courseJobKeyRef.current) clearPersistedJob(courseJobKeyRef.current);
     console.error('AI generation error:', error);
     // Classify against the typed backend contract (429 + Retry-After,
     // retryable 502, 409 duplicate, 403 quota) and surface the specific,
@@ -468,9 +475,19 @@ export default function CourseCreatedSuccess() {
         [ANALYTICS_PARAMS.SUBJECT]: state.courseSubject || 'Unknown',
       });
 
+      const jobKey = jobStorageKey('course', courseGenerationRequest);
+      courseJobKeyRef.current = jobKey;
+      const persisted = await loadPersistedJob(jobKey);
+      if (persisted) {
+        // Same course is already generating (app was closed mid-generation):
+        // resume polling it — never fire a second generation.
+        return persisted.jobId;
+      }
+
       const response = await aiApi.generateCourse(courseGenerationRequest);
       // Backend returns { success: true, jobId: "...", message: "..." }
-      return response.jobId || response.jobId;
+      if (response.jobId) await persistJob(jobKey, response.jobId);
+      return response.jobId;
     } catch (error) {
       console.error('Error starting AI generation:', error);
       throw error;

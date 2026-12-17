@@ -8,6 +8,7 @@ import {
   GeneratedCourse
 } from '../../types/ai';
 import { parseApiError, shouldRetry, getRetryDelay } from '../../utils/errorHandler';
+import { runBackgroundJob, jobStorageKey, type JobStatusPayload } from './backgroundJobs';
 
 // Get authentication token
 const getAuthToken = async (): Promise<string | null> => {
@@ -262,9 +263,16 @@ export const aiApi = {
 
   // Generate topics only — same retry policy as generateCourse; a single
   // network blip here previously dead-ended the TopicsSelection screen.
+  //
+  // Background mode: the server runs generation as a job (`async: true`) so
+  // it survives the app being backgrounded/closed; the jobId is persisted and
+  // a re-mount with the same request resumes polling instead of re-POSTing.
   generateTopics: (data: Partial<AICourseGenerationRequest>, retries = 3): Promise<any> =>
     shareInFlight(`generate-topics:${JSON.stringify(data)}`, () =>
-      generateWithRetry('/ai/generate-topics', data, retries, 'Topics generation')
+      runBackgroundJob(jobStorageKey('topics', data), {
+        start: () => generateWithRetry('/ai/generate-topics', { ...data, async: true }, retries, 'Topics generation'),
+        getStatus: (jobId) => aiApi.getJobStatus(jobId) as unknown as Promise<JobStatusPayload>,
+      })
     ),
 
   // Check job status
