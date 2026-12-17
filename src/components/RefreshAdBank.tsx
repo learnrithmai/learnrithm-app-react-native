@@ -50,7 +50,11 @@ export default function RefreshAdBank({
     <View style={styles.bank}>
       {Array.from({ length: slotCount }, (_, i) => (
         <View key={i}>
-          <ChatAdBanner messages={messages} context={context} placementId={zone} />
+          {/* compact: the slot takes no space (and draws no divider) until a
+              creative actually renders, then stays capped to a thin banner.
+              Without it the chat screen held an empty 120pt bezel for up to
+              18s while waiting for a fill. */}
+          <ChatAdBanner messages={messages} context={context} placementId={zone} compact />
         </View>
       ))}
     </View>
