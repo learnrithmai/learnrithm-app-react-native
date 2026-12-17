@@ -29,9 +29,9 @@ export interface KitoTurn {
   private?: boolean;
 }
 
-/** Shown when the AI reply fails or is slow. Onboarding never waits on it. */
+/** Shown when the AI reply fails or takes longer than 20 seconds. Onboarding never waits on it. */
 export const KITO_FALLBACK_REPLY = 'Got it. That helps me build your plan.';
-const REPLY_TIMEOUT_MS = 6000;
+const REPLY_TIMEOUT_MS = 20000;
 const MAX_TURNS = 12;
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
