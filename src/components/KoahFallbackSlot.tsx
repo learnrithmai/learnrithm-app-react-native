@@ -11,9 +11,9 @@
  * Takes no space until Koah serves an ad (its slot height is content-driven)
  * and is capped to a slim banner. No ad → nothing rendered.
  */
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { KoahAdContext, KoahAxisSize, KoahTextAdComponent } from 'koah-react-native';
+import { KoahAdContext, KoahAxisSize, KoahTextAdComponent, type KoahEvent } from 'koah-react-native';
 import type { TpcMessage } from '@/components/ChatAdBanner';
 import { koahClient } from '@/lib/ads/koah';
 
@@ -44,13 +44,35 @@ export default function KoahFallbackSlot({
   messages,
   screen,
   cacheKey,
+  onFill,
+  onNoFill,
 }: {
   messages: TpcMessage[];
   screen?: string;
   cacheKey: string;
+  /** Koah served an ad. */
+  onFill?: () => void;
+  /** Koah had no ad, or it could not fit the slot (nothing is shown). */
+  onNoFill?: () => void;
 }) {
   const adContext = useMemo(() => koahContextFor(messages, screen), [messages, screen]);
-  if (!koahClient || !adContext) return null;
+  const [empty, setEmpty] = useState(false);
+  const noContext = !koahClient || !adContext;
+  useEffect(() => {
+    if (noContext) onNoFill?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noContext]);
+  const handleEvent = useCallback(
+    (event: KoahEvent) => {
+      if (event.kind === 'adServed') onFill?.();
+      else if (event.kind === 'noAdFill' || event.kind === 'slotTooSmall') {
+        setEmpty(true);
+        onNoFill?.();
+      }
+    },
+    [onFill, onNoFill],
+  );
+  if (noContext || empty) return null;
   return (
     <View style={styles.slot} testID="koah-fallback-slot">
       <KoahTextAdComponent
@@ -58,6 +80,7 @@ export default function KoahFallbackSlot({
         cacheKey={cacheKey}
         height={KoahAxisSize.range({ max: KOAH_MAX_HEIGHT })}
         chrome="bare"
+        onEvent={handleEvent}
       />
     </View>
   );

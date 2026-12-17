@@ -27,6 +27,8 @@ import Animated, {
 import OptionTile from '@/components/OptionTile';
 import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import {
@@ -78,6 +80,7 @@ export default function Screen2_StudyLevel() {
 
     setSelectedLevel(levelId);
     updateData('studyLevel', levelId);
+    recordOnboardingAnswer(ONBOARDING_COPY.screen2.headline, STUDY_LEVEL_OPTIONS.find((o) => o.id === levelId)?.label ?? levelId);
     addXP(SCREEN_XP_VALUES[2]);
     triggerXPFloat();
 
@@ -129,6 +132,7 @@ export default function Screen2_StudyLevel() {
         </View>
 
         {/* The mascot asks this step's question and reacts to the answer. */}
+        <KitoChatRecap />
         <MascotSays text={ONBOARDING_COPY.screen2.headline} mood={selectedLevel ? 'cheer' : 'talk'} />
 
         {/* Study Level Options Grid */}

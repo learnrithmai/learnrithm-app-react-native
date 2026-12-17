@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Mascot from '@/components/mascot/Mascot';
 import MascotSays from '@/components/mascot/MascotSays';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY, ANIMATION_DURATIONS } from '@/constants/onboarding';
@@ -107,6 +108,8 @@ export default function Screen8_NameInput() {
     // Navigate to signup after animation
     setTimeout(() => {
       updateData('name', name);
+      // Private: shown in the chat, never sent to the backend or ad networks.
+      recordOnboardingAnswer(ONBOARDING_COPY.screen8.headline, name, { private: true, reply: `Nice to meet you, ${name.trim()}. Let's save your plan.` });
       completeScreen(8);
       logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
         [ANALYTICS_PARAMS.STEP_NUMBER]: 8,

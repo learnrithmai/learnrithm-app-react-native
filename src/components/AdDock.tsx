@@ -21,7 +21,7 @@
  * by conditionally rendering the docks (e.g. hidden on the paywall and
  * sign-in screens).
  */
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +30,7 @@ import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { describeSetupChoices } from '@/lib/ads/setupContext';
+import { onboardingAdMessages, useOnboardingChat } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing } from '@/styles/theme';
 
 const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
@@ -65,6 +66,28 @@ const SCREEN_CONTEXTS: [RegExp, string][] = [
   [/course\/create/, 'user is setting up a new course'],
 ];
 
+/** An ad stays at least this long before a new answer replaces it. */
+const MIN_AD_ON_SCREEN_MS = 5000;
+
+/**
+ * `value`, but changes are applied no sooner than `holdMs` after the last
+ * applied change (the latest value wins once the hold ends).
+ */
+function useHeldValue<T>(value: T, holdMs: number): T {
+  const [held, setHeld] = useState(value);
+  const lastApplied = useRef(0);
+  useEffect(() => {
+    if (value === held) return;
+    const wait = Math.max(0, lastApplied.current + holdMs - Date.now());
+    const t = setTimeout(() => {
+      lastApplied.current = Date.now();
+      setHeld(value);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [value, held, holdMs]);
+  return held;
+}
+
 function contextForPath(pathname: string): string | undefined {
   return SCREEN_CONTEXTS.find(([re]) => re.test(pathname))?.[1];
 }
@@ -81,6 +104,14 @@ export default function AdDock({
 }) {
   const pathname = usePathname();
   const { state: courseSetup } = useCourseCreation();
+  // Onboarding: the ads use the real Kito chat so far, and only change after a
+  // new answer (held for a few seconds so an ad on screen gets seen).
+  const onboarding = pathname.includes('/onboarding');
+  const chat = useOnboardingChat();
+  const chatMessages = useHeldValue(
+    useMemo(() => onboardingAdMessages(chat), [chat]),
+    MIN_AD_ON_SCREEN_MS,
+  );
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Short phones get a lower cap so the banner stays a thin footer.
@@ -100,14 +131,29 @@ export default function AdDock({
     // paddingBottom: the dock is the last thing on screen, so without the
     // inset its upgrade line sat underneath Android's gesture bar.
     <View style={[styles.bottomDock, { paddingBottom: insets.bottom }]}>
-      <ChatAdBanner
-        key={pathname}
-        messages={AD_MESSAGES}
-        context={describeSetupChoices(contextForPath(pathname), courseSetup)}
-        maxAdHeight={cap}
-        compact
-        placementId={AD_ZONES.setup}
-      />
+      {onboarding ? (
+        // One persistent spot for the whole onboarding (no key per screen):
+        // a new request only when the transcript changes, never on navigation.
+        <ChatAdBanner
+          messages={chatMessages}
+          omitEmptyMessages
+          context={chatMessages.length ? undefined : contextForPath(pathname)}
+          maxAdHeight={cap}
+          compact
+          pair={!short}
+          placementId={AD_ZONES.setup}
+        />
+      ) : (
+        <ChatAdBanner
+          key={pathname}
+          messages={AD_MESSAGES}
+          context={describeSetupChoices(contextForPath(pathname), courseSetup)}
+          maxAdHeight={cap}
+          compact
+          pair={!short}
+          placementId={AD_ZONES.setup}
+        />
+      )}
     </View>
   );
 }

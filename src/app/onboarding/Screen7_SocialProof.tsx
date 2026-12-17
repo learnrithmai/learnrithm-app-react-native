@@ -24,6 +24,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { TESTIMONIALS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
@@ -85,6 +86,7 @@ export default function Screen7_SocialProof() {
         </View>
 
         {/* The mascot asks this step's question and reacts to the answer. */}
+        <KitoChatRecap />
         <MascotSays text={ONBOARDING_COPY.screen7.headline} mood={'wave'} />
 
         {/* Testimonials Carousel */}

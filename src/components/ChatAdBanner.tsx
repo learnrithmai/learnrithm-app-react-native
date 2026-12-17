@@ -105,6 +105,8 @@ interface ChatAdBannerProps {
    * different screens resolve different (freshly worded) messages.
    */
   context?: string;
+  /** No real messages yet → send none to Hola rather than a placeholder. */
+  omitEmptyMessages?: boolean;
 }
 
 /**
@@ -363,7 +365,7 @@ function AdWebView({
   );
 }
 
-export default function ChatAdBanner({
+function HolaBanner({
   messages,
   chatId,
   placementId = DEFAULT_ZONE,
@@ -376,7 +378,11 @@ export default function ChatAdBanner({
   showUpgradeNudge = false,
   maxAdHeight = MAX_HEIGHT,
   compact = false,
-}: ChatAdBannerProps) {
+  koahFallback = true,
+  omitEmptyMessages = false,
+  onEmpty,
+  onFill,
+}: ChatAdBannerProps & HolaBannerExtraProps) {
   const router = useRouter();
   // AI intent only where a REAL conversation exists (AI-helper passes chatId).
   // Conversation-less surfaces (onboarding/auth/course docks) send their own
@@ -386,34 +392,14 @@ export default function ChatAdBanner({
   // no-fill after the intent path shipped. Force-fill is also blocked by the
   // provider, so the fallback everywhere is the screen's own context message.
   const effectiveAdaptive = adaptive && !!chatId;
-  // Remote Config master switches. The synchronous reads cover the common
-  // case (the root layout initializes config at startup); the effect re-reads
-  // once initialize() settles so a Firebase Console flip unmounts banners
-  // mid-session and fresh installs pick up remotely-set flags instead of
-  // flashing the defaults.
-  const [adsEnabled, setAdsEnabled] = useState(areAdsEnabled);
-  const [androidAdsEnabled, setAndroidAdsEnabled] = useState(areAndroidAdsEnabled);
-  // Pro subscribers (any plan) never see ads — ads exist to convert free
-  // users; showing them to paying users is pure downside.
-  const { isPro, user } = useAuth();
+  const visible = useAdsVisible();
+  const { user } = useAuth();
   const adsConsent = useAdsConsent();
   const hashedEmail = useMemo(
     () => holaHashedEmail(user?.email, user?.country, adsConsent),
     [user?.email, user?.country, adsConsent],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    remoteConfig.initialize().finally(() => {
-      if (!cancelled) {
-        setAdsEnabled(areAdsEnabled());
-        setAndroidAdsEnabled(areAndroidAdsEnabled());
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Adaptive mode: resolve the conversation-derived ad context exactly once
   // per conversation state (the service caches per chatId + message count).
@@ -473,30 +459,29 @@ export default function ChatAdBanner({
         intent,
         zoom: compact ? COMPACT_ZOOM : undefined,
         hashedEmail,
+        omitEmptyMessages,
       }),
-    [placementId, bundleUrl, messages, intent, compact, hashedEmail],
+    [placementId, bundleUrl, messages, intent, compact, hashedEmail, omitEmptyMessages],
   );
 
   const slotEmpty = emptyHtml === html;
   // One Koah request per Hola request (a new context gets a new Koah ad).
   const koahCacheKey = useMemo(() => `koah-${placementId}-${Date.now().toString(36)}-${html.length}`, [placementId, html]);
-  const handleEmpty = useCallback(() => setEmptyHtml(html), [html]);
+  const handleEmpty = useCallback(() => {
+    setEmptyHtml(html);
+    onEmpty?.();
+  }, [html, onEmpty]);
   // Compact banners take no room until they have an ad to show.
   const [filledHtml, setFilledHtml] = useState<string | null>(null);
-  const handleFill = useCallback(() => setFilledHtml(html), [html]);
+  const handleFill = useCallback(() => {
+    setFilledHtml(html);
+    onFill?.();
+  }, [html, onFill]);
   const waitingForAd = compact && filledHtml !== html;
 
-  // Remote Config master switch (`feature_ads`). Checked first and before the
-  // WebView mounts, so a disabled config never fires an ad request anywhere.
-  if (!adsEnabled) return null;
-
-  // Android-specific Remote Config switch (`feature_ads_android`, default
-  // off). Also checked before the WebView mounts. iOS and web are unaffected.
-  if (Platform.OS === 'android' && !androidAdsEnabled) return null;
-
-  // Pro subscribers see no ads anywhere. Checked before the WebView mounts,
-  // so a paying user never fires an ad request at all.
-  if (isPro) return null;
+  // Remote Config switches (`feature_ads`, `feature_ads_android`) and Pro
+  // users: checked before the WebView mounts, so no ad request ever fires.
+  if (!visible) return null;
 
   // Adaptive mode still waiting on the intent round-trip — render nothing
   // rather than burn an auction on the fallback context we're about to replace.
@@ -527,7 +512,7 @@ export default function ChatAdBanner({
       />
       {/* Mediation: Hola had its turn and came back empty → Koah bids in the
           same slot, with the same on-screen context. */}
-      {slotEmpty && koahClient && (
+      {slotEmpty && koahClient && koahFallback && (
         <KoahFallbackSlot messages={messages} screen={context} cacheKey={koahCacheKey} />
       )}
       {showUpgradeNudge && !slotEmpty && !waitingForAd && (
@@ -545,7 +530,139 @@ export default function ChatAdBanner({
   );
 }
 
+
+/**
+ * Whether ads may show at all: Remote Config `feature_ads` (and
+ * `feature_ads_android` on Android) and never for Pro subscribers. The
+ * synchronous reads cover the common case; the effect re-reads once config
+ * initialisation settles so a console flip applies mid-session.
+ */
+export function useAdsVisible(): boolean {
+  const [adsEnabled, setAdsEnabled] = useState(areAdsEnabled);
+  const [androidAdsEnabled, setAndroidAdsEnabled] = useState(areAndroidAdsEnabled);
+  const { isPro } = useAuth();
+  useEffect(() => {
+    let cancelled = false;
+    remoteConfig.initialize().finally(() => {
+      if (!cancelled) {
+        setAdsEnabled(areAdsEnabled());
+        setAndroidAdsEnabled(areAndroidAdsEnabled());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!adsEnabled) return false;
+  if (Platform.OS === 'android' && !androidAdsEnabled) return false;
+  return !isPro;
+}
+
+interface HolaBannerExtraProps {
+  /** Off inside the Hola + Koah pair (the pair does its own mediation). */
+  koahFallback?: boolean;
+  onEmpty?: () => void;
+  onFill?: () => void;
+}
+
+/**
+ * ChatAdBanner — the app's ad spot.
+ *
+ * With Koah available it is a PAIR: one Hola ad and one Koah ad, both slim
+ * (see AdPair). Without Koah (or with `pair={false}`) it is the single Hola
+ * banner, with Koah as its fallback when Hola comes back empty.
+ */
+export default function ChatAdBanner({ pair = true, ...props }: ChatAdBannerProps & { pair?: boolean }) {
+  if (koahClient && pair) return <AdPair {...props} />;
+  return <HolaBanner {...props} />;
+}
+
+/** Width (dp) the pair needs to sit on one line: Koah's smallest card is
+ * 240 dp wide, so two cells plus the gap. Narrower (every phone) → stacked. */
+const PAIR_ROW_MIN_WIDTH = 488;
+const PAIR_GAP = 8;
+type SlotState = 'wait' | 'filled' | 'empty';
+let pairTurns = 0;
+
+/**
+ * AdPair — one Hola ad and one Koah ad in the same spot, both slim.
+ *
+ *  - Each new context (a new chat turn, a new onboarding answer, a new
+ *    screen) is a new pair of requests, and the two swap places, so neither
+ *    network always has the top/left spot.
+ *  - If Hola has no ad, its cell shows a second Koah ad; if Koah has no ad,
+ *    its cell runs a second Hola auction. If a cell's stand-in is empty too,
+ *    the cell disappears and the other ad keeps the space.
+ *  - Nothing takes space until it has an ad (compact Hola floats until
+ *    filled; Koah's card wraps its content).
+ *  - Side by side when there is room for two Koah cards (tablets), stacked
+ *    one above the other on phones.
+ */
+function AdPair(props: ChatAdBannerProps) {
+  const visible = useAdsVisible();
+  const contextKey = `${props.placementId ?? ''}|${props.context ?? ''}|${props.messages.length}:${adMessagesFingerprint(props.messages)}`;
+  if (!visible) return null;
+  return <AdPairCells key={contextKey} {...props} contextKey={contextKey} />;
+}
+
+function AdPairCells(props: ChatAdBannerProps & { contextKey: string }) {
+  const { messages, context, contextKey } = props;
+  // One turn per mount (the key above remounts per context) → alternate sides.
+  const [turn] = useState(() => pairTurns++);
+  const [hola, setHola] = useState<SlotState>('wait');
+  const [koah, setKoah] = useState<SlotState>('wait');
+  const [width, setWidth] = useState(0);
+  // Fresh per mount (this component remounts per context).
+  const [cacheBase] = useState(() => `koah-${props.placementId ?? 'zone'}-${Date.now().toString(36)}-${contextKey.length}`);
+
+  const holaProps = { ...props, compact: true, koahFallback: false };
+  const holaCell =
+    hola !== 'empty' ? (
+      <HolaBanner {...holaProps} onFill={() => setHola('filled')} onEmpty={() => setHola('empty')} />
+    ) : koah !== 'empty' ? (
+      // Hola had nothing: Koah takes this cell too.
+      <KoahFallbackSlot messages={messages} screen={context} cacheKey={`${cacheBase}-b`} />
+    ) : null;
+  const koahCell =
+    koah !== 'empty' ? (
+      <KoahFallbackSlot
+        messages={messages}
+        screen={context}
+        cacheKey={`${cacheBase}-a`}
+        onFill={() => setKoah('filled')}
+        onNoFill={() => setKoah('empty')}
+      />
+    ) : hola !== 'empty' ? (
+      // Koah had nothing: a second Hola auction takes this cell.
+      <HolaBanner {...holaProps} />
+    ) : null;
+
+  const row = width >= PAIR_ROW_MIN_WIDTH;
+  const holaFirst = turn % 2 === 0;
+  const cells = holaFirst ? [holaCell, koahCell] : [koahCell, holaCell];
+  return (
+    <View
+      testID="ad-pair"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.pair, row ? styles.pairRow : styles.pairColumn]}
+    >
+      {cells.map((cell, i) =>
+        cell ? (
+          <View key={i} style={row ? styles.pairCellRow : styles.pairCellColumn}>
+            {cell}
+          </View>
+        ) : null,
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pair: { width: '100%', gap: PAIR_GAP },
+  pairRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  pairColumn: { flexDirection: 'column' },
+  pairCellRow: { flex: 1, minWidth: 0 },
+  pairCellColumn: { width: '100%' },
   // Fixed-height shell the WebView is pinned into (see the return comment in
   // AdWebView): the wrapper carries the measured/animated height, the WebView
   // fills it, so neither Auto Layout nor a missing creative can collapse the

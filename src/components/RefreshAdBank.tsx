@@ -16,6 +16,7 @@ import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { Spacing } from '@/styles/theme';
+import { koahClient } from '@/lib/ads/koah';
 
 /**
  * Window heights below this (iPhone SE/8 = 667pt, small Androids ≈ 640pt) run
@@ -44,7 +45,11 @@ export default function RefreshAdBank({
   // Two filled banners ≈ 30% of a modern phone's height, ~40% on SE-class
   // devices — there the requested slot count drops to 1 so the bank never
   // crowds the screen it sits under.
-  const slotCount = windowHeight < SMALL_SCREEN_MAX_HEIGHT ? 1 : slots;
+  const requested = windowHeight < SMALL_SCREEN_MAX_HEIGHT ? 1 : slots;
+  // With Koah, one ChatAdBanner is already two ads (Hola + Koah), so two
+  // requested slots become one pair; a single slot stays a single banner.
+  const usePair = !!koahClient && requested > 1;
+  const slotCount = usePair ? 1 : requested;
 
   return (
     <View style={styles.bank}>
@@ -54,7 +59,7 @@ export default function RefreshAdBank({
               creative actually renders, then stays capped to a thin banner.
               Without it the chat screen held an empty 120pt bezel for up to
               18s while waiting for a fill. */}
-          <ChatAdBanner messages={messages} context={context} placementId={zone} compact />
+          <ChatAdBanner messages={messages} context={context} placementId={zone} compact pair={usePair} />
         </View>
       ))}
     </View>
