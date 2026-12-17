@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "scheme": "learnrithm",
   "userInterfaceStyle": "light",
   "runtimeVersion": {
@@ -129,7 +129,7 @@
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
-    "buildNumber": "11",
+    "buildNumber": "12",
     "associatedDomains": [
       "applinks:app.learnrithm.com"
     ],
@@ -173,7 +173,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 17,
+    "versionCode": 18,
     "intentFilters": [
       {
         "action": "VIEW",
