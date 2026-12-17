@@ -267,6 +267,8 @@ export function buildAdHtml(
     intent?: TpcMessage | null;
     /** Page zoom for the whole creative (default 0.8). Compact docks pass less. */
     zoom?: number;
+    /** SHA-256 of the signed-in user's email (lib/ads/holaIdentity). */
+    hashedEmail?: string;
   } = {},
 ): string {
   const conversationMessages = context.messages.length > 0
@@ -281,7 +283,9 @@ export function buildAdHtml(
       ? [FORCE_FILL_MESSAGE]
       : conversationMessages;
 
-  const request = { zone: placementId, rowLabel: options.rowLabel || 'Sponsored', messages };
+  const request: Record<string, unknown> = { zone: placementId, rowLabel: options.rowLabel || 'Sponsored', messages };
+  // Hola's bundle drops anything that isn't a 64-char hex hash; so do we.
+  if (options.hashedEmail && /^[0-9a-f]{64}$/.test(options.hashedEmail)) request.hashedEmail = options.hashedEmail;
 
   return `<!DOCTYPE html>
 <html lang="en">
