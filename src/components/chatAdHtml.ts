@@ -107,10 +107,11 @@ export function adMessageFromIntent(message: unknown): TpcMessage | null {
  * catches the creative expanding; a MutationObserver catches the bundle injecting
  * markup; the timers backstop environments where observers don't fire promptly.
  */
-function sizeBridgeScript(placementId: string): string {
+function sizeBridgeScript(placementId: string, zoom: number): string {
   return `
 (function () {
   var ID = ${JSON.stringify(placementId)};
+  var ZOOM = ${JSON.stringify(zoom)};
   var last = -1;
   function post(obj) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(obj)); } catch (e) {} }
   function measure() {
@@ -118,11 +119,24 @@ function sizeBridgeScript(placementId: string): string {
     if (!el) return 0;
     return Math.max(el.offsetHeight, el.scrollHeight || 0);
   }
+  // On-screen height after the page zoom. offsetHeight is the unzoomed
+  // layout height on some engines, which made the slot reserve ~40% more
+  // room than the shrunk banner used (a blank band under each ad). A rect
+  // that already reflects the zoom is used as is; one that doesn't is scaled.
+  function visual(h) {
+    var el = document.getElementById(ID);
+    if (!el || ZOOM === 1) return h;
+    var r = el.getBoundingClientRect().height;
+    var o = el.offsetHeight;
+    // html and body both carry the zoom, so it applies twice.
+    var eff = ZOOM * ZOOM;
+    return Math.abs(r - o) < 1 ? Math.ceil(h * eff) : Math.ceil(r + (h - o) * eff);
+  }
   function report() {
     var h = measure();
     if (h === last) return;
     last = h;
-    post({ type: 'tpc_size', height: h });
+    post({ type: 'tpc_size', height: h, visualHeight: visual(h) });
   }
   try {
     var el0 = document.getElementById(ID);
@@ -373,7 +387,7 @@ export function buildAdHtml(
 </head>
 <body>
   <div id="${placementId}"></div>
-  <script>${sizeBridgeScript(placementId)}</script>
+  <script>${sizeBridgeScript(placementId, options.zoom ?? 0.8)}</script>
 ${options.dev ? `  <script>${devLogScript(placementId)}</script>\n` : ''}</body>
 </html>`;
 }

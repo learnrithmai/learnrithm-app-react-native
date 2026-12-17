@@ -267,7 +267,7 @@ function AdWebView({
   }, []);
 
   const handleMessage = useCallback((event: { nativeEvent: { data: string } }) => {
-    let msg: { type?: string; height?: number; level?: string; text?: string };
+    let msg: { type?: string; height?: number; visualHeight?: number; level?: string; text?: string };
     try {
       msg = JSON.parse(event.nativeEvent.data);
     } catch {
@@ -282,7 +282,10 @@ function AdWebView({
           onFill?.();
         }
         sawFillRef.current = true;
-        setAdHeight(Math.min(h, MAX_HEIGHT, maxAdHeight));
+        // Size to what is actually on screen (after the page zoom); the raw
+        // height above only decides whether a real creative has arrived.
+        const onScreen = msg.visualHeight && msg.visualHeight > 0 ? msg.visualHeight : h;
+        setAdHeight(Math.min(onScreen, MAX_HEIGHT, maxAdHeight));
       }
       // Smaller reports (0, or the SDK's ~20px empty shell) are ignored here:
       // the grace timer handles collapse so we don't yank the slot away
