@@ -56,6 +56,7 @@ import type { OnboardingSampleQuestion } from '@/types/quizApi';
 import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { maybePromptReview } from '@/services/appReview';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { storeOnboardingQuiz, OnboardingQuizAnswer } from '@/services/onboardingQuizCarryOver';
 
 // "Focused Ember" tokens for the value-moment card. Kept local to this screen
 // (the rest of onboarding stays on the shared app palette).
@@ -137,6 +138,8 @@ export default function Screen5_ProductDemo() {
   // double-tap from skipping a question or double-firing finalize/analytics).
   const advanceLock = useRef(false);
   const finalizedRef = useRef(false);
+  // Real answers, saved to the account after signup (onboardingQuizCarryOver).
+  const answersRef = useRef<OnboardingQuizAnswer[]>([]);
   // Reset the advance lock once the next question has committed.
   useEffect(() => {
     advanceLock.current = false;
@@ -196,6 +199,14 @@ export default function Screen5_ProductDemo() {
 
     setRevealed(true);
     setLastCorrect(correct);
+    answersRef.current.push({
+      id: currentQuestion.id ?? currentIndex,
+      question: currentQuestion.question,
+      options: currentQuestion.options,
+      correctAnswer: currentQuestion.correctAnswer,
+      userAnswer: selectedIndex,
+      explanation: currentQuestion.explanation,
+    });
     // THE bug: correctCount was never incremented, so the score sent to
     // Screen10's sampleResult was always 0 regardless of actual answers.
     if (correct) setCorrectCount((c) => c + 1);
@@ -213,6 +224,7 @@ export default function Screen5_ProductDemo() {
   const finalize = () => {
     if (finalizedRef.current) return;
     finalizedRef.current = true;
+    storeOnboardingQuiz({ subject: data.subject, answers: answersRef.current }).catch(console.error);
 
     // Record the score (shape: { subject, correct, total }) for Screen 10.
     setSampleResult({
