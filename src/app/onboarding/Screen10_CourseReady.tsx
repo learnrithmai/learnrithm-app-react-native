@@ -57,6 +57,7 @@ import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 import { isHardPaywall } from '@/services/remoteConfig';
 import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
 import { submitOnboardingContextSafe } from '@/lib/api/onboardingContextApi';
+import { flushOnboardingQuiz } from '@/services/onboardingQuizCarryOver';
 
 // Light + ember palette (warm paper, deep ink, ember accents).
 // Ember is defined locally — the shared Colors theme is intentionally untouched.
@@ -151,6 +152,12 @@ export default function Screen10_CourseReady() {
   // The completion FLAG is deferred in hard-paywall mode (it is set on the
   // paywall screen after purchase/restore) so the gate stays enforced across
   // app restarts.
+  // Every signup path lands here signed in: save the Screen 5 sample quiz to
+  // the new account (once, non-blocking).
+  useEffect(() => {
+    flushOnboardingQuiz().catch(() => {});
+  }, []);
+
   useEffect(() => {
     const markOnboardingComplete = async () => {
       try {
