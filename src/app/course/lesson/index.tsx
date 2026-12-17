@@ -28,12 +28,13 @@ import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import KitoAsk from '@/components/mascot/KitoAsk';
+import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import TutorCTACard from '@/components/TutorCTACard';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 
-const LESSON_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function CourseLessonScreen() {
   const router = useRouter();
@@ -41,6 +42,15 @@ export default function CourseLessonScreen() {
   const { isPro } = useAuth();
 
   const [lesson, setLesson] = useState<any | null>(null);
+  // The student's Kito exchange about this lesson (ads' conversation context).
+  const [lessonAdMessages, setLessonAdMessages] = useState<TpcMessage[]>([]);
+  const heldLessonAdMessages = useHeldValue(lessonAdMessages, MIN_AD_ON_SCREEN_MS);
+  // A different lesson: its own conversation (the old one no longer applies).
+  const [adLessonId, setAdLessonId] = useState<string | undefined>(undefined);
+  if (lesson?.id !== adLessonId) {
+    setAdLessonId(lesson?.id);
+    setLessonAdMessages([]);
+  }
   const [course, setCourse] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [videoError, setVideoError] = useState<string | null>(null);
@@ -1072,6 +1082,10 @@ export default function CourseLessonScreen() {
             </MarkdownMathErrorBoundary>
           </View>
 
+          {/* Kito check-in: an AI question about this lesson. The student's
+              answer and Kito's reply become the ads' conversation context. */}
+          <KitoAsk kind="lesson" topic={lesson.title} onExchange={setLessonAdMessages} />
+
           {lesson.keyTakeaways && lesson.keyTakeaways.length > 0 && (
             <View style={styles.takeawaysSection}>
               <Text style={styles.sectionTitle}>Key Takeaways</Text>
@@ -1110,10 +1124,13 @@ export default function CourseLessonScreen() {
           covering the nav buttons) and rotate their auctions every 30s for
           the entire visit. */}
       <RefreshAdBank zone={AD_ZONES.course}
-        messages={LESSON_AD_MESSAGES}
+        messages={heldLessonAdMessages}
+        omitEmptyMessages
+        // Before the student talks to Kito: the lesson itself as Koah's
+        // article (title plus a real excerpt), not a one-line hint.
         context={
           lesson?.title
-            ? `user is reading a lesson about ${lesson.title}`
+            ? `Lesson: ${lesson.title}. ${String(lesson.content || '').replace(/[#*_`>\[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 800)}`
             : 'user is reading a lesson'
         }
       />

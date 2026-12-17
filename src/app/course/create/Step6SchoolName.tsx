@@ -5,6 +5,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -46,6 +48,8 @@ export default function Step6SchoolName() {
     logCourseEvent('WIZARD_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.WIZARD_STEP]: 'school_name',
     }).catch(console.error);
+    // Private: shown in the chat, never sent to the backend or ad networks.
+    if (schoolName.trim()) recordOnboardingAnswer(courseCopy.step6.title, schoolName, { flow: 'course', private: true, reply: 'Nice. I will keep your course in line with your school.' });
     goToStep(7);
     router.push('/course/create/Step7Curriculum');
   };
@@ -100,6 +104,7 @@ export default function Step6SchoolName() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
+        <KitoChatRecap flow="course" />
         <MascotSays
           text={courseCopy.step6.title}
           detail={courseCopy.step6.subtitle}

@@ -5,6 +5,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -18,6 +20,8 @@ import { useAuth } from '@/context/AuthContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+
+const human = (s: string) => s.replace(/[-_]+/g, ' ');
 
 export default function Step8LearningMaterials() {
   const router = useRouter();
@@ -67,6 +71,7 @@ export default function Step8LearningMaterials() {
     logCourseEvent('WIZARD_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.WIZARD_STEP]: 'learning_materials',
     }).catch(console.error);
+    recordOnboardingAnswer(courseCopy.step8.title, learningMaterialsOptions.find((o) => o.id === learningMaterials)?.label ?? human(learningMaterials || ''), { flow: 'course' });
     router.push('/course/create/TopicsSelection');
   };
 
@@ -110,6 +115,7 @@ export default function Step8LearningMaterials() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
+        <KitoChatRecap flow="course" />
         <MascotSays
           text={courseCopy.step8.title}
           detail={courseCopy.step8.subtitle}

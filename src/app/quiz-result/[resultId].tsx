@@ -23,10 +23,11 @@ import AppButton from '@/components/AppButton';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 import RefreshAdBank from '@/components/RefreshAdBank';
+import KitoAsk from '@/components/mascot/KitoAsk';
+import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 
-const RESULT_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 interface QuizResultDetail {
   id: string;
@@ -55,6 +56,8 @@ export default function QuizResultDetailsScreen() {
   const { resultId } = useLocalSearchParams();
 
   const [quizResult, setQuizResult] = useState<QuizResultDetail | null>(null);
+  const [resultAdMessages, setResultAdMessages] = useState<TpcMessage[]>([]);
+  const heldResultAdMessages = useHeldValue(resultAdMessages, MIN_AD_ON_SCREEN_MS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
@@ -207,6 +210,13 @@ export default function QuizResultDetailsScreen() {
             <Text style={styles.statLabel}>Incorrect</Text>
           </View>
         </View>
+
+        {/* Kito check-in about this quiz; the exchange is the ads' context. */}
+        <KitoAsk
+          kind="result"
+          topic={`${quizResult.topic}: ${quizResult.score} out of ${quizResult.totalQuestions} correct`}
+          onExchange={setResultAdMessages}
+        />
 
         {/* Subtopics */}
         {quizResult.subtopics && quizResult.subtopics.length > 0 && (
@@ -367,7 +377,8 @@ export default function QuizResultDetailsScreen() {
           score breakdown (never covers Try Again / New Quiz), rotating
           auctions every 30s if they linger on the analysis. */}
       <RefreshAdBank zone={AD_ZONES.quizBottom}
-        messages={RESULT_AD_MESSAGES}
+        messages={heldResultAdMessages}
+        omitEmptyMessages
         context={
           quizResult?.topic
             ? `user just finished a quiz on ${quizResult.topic}`

@@ -32,6 +32,8 @@ interface RefreshAdBankProps {
   slots?: number;
   /** Hola zone name (see AD_ZONES in chatAdHtml.ts). */
   zone: string;
+  /** No real messages yet → send Hola none rather than a placeholder. */
+  omitEmptyMessages?: boolean;
 }
 
 export default function RefreshAdBank({
@@ -39,6 +41,7 @@ export default function RefreshAdBank({
   context,
   slots = 2,
   zone,
+  omitEmptyMessages,
 }: RefreshAdBankProps) {
   const { height: windowHeight } = useWindowDimensions();
 
@@ -59,7 +62,7 @@ export default function RefreshAdBank({
               creative actually renders, then stays capped to a thin banner.
               Without it the chat screen held an empty 120pt bezel for up to
               18s while waiting for a fill. */}
-          <ChatAdBanner messages={messages} context={context} placementId={zone} compact pair={usePair} />
+          <ChatAdBanner messages={messages} context={context} placementId={zone} compact pair={usePair} omitEmptyMessages={omitEmptyMessages} />
         </View>
       ))}
     </View>

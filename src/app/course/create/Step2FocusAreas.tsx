@@ -5,6 +5,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo, useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -84,6 +86,7 @@ export default function Step2FocusAreas() {
     completeStep(2);
     addXP(100);
 
+    recordOnboardingAnswer(courseCopy.step2.title, focusAreas.join(', '), { flow: 'course' });
     goToStep(3);
     router.push('/course/create/Step3EducationLevel');
   };
@@ -149,6 +152,7 @@ export default function Step2FocusAreas() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
+        <KitoChatRecap flow="course" />
         <MascotSays
           text={courseCopy.step2.title}
           detail={courseCopy.step2.subtitle}

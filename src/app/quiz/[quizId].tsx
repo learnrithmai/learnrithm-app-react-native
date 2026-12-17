@@ -85,6 +85,7 @@ import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AppButton from '@/components/AppButton';
+import { MIN_AD_ON_SCREEN_MS, questionAdMessages, useHeldValue, type AnsweredQuestion } from '@/lib/ads/screenConversations';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
@@ -144,7 +145,6 @@ const QuizBookmarkButtonWrapper: React.FC<{
   );
 };
 
-const QUIZ_AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
 
 export default function QuizTakingScreen() {
   const router = useRouter();
@@ -205,6 +205,12 @@ export default function QuizTakingScreen() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
+  // Answered questions this session, for the ads' conversation context.
+  const [adAnswered, setAdAnswered] = useState<AnsweredQuestion[]>([]);
+  const quizAdMessages = useHeldValue(
+    useMemo(() => questionAdMessages(adAnswered), [adAnswered]),
+    MIN_AD_ON_SCREEN_MS,
+  );
   const [isCorrect, setIsCorrect] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -785,6 +791,21 @@ export default function QuizTakingScreen() {
 
     setIsCorrect(correct);
     setShowFeedback(true);
+    // Ad context: this real exchange (question shown, option picked, feedback shown).
+    const opts: string[] = Array.isArray(currentQuestion.options) ? currentQuestion.options.map(String) : [];
+    setAdAnswered((prev) => [
+      ...prev.slice(-1),
+      {
+        question: String(currentQuestion.question ?? ''),
+        options: opts,
+        chosen: opts[answerIndex] ?? '',
+        correct,
+        feedback: [
+          correct ? '' : `The answer is ${opts[currentQuestion.correctAnswer] ?? ''}.`,
+          currentQuestion.explanation ?? '',
+        ].join(' '),
+      },
+    ]);
 
     // Update persistence
     const quizState: QuizState = {
@@ -1862,7 +1883,8 @@ export default function QuizTakingScreen() {
           rotating their auctions every 30s while the learner thinks. Never
           pushes the question card or covers the skip button. */}
       <RefreshAdBank zone={AD_ZONES.quizTop}
-        messages={QUIZ_AD_MESSAGES}
+        messages={quizAdMessages}
+        omitEmptyMessages
         context={
           quizMetadata?.topicsCovered?.[0]
             ? `user is answering quiz questions on ${quizMetadata.topicsCovered[0]}`

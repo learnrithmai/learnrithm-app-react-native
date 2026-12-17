@@ -21,7 +21,7 @@
  * by conditionally rendering the docks (e.g. hidden on the paywall and
  * sign-in screens).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { usePathname } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +31,7 @@ import { AD_ZONES } from '@/components/chatAdHtml';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { describeSetupChoices } from '@/lib/ads/setupContext';
 import { onboardingAdMessages, useOnboardingChat } from '@/lib/ads/onboardingChat';
+import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { Colors, Spacing } from '@/styles/theme';
 
 const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
@@ -66,28 +67,6 @@ const SCREEN_CONTEXTS: [RegExp, string][] = [
   [/course\/create/, 'user is setting up a new course'],
 ];
 
-/** An ad stays at least this long before a new answer replaces it. */
-const MIN_AD_ON_SCREEN_MS = 5000;
-
-/**
- * `value`, but changes are applied no sooner than `holdMs` after the last
- * applied change (the latest value wins once the hold ends).
- */
-function useHeldValue<T>(value: T, holdMs: number): T {
-  const [held, setHeld] = useState(value);
-  const lastApplied = useRef(0);
-  useEffect(() => {
-    if (value === held) return;
-    const wait = Math.max(0, lastApplied.current + holdMs - Date.now());
-    const t = setTimeout(() => {
-      lastApplied.current = Date.now();
-      setHeld(value);
-    }, wait);
-    return () => clearTimeout(t);
-  }, [value, held, holdMs]);
-  return held;
-}
-
 function contextForPath(pathname: string): string | undefined {
   return SCREEN_CONTEXTS.find(([re]) => re.test(pathname))?.[1];
 }
@@ -106,8 +85,10 @@ export default function AdDock({
   const { state: courseSetup } = useCourseCreation();
   // Onboarding: the ads use the real Kito chat so far, and only change after a
   // new answer (held for a few seconds so an ad on screen gets seen).
-  const onboarding = pathname.includes('/onboarding');
-  const chat = useOnboardingChat();
+  // Onboarding and course creation: real Kito chats (separate per flow).
+  const flow = pathname.includes('/onboarding') ? 'onboarding' : pathname.includes('/course/create') ? 'course' : null;
+  const onboarding = flow !== null;
+  const chat = useOnboardingChat(flow ?? 'onboarding');
   const chatMessages = useHeldValue(
     useMemo(() => onboardingAdMessages(chat), [chat]),
     MIN_AD_ON_SCREEN_MS,
