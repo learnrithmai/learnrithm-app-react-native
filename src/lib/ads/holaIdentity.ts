@@ -6,9 +6,9 @@
  * app, so the address itself never reaches the ad page or Hola's script.
  * Pure JS (no native crypto module), so it ships over the air.
  *
- * Withheld for users whose profile country is in the EU/EEA, the UK or
- * Switzerland until the app collects ad consent (a hashed email is personal
- * data under GDPR). Same rule as the web app.
+ * EU/EEA/UK/Swiss users: sent only if they said yes to personalised ads
+ * (signup checkbox or Settings). Anyone who says no: never sent. A hashed
+ * email is personal data under GDPR. Same rule as the web app.
  */
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -81,8 +81,13 @@ export function needsAdConsent(country?: string | null): boolean {
 }
 
 /** Hashed email to attach to Hola requests, or undefined when not allowed. */
-export function holaHashedEmail(email?: string | null, country?: string | null): string | undefined {
+export function holaHashedEmail(
+  email?: string | null,
+  country?: string | null,
+  consent: boolean | null = null,
+): string | undefined {
   const normalized = (email || '').trim().toLowerCase();
-  if (!normalized.includes('@') || needsAdConsent(country)) return undefined;
+  if (!normalized.includes('@') || consent === false) return undefined;
+  if (needsAdConsent(country) && consent !== true) return undefined;
   return sha256Hex(normalized);
 }

@@ -42,6 +42,7 @@ import * as Haptics from 'expo-haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import PersonalisedAdsSetting from '@/components/PersonalisedAdsSetting';
 import ProBadge from '@/components/ProBadge';
 import AppButton from '@/components/AppButton';
 import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
@@ -651,6 +652,7 @@ export default function Settings() {
         {/* Data & Privacy Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Data & Privacy</Text>
+          <PersonalisedAdsSetting />
           {renderSettingItem(
             'download-outline',
             'Export My Data',

@@ -34,6 +34,7 @@ import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { holaHashedEmail } from '@/lib/ads/holaIdentity';
+import { useAdsConsent } from '@/lib/ads/adsConsent';
 import { koahClient } from '@/lib/ads/koah';
 import KoahFallbackSlot from '@/components/KoahFallbackSlot';
 import { adMessagesFingerprint, fetchAdIntent } from '@/lib/api/adIntentService';
@@ -395,7 +396,11 @@ export default function ChatAdBanner({
   // Pro subscribers (any plan) never see ads — ads exist to convert free
   // users; showing them to paying users is pure downside.
   const { isPro, user } = useAuth();
-  const hashedEmail = useMemo(() => holaHashedEmail(user?.email, user?.country), [user?.email, user?.country]);
+  const adsConsent = useAdsConsent();
+  const hashedEmail = useMemo(
+    () => holaHashedEmail(user?.email, user?.country, adsConsent),
+    [user?.email, user?.country, adsConsent],
+  );
 
   useEffect(() => {
     let cancelled = false;

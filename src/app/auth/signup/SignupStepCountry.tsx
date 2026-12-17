@@ -33,6 +33,10 @@ import * as Haptics from 'expo-haptics';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
+import PersonalisedAdsCheckbox from '@/components/PersonalisedAdsCheckbox';
+import { needsAdConsent } from '@/lib/ads/holaIdentity';
+import { setAdsConsent, useAdsConsent } from '@/lib/ads/adsConsent';
+import { PERSONALISED_ADS_CHECKBOX_OPTIONAL } from '@/config/adsConsent';
 
 export default function SignupStepCountry() {
   const router = useRouter();
@@ -48,6 +52,10 @@ export default function SignupStepCountry() {
   const [showModal, setShowModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const selectedCountry = state.country;
+  // Personalised-ads choice (shown only where GDPR-style consent applies).
+  const askAdsConsent = needsAdConsent(selectedCountry?.code) || needsAdConsent(selectedCountry?.name);
+  const adsConsent = useAdsConsent();
+  const [adsError, setAdsError] = useState<string | null>(null);
 
   const filteredCountries = countries.filter(country =>
     country.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -62,6 +70,10 @@ export default function SignupStepCountry() {
   const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!selectedCountry) return;
+    if (askAdsConsent && !PERSONALISED_ADS_CHECKBOX_OPTIONAL && adsConsent !== true) {
+      setAdsError('Please agree to personalised ads to continue');
+      return;
+    }
     router.push('/auth/signup/SignupStepWhoAreYou');
   };
 
@@ -151,6 +163,17 @@ export default function SignupStepCountry() {
             style={styles.countrySelectorIcon}
           />
         </TouchableOpacity>
+
+        {askAdsConsent && (
+          <PersonalisedAdsCheckbox
+            checked={adsConsent === true}
+            onChange={(checked) => {
+              setAdsConsent(checked);
+              setAdsError(null);
+            }}
+            error={adsError}
+          />
+        )}
       </ScrollView>
 
       {/* Country Picker Modal */}
