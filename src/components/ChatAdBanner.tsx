@@ -34,6 +34,8 @@ import { WebView } from 'react-native-webview';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { holaHashedEmail } from '@/lib/ads/holaIdentity';
+import { koahClient } from '@/lib/ads/koah';
+import KoahFallbackSlot from '@/components/KoahFallbackSlot';
 import { adMessagesFingerprint, fetchAdIntent } from '@/lib/api/adIntentService';
 import {
   areAdsEnabled,
@@ -146,6 +148,8 @@ type NavEvent = {
 
 interface AdWebViewProps {
   html: string;
+  /** Hola retries before giving up (0 when Koah takes the next turn). */
+  maxRetries?: number;
   placementId: string;
   chatId?: string;
   messageCount: number;
@@ -179,6 +183,7 @@ function AdWebView({
   onEmpty,
   floatUntilFilled = false,
   onFill,
+  maxRetries = MAX_LOAD_RETRIES,
 }: AdWebViewProps) {
   const [filled, setFilled] = useState(false);
   // Both the pre-auction state and any accepted fill respect the caller's cap
@@ -203,8 +208,8 @@ function AdWebView({
   const handleLoadError = useCallback((e: { nativeEvent: unknown }) => {
     console.error('[ChatAdBanner] WebView error:', e.nativeEvent);
     if (sawFillRef.current) return;
-    setRetryCount((c) => (c < MAX_LOAD_RETRIES ? c + 1 : c));
-  }, []);
+    setRetryCount((c) => (c < maxRetries ? c + 1 : c));
+  }, [maxRetries]);
 
   // Give the auction a grace window to fill before retrying/collapsing an
   // empty slot. The setState here lives in a timer callback (not the effect
@@ -214,7 +219,7 @@ function AdWebView({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!sawFillRef.current) {
-        if (retryCount < MAX_LOAD_RETRIES) setRetryCount(retryCount + 1);
+        if (retryCount < maxRetries) setRetryCount(retryCount + 1);
         else {
           setAdHeight(0);
           onEmpty?.();
@@ -222,7 +227,7 @@ function AdWebView({
       }
     }, NO_FILL_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [retryCount, onEmpty]);
+  }, [retryCount, onEmpty, maxRetries]);
 
   // iOS can fire onShouldStartLoadWithRequest twice for one navigation; remember
   // the last URL we handed off so we don't open the browser twice. Reset on each
@@ -468,6 +473,8 @@ export default function ChatAdBanner({
   );
 
   const slotEmpty = emptyHtml === html;
+  // One Koah request per Hola request (a new context gets a new Koah ad).
+  const koahCacheKey = useMemo(() => `koah-${placementId}-${Date.now().toString(36)}-${html.length}`, [placementId, html]);
   const handleEmpty = useCallback(() => setEmptyHtml(html), [html]);
   // Compact banners take no room until they have an ad to show.
   const [filledHtml, setFilledHtml] = useState<string | null>(null);
@@ -511,7 +518,13 @@ export default function ChatAdBanner({
         initialHeight={compact ? COMPACT_INITIAL_HEIGHT : undefined}
         floatUntilFilled={compact}
         onFill={handleFill}
+        maxRetries={koahClient ? 0 : undefined}
       />
+      {/* Mediation: Hola had its turn and came back empty → Koah bids in the
+          same slot, with the same on-screen context. */}
+      {slotEmpty && koahClient && (
+        <KoahFallbackSlot messages={messages} screen={context} cacheKey={koahCacheKey} />
+      )}
       {showUpgradeNudge && !slotEmpty && !waitingForAd && (
         <Pressable
           testID="ad-upgrade-strip"

@@ -28,6 +28,8 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area
 import { useAndroidKeyboardHeight } from '@/components/KeyboardInset';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { AD_ZONES } from '@/components/chatAdHtml';
+import { useCourseCreation } from '@/context/CourseCreationContext';
+import { describeSetupChoices } from '@/lib/ads/setupContext';
 import { Colors, Spacing } from '@/styles/theme';
 
 const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
@@ -67,6 +69,7 @@ function contextForPath(pathname: string): string | undefined {
   return SCREEN_CONTEXTS.find(([re]) => re.test(pathname))?.[1];
 }
 
+
 export default function AdDock({
   position = 'bottom',
   maxBannerHeight,
@@ -77,6 +80,7 @@ export default function AdDock({
   maxBannerHeight?: number;
 }) {
   const pathname = usePathname();
+  const { state: courseSetup } = useCourseCreation();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Short phones get a lower cap so the banner stays a thin footer.
@@ -99,7 +103,7 @@ export default function AdDock({
       <ChatAdBanner
         key={pathname}
         messages={AD_MESSAGES}
-        context={contextForPath(pathname)}
+        context={describeSetupChoices(contextForPath(pathname), courseSetup)}
         maxAdHeight={cap}
         compact
         placementId={AD_ZONES.setup}
