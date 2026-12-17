@@ -269,6 +269,8 @@ export function buildAdHtml(
     zoom?: number;
     /** SHA-256 of the signed-in user's email (lib/ads/holaIdentity). */
     hashedEmail?: string;
+    /** With no real messages, send none (Hola's guidance) instead of a placeholder. */
+    omitEmptyMessages?: boolean;
   } = {},
 ): string {
   const conversationMessages = context.messages.length > 0
@@ -283,7 +285,8 @@ export function buildAdHtml(
       ? [FORCE_FILL_MESSAGE]
       : conversationMessages;
 
-  const request: Record<string, unknown> = { zone: placementId, rowLabel: options.rowLabel || 'Sponsored', messages };
+  const omit = !!options.omitEmptyMessages && context.messages.length === 0 && !options.intent && !options.forceFill;
+  const request: Record<string, unknown> = { zone: placementId, rowLabel: options.rowLabel || 'Sponsored', ...(omit ? {} : { messages }) };
   // Hola's bundle drops anything that isn't a 64-char hex hash; so do we.
   if (options.hashedEmail && /^[0-9a-f]{64}$/.test(options.hashedEmail)) request.hashedEmail = options.hashedEmail;
 

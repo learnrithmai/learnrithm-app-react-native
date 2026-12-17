@@ -28,6 +28,7 @@ import Animated, {
 import OptionTile from '@/components/OptionTile';
 import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { DAILY_GOAL_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
@@ -89,6 +90,7 @@ export default function Screen6_GoalSetting() {
 
     setSelectedGoal(goalId);
     updateData('dailyGoalMinutes', minutes);
+    recordOnboardingAnswer(ONBOARDING_COPY.screen6.headline, `${DAILY_GOAL_OPTIONS.find((o) => o.id === goalId)?.label ?? `${minutes} minutes`} a day`);
 
     // Log goal selected event
     logOnboardingEvent('ONBOARDING_GOAL_SELECTED', {

@@ -19,6 +19,8 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import OptionTile from '@/components/OptionTile';
 import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { PAIN_POINTS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY } from '@/constants/onboarding';
@@ -59,6 +61,10 @@ export default function Screen4_PainPoints() {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 4,
       [ANALYTICS_PARAMS.STEP_NAME]: 'PainPoints',
     }).catch(console.error);
+    recordOnboardingAnswer(
+      ONBOARDING_COPY.screen4.headline.replace('{subject}', getSubject()),
+      selectedPainPoints.map((id) => PAIN_POINTS.find((p) => p.id === id)?.label ?? id).join('; '),
+    );
     router.push('/onboarding/Screen5_ProductDemo');
   };
 
@@ -77,6 +83,7 @@ export default function Screen4_PainPoints() {
         </View>
 
         {/* The mascot asks this step's question and reacts to the answer. */}
+        <KitoChatRecap />
         <MascotSays text={ONBOARDING_COPY.screen4.headline.replace('{subject}', getSubject())} mood={'sad'} />
 
         {/* Instructions */}

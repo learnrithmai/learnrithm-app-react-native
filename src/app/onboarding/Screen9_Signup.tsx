@@ -25,6 +25,7 @@ import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
@@ -465,6 +466,7 @@ export default function Screen9_Signup() {
         </View>
 
         {/* The mascot asks this step's question and reacts to the answer. */}
+        <KitoChatRecap />
         <MascotSays text={(gamifiedData.subject
           ? ONBOARDING_COPY.screen9.headline.replace('{subject}', gamifiedData.subject)
           : "Don't lose your personalised course.")} mood={'cheer'} />

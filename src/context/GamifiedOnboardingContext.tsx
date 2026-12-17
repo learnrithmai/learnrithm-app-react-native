@@ -24,6 +24,9 @@ export interface GamifiedOnboardingData {
   // Screen 3 - Subject
   subject: string;  // User's chosen subject/topic
 
+  // Screen 3 - What they want to learn, and why (free text, required)
+  learningGoal: string;
+
   // Screen 4 - Pain Points
   painPoints: string[];  // Multi-selected pain points
 
@@ -41,6 +44,7 @@ const initialGamifiedData: GamifiedOnboardingData = {
   gradeLevel: '',
   studyLevel: '',
   subject: '',
+  learningGoal: '',
   painPoints: [],
   dailyGoalMinutes: 10,
   name: '',

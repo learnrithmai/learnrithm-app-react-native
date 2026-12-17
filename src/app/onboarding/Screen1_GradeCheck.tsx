@@ -30,6 +30,7 @@ import Animated, {
 import OptionTile from '@/components/OptionTile';
 import { iconForOption } from '@/constants/onboardingIcons';
 import MascotSays from '@/components/mascot/MascotSays';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import {
@@ -84,6 +85,7 @@ export default function Screen1_GradeCheck() {
 
     setSelectedGrade(gradeId);
     updateData('gradeLevel', gradeId);
+    recordOnboardingAnswer(ONBOARDING_COPY.screen1.headline, GRADE_OPTIONS.find((o) => o.id === gradeId)?.label ?? gradeId);
 
     // Log onboarding grade selected event
     logOnboardingEvent('ONBOARDING_GRADE_SELECTED', {
