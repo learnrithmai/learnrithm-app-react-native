@@ -41,7 +41,6 @@ import AppButton from '@/components/AppButton';
 import { logQuizEvent } from '@/services/analytics';
 import { useQuizRetry } from '@/hooks/useQuizRetry';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
-import { scheduleQuizCompletionNotification } from '@/services/quizNotificationSchedule';
 import { useAuth } from '@/context/AuthContext';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import Mascot from '@/components/mascot/Mascot';
@@ -153,16 +152,6 @@ export default function QuizResultsScreen() {
         mode: isSoloMode ? 'solo' : 'group',
       });
       console.log('[QuizResults] Quiz completion tracked:', quizResults.quizId);
-
-      // Send quiz completion notification using the new service
-      const totalQuestions = quizResults.correctAnswers + quizResults.incorrectAnswers;
-      scheduleQuizCompletionNotification(
-        quizResults.quizId,
-        'Completed Quiz', // You can customize this title
-        quizResults.score,
-        quizResults.percentage,
-        totalQuestions
-      );
     } catch (error) {
       console.warn('[QuizResults] Failed to track quiz completion:', error);
       // Silently fail - don't break the app if analytics fails

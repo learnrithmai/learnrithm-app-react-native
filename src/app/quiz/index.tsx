@@ -43,8 +43,7 @@ import { useAuth } from '@/context/AuthContext';
 import LimitReachedModal from '@/components/LimitReachedModal';
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 import { useExpoNotifications } from '@/hooks/useExpoNotifications';
-import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
-import { scheduleQuizReadyNotification } from '@/services/quizNotificationSchedule';
+import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
 import { logQuizEvent, ANALYTICS_PARAMS, PARAM_VALUES } from '@/services/analytics';
 import {
   validateTopic,
@@ -252,9 +251,6 @@ export default function QuizCreation() {
           return;
         }
 
-        // Send limit reached notification
-        await sendLimitReachedNotification('quiz');
-
         // Store when we showed the modal
         await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
 
@@ -325,9 +321,6 @@ export default function QuizCreation() {
 
       // Check and send usage limit warning notification
       await checkAndSendUsageWarning(usageStats, 'quiz', numQuestions);
-
-      // Schedule "quiz is ready" notification (5 minutes after creation)
-      await scheduleQuizReadyNotification(soloQuizId, topic);
 
       // Navigate to solo quiz screen
       setTimeout(() => {
@@ -707,9 +700,6 @@ export default function QuizCreation() {
       // Keep the usage header fresh (bank quizzes don't consume the AI quota)
       await refreshUsageStats();
 
-      // Schedule "quiz is ready" notification (5 minutes after creation)
-      await scheduleQuizReadyNotification(soloQuizId, bankTopic);
-
       // Navigate to solo quiz screen
       setTimeout(() => {
         router.push(`/quiz/${soloQuizId}?mode=solo&questionCount=${generatedQuestions.length}`);
@@ -782,8 +772,7 @@ export default function QuizCreation() {
           const FIVE_MINUTES = 5 * 60 * 1000;
 
           if (!lastShown || (now - parseInt(lastShown)) >= FIVE_MINUTES) {
-            // Only send notification and show modal if we haven't shown it recently
-            await sendLimitReachedNotification('quiz');
+            // Only show the modal if we haven't shown it recently
             await AsyncStorage.setItem('@quiz_limit_modal_last_shown', now.toString());
             setShowQuizLimitModal(true);
             logQuizEvent('QUIZ_LIMIT_REACHED', {

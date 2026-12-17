@@ -15,7 +15,8 @@ import { AD_ZONES } from '@/components/chatAdHtml';
 import AppButton from '@/components/AppButton';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
-import { checkAndSendUsageWarning, sendLimitReachedNotification } from '@/services/usageLimitNotifications';
+import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
+import { showInAppNotice } from '@/services/inAppNotice';
 
 
 export default function CourseCreatedSuccess() {
@@ -84,74 +85,25 @@ export default function CourseCreatedSuccess() {
     }
   };
 
+  // "Course ready" is shown in-app — the student is already looking at the app.
+  // When the app is closed, the server pushes {type:"course", courseId} instead.
   const sendCourseCreationNotification = async (courseId: string, courseData: GeneratedCourse) => {
     try {
-      // Dynamic import to avoid issues when expo-notifications isn't available
-      const Notifications = require('expo-notifications');
-
-      // Check if notifications are available
-      if (!Notifications) {
-        console.log('[CourseCreatedSuccess] expo-notifications not available');
-        return;
-      }
-
-      // Check if user has granted permission
-      const permissions = await Notifications.getPermissionsAsync();
-      if (!permissions.granted) {
-        console.log('[CourseCreatedSuccess] Notification permissions not granted');
-        return;
-      }
-
-      // Get course details for personalized message
-      const courseName = courseData?.metadata?.courseName || state.courseSubject || 'Your Course';
-
-      // Calculate total lessons from sections (not topics)
+      const courseName = courseData?.metadata?.courseName || state.courseSubject || 'Your course';
       let lessonCount = 0;
       if (courseData?.topics && Array.isArray(courseData.topics)) {
-        // courseData.topics is actually sections in the new structure
         lessonCount = courseData.topics.reduce((total: number, section: any) => {
           return total + (section.subtopics?.length || 0);
         }, 0);
       }
-
-      const difficultyLevel = courseData?.metadata?.difficulty || state.difficultyLevel || 'Intermediate';
-
-      // Student-friendly encouragement based on difficulty
-      let encouragementMessage = '';
-      switch(difficultyLevel.toLowerCase()) {
-        case 'beginner':
-          encouragementMessage = 'Perf starting point! Let\'s gooo! 🌱';
-          break;
-        case 'intermediate':
-          encouragementMessage = 'Solid choice! Level up time! 📚';
-          break;
-        case 'advanced':
-          encouragementMessage = 'Boss level! You ready for this! 🚀';
-          break;
-        default:
-          encouragementMessage = 'Let\'s get it! Your learning journey starts now! 💫';
-      }
-
-      // Schedule the notification
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: `Course unlocked! 🔓`,
-          body: `${courseName} • ${lessonCount} lessons loaded • ${encouragementMessage}`,
-          data: {
-            type: 'course_creation',
-            courseId: courseId,
-            courseName: courseName,
-            lessonCount: lessonCount,
-          },
-          sound: 'default',
-        },
-        trigger: { seconds: 1, channelId: 'default' }, // Show in 1 second
+      showInAppNotice({
+        title: 'Your course is ready',
+        body: lessonCount > 0 ? `${courseName} - ${lessonCount} lessons` : courseName,
+        route: courseId ? `/course/detail/${courseId}` : undefined,
+        kind: 'course_creation',
       });
-
-      console.log('[CourseCreatedSuccess] Course creation notification scheduled');
     } catch (error) {
-      console.error('[CourseCreatedSuccess] Failed to send course notification:', error);
-      // Don't break the app if notification fails
+      console.error('[CourseCreatedSuccess] Failed to show course notice:', error);
     }
   };
 
@@ -423,8 +375,6 @@ export default function CourseCreatedSuccess() {
     try {
       // Check course generation limit BEFORE starting AI generation
       if (!isPro && usageStats && usageStats.remainingCourses <= 0) {
-        // Send limit reached notification
-        await sendLimitReachedNotification('course');
         // Go straight to the paywall (highest-intent moment). Replace so
         // dismissing the paywall doesn't return to this dead-end screen.
         router.replace({ pathname: '/pricing', params: { trigger: 'limit_reached', limit: 'course' } });

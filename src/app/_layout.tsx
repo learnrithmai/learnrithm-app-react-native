@@ -37,6 +37,9 @@ import { remoteConfig } from '@/services/remoteConfig';
 import { Colors } from '@/styles/theme';
 import { useExpoNotifications, useColdStartNotification } from '@/hooks/useExpoNotifications';
 import { registerExpoToken } from '@/services/notificationService';
+import { rememberRegisteredToken, startPushTokenSync } from '@/services/pushTokenSync';
+import { cancelLegacyLocalNotifications } from '@/services/legacyLocalNotificationCleanup';
+import InAppNoticeHost from '@/components/InAppNoticeHost';
 import { useAnalyticsTracking } from '@/hooks/useAnalyticsTracking';
 import { NotificationPermissionWrapper } from '@/components/NotificationPermissionWrapper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -110,7 +113,8 @@ function ExpoNotificationsInitializer() {
         if (isAuthenticated && user?.id) {
           const result = await requestPermissions();
           if (result.granted && result.token) {
-            await registerExpoToken(result.token, user.id);
+            const reg = await registerExpoToken(result.token, user.id);
+            if (reg?.success) await rememberRegisteredToken(result.token);
           }
         } else if (!isAuthenticated) {
           // Handle logout — deregister this device's push token server-side so the
@@ -120,6 +124,7 @@ function ExpoNotificationsInitializer() {
           );
           await AsyncStorage.removeItem('expo_token');
           await AsyncStorage.removeItem('pending_token_upload');
+          await AsyncStorage.removeItem('expo_token_timezone');
         }
 
         return cleanup;
@@ -127,6 +132,14 @@ function ExpoNotificationsInitializer() {
 
       setupNotifications();
     }
+  }, [isAuthenticated, user?.id]);
+
+  // Re-register the push token when APNs/FCM rotate it or when it (or the
+  // device timezone) changed while the app was in the background. Stopped on
+  // logout / user switch / unmount.
+  useEffect(() => {
+    if (Constants.appOwnership === 'expo' || !isAuthenticated || !user?.id) return;
+    return startPushTokenSync(user.id);
   }, [isAuthenticated, user?.id]);
 
   return null;
@@ -265,11 +278,14 @@ function RootLayout() {
     }
   }, []);
 
-  // Schedule the daily-tasks morning reminder ONCE on app start (not on every dashboard focus)
+  // The server owns streak + daily reminders. Cancel the device-side copies that
+  // older app versions scheduled (streak expiry warnings, the 9 AM daily-tasks
+  // repeat, 1-second fake pushes) so existing installs stop getting duplicates.
   useEffect(() => {
-    import('@/services/dailyTasksNotificationService')
-      .then(({ scheduleDailyTasksReminder }) => scheduleDailyTasksReminder())
-      .catch((e) => console.error('[Layout] daily tasks reminder failed:', e));
+    if (Constants.appOwnership === 'expo') return;
+    cancelLegacyLocalNotifications().catch((e) =>
+      console.warn('[Layout] legacy notification cleanup failed:', e)
+    );
   }, []);
 
   // Configure Google Sign-In at app startup (only in development builds)
@@ -344,6 +360,8 @@ function RootLayout() {
                                       fontsLoaded={fontsLoaded}
                                       fontError={fontError ?? null}
                                     />
+                                    {/* After the navigator so the banner draws above screens. */}
+                                    <InAppNoticeHost />
                                   </QuizThemeProvider>
                                 </QuizProgressProvider>
                               </QuizNavigationProvider>

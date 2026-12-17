@@ -89,7 +89,6 @@ import { MIN_AD_ON_SCREEN_MS, questionAdMessages, useHeldValue, type AnsweredQue
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
-import { scheduleXpCelebrationNotification } from '@/services/xpCelebrationNotificationService';
 import {
   LevelUpCelebration,
   DailyTaskType,
@@ -1158,13 +1157,6 @@ export default function QuizTakingScreen() {
       refreshUserProgress().catch((e) =>
         console.error('[completeQuiz] refreshUserProgress failed:', e)
       );
-
-      // Fire a local celebration notification for meaningful awards.
-      scheduleXpCelebrationNotification({
-        xpEarned,
-        leveledUp,
-        newLevel,
-      }).catch(console.error);
 
       // Always show the +XP toast.
       showXpToast(xpEarned);
