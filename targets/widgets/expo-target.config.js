@@ -12,7 +12,7 @@ module.exports = (config) => ({
   name: 'LearnrithmWidgets',
   displayName: 'Learnrithm',
   deploymentTarget: '16.4',
-  frameworks: ['SwiftUI', 'WidgetKit', 'ActivityKit'],
+  frameworks: ['SwiftUI', 'WidgetKit', 'ActivityKit', 'AppIntents'],
   colors: {
     $accent: '#4F46E5',
     $widgetBackground: '#FFFFFF',

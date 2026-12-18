@@ -725,3 +725,29 @@ describe('BUG-023/024 — assignment + daily-task tap routing', () => {
     expect(normalizeAppRoute('quiz-result/r-1')).toBe('/quiz-result/r-1');
   });
 });
+
+describe('interactive notification actions', () => {
+  const response = (actionIdentifier: string, data: Record<string, unknown>) => ({
+    actionIdentifier,
+    notification: { date: Date.now() + Math.random(), request: { identifier: `n-${Math.random()}`, content: { data } } },
+  });
+
+  beforeEach(() => {
+    resetNotificationTapDedupe();
+    (router.push as jest.Mock).mockClear();
+  });
+
+  it('answer / reply buttons never navigate (they finish in the background)', () => {
+    expect(handleNotificationResponse(response('qotd_answer_2', { type: 'qotd', id: '2026-12-18' }))).toBe(false);
+    expect(handleNotificationResponse(response('qotd_answer_text', { type: 'qotd', id: '2026-12-18' }))).toBe(false);
+    expect(handleNotificationResponse(response('chat_reply_send', { type: 'chat', conversationId: 'c1' }))).toBe(false);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('"Open" on a chat push and a plain tap on the question still route', () => {
+    expect(handleNotificationResponse(response('chat_open', { type: 'chat', conversationId: 'c1' }))).toBe(true);
+    expect(router.push).toHaveBeenLastCalledWith('/ai-helper/c1');
+    expect(resolveDestination({ type: 'qotd', id: '2026-12-18' })).toBe('/dashboard');
+    expect(resolveDestination({ type: 'qotd_result', id: '2026-12-18' })).toBe('/dashboard');
+  });
+});

@@ -8,4 +8,15 @@ try {
   // never block app start
 }
 
+// Notification actions that finish without opening the app ("A"–"D" on the
+// question of the day, "Reply to Kito"): the categories and the response
+// handler must exist before the UI does — iOS wakes the app in the background
+// for an action and Android runs a headless task.
+try {
+  require('./src/lib/qotd/notificationActions').setupInteractiveNotifications();
+  require('./src/lib/widgets/qotdWidget').installQotdWidgetBridge();
+} catch {
+  // never block app start
+}
+
 require('expo-router/entry');

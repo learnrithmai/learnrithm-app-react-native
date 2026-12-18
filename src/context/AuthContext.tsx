@@ -247,6 +247,11 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     setUser(null);
     setIsAuthenticated(false);
     setAuthError('Your session has expired. Please log in again.');
+    try {
+      require('@/lib/widgets').clearQotdWidget().catch(() => {});
+    } catch {
+      /* widgets unavailable */
+    }
 
     // Navigate to login screen
     try {
@@ -260,6 +265,19 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   if (typeof global !== 'undefined') {
     (global as any).handleAuthError = handleLogoutDueToAuthError;
   }
+
+  // Signed in (login, sign-up, OAuth or restored session): give the iOS
+  // question-of-the-day widget its own scoped token. No-op without the
+  // widget build; removed again in logout().
+  const signedInUserId = isAuthenticated ? user?.id : undefined;
+  useEffect(() => {
+    if (!signedInUserId) return;
+    try {
+      require('@/lib/widgets').syncWidgetToken().catch(() => {});
+    } catch {
+      /* widgets unavailable */
+    }
+  }, [signedInUserId]);
 
   // Cleanup function when component unmounts
   useEffect(() => {
@@ -456,7 +474,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       // Home-screen widgets / Live Activities must not keep showing this
       // user's streak or course after sign-out.
       try {
-        const { clearWidgetData, endAllLiveActivities } = require('@/lib/widgets');
+        const { clearWidgetData, endAllLiveActivities, clearQotdWidget } = require('@/lib/widgets');
+        // Removes the widget's question-of-the-day token from the App Group.
+        await clearQotdWidget();
         await clearWidgetData();
         await endAllLiveActivities(null);
       } catch (err) {
