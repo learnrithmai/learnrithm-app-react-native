@@ -161,6 +161,29 @@ export default function StudyLockScreen() {
       ? { id: getWidgetData().course!.id, title: getWidgetData().course!.title }
       : null;
 
+  // Every course the student has, so they can pick which subject to study.
+  const [myCourses, setMyCourses] = useState<{ id: string; title: string }[]>([]);
+  const [showAllCourses, setShowAllCourses] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { quizApi } = require('@/lib/api/client');
+        const res = await quizApi.listDashboardCourses(30);
+        const list = (Array.isArray(res?.courses) ? res.courses : [])
+          .filter((c: any) => c && typeof c.id === 'string')
+          .map((c: any) => ({ id: c.id as string, title: String(c.title || c.mainTopic || 'Course') }));
+        if (alive) setMyCourses(list);
+      } catch {
+        /* the "continue" row and typed topic still work */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // ── plain timer (no plan): unchanged behaviour ────────────────────────────
   const finishPlain = useCallback(async () => {
     if (finishing.current) return;
@@ -928,6 +951,30 @@ export default function StudyLockScreen() {
           )
         )}
         {course && goalRow({ type: 'course', courseId: course.id }, 'book', `Continue ${course.title}`, 'Your next unfinished lesson.', 'course')}
+        {(() => {
+          const others = myCourses.filter((c) => c.id !== course?.id);
+          if (others.length === 0) return null;
+          const shown = showAllCourses ? others : others.slice(0, 3);
+          return (
+            <>
+              {shown.map((c) =>
+                goalRow({ type: 'course', courseId: c.id }, 'library', c.title, 'Study the next lesson in this course.', `course-${c.id}`)
+              )}
+              {others.length > 3 && (
+                <Pressable
+                  onPress={() => setShowAllCourses((v) => !v)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  testID="study-goal-more-courses"
+                >
+                  <Text style={styles.link}>
+                    {showAllCourses ? 'Show fewer courses' : `Show all ${others.length} courses`}
+                  </Text>
+                </Pressable>
+              )}
+            </>
+          );
+        })()}
         {goalRow({ type: 'topic' }, 'trending-up', 'My weakest topic', 'Built from the questions you got wrong.', 'topic')}
         <View style={[styles.row, customSelected && styles.rowSelected]}>
           <View style={styles.rowIcon}>
