@@ -725,3 +725,62 @@ describe('BUG-023/024 — assignment + daily-task tap routing', () => {
     expect(normalizeAppRoute('quiz-result/r-1')).toBe('/quiz-result/r-1');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Student-facing pushes: new assignment, grade in, review what you missed,
+// quiz result, resume quiz — cold (replace) and warm (push) taps.
+// ---------------------------------------------------------------------------
+describe('student push routing', () => {
+  const buildResponse = (data: Record<string, unknown>) => ({
+    notification: { request: { content: { data } } },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetNotificationTapDedupe();
+  });
+
+  const cases: [string, Record<string, unknown>, string][] = [
+    ['new assignment', { type: 'assignment', assignmentId: 'a-1' }, '/assignments/a-1'],
+    [
+      'assignment graded',
+      { type: 'assignment', assignmentId: 'a-1', view: 'results' },
+      '/assignments/a-1?view=results',
+    ],
+    [
+      'review what you missed',
+      { type: 'review', quizResultId: 'r-5', topic: 'Photosynthesis' },
+      '/quiz-result/r-5?filter=incorrect',
+    ],
+    ['quiz result', { type: 'quiz_result', resultId: 'r-9' }, '/quiz-result/r-9'],
+    ['resume quiz', { type: 'quiz', quizId: 'q-3' }, '/quiz/q-3'],
+    ['unknown type', { type: 'something_new' }, '/dashboard'],
+  ];
+
+  it.each(cases)('warm tap: %s', (_label, data, expected) => {
+    handleNotificationResponse(buildResponse(data));
+    expect(router.push).toHaveBeenCalledWith(expected);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each(cases)('cold start: %s', (_label, data, expected) => {
+    handleNotificationResponse(buildResponse(data), { replace: true });
+    expect(router.replace).toHaveBeenCalledWith(expected);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('review without a result id falls back to the dashboard', () => {
+    expect(resolveDestination({ type: 'review', topic: 'x' })).toBe('/dashboard');
+  });
+
+  it('a quiz push that also carries a jobId still resumes the quiz on a warm tap', () => {
+    handleNotificationResponse(buildResponse({ type: 'quiz', quizId: 'q-3', jobId: 'j-1' }));
+    expect(router.push).toHaveBeenCalledWith('/quiz/q-3');
+  });
+
+  it('an explicit destination still wins over type', () => {
+    expect(
+      resolveDestination({ type: 'review', quizResultId: 'r-1', destination: '/streak' })
+    ).toBe('/streak');
+  });
+});

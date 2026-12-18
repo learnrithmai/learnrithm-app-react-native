@@ -206,7 +206,22 @@ export function resolveDestination(data: NotificationData | null | undefined): s
   // candidate.
   if (type === 'assignment' || type === 'assignment_due' || type === 'new_assignment') {
     const id = assignmentId || (data.entityId == null ? '' : String(data.entityId));
-    return id ? `/assignments/${id}` : '/assignments';
+    if (!id) return '/assignments';
+    // "Your grade is in" pushes carry view: 'results' — the assignment screen
+    // shows the grade + Professor Jerry's feedback once graded; the param lets
+    // it know the student came for the results.
+    return data.view === 'results'
+      ? `/assignments/${id}?view=results`
+      : `/assignments/${id}`;
+  }
+
+  // "Review what you missed" — open that quiz result filtered to the questions
+  // the student got wrong. There is no endpoint that builds a quiz from only the
+  // wrong questions, so the review lands on the result's incorrect-only view.
+  if (type === 'review') {
+    const id =
+      (data.quizResultId == null ? '' : String(data.quizResultId)) || resultId;
+    return id ? `/quiz-result/${id}?filter=incorrect` : '/dashboard';
   }
 
   if (type === 'course') {

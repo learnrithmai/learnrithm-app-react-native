@@ -53,14 +53,16 @@ interface QuizResultDetail {
 export default function QuizResultDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { resultId } = useLocalSearchParams();
+  const { resultId, filter: filterParam } = useLocalSearchParams();
 
   const [quizResult, setQuizResult] = useState<QuizResultDetail | null>(null);
   const [resultAdMessages, setResultAdMessages] = useState<TpcMessage[]>([]);
   const heldResultAdMessages = useHeldValue(resultAdMessages, MIN_AD_ON_SCREEN_MS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'incorrect'>('all');
+  const [filter, setFilter] = useState<'all' | 'incorrect'>(
+    filterParam === 'incorrect' ? 'incorrect' : 'all'
+  );
 
   useEffect(() => {
     const fetchQuizResult = async () => {
