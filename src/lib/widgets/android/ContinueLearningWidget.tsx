@@ -6,7 +6,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetData } from '../types';
 import { courseDeepLink } from '../constants';
-import { nextLessonLine } from '../widgetData';
+import { examLine, examTodayLine, nextLessonLine } from '../widgetData';
 
 const INDIGO = '#4F46E5';
 
@@ -14,6 +14,7 @@ export function ContinueLearningWidget({ data }: { data: WidgetData }) {
   const course = data.course;
   const uri = course?.id ? courseDeepLink(course.id) : 'learnrithm://dashboard';
   const pct = Math.max(0, Math.min(100, course?.progress ?? 0));
+  const exam = data.signedIn ? [examLine(data), examTodayLine(data)].filter(Boolean).join(' · ') : '';
 
   return (
     <FlexWidget
@@ -56,6 +57,9 @@ export function ContinueLearningWidget({ data }: { data: WidgetData }) {
           text={course ? nextLessonLine(course) : 'Your next lesson will show up here.'}
           style={{ fontSize: 12, color: '#6B7280' }}
         />
+        {exam ? (
+          <TextWidget text={exam} maxLines={1} truncate="END" style={{ fontSize: 11, fontWeight: 'bold', color: INDIGO, marginTop: 2 }} />
+        ) : null}
         {course ? (
           <FlexWidget
             style={{ height: 4, width: 'match_parent', backgroundColor: '#E5E7EB', borderRadius: 2, marginTop: 6, flexDirection: 'row' }}

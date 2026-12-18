@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { ANDROID_WIDGETS, ANDROID_WIDGET_STORAGE_KEY, APP_GROUP, WIDGET_DATA_KEY } from './constants';
 import { getAndroidWidgetLib, getIosExtensionStorage } from './native';
-import type { WidgetCourse, WidgetData, WidgetDataPatch } from './types';
+import type { WidgetCourse, WidgetData, WidgetDataPatch, WidgetExam } from './types';
 
 export const EMPTY_WIDGET_DATA: WidgetData = {
   v: 1,
@@ -62,6 +62,66 @@ export function streakDayKeyFrom(lastActive: string | null | undefined): string 
   if (!lastActive) return undefined;
   const t = Date.parse(lastActive);
   return Number.isFinite(t) ? localDayKey(new Date(t)) : undefined;
+}
+
+/** Whole local days until the exam (0 = today); null with no exam, a bad date or a past one. */
+export function examDaysLeft(exam: WidgetExam | null | undefined, now: Date = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(exam?.examDate ?? '');
+  if (!m) return null;
+  const days = Math.round(
+    (Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86_400_000
+  );
+  return days >= 0 ? days : null;
+}
+
+/** "Chemistry exam in 12 days" — the widgets' exam line; '' when there is nothing to show. */
+export function examLine(data: Pick<WidgetData, 'exam'>, now: Date = new Date()): string {
+  const days = examDaysLeft(data.exam, now);
+  const subject = (data.exam?.subject ?? '').trim();
+  if (days == null || !subject) return '';
+  return `${subject} exam ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`;
+}
+
+/** "Today: 25 min" / "Today: done" — '' without an exam session. */
+export function examTodayLine(data: Pick<WidgetData, 'exam'>, now: Date = new Date()): string {
+  const exam = data.exam;
+  if (!exam || examDaysLeft(exam, now) == null) return '';
+  if (exam.todayDoneKey && exam.todayDoneKey === localDayKey(now)) return 'Today: done';
+  return exam.todayMinutes && exam.todayMinutes > 0 ? `Today: ${exam.todayMinutes} min` : '';
+}
+
+/**
+ * Refresh the exam shown on the widgets from GET /study/today (the dashboard
+ * exam card and the study flow call this). Never throws.
+ */
+export async function syncExamWidget(
+  today?: {
+    exam: { subject: string; examDate: string; readiness: number } | null;
+    session: { minutes: number; title: string; done: boolean } | null;
+  } | null
+): Promise<void> {
+  try {
+    let data = today;
+    if (data === undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      data = await (require('@/lib/studyFlow/api') as typeof import('@/lib/studyFlow/api')).getStudyToday();
+    }
+    if (!data) return;
+    const exam: WidgetExam | null = data.exam
+      ? {
+          subject: data.exam.subject,
+          examDate: data.exam.examDate,
+          readiness: data.exam.readiness,
+          todayMinutes: data.session?.minutes,
+          todayTitle: data.session?.title,
+          todayDoneKey: data.session?.done ? localDayKey() : undefined,
+        }
+      : null;
+    await updateWidgetData({ exam });
+  } catch {
+    /* offline or signed out: the widgets keep the last exam */
+  }
 }
 
 export function nextLessonLine(course: WidgetCourse): string {

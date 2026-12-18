@@ -50,6 +50,12 @@ struct ContinueLearningView: View {
           Text(nextLine(course))
             .font(.subheadline)
             .foregroundColor(.secondary)
+          if let exam = examText {
+            Text(exam)
+              .font(.caption.weight(.semibold))
+              .foregroundColor(learnrithmIndigo)
+              .lineLimit(1)
+          }
           if let p = course.progress {
             ProgressView(value: Double(min(max(p, 0), 100)), total: 100)
               .tint(learnrithmIndigo)
@@ -57,7 +63,7 @@ struct ContinueLearningView: View {
         } else {
           Text((entry.data.signedIn ?? false) ? "Create your first course" : "Sign in to Learnrithm")
             .font(.headline)
-          Text("Your next lesson will show up here.")
+          Text(examText ?? "Your next lesson will show up here.")
             .font(.subheadline)
             .foregroundColor(.secondary)
         }
@@ -65,6 +71,13 @@ struct ContinueLearningView: View {
       Spacer(minLength: 0)
     }
     .learnrithmWidgetBackground(Color("$widgetBackground"))
+  }
+
+  /// "Chemistry exam in 12 days · Today: 25 min" when an exam is coming up.
+  private var examText: String? {
+    guard let line = entry.data.examLine(on: entry.date) else { return nil }
+    if let today = entry.data.examTodayLine(on: entry.date) { return "\(line) · \(today)" }
+    return line
   }
 
   private func nextLine(_ course: WidgetCourse) -> String {

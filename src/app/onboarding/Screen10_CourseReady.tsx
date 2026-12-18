@@ -58,6 +58,7 @@ import { isHardPaywall } from '@/services/remoteConfig';
 import { courseApi, CourseRoadmapResponse } from '@/lib/api/client';
 import { submitOnboardingContextSafe } from '@/lib/api/onboardingContextApi';
 import { flushOnboardingQuiz } from '@/services/onboardingQuizCarryOver';
+import { flushPendingExam } from '@/lib/studyFlow/onboardingCarryOver';
 
 // Light + ember palette (warm paper, deep ink, ember accents).
 // Ember is defined locally — the shared Colors theme is intentionally untouched.
@@ -156,6 +157,8 @@ export default function Screen10_CourseReady() {
   // the new account (once, non-blocking).
   useEffect(() => {
     flushOnboardingQuiz().catch(() => {});
+    // ...and the exam they told Kito about (Screen 6a).
+    flushPendingExam().catch(() => {});
   }, []);
 
   useEffect(() => {

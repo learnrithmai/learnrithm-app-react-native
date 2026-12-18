@@ -6,7 +6,7 @@
 import React from 'react';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetData } from '../types';
-import { dailyDoneToday, streakDoneToday } from '../widgetData';
+import { dailyDoneToday, examLine, streakDoneToday } from '../widgetData';
 
 const INDIGO = '#4F46E5';
 const FLAME = '#F97316';
@@ -27,6 +27,7 @@ export function StreakGoalWidget({ data }: { data: WidgetData }) {
   const goal = data.dailyGoal;
   const fraction = goal > 0 ? done / goal : 0;
   const dayWord = data.streak === 1 ? 'day' : 'days';
+  const exam = data.signedIn ? examLine(data) : '';
 
   return (
     <FlexWidget
@@ -50,6 +51,9 @@ export function StreakGoalWidget({ data }: { data: WidgetData }) {
         />
         <TextWidget text={` ${dayWord}`} style={{ fontSize: 12, color: '#6B7280' }} />
       </FlexWidget>
+      {exam ? (
+        <TextWidget text={exam} maxLines={1} truncate="END" style={{ fontSize: 11, fontWeight: 'bold', color: INDIGO }} />
+      ) : null}
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
         <SvgWidget svg={ringSvg(fraction)} style={{ height: 48, width: 48 }} />
         <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>

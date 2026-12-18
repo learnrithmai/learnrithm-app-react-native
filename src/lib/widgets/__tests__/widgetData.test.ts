@@ -94,3 +94,35 @@ describe('widget data bridge', () => {
     expect(pickContinueCourse([{ id: 'n', title: 'New', lessons: 0, progress: 0 }])).toMatchObject({ nextLesson: 1 });
   });
 });
+
+describe('exam countdown on the widgets', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { examDaysLeft, examLine, examTodayLine, localDayKey: dayKey } = require('../widgetData');
+  const NOW = new Date(2026, 11, 18, 22, 0);
+  const exam = { subject: 'Chemistry', examDate: '2026-12-30', readiness: 62, todayMinutes: 25, todayTitle: 'Electrolysis' };
+
+  it('counts the days down on the local calendar', () => {
+    expect(examDaysLeft(exam, NOW)).toBe(12);
+    expect(examDaysLeft(exam, new Date(2026, 11, 30, 9, 0))).toBe(0);
+    expect(examDaysLeft(exam, new Date(2026, 11, 31, 0, 1))).toBeNull();
+    expect(examDaysLeft(null, NOW)).toBeNull();
+    expect(examDaysLeft({ ...exam, examDate: 'soon' }, NOW)).toBeNull();
+  });
+
+  it('writes the exam line, and nothing without an exam', () => {
+    expect(examLine({ exam }, NOW)).toBe('Chemistry exam in 12 days');
+    expect(examLine({ exam }, new Date(2026, 11, 29, 9, 0))).toBe('Chemistry exam tomorrow');
+    expect(examLine({ exam }, new Date(2026, 11, 30, 9, 0))).toBe('Chemistry exam today');
+    expect(examLine({ exam: null }, NOW)).toBe('');
+    expect(examLine({}, NOW)).toBe('');
+    expect(examLine({ exam }, new Date(2027, 0, 5))).toBe('');
+  });
+
+  it("shows today's session until it is done, and again the next day", () => {
+    expect(examTodayLine({ exam }, NOW)).toBe('Today: 25 min');
+    const done = { ...exam, todayDoneKey: dayKey(NOW) };
+    expect(examTodayLine({ exam: done }, NOW)).toBe('Today: done');
+    expect(examTodayLine({ exam: done }, new Date(2026, 11, 19, 8, 0))).toBe('Today: 25 min');
+    expect(examTodayLine({ exam: null }, NOW)).toBe('');
+  });
+});
