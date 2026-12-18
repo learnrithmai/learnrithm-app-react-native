@@ -435,7 +435,8 @@ export async function finishGuidedStudySession(
     const list = Array.isArray(ledger) ? ledger : [];
     if (list.includes(id)) return false;
     await writeJson(STUDY_AWARDED_KEY, [...list, id].slice(-AWARDED_KEEP));
-    reportAchievement();
+    // A failed exit quiz is not a finished session: no "Locked In" over the fail screen.
+    if (!opts.keepLock) reportAchievement();
     return true;
   } finally {
     crediting.delete(id);
