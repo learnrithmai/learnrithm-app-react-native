@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import authService, { AuthUser, LoginRequest, RegisterRequest } from '@/lib/api/authService';
 import { identifyUser as identifyRevenueCatUser, logOutRevenueCat } from '@/services/revenuecat';
+import { notePassFromUser, resolvePro } from '@/lib/xp/proPassState';
 import { getUserUsage } from '@/lib/api/client';
 import { markSignupShown, clearFirstActionCompletion } from '@/services/notificationPermissionManager';
 import { identifyUser as identifyFirebaseUser, resetUser as resetFirebaseUser } from '@/services/analytics';
@@ -96,6 +97,13 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     try {
       // Source of truth 1: RevenueCat SDK (instant, local)
       const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
+      // A coin-shop Pro pass lives only on the server (RevenueCat says "not
+      // entitled"): note it from the stored /user/me so resolvePro keeps Pro on.
+      try {
+        notePassFromUser(await authService.getUserData());
+      } catch {
+        /* no stored user */
+      }
 
       // Source of truth 2: Your backend DB (checks ALL payment providers)
       // This call verifies subscription status across RevenueCat, Polar, and Paystack
@@ -105,7 +113,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       if (!accessToken) {
         console.warn('[Auth] No access token available, using RevenueCat status only');
-        setIsPro(rcIsPro);
+        setIsPro(resolvePro(rcIsPro));
         return;
       }
 
@@ -136,7 +144,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
         // Use the backend's unified status (checks all payment providers)
         // Backend already considers RevenueCat + Polar + Paystack
-        setIsPro(backendIsPro);
+        setIsPro(resolvePro(backendIsPro));
 
         // Update Sentry subscription context
         try {
@@ -153,21 +161,21 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       } else if (backendResponse.status === 400) {
         console.warn('[Auth] Backend returned 400 error, falling back to RevenueCat status');
         // Fallback to RevenueCat status for 400 errors (often validation issues)
-        setIsPro(rcIsPro);
+        setIsPro(resolvePro(rcIsPro));
       } else {
         console.warn('[Auth] Backend subscription check failed (' + backendResponse.status + '), using RevenueCat status');
         // Fallback to RevenueCat status if backend call fails
-        setIsPro(rcIsPro);
+        setIsPro(resolvePro(rcIsPro));
       }
     } catch (err) {
       console.warn('[Auth] Failed to refresh subscription status:', err);
       // Fallback to RevenueCat status on error
       try {
         const { isPro: rcIsPro } = await authService.getSubscriptionStatus();
-        setIsPro(rcIsPro);
+        setIsPro(resolvePro(rcIsPro));
       } catch (rcErr) {
         console.error('[Auth] RevenueCat status check also failed:', rcErr);
-        setIsPro(false);
+        setIsPro(resolvePro(false));
       }
     }
   }, [usageStats]);
@@ -544,6 +552,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       if (response.ok) {
         const backendData = await response.json();
+        notePassFromUser(backendData);
 
         // Use backend data directly instead of merging with potentially null user state
         // This ensures complete user data is set during OAuth login
