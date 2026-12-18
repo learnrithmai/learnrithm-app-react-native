@@ -50,10 +50,12 @@ export async function flushOnboardingQuiz(): Promise<void> {
       id: a.id,
       question: a.question,
       options: a.options,
-      correctAnswer: a.correctAnswer,
+      // The backend stores answers as TEXT (String? columns); sending the
+      // option index made every save fail with a 500.
+      correctAnswer: a.options[a.correctAnswer] ?? '',
       explanation: a.explanation ?? '',
       topic: record.subject,
-      userAnswer: a.userAnswer,
+      userAnswer: a.options[a.userAnswer] ?? '',
       selectedAnswer: a.options[a.userAnswer],
       isCorrect: a.userAnswer === a.correctAnswer,
     }));
