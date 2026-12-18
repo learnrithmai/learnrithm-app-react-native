@@ -402,6 +402,46 @@ async function creditDailyGoal(): Promise<void> {
   }
 }
 
+/**
+ * Ends the lock for a guided session (src/lib/studyFlow) — at time-up, or
+ * early because the exit quiz was passed. The server has already credited the
+ * XP, streak and daily goal for these, so unlike completeStudySession this
+ * does no check-in; it only lifts the lock, clears the stored session and
+ * counts the session towards the focus achievements, once. A session counted
+ * here is never credited again by completeStudySession (same ledger).
+ * Returns true the first time a given session is counted.
+ */
+export async function finishGuidedStudySession(
+  sessionId?: string | null,
+  opts: { keepLock?: boolean } = {}
+): Promise<boolean> {
+  const stored = await readJson<StudySession>(STUDY_SESSION_KEY);
+  const id = sessionId || (isValidSession(stored) ? stored.id : null);
+  // keepLock: the exit quiz was not passed and time remains, so the apps stay
+  // blocked until the timer ends; the session is still counted (once) now.
+  if (!opts.keepLock) {
+    endNative(true);
+    await endCountdownSurface(true);
+    try {
+      await AsyncStorage.removeItem(STUDY_SESSION_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!id || crediting.has(id)) return false;
+  crediting.add(id);
+  try {
+    const ledger = (await readJson<string[]>(STUDY_AWARDED_KEY)) ?? [];
+    const list = Array.isArray(ledger) ? ledger : [];
+    if (list.includes(id)) return false;
+    await writeJson(STUDY_AWARDED_KEY, [...list, id].slice(-AWARDED_KEEP));
+    reportAchievement();
+    return true;
+  } finally {
+    crediting.delete(id);
+  }
+}
+
 /** "I give up": lifts the lock now. No XP. */
 export async function giveUpStudySession(): Promise<void> {
   endNative(false);

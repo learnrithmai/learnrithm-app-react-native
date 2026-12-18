@@ -63,7 +63,7 @@ export default function StudyLockCard({ courseTitle, courseId, compact = false }
       ? 'Tap to collect your XP.'
       : compact
         ? 'Block distractions while you study this.'
-        : 'Block distracting apps for 10, 25 or 45 minutes.';
+        : 'Learn it, practise it and prove it with your apps locked.';
 
   return (
     <Pressable

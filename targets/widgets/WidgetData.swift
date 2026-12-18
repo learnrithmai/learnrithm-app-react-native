@@ -18,6 +18,20 @@ struct WidgetCourse: Codable, Hashable {
   var progress: Int?
 }
 
+/// Nearest upcoming exam (exam mode). The days left are counted here, per
+/// timeline entry, so the countdown moves at midnight without the app.
+/// Every field is optional so a newer/older app never breaks decoding.
+struct WidgetExam: Codable, Hashable {
+  var subject: String?
+  /// Local calendar day (yyyy-MM-dd) of the exam.
+  var examDate: String?
+  var readiness: Int?
+  var todayMinutes: Int?
+  var todayTitle: String?
+  /// Local calendar day (yyyy-MM-dd) today's session was finished on.
+  var todayDoneKey: String?
+}
+
 /// JSON written by the app (src/lib/widgets/widgetData.ts). Every field is
 /// optional so an older/newer app version never breaks decoding.
 struct LearnrithmWidgetData: Codable, Hashable {
@@ -30,12 +44,14 @@ struct LearnrithmWidgetData: Codable, Hashable {
   /// Local calendar day (yyyy-MM-dd) the daily numbers belong to.
   var dayKey: String?
   var course: WidgetCourse?
+  var exam: WidgetExam?
   var signedIn: Bool?
 
   static let placeholder = LearnrithmWidgetData(
     streak: 7, streakActiveToday: true, streakDayKey: LearnrithmWidgetData.todayKey(), dailyDone: 3, dailyGoal: 5,
     dayKey: nil,
     course: WidgetCourse(id: "", title: "Introduction to Biology", nextLesson: 4, totalLessons: 12, progress: 25),
+    exam: nil,
     signedIn: true
   )
 
@@ -70,6 +86,35 @@ struct LearnrithmWidgetData: Codable, Hashable {
   func dailyDone(on date: Date) -> Int {
     guard let key = dayKey else { return dailyDone ?? 0 }
     return key == Self.todayKey(date) ? (dailyDone ?? 0) : 0
+  }
+
+  /// Whole local days until the exam (0 = today); nil with no exam or a past one.
+  func examDaysLeft(on date: Date) -> Int? {
+    guard let key = exam?.examDate else { return nil }
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.timeZone = .current
+    f.dateFormat = "yyyy-MM-dd"
+    guard let day = f.date(from: key) else { return nil }
+    let cal = Calendar.current
+    let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: day)).day ?? -1
+    return days >= 0 ? days : nil
+  }
+
+  /// "Chemistry exam in 12 days"; nil when there is nothing to show.
+  func examLine(on date: Date) -> String? {
+    guard (signedIn ?? false), let subject = exam?.subject, !subject.isEmpty, let days = examDaysLeft(on: date) else { return nil }
+    let when = days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"
+    return "\(subject) exam \(when)"
+  }
+
+  /// "Today: 25 min" / "Today: done"; nil without an exam session.
+  func examTodayLine(on date: Date) -> String? {
+    guard let exam = exam, examDaysLeft(on: date) != nil else { return nil }
+    if let key = exam.todayDoneKey, key == Self.todayKey(date) { return "Today: done" }
+    if let m = exam.todayMinutes, m > 0 { return "Today: \(m) min" }
+    return nil
   }
 
   func dailyFraction(on date: Date) -> Double {

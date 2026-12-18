@@ -8,6 +8,20 @@ export interface WidgetCourse {
   progress?: number;
 }
 
+/** The nearest upcoming exam (exam mode). The widgets count the days down themselves. */
+export interface WidgetExam {
+  subject: string;
+  /** Local yyyy-MM-dd of the exam. */
+  examDate: string;
+  /** 0-100 */
+  readiness?: number;
+  /** Today's planned session. */
+  todayMinutes?: number;
+  todayTitle?: string;
+  /** Local yyyy-MM-dd on which today's session was finished. */
+  todayDoneKey?: string;
+}
+
 /**
  * Everything the home-screen widgets render. Written as JSON to the iOS App
  * Group (decoded by targets/widgets/WidgetData.swift) and to AsyncStorage for
@@ -29,6 +43,8 @@ export interface WidgetData {
   /** Local yyyy-MM-dd the daily numbers belong to. */
   dayKey?: string;
   course: WidgetCourse | null;
+  /** Nearest upcoming exam, or null/absent when the student has none. */
+  exam?: WidgetExam | null;
   updatedAt: number;
 }
 

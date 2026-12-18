@@ -750,6 +750,13 @@ describe('interactive notification actions', () => {
     expect(resolveDestination({ type: 'qotd', id: '2026-12-18' })).toBe('/dashboard');
     expect(resolveDestination({ type: 'qotd_result', id: '2026-12-18' })).toBe('/dashboard');
   });
+
+  it('exam countdown and first-session reminders open the guided study session', () => {
+    expect(resolveDestination({ type: 'study_session', goalType: 'exam', examId: 'e-1', minutes: 25 })).toBe(
+      '/study-lock?goal=exam&examId=e-1'
+    );
+    expect(resolveDestination({ type: 'study_session', source: 'onboarding' })).toBe('/study-lock');
+  });
 });
 
 // ---------------------------------------------------------------------------

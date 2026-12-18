@@ -12,6 +12,10 @@ export {
   subscribeWidgetData,
   pickContinueCourse,
   localDayKey,
+  examLine,
+  examTodayLine,
+  examDaysLeft,
+  syncExamWidget,
 } from './widgetData';
 export {
   startProgress,
@@ -36,4 +40,4 @@ export {
 } from './assignmentDue';
 export { isLiveActivitySupported, endAllLiveActivities } from './liveActivity';
 export { installQotdWidgetBridge, syncWidgetToken, clearQotdWidget } from './qotdWidget';
-export type { WidgetData, WidgetCourse, ProgressState, ProgressKind } from './types';
+export type { WidgetData, WidgetCourse, WidgetExam, ProgressState, ProgressKind } from './types';

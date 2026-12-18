@@ -109,7 +109,8 @@ export default function Screen6_GoalSetting() {
     // Auto-advance after delay
     setTimeout(() => {
       completeScreen(6);
-      router.push('/onboarding/Screen7_SocialProof');
+      // Next: the three study-flow steps (exam, distractions, first session).
+      router.push('/onboarding/Screen6a_ExamCheck');
     }, 400);
   };
 

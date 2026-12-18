@@ -44,7 +44,7 @@ describe('native widget sources', () => {
 
   it('decodes every JSON field the app writes', () => {
     const swift = read('targets/widgets/WidgetData.swift');
-    ['streak', 'dailyDone', 'dailyGoal', 'dayKey', 'course', 'signedIn', 'nextLesson', 'totalLessons'].forEach((f) =>
+    ['streak', 'dailyDone', 'dailyGoal', 'dayKey', 'course', 'signedIn', 'nextLesson', 'totalLessons', 'exam', 'examDate', 'subject', 'readiness', 'todayMinutes', 'todayTitle', 'todayDoneKey'].forEach((f) =>
       expect(swift).toMatch(new RegExp(`var ${f}\\b`))
     );
   });

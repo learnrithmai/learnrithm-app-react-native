@@ -74,6 +74,24 @@ export default function OnboardingLayout() {
             }}
           />
           <Stack.Screen
+            name="Screen6a_ExamCheck"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="Screen6b_Distractions"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
+            name="Screen6c_FirstSession"
+            options={{
+              contentStyle: { backgroundColor: Colors.background.primary },
+            }}
+          />
+          <Stack.Screen
             name="Screen7_SocialProof"
             options={{
               contentStyle: { backgroundColor: Colors.background.primary },

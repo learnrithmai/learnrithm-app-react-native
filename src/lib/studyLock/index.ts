@@ -9,6 +9,7 @@ export {
   getCurrentStudySession,
   completeStudySession,
   giveUpStudySession,
+  finishGuidedStudySession,
   getStudyLockCapabilities,
   getScreenTimeStatus,
   getBlockedSelection,

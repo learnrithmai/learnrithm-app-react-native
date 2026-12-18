@@ -261,6 +261,13 @@ export function resolveDestination(data: NotificationData | null | undefined): s
     return '/dashboard';
   }
 
+  // Exam countdown push / the "tonight at 7" reminder from onboarding: open the
+  // guided study session (today's exam session when the push names the exam).
+  if (type === 'study_session') {
+    const examId = data.examId == null ? '' : String(data.examId);
+    return examId ? `/study-lock?goal=exam&examId=${encodeURIComponent(examId)}` : '/study-lock';
+  }
+
   if (type.startsWith('streak')) {
     return '/streak';
   }

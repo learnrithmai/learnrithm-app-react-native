@@ -70,6 +70,7 @@ import {
   getCurrentStudySession,
   getStudyLockCapabilities,
   giveUpStudySession,
+  finishGuidedStudySession,
   hasDndAccess,
   isSessionFinished,
   remainingMs,
@@ -242,6 +243,32 @@ describe('study lock bridge', () => {
       const result = await completeStudySession(T0 + 10 * MIN);
       expect(result?.awarded).toBe(true);
       await expect(result!.credited).resolves.toBeUndefined();
+    });
+
+    it('guided session: passing the exit quiz lifts the lock early, counted once, no second check-in', async () => {
+      const session = await startStudySession({ minutes: 25, courseTitle: 'Electrolysis' }, T0);
+      expect(await finishGuidedStudySession(session.id)).toBe(true);
+      expect(mockLock.end).toHaveBeenCalledWith();
+      expect(mockLive.endStudySession).toHaveBeenCalledWith(true);
+      expect(await getCurrentStudySession()).toBeNull();
+      expect(mockReportProgress).toHaveBeenCalledTimes(1);
+      expect(mockReportProgress).toHaveBeenCalledWith({ type: 'study_lock_session_completed' });
+      // the server credited the day already
+      expect(mockCompleteDailyTask).not.toHaveBeenCalled();
+      expect(await finishGuidedStudySession(session.id)).toBe(false);
+      expect(mockReportProgress).toHaveBeenCalledTimes(1);
+    });
+
+    it('guided session: a failed exit quiz keeps the lock on, and the timer does not pay it twice', async () => {
+      const session = await startStudySession({ minutes: 25 }, T0);
+      mockLock.end.mockClear();
+      expect(await finishGuidedStudySession(session.id, { keepLock: true })).toBe(true);
+      expect(mockLock.end).not.toHaveBeenCalled();
+      expect((await getCurrentStudySession())?.id).toBe(session.id);
+      const result = await completeStudySession(T0 + 25 * MIN);
+      expect(result?.awarded).toBe(false);
+      expect(mockCompleteDailyTask).not.toHaveBeenCalled();
+      expect(mockReportProgress).toHaveBeenCalledTimes(1);
     });
 
     it('giving up lifts the lock and earns nothing', async () => {

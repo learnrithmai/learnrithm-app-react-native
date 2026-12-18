@@ -4,6 +4,7 @@ import WidgetKit
 /// Small "Streak & daily goal": flame + streak days, ring of today's progress
 /// toward the daily goal. Lock Screen variants (circular, inline, rectangular)
 /// show the streak and whether today is done: "🔥 12 · done" / "🔥 12 · study today".
+/// With an exam coming up they also carry its countdown ("Chemistry exam in 12 days").
 struct StreakWidget: Widget {
   let kind = "LearnrithmStreakWidget"
 
@@ -45,11 +46,12 @@ struct StreakWidgetView: View {
   private var dayWord: String { streak == 1 ? "day" : "days" }
   private var doneToday: Bool { entry.data.streakDone(on: entry.date) }
   private var statusWord: String { doneToday ? "done" : "study today" }
+  private var examLine: String? { entry.data.examLine(on: entry.date) }
 
   var body: some View {
     switch family {
     case .accessoryInline:
-      Text(signedIn ? "🔥 \(streak) · \(statusWord)" : "Learnrithm · Sign in")
+      Text(signedIn ? (examLine.map { "🔥 \(streak) · \($0)" } ?? "🔥 \(streak) · \(statusWord)") : "Learnrithm · Sign in")
     case .accessoryCircular:
       ZStack {
         AccessoryWidgetBackgroundCompat()
@@ -71,8 +73,9 @@ struct StreakWidgetView: View {
       VStack(alignment: .leading, spacing: 2) {
         Label("\(streak)-day streak", systemImage: "flame.fill")
           .font(.headline)
-        Text(!signedIn ? "Open Learnrithm to start" : doneToday ? "Done for today" : "Study today to keep it")
+        Text(!signedIn ? "Open Learnrithm to start" : (examLine ?? (doneToday ? "Done for today" : "Study today to keep it")))
           .font(.caption)
+          .lineLimit(1)
         Gauge(value: doneToday ? 1 : fraction) { EmptyView() }
           .gaugeStyle(.accessoryLinearCapacity)
       }
@@ -92,6 +95,13 @@ struct StreakWidgetView: View {
         Text(dayWord)
           .font(.caption)
           .foregroundColor(.secondary)
+      }
+      if let examLine = examLine {
+        Text(examLine)
+          .font(.caption2.weight(.semibold))
+          .foregroundColor(learnrithmIndigo)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
       Spacer(minLength: 0)
       HStack(alignment: .center, spacing: 10) {

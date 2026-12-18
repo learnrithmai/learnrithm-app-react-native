@@ -37,6 +37,7 @@ import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import QuestionOfTheDayCard from '@/components/QuestionOfTheDayCard';
 import StudyLockCard from '@/components/StudyLockCard';
+import ExamCard from '@/components/ExamCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
@@ -445,6 +446,9 @@ export default function Dashboard() {
 
         {/* This week's streak, and what today needs to keep it. */}
         <StreakWeek />
+
+        {/* Exam mode: countdown, readiness and today's planned session. */}
+        <ExamCard />
 
         {/* One question a day — also answerable from the push and the widget. */}
         <QuestionOfTheDayCard />
