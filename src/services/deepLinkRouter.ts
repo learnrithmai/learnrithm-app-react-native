@@ -114,6 +114,31 @@ async function navigateWhenReady(route: string): Promise<void> {
   }
 }
 
+/**
+ * A community redeem link (deep_link_value=learnrithm://redeem/<code>, e.g.
+ * the Android "get the app" link on the web redeem page) is not a screen to
+ * open: keep the code now, so it survives sign-up, and let the root layout
+ * redeem it once the learner is signed in (lib/appClip/handoff).
+ */
+function holdRedeemRoute(route: string, source: 'link' | 'deferred-link'): boolean {
+  const match = /^\/redeem\/([^/?#]+)/.exec(route);
+  if (!match) return false;
+  try {
+    // Lazy: only a redeem link needs it, and it keeps this module light.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const handoff = require('@/lib/appClip/handoff') as typeof import('@/lib/appClip/handoff');
+    void handoff.stashRedeemCode(match[1], source).then(async (kept) => {
+      // Already signed in (link tapped with the app installed): redeem now.
+      if (kept && (await hasSession())) await handoff.runAppClipHandoff(true);
+    });
+    log('redeem code kept for sign-in');
+  } catch (err) {
+    warn(`could not keep redeem code: ${err instanceof Error ? err.message : err}`);
+  }
+  // Never a screen to push, even when the code turned out unusable.
+  return true;
+}
+
 let attached = false;
 
 /**
@@ -159,7 +184,7 @@ export function attachAppsFlyerDeepLinkRouting(): void {
   // App opened via an OneLink click (installed case + click-again case)
   appsFlyerService.onDeepLink((data: unknown) => {
     const route = routeFromPayload(data);
-    if (route) void navigateWhenReady(route);
+    if (route && !holdRedeemRoute(route, 'link')) void navigateWhenReady(route);
   });
 
   // Deferred deep link: the click happened BEFORE install (email → store →
@@ -168,7 +193,7 @@ export function attachAppsFlyerDeepLinkRouting(): void {
     const d = data as { is_first_launch?: boolean } | null;
     if (!d?.is_first_launch) return;
     const route = routeFromPayload(data);
-    if (route) void navigateWhenReady(route);
+    if (route && !holdRedeemRoute(route, 'deferred-link')) void navigateWhenReady(route);
   });
 
   log('AppsFlyer deep-link routing attached');
