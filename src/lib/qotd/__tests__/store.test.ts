@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseAnswerText, resultLine, resultNotificationCopy } from '../copy';
 import { QotdApiError, getQuestionOfTheDay } from '../api';
+import { reportProgress } from '@/lib/achievements/store';
 import { QOTD_STORAGE_KEY, clearQotdState, fetchQotd, localDayKey, onQotdChange, submitQotdAnswer } from '../store';
+
+jest.mock('@/lib/achievements/store', () => ({ reportProgress: jest.fn(async () => []) }));
 
 const QUESTION = { id: '2026-12-18', question: 'Q?', options: ['a', 'b', 'c', 'd'], topic: 'Bio', answered: false };
 const json = (status: number, body: unknown) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
@@ -61,6 +64,30 @@ describe('question of the day store', () => {
     const again = await submitQotdAnswer('2026-12-18', 3);
     expect(again.state.result!.answerIndex).toBe(0);
     off();
+  });
+
+  it('tells achievements about an answer, from any answer path', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, QUESTION));
+    await fetchQotd();
+    expect(reportProgress).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(json(200, { correct: true, correctIndex: 0, explanation: '', streakDays: 1, xpAwarded: 5 }));
+    await submitQotdAnswer('2026-12-18', 0);
+    expect(reportProgress).toHaveBeenCalledWith({ type: 'qotd_answered' });
+
+    // Already known as answered: a forced refetch does not report again.
+    (reportProgress as jest.Mock).mockClear();
+    fetchMock.mockResolvedValueOnce(json(200, { ...QUESTION, answered: true, answerIndex: 0, correct: true, correctIndex: 0 }));
+    await fetchQotd({ force: true });
+    expect(reportProgress).not.toHaveBeenCalled();
+  });
+
+  it('an answer given outside the JS (iOS widget) counts once it is seen', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, QUESTION));
+    await fetchQotd();
+    fetchMock.mockResolvedValueOnce(json(200, { ...QUESTION, answered: true, answerIndex: 1, correct: true, correctIndex: 1 }));
+    await fetchQotd({ force: true });
+    expect(reportProgress).toHaveBeenCalledTimes(1);
+    expect(reportProgress).toHaveBeenCalledWith({ type: 'qotd_answered' });
   });
 
   it('an answered question from the server restores the verdict (answered on another device)', async () => {

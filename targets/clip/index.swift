@@ -82,9 +82,7 @@ struct SubjectPicker: View {
       VStack(spacing: 18) {
         KitoView().frame(width: 150, height: 150).padding(.top, 24)
         SpeechBubble(
-          text: model.invocation.redeemCode != nil
-            ? "Hi, I'm Kito! Your community got you a free year of Pro. Try 5 quick questions first. Pick a subject."
-            : "Hi, I'm Kito, your AI tutor! Try 5 quick questions. Pick a subject."
+          text: "Hi, I'm Kito, your AI tutor! Try 5 quick questions. Pick a subject."
         )
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
           ForEach(subjects, id: \.self) { subject in
@@ -254,18 +252,15 @@ struct ResultView: View {
   @EnvironmentObject var model: ClipModel
 
   var body: some View {
-    let hasCode = model.invocation.redeemCode != nil
     VStack(spacing: 16) {
       KitoView(happy: true).frame(width: 150, height: 150)
       Text("\(model.score) / \(model.questions.count)")
         .font(.system(size: 52, weight: .heavy, design: .rounded))
         .foregroundColor(kitoBlue)
       SpeechBubble(
-        text: hasCode
-          ? "Nice work! Get the full app to keep your score and claim your free year of Pro."
-          : "Nice work! Get the full app to keep your score, build a streak and make quizzes from your own notes."
+        text: "Nice work! Get the full app to keep your score, build a streak and make quizzes from your own notes."
       )
-      Text("Your score\(hasCode ? " and community code are" : " is") saved for the app. Tap the card below to get it.")
+      Text("Your score is saved for the app. Tap the card below to get it.")
         .font(.system(.footnote, design: .rounded))
         .foregroundColor(.secondary)
         .multilineTextAlignment(.center)

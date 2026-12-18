@@ -87,11 +87,11 @@ struct ContinueCourseIntent: AppIntent {
 @available(iOS 16.0, *)
 struct StartStudySessionIntent: AppIntent {
   static var title: LocalizedStringResource = "Start a Study Session"
-  static var description = IntentDescription("Open today's study plan and daily tasks.")
+  static var description = IntentDescription("Start a timed, distraction-free study session.")
   static var openAppWhenRun: Bool = true
 
   func perform() async throws -> some IntentResult {
-    IntentStore.queue(link: "learnrithm://dashboard")
+    IntentStore.queue(link: "learnrithm://study-lock")
     return .result()
   }
 }
