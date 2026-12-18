@@ -32,7 +32,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { Haptics, haptic } from '@/lib/haptics';
-import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
 import type { QuizSession, LeaderboardResponse } from '@/lib/api/client';
@@ -59,7 +58,6 @@ export default function GroupQuiz() {
   const router = useRouter();
   const { isPro } = useAuth();
   const insets = useSafeAreaInsets();
-  const { addXP } = useGamification();
 
   const [mode, setMode] = useState<'join' | 'create' | null>(null);
   const [joinCode, setJoinCode] = useState('');
@@ -269,7 +267,7 @@ export default function GroupQuiz() {
       const { metadata } = response;
 
       // Navigate to quiz taking screen
-      addXP(25); // XP for joining quiz
+      // Joining pays on the server; the award opens the reward sheet.
       router.push(`/quiz/${joinCode.trim()}?questionCount=${metadata.numberOfQuestions}&mode=group&live=true`);
 
     } catch (error) {
@@ -359,7 +357,7 @@ export default function GroupQuiz() {
       setGeneratedCode(sessionCode);
       setSelectedFile(null);
       setPdfQuestions(null);
-      addXP(100); // XP for creating live quiz
+      // Creating pays on the server; the award opens the reward sheet.
 
       // Refresh quiz list
       await loadCreatedQuizzes();

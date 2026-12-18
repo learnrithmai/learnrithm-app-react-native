@@ -452,13 +452,9 @@ export default function QuizScreen() {
             </Text>
 
             {/* Gamification Rewards Display */}
-            {xpReward && (
+            {/* XP is shown by the reward sheet from the server's award, not estimated here. */}
+            {dailyChallengeCompleted && (
               <View style={styles.gamificationRewards}>
-                <Text style={styles.gamificationRewardsTitle}>Rewards Earned</Text>
-                <View style={styles.xpRewardDisplay}>
-                  <Ionicons name="diamond" size={20} color={Colors.warning} />
-                  <Text style={styles.xpRewardText}>+{xpReward.totalXP} XP</Text>
-                </View>
                 {dailyChallengeCompleted && (
                   <View style={styles.challengeCompletedBadge}>
                     <Ionicons name="checkmark-circle" size={16} color={Colors.secondary} />

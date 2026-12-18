@@ -276,17 +276,14 @@ class QuizGamificationService {
     };
 
     // Update state
-    this.state.totalXP = newXP;
-    this.state.currentLevel = Math.floor(newXP / this.config.levels.xpPerLevel) + 1;
-    this.state.levelProgress = (newXP % this.config.levels.xpPerLevel) / this.config.levels.xpPerLevel * 100;
+    // XP, level and level-ups belong to the server (GET /user/progress and the
+    // award in the save-result response, shown by the reward sheet). This
+    // service no longer keeps its own total or announces its own level-ups;
+    // the estimate is kept only as local history for the panel.
+    void previousXP;
     this.state.xpHistory.push(transaction);
-
-    // Check for level up
-    const levelUp = checkLevelUp(previousXP, newXP, this.state.currentLevel - 1, this.config.levels.xpPerLevel);
-
     await this.saveState();
-
-    return { xpReward, levelUp };
+    return { xpReward, levelUp: null };
   }
 
   /**
@@ -307,9 +304,7 @@ class QuizGamificationService {
       balanceAfter: newXP,
     };
 
-    this.state.totalXP = newXP;
-    this.state.currentLevel = Math.floor(newXP / this.config.levels.xpPerLevel) + 1;
-    this.state.levelProgress = (newXP % this.config.levels.xpPerLevel) / this.config.levels.xpPerLevel * 100;
+    // Local history only; totals and levels are the server's.
     this.state.xpHistory.push(transaction);
 
     await this.saveState();

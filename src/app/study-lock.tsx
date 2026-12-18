@@ -33,7 +33,6 @@ import { Ionicons } from '@expo/vector-icons';
 import AppButton from '@/components/AppButton';
 import Mascot from '@/components/mascot/Mascot';
 import { LearnPhase, QuestionPhase, SessionSummary } from '@/components/studyFlow/SessionPhases';
-import { useGamification } from '@/context/GamificationContext';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
@@ -111,7 +110,6 @@ export default function StudyLockScreen() {
   const paramExamId = first(params.examId) || undefined;
   const paramTopic = first(params.topic)?.trim() || undefined;
 
-  const { addXP } = useGamification();
   const { refresh: refreshProgress } = useUserProgress();
 
   const [flow, dispatch] = useReducer(flowReducer, initialFlowState);
@@ -192,7 +190,6 @@ export default function StudyLockScreen() {
       const result = await completeStudySession();
       if (!result) return;
       if (result.awarded) {
-        addXP(result.xp);
         result.credited.then(() => refreshProgress()).catch(() => {});
       }
       setSession(null);
@@ -206,7 +203,7 @@ export default function StudyLockScreen() {
     } finally {
       finishing.current = false;
     }
-  }, [addXP, refreshProgress]);
+  }, [refreshProgress]);
 
   // ── restore on mount ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -384,7 +381,7 @@ export default function StudyLockScreen() {
           setFailed(record);
           saveFailedLock(record);
         }
-        if (summary.xp > 0) addXP(summary.xp);
+        // XP is the server's: summary.award opens the reward sheet (API interceptor).
       }
       refreshProgress();
       syncExamWidget();
@@ -393,7 +390,7 @@ export default function StudyLockScreen() {
     } finally {
       submitting.current = false;
     }
-  }, [flow, addXP, refreshProgress]);
+  }, [flow, refreshProgress]);
 
   useEffect(() => {
     // The state it sets arrives after the network call, not during this effect.
@@ -671,12 +668,7 @@ export default function StudyLockScreen() {
         <Text style={styles.heroBody}>
           {focusedLine(finished.minutes)}{finished.courseTitle ? ` on ${finished.courseTitle}` : ''}. Today counts toward your streak.
         </Text>
-        {finished.awarded && (
-          <View style={styles.xpPill}>
-            <Ionicons name="flash" size={18} color={Colors.warningDark} />
-            <Text style={styles.xpPillText}>+{finished.xp} XP</Text>
-          </View>
-        )}
+        {/* No device-side XP pill: the plain timer earns the day's check-in; XP comes from the server's award sheet. */}
         <AppButton title="Start another" onPress={() => restart()} style={styles.cta} />
         <AppButton
           title={finished.courseId ? 'Back to course' : 'Done'}

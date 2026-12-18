@@ -19,6 +19,7 @@ import {
   UserProgress,
   registerGamificationStateSyncHandler,
 } from '@/types/quizGamification';
+import { levelProgress } from '@/lib/xp/normalize';
 import { updateWidgetData, streakDayKeyFrom } from '@/lib/widgets/widgetData';
 import { reportProgress, resetAchievementsSession } from '@/lib/achievements/store';
 
@@ -31,7 +32,7 @@ const STALE_MS = 30_000; // reuse a fetch for up to 30s before refetching
 const DEFAULT_PROGRESS: UserProgress = {
   currentXp: 0,
   currentLevel: 1,
-  nextLevelThreshold: 500,
+  nextLevelThreshold: 0,
   coins: 0,
   currentStreak: 0,
   bestStreak: 0,
@@ -146,20 +147,10 @@ export interface UserProgressDerived extends UserProgress {
 }
 
 function computeDerived(p: UserProgress): Pick<UserProgressDerived, 'xpToNextLevel' | 'levelProgressPct'> {
-  const xpToNextLevel = Math.max(0, p.nextLevelThreshold - p.currentXp);
-
-  // Prefer the backend-provided level baseline when available; otherwise
-  // approximate it from the documented flat 500-XP-per-level curve so the
-  // progress bar still renders sensibly before nextLevelThreshold is reached.
-  const levelStartXp =
-    p.levelStartXp ?? Math.max(0, (p.currentLevel - 1) * 500);
-  const span = p.nextLevelThreshold - levelStartXp;
-  const levelProgressPct =
-    span > 0
-      ? Math.min(100, Math.max(0, ((p.currentXp - levelStartXp) / span) * 100))
-      : 0;
-
-  return { xpToNextLevel, levelProgressPct };
+  // Server numbers only (levelStartXp / xpIntoLevel / xpToNextLevel from
+  // GET /user/progress). An older server without them: the bar fills against
+  // nextLevelThreshold — no invented per-level curve.
+  return levelProgress(p);
 }
 
 // ----------------------------------------------------------------------------
@@ -172,7 +163,8 @@ export interface UseUserProgressReturn extends UserProgressDerived {
   refresh: () => Promise<UserProgress>;
 }
 
-export function useUserProgress(): UseUserProgressReturn {
+export function useUserProgress(opts: { fetchOnMount?: boolean } = {}): UseUserProgressReturn {
+  const fetchOnMount = opts.fetchOnMount !== false;
   const [progress, setProgress] = useState<UserProgress>(
     _cache ?? DEFAULT_PROGRESS
   );
@@ -196,6 +188,14 @@ export function useUserProgress(): UseUserProgressReturn {
     // hook resolves to whatever cache/defaults we already have so the UI
     // never crashes on cold-start with no network. Explicit `refresh()`
     // surfaces errors via the `error` field.
+    if (!fetchOnMount) {
+      if (_cache) setProgress(_cache);
+      setIsLoading(false);
+      return () => {
+        mountedRef.current = false;
+        _listeners.delete(listener);
+      };
+    }
     fetchProgress()
       .then((p) => {
         if (mountedRef.current) {
@@ -217,7 +217,7 @@ export function useUserProgress(): UseUserProgressReturn {
       mountedRef.current = false;
       _listeners.delete(listener);
     };
-  }, []);
+  }, [fetchOnMount]);
 
   const refresh = useCallback(async () => {
     setError(null);

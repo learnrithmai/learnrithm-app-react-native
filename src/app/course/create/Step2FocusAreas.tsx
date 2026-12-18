@@ -29,7 +29,7 @@ export default function Step2FocusAreas() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, update, goToStep } = useCourseCreation();
-  const { addXP, completeStep, unlockAchievement } = useGamification();
+  const { completeStep, unlockAchievement } = useGamification();
 
   const { courseSubject, focusAreas, currentStep, totalSteps } = state;
 
@@ -48,7 +48,6 @@ export default function Step2FocusAreas() {
       haptic.tap();
 
       // Add XP and check achievements
-      addXP(25);
       update('focusAreas', [...focusAreas, trimmed]);
       setInputValue('');
 
@@ -84,7 +83,6 @@ export default function Step2FocusAreas() {
 
     // Add XP for completing step
     completeStep(2);
-    addXP(100);
 
     recordOnboardingAnswer(courseCopy.step2.title, focusAreas.join(', '), { flow: 'course' });
     goToStep(3);

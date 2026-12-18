@@ -23,6 +23,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ConversationProvider } from '@/context/ConversationContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
+import RewardSheetHost from '@/components/xp/RewardSheet';
 import { BadgeProvider } from '@/context/BadgeContext';
 import AchievementUnlockHost from '@/components/AchievementUnlockHost';
 import { QuizFlowProvider } from '@/context/QuizFlowContext';
@@ -249,6 +250,8 @@ function RootLayoutNav({
             }}
           />
         </Stack>
+        {/* XP reward moment for every server award (see src/lib/xp/rewardBus). */}
+        <RewardSheetHost />
       </View>
     </NotificationPermissionWrapper>
   );
