@@ -25,9 +25,11 @@ import {
   Alert,
   Keyboard,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CopyButton, copyMessage } from '@/components/chat/CopyMessage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Colors,
@@ -484,7 +486,7 @@ export default function AIHelper() {
       >
         {isUser ? (
           <>
-            <View style={styles.userMessageBubble}>
+            <Pressable onLongPress={() => copyMessage(item.content)} delayLongPress={350} style={styles.userMessageBubble}>
               {item.file && (
                 <View style={styles.fileAttachment}>
                   <Ionicons name="document" size={20} color="#FFFFFF" />
@@ -492,16 +494,17 @@ export default function AIHelper() {
                 </View>
               )}
               <Text style={styles.userMessageText}>{item.content}</Text>
-            </View>
+            </Pressable>
             <Text style={styles.messageTime}>{getTimeAgo(item.timestamp)}</Text>
           </>
         ) : (
           <>
-            <View style={styles.aiMessageContainer}>
+            <Pressable onLongPress={() => copyMessage(item.content)} delayLongPress={350} style={styles.aiMessageContainer}>
               <MarkdownMathErrorBoundary>
                 <MarkdownMathRenderer content={item.content} />
               </MarkdownMathErrorBoundary>
-            </View>
+            </Pressable>
+            <CopyButton text={item.content} />
             <Text style={styles.messageTime}>{getTimeAgo(item.timestamp)}</Text>
           </>
         )}

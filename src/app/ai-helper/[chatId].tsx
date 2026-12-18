@@ -20,9 +20,10 @@ import {
   TouchableWithoutFeedback,
   FlatList,
   ActivityIndicator,
- Alert } from 'react-native';
+ Alert, Pressable } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CopyButton, copyMessage } from '@/components/chat/CopyMessage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Colors,
@@ -311,7 +312,7 @@ export default function ChatSession() {
       >
         {isUser ? (
           <>
-            <View style={styles.userMessageBubble}>
+            <Pressable onLongPress={() => copyMessage(item.content)} delayLongPress={350} style={styles.userMessageBubble}>
               {item.file && (
                 <View style={styles.fileAttachment}>
                   <Ionicons name="document" size={20} color="#FFFFFF" />
@@ -319,14 +320,15 @@ export default function ChatSession() {
                 </View>
               )}
               <Text style={styles.userMessageText}>{item.content}</Text>
-            </View>
+            </Pressable>
             <Text style={styles.messageTime}>{getTimeAgo(item.timestamp)}</Text>
           </>
         ) : (
           <>
-            <View style={styles.aiMessageContainer}>
+            <Pressable onLongPress={() => copyMessage(item.content)} delayLongPress={350} style={styles.aiMessageContainer}>
               <Text style={styles.aiMessageText}>{item.content}</Text>
-            </View>
+            </Pressable>
+            <CopyButton text={item.content} />
             <Text style={styles.messageTime}>{getTimeAgo(item.timestamp)}</Text>
           </>
         )}
