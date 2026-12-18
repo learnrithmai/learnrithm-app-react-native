@@ -33,8 +33,21 @@ const enablePush =
 // `APP_VARIANT=development` is set in package.json (start) and eas.json.
 const isDev = process.env.APP_VARIANT === 'development';
 
+// Study lock (iOS) needs Apple's Family Controls entitlement on the app and on
+// the two study-lock extension targets. Development builds get it
+// automatically; App Store / TestFlight builds only sign once Apple has
+// approved the Family Controls (Distribution) request for each bundle id.
+// Until then, build with STUDY_LOCK_FAMILY_CONTROLS=false: the entitlement is
+// left out everywhere and Study lock runs as a plain timer on iOS.
+const enableFamilyControls = process.env.STUDY_LOCK_FAMILY_CONTROLS !== 'false';
+
 export default ({ config }) => {
   const iosConfig = { ...config.ios };
+
+  if (!enableFamilyControls && iosConfig.entitlements) {
+    const { 'com.apple.developer.family-controls': _fc, ...rest } = iosConfig.entitlements;
+    iosConfig.entitlements = rest;
+  }
 
   if (!enablePush) {
     // Remove push entitlement

@@ -128,7 +128,8 @@ public class LearnrithmLiveActivityModule: Module {
     AsyncFunction("endAssignment") { (assignmentId: String, submitted: Bool) async -> Bool in
       guard #available(iOS 16.2, *) else { return false }
       var ended = false
-      for activity in Activity<LearnrithmAssignmentAttributes>.activities where activity.attributes.assignmentId == assignmentId {
+      for activity in Activity<LearnrithmAssignmentAttributes>.activities
+      where activity.attributes.kind != "study" && activity.attributes.assignmentId == assignmentId {
         var state = activity.content.state
         state.submitted = submitted
         let policy: ActivityUIDismissalPolicy = submitted ? .after(Date().addingTimeInterval(60)) : .immediate
@@ -138,9 +139,41 @@ public class LearnrithmLiveActivityModule: Module {
       return ended
     }
 
+    /// Study lock countdown. Re-uses the assignment countdown activity with
+    /// kind "study" (the widget switches its wording and deep link on kind).
+    /// Local only: no push token, the timer ticks by itself. endsAt = epoch seconds.
+    Function("startStudySession") { (sessionId: String, title: String, endsAt: Double) -> String? in
+      guard #available(iOS 16.2, *) else { return nil }
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+      if let existing = Activity<LearnrithmAssignmentAttributes>.activities.first(where: {
+        $0.attributes.kind == "study" && $0.attributes.assignmentId == sessionId
+      }) {
+        return existing.id
+      }
+      let attributes = LearnrithmAssignmentAttributes(kind: "study", assignmentId: sessionId)
+      let state = LearnrithmAssignmentAttributes.ContentState(title: title, dueAt: endsAt, submitted: false)
+      let content = ActivityContent(state: state, staleDate: Date(timeIntervalSince1970: endsAt))
+      let activity = try? Activity<LearnrithmAssignmentAttributes>.request(attributes: attributes, content: content, pushType: nil)
+      return activity?.id
+    }
+
+    /// completed: show "Session complete" for a minute; otherwise remove now.
+    AsyncFunction("endStudySession") { (completed: Bool) async -> Bool in
+      guard #available(iOS 16.2, *) else { return false }
+      var ended = false
+      for activity in Activity<LearnrithmAssignmentAttributes>.activities where activity.attributes.kind == "study" {
+        var state = activity.content.state
+        state.submitted = completed
+        let policy: ActivityUIDismissalPolicy = completed ? .after(Date().addingTimeInterval(60)) : .immediate
+        await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: policy)
+        ended = true
+      }
+      return ended
+    }
+
     Function("listAssignmentActivities") { () -> [[String: Any]] in
       guard #available(iOS 16.2, *) else { return [] }
-      return Activity<LearnrithmAssignmentAttributes>.activities.map {
+      return Activity<LearnrithmAssignmentAttributes>.activities.filter { $0.attributes.kind != "study" }.map {
         ["id": $0.id, "assignmentId": $0.attributes.assignmentId, "dueAt": $0.content.state.dueAt]
       }
     }
@@ -151,8 +184,9 @@ public class LearnrithmLiveActivityModule: Module {
       for activity in Activity<LearnrithmProgressAttributes>.activities where kind == nil || activity.attributes.kind == kind {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
-      if kind == nil || kind == "assignment" {
-        for activity in Activity<LearnrithmAssignmentAttributes>.activities {
+      if kind == nil || kind == "assignment" || kind == "study" {
+        for activity in Activity<LearnrithmAssignmentAttributes>.activities
+        where kind == nil || (activity.attributes.kind == "study") == (kind == "study") {
           await activity.end(nil, dismissalPolicy: .immediate)
         }
       }

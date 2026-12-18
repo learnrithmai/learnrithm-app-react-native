@@ -35,6 +35,7 @@ import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
+import StudyLockCard from '@/components/StudyLockCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
@@ -445,6 +446,9 @@ export default function Dashboard() {
 
         {/* Daily Tasks */}
         <DailyTasksCard />
+
+        {/* Study lock: a timed, distraction-free session. */}
+        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
 
         <XpLevelHeader compact />
 

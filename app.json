@@ -203,7 +203,8 @@
       "aps-environment": "production",
       "com.apple.security.application-groups": [
         "group.com.learnrithm.learnrithmai.widgets"
-      ]
+      ],
+      "com.apple.developer.family-controls": true
     }
   },
   "android": {
