@@ -39,6 +39,7 @@ import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
 import StreakBadge from '@/components/StreakBadge';
+import NextAchievementCard from '@/components/NextAchievementCard';
 import StreakCelebration from '@/components/StreakCelebration';
 import XpBadge from '@/components/XpBadge';
 import AppButton from '@/components/AppButton';
@@ -447,6 +448,9 @@ export default function Dashboard() {
         <DailyTasksCard />
 
         <XpLevelHeader compact />
+
+        {/* The achievement closest to unlocking; opens /achievements. */}
+        <NextAchievementCard />
 
         {/* Stats Section */}
         <View style={styles.section}>

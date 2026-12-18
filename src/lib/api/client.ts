@@ -10,6 +10,7 @@
  */
 
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { attachAchievementTracking } from '@/lib/achievements/apiEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { performanceMonitoringService } from '../../services/performanceMonitoring';
@@ -580,6 +581,9 @@ const createApiClient = (): AxiosInstance => {
       return Promise.reject(error);
     }
   );
+
+  // Achievements: quiz/course created or completed, detected from responses.
+  attachAchievementTracking(client);
 
   return client;
 };
