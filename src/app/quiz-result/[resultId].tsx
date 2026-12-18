@@ -13,6 +13,7 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
 import AppButton from '@/components/AppButton';
+import { shareChallenge } from '@/lib/growth/playLinks';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 import RefreshAdBank from '@/components/RefreshAdBank';
@@ -125,6 +127,22 @@ export default function QuizResultDetailsScreen() {
       });
     } catch {
       return dateString;
+    }
+  };
+
+  const [challenging, setChallenging] = useState(false);
+  const handleChallenge = async () => {
+    if (!quizResult?.id || challenging) return;
+    setChallenging(true);
+    const outcome = await shareChallenge({
+      quizResultId: quizResult.id,
+      topic: quizResult.topic,
+      score: quizResult.score,
+      total: quizResult.totalQuestions,
+    });
+    setChallenging(false);
+    if (outcome === 'failed') {
+      Alert.alert("Couldn't create the challenge", 'Check your connection and try again.');
     }
   };
 
@@ -390,6 +408,17 @@ export default function QuizResultDetailsScreen() {
 
       {/* Action Buttons */}
       <View style={[styles.actionButtonsContainer, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        {/* Same questions as a link: App Clip on iOS, web elsewhere, no install. */}
+        {quizResult?.id && Array.isArray(quizResult.questions) && quizResult.questions.length > 0 && (
+          <AppButton
+            title="Challenge a friend"
+            onPress={handleChallenge}
+            loading={challenging}
+            style={styles.challengeButton}
+            testID="challenge-friend"
+            accessibilityHint="Shares a link to this quiz so a friend can try to beat your score"
+          />
+        )}
         <View style={styles.actionButtonsRow}>
           {/* Retry Button - Try Again */}
           <AppButton
@@ -708,5 +737,8 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+  },
+  challengeButton: {
+    marginBottom: Spacing.sm,
   },
 });

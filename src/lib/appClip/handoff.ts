@@ -6,8 +6,11 @@
  * App Group with the 5-question quiz the learner answered. On first launch
  * the full app reads it once here and puts the quiz into the existing
  * onboarding carry-over (services/onboardingQuizCarryOver), so it is saved to
- * the learner's quiz history as soon as they have an account. The clip never
- * carries a redeem code: redeem links are not a clip invocation.
+ * the learner's quiz history as soon as they have an account. The quiz can
+ * come from the /try demo, a live quiz joined as a guest (/live/<code>) or a
+ * friend's challenge (/challenge/<id>); `source` says which, and after a
+ * challenge the app offers a rematch once the learner is signed in. The clip
+ * never carries a redeem code: redeem links are not a clip invocation.
  *
  * Redeem links (both platforms, no clip involved): the app's /redeem/<code>
  * route and AppsFlyer `learnrithm://redeem/<code>` deep links
@@ -41,9 +44,49 @@ export const HANDOFF_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_QUESTIONS = 20;
 
+/**
+ * Where the clip's quiz came from: the /try demo (no source), a live quiz the
+ * learner joined as a guest, or a friend's challenge link.
+ */
+export interface AppClipSource {
+  kind: 'live' | 'challenge';
+  /** Live session code, or challenge id. */
+  id: string;
+  nickname?: string;
+  /** Challenge only: who sent it and what they scored. */
+  opponentName?: string;
+  opponentScore?: number;
+  score?: number;
+  total?: number;
+}
+
 export interface AppClipHandoff {
   quiz?: OnboardingQuizRecord;
+  source?: AppClipSource;
   ts: number;
+}
+
+/** A challenge taken in the clip, kept until the learner is signed in. */
+export const PENDING_REMATCH_KEY = 'lr_challenge_rematch';
+const SOURCE_ID_PATTERN = /^[A-Za-z0-9_-]{4,32}$/;
+
+function cleanSource(raw: unknown): AppClipSource | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const s = raw as Record<string, unknown>;
+  if (s.kind !== 'live' && s.kind !== 'challenge') return undefined;
+  if (typeof s.id !== 'string' || !SOURCE_ID_PATTERN.test(s.id)) return undefined;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 20) : undefined);
+  const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000 ? v : undefined);
+  const out: AppClipSource = { kind: s.kind, id: s.id };
+  const fields: Partial<AppClipSource> = {
+    nickname: text(s.nickname),
+    opponentName: text(s.opponentName),
+    opponentScore: count(s.opponentScore),
+    score: count(s.score),
+    total: count(s.total),
+  };
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
+  return out;
 }
 
 export type RedeemSource = 'link' | 'deferred-link';
@@ -107,7 +150,10 @@ export function parseAppClipHandoff(raw: unknown, now: number = Date.now()): App
       result.quiz = { subject, answers };
     }
   }
-  return result.quiz ? result : null;
+  if (!result.quiz) return null;
+  const source = cleanSource(data.source);
+  if (source) result.source = source;
+  return result;
 }
 
 /**
@@ -192,7 +238,54 @@ export async function consumeAppClipHandoff(): Promise<{ quiz: boolean }> {
       console.warn('[appClip] could not keep clip quiz:', e);
     }
   }
+  if (handoff.source?.kind === 'challenge') {
+    try {
+      await AsyncStorage.setItem(PENDING_REMATCH_KEY, JSON.stringify({ ...handoff.source, ts: handoff.ts }));
+    } catch (e) {
+      console.warn('[appClip] could not keep challenge:', e);
+    }
+  }
   return done;
+}
+
+/**
+ * Once signed in: the learner took a friend's challenge in the clip, so offer
+ * the rematch in the app (same questions, /challenge/<id>). Asked once.
+ */
+export async function offerPendingRematch(now: number = Date.now()): Promise<boolean> {
+  try {
+    const raw = await AsyncStorage.getItem(PENDING_REMATCH_KEY);
+    if (!raw) return false;
+    await AsyncStorage.removeItem(PENDING_REMATCH_KEY);
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const source = cleanSource(parsed);
+    const ts = typeof parsed?.ts === 'number' ? parsed.ts : 0;
+    if (!source || source.kind !== 'challenge' || !ts || now - ts > HANDOFF_MAX_AGE_MS) return false;
+    const who = source.opponentName ?? 'your friend';
+    const scores =
+      source.score != null && source.total != null && source.opponentScore != null
+        ? `You got ${source.score}/${source.total} and ${who} got ${source.opponentScore}/${source.total}. `
+        : '';
+    Alert.alert(`Rematch with ${who}?`, `${scores}Your score is saved to your quiz history. Take the challenge again in the app?`, [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: 'Rematch',
+        onPress: () => {
+          try {
+            // Lazy: keeps the router out of this module for tests and widgets.
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            (require('expo-router') as typeof import('expo-router')).router.push(`/challenge/${source.id}` as never);
+          } catch (e) {
+            console.warn('[appClip] rematch navigation failed:', e);
+          }
+        },
+      },
+    ]);
+    return true;
+  } catch (e) {
+    console.warn('[appClip] rematch offer failed:', e);
+    return false;
+  }
 }
 
 export type RedeemOutcome =
@@ -289,6 +382,7 @@ export async function runAppClipHandoff(isAuthenticated: boolean): Promise<Redee
     if (!isAuthenticated) return { status: 'none' };
     // Existing account: nothing else will flush the clip quiz, so do it now.
     if (moved.quiz) void flushOnboardingQuiz();
+    void offerPendingRematch();
     const outcome = await claimPendingRedeemCode();
     announce(outcome);
     return outcome;

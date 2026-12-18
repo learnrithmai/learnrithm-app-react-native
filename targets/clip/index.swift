@@ -31,7 +31,9 @@ struct ClipRootView: View {
       switch model.phase {
       case .pickSubject: SubjectPicker()
       case .loading: LoadingView()
+      case .nickname: NicknameView()
       case .quiz: QuizView()
+      case .grading: GradingView()
       case .result: ResultView()
       case .failed: FailedView()
       }
@@ -39,7 +41,8 @@ struct ClipRootView: View {
     .animation(.easeInOut(duration: 0.2), value: model.phase)
     .onChange(of: model.phase) { phase in
       // Apple's own "get the full app" card, shown once the quiz is done.
-      showOverlay = phase == .result
+      // Also when a live quiz is accounts only: the app is the way in.
+      showOverlay = phase == .result || (phase == .failed && model.accountsOnly)
     }
     .appStoreOverlay(isPresented: $showOverlay) {
       SKOverlay.AppClipConfiguration(position: .bottom)
@@ -122,10 +125,18 @@ struct LoadingView: View {
   var body: some View {
     VStack(spacing: 18) {
       KitoView().frame(width: 150, height: 150)
-      SpeechBubble(text: "Writing your \(model.subject) questions...")
+      SpeechBubble(text: text)
       ProgressView()
     }
     .padding(20)
+  }
+
+  private var text: String {
+    switch model.route {
+    case .demo: return "Writing your \(model.subject) questions..."
+    case .live: return "Finding your live quiz..."
+    case .challenge: return "Finding your challenge..."
+    }
   }
 }
 
@@ -134,9 +145,82 @@ struct FailedView: View {
   var body: some View {
     VStack(spacing: 18) {
       KitoView().frame(width: 150, height: 150)
-      SpeechBubble(text: "I couldn't load your questions. Check your connection and try again.")
-      Button("Try again") { model.retry() }.buttonStyle(PrimaryButtonStyle())
-      Button("Pick another subject") { model.phase = .pickSubject }
+      SpeechBubble(text: model.failure)
+      if !model.accountsOnly {
+        Button("Try again") { model.retry() }.buttonStyle(PrimaryButtonStyle())
+      }
+      Button(model.route == .demo ? "Pick another subject" : "Try a practice quiz instead") {
+        model.invocation.route = .demo
+        model.accountsOnly = false
+        model.phase = .pickSubject
+      }
+    }
+    .padding(20)
+  }
+}
+
+/// Live quiz and challenge: who is inviting, and a nickname for the scoreboard.
+struct NicknameView: View {
+  @EnvironmentObject var model: ClipModel
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 18) {
+        KitoView().frame(width: 150, height: 150).padding(.top, 24)
+        SpeechBubble(text: invite)
+        Text(model.subject)
+          .font(.system(.title2, design: .rounded).weight(.bold))
+          .foregroundColor(kitoInk)
+          .multilineTextAlignment(.center)
+        TextField("Your nickname", text: $model.nickname)
+          .textFieldStyle(.roundedBorder)
+          .textInputAutocapitalization(.words)
+          .autocorrectionDisabled()
+          .submitLabel(.go)
+          .onSubmit { model.join() }
+        Text("Shown on the scoreboard. No account needed.")
+          .font(.system(.footnote, design: .rounded))
+          .foregroundColor(.secondary)
+        if let error = model.joinError {
+          Text(error).font(.system(.footnote, design: .rounded)).foregroundColor(kitoRed)
+        }
+        Button(model.joining ? "Joining..." : cta) { model.join() }
+          .buttonStyle(PrimaryButtonStyle())
+          .disabled(cleanNickname(model.nickname).isEmpty || model.joining)
+      }
+      .padding(20)
+    }
+  }
+
+  private var cta: String {
+    if case .challenge = model.route { return "Start challenge" }
+    return "Join quiz"
+  }
+
+  private var invite: String {
+    if let c = model.challenge {
+      return "\(c.challengerFirstName) scored \(c.challengerScore)/\(c.total). Same questions. Can you beat that?"
+    }
+    if let live = model.liveInfo {
+      return "\(live.hostFirstName) invited you to a live quiz with \(live.questionCount) questions. Pick a nickname to join."
+    }
+    return "Pick a nickname to join."
+  }
+}
+
+/// Challenge only: every answer is in, the server is grading.
+struct GradingView: View {
+  @EnvironmentObject var model: ClipModel
+  var body: some View {
+    VStack(spacing: 18) {
+      KitoView().frame(width: 150, height: 150)
+      if let error = model.joinError {
+        SpeechBubble(text: error)
+        Button("Try again") { model.submitChallenge() }.buttonStyle(PrimaryButtonStyle())
+      } else {
+        SpeechBubble(text: "Checking your answers...")
+        ProgressView()
+      }
     }
     .padding(20)
   }
@@ -167,10 +251,20 @@ struct QuizView: View {
             Button { model.pick(offset) } label: {
               OptionRow(text: option, state: state(for: offset, in: question))
             }
-            .disabled(model.picked != nil)
+            .disabled(model.picked != nil || model.checking)
           }
 
-          if let picked = model.picked {
+          if model.checking { ProgressView().frame(maxWidth: .infinity) }
+          if let error = model.joinError {
+            Text(error).font(.system(.footnote, design: .rounded)).foregroundColor(kitoRed)
+          }
+          if !model.instantFeedback {
+            Text("Answers are shown at the end.")
+              .font(.system(.footnote, design: .rounded))
+              .foregroundColor(.secondary)
+          }
+
+          if model.instantFeedback, let picked = model.picked {
             let right = picked == question.correctAnswer
             HStack(alignment: .top, spacing: 12) {
               KitoView(happy: right).frame(width: 64, height: 64)
@@ -194,7 +288,7 @@ struct QuizView: View {
         .padding(20)
       }
 
-      if model.picked != nil {
+      if model.instantFeedback, model.picked != nil {
         Button(model.index + 1 < model.questions.count ? "Next question" : "See my score") { model.next() }
           .buttonStyle(PrimaryButtonStyle())
           .padding([.horizontal, .bottom], 20)
@@ -203,7 +297,7 @@ struct QuizView: View {
   }
 
   private func state(for offset: Int, in question: ClipQuestion) -> OptionRow.Mark {
-    guard let picked = model.picked else { return .idle }
+    guard model.instantFeedback, let picked = model.picked else { return .idle }
     if offset == question.correctAnswer { return .correct }
     if offset == picked { return .wrong }
     return .dimmed
@@ -252,21 +346,69 @@ struct ResultView: View {
   @EnvironmentObject var model: ClipModel
 
   var body: some View {
-    VStack(spacing: 16) {
-      KitoView(happy: true).frame(width: 150, height: 150)
-      Text("\(model.score) / \(model.questions.count)")
-        .font(.system(size: 52, weight: .heavy, design: .rounded))
-        .foregroundColor(kitoBlue)
-      SpeechBubble(
-        text: "Nice work! Get the full app to keep your score, build a streak and make quizzes from your own notes."
-      )
-      Text("Your score is saved for the app. Tap the card below to get it.")
-        .font(.system(.footnote, design: .rounded))
-        .foregroundColor(.secondary)
-        .multilineTextAlignment(.center)
-      Spacer()
+    ScrollView {
+      VStack(spacing: 16) {
+        KitoView(happy: true).frame(width: 150, height: 150)
+        Text("\(model.score) / \(model.questions.count)")
+          .font(.system(size: 52, weight: .heavy, design: .rounded))
+          .foregroundColor(kitoBlue)
+        if let versus = versus {
+          Text(versus)
+            .font(.system(.headline, design: .rounded))
+            .foregroundColor(kitoInk)
+            .multilineTextAlignment(.center)
+        }
+        SpeechBubble(text: message)
+        if let board = model.board, !board.rows.isEmpty {
+          VStack(spacing: 0) {
+            ForEach(board.rows.prefix(5)) { row in
+              HStack {
+                Text("\(row.rank)").foregroundColor(.secondary).frame(width: 28, alignment: .leading)
+                Text(row.you ? "\(row.name) (you)" : row.name).lineLimit(1)
+                Spacer()
+                Text("\(row.score)/\(row.total)")
+              }
+              .font(.system(.subheadline, design: .rounded).weight(row.you ? .bold : .regular))
+              .foregroundColor(kitoInk)
+              .padding(.vertical, 8)
+              .padding(.horizontal, 14)
+            }
+          }
+          .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+        }
+        Text("Your score is saved for the app. Tap the card below to get it.")
+          .font(.system(.footnote, design: .rounded))
+          .foregroundColor(.secondary)
+          .multilineTextAlignment(.center)
+        // Room for Apple's app card.
+        Spacer(minLength: 140)
+      }
+      .padding(20)
+      .padding(.top, 16)
     }
-    .padding(20)
-    .padding(.top, 16)
+  }
+
+  /// "You 7/10 vs Ada 8/10" after a challenge; the rank after a live quiz.
+  private var versus: String? {
+    if let r = model.challengeResult {
+      return "You \(r.score)/\(r.total) vs \(r.challengerFirstName) \(r.challengerScore)/\(r.total)"
+    }
+    if let you = model.board?.you, let players = model.board?.players {
+      return "Rank \(you.rank) of \(players)"
+    }
+    return nil
+  }
+
+  private var message: String {
+    if let r = model.challengeResult {
+      let name = r.challengerFirstName
+      if r.score > r.challengerScore { return "You beat \(name)! Get the app to send your own challenge back." }
+      if r.score == r.challengerScore { return "A tie with \(name). Get the app for a rematch." }
+      return "\(name) wins this one. Get the app for a rematch."
+    }
+    if case .live = model.route {
+      return "Well played, \(model.nickname)! Get the app to keep this score and host your own live quizzes."
+    }
+    return "Nice work! Get the full app to keep your score, build a streak and make quizzes from your own notes."
   }
 }

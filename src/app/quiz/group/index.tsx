@@ -25,6 +25,7 @@ import {
   Clipboard,
   Share,
   Alert,
+  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -49,6 +50,8 @@ import {
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
 import { useAuth } from '@/context/AuthContext';
+import QrCode from '@/components/QrCode';
+import { liveJoinUrl, liveShareMessageFor, setLiveGuestsAllowed } from '@/lib/growth/playLinks';
 
 const { width: SCREEN_WIDTH } = { width: 393, height: 852 } as { width: number, height: number };
 
@@ -376,14 +379,50 @@ export default function GroupQuiz() {
     }
   };
 
+  // "Allow guests" (default): anyone with the link or QR plays with a
+  // nickname, no account. Off = "Accounts only".
+  const [allowGuests, setAllowGuests] = useState(true);
+  const [savingGuests, setSavingGuests] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  useEffect(() => {
+    setAllowGuests(true); // every new session starts with guests allowed
+  }, [generatedCode]);
+
+  const handleToggleGuests = async (next: boolean) => {
+    if (!generatedCode || savingGuests) return;
+    setAllowGuests(next);
+    setSavingGuests(true);
+    try {
+      setAllowGuests(await setLiveGuestsAllowed(generatedCode, next));
+    } catch (error) {
+      console.error('Error saving guest setting:', error);
+      setAllowGuests(!next);
+      Alert.alert("Couldn't save", 'Check your connection and try again.');
+    } finally {
+      setSavingGuests(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!generatedCode) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      await Clipboard.setString(liveJoinUrl(generatedCode));
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch (error) {
+      console.error('Error copying link:', error);
+    }
+  };
+
   const handleShareCode = async () => {
     if (!generatedCode) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const joinLink = `https://app.learnrithm.com/quiz/join/${generatedCode}`;
-      const message = `Join my live quiz! Code: ${generatedCode}\n${joinLink}`;
-      await Share.share({ message });
+      // /live/<code> opens the App Clip (iOS, no install), the web page
+      // (Android/desktop) or this app for someone who already has it.
+      await Share.share({ message: liveShareMessageFor(generatedCode, allowGuests) });
 
       setCodeCopied(true);
       setTimeout(() => setCodeCopied(false), 2000);
@@ -1168,6 +1207,39 @@ export default function GroupQuiz() {
                   </View>
                 )}
 
+                <View style={styles.joinQr}>
+                  <QrCode value={liveJoinUrl(generatedCode)} size={168} testID="live-join-qr" />
+                </View>
+                <Text style={styles.joinQrCaption}>
+                  {allowGuests
+                    ? 'Scan or open the link to join. No app or account needed.'
+                    : 'Scan or open the link, then sign in to join.'}
+                </Text>
+                <TouchableOpacity onPress={handleCopyLink} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Copy join link">
+                  <Text style={styles.joinQrLink} testID="live-join-link">
+                    {linkCopied ? 'Link copied' : liveJoinUrl(generatedCode).replace('https://', '')}
+                  </Text>
+                </TouchableOpacity>
+
+                <View style={styles.guestRow}>
+                  <View style={styles.guestRowText}>
+                    <Text style={styles.guestRowTitle}>{allowGuests ? 'Allow guests' : 'Accounts only'}</Text>
+                    <Text style={styles.guestRowBody}>
+                      {allowGuests
+                        ? 'Anyone with the link can play with a nickname.'
+                        : 'Players must sign in to Learnrithm to join.'}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={allowGuests}
+                    onValueChange={handleToggleGuests}
+                    disabled={savingGuests}
+                    trackColor={{ true: Colors.primary, false: Colors.ui.border }}
+                    accessibilityLabel="Allow guests"
+                    testID="live-allow-guests"
+                  />
+                </View>
+
                 <Text style={styles.codeHint}>
                   Waiting for players to join...
                 </Text>
@@ -1822,6 +1894,55 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     textAlign: 'center',
     letterSpacing: 4,
+  },
+  joinQr: {
+    alignSelf: 'center',
+    padding: Spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    marginTop: Spacing.md,
+  },
+  joinQrCaption: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
+  },
+  joinQrLink: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 13,
+    color: Colors.primary,
+    textAlign: 'center',
+    marginTop: 2,
+    marginBottom: Spacing.md,
+  },
+  guestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.ui.border,
+    backgroundColor: Colors.background.secondary,
+    marginBottom: Spacing.md,
+  },
+  guestRowText: {
+    flex: 1,
+  },
+  guestRowTitle: {
+    fontFamily: 'Syne_700Bold',
+    fontSize: 15,
+    color: Colors.text.primary,
+  },
+  guestRowBody: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 13,
+    color: Colors.text.secondary,
+    marginTop: 2,
   },
   codeHint: {
     fontFamily: 'Syne_400Regular',

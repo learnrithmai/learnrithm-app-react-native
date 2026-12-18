@@ -36,6 +36,8 @@ jest.mock('@/lib/api/client', () => ({
 }));
 
 import {
+  PENDING_REMATCH_KEY,
+  offerPendingRematch,
   APP_CLIP_HANDOFF_KEY,
   HANDOFF_MAX_AGE_MS,
   PENDING_REDEEM_KEY,
@@ -267,5 +269,54 @@ describe('native sources agree with the reader', () => {
     const app = JSON.parse(read('app.json'));
     expect(app.ios.associatedDomains).toContain('appclips:app.learnrithm.com');
     expect(read('targets/clip/expo-target.config.js')).toContain('appclips:app.learnrithm.com');
+  });
+});
+
+describe('live quiz and challenge hand-off', () => {
+  const challenge = { kind: 'challenge', id: 'abc12345', nickname: 'Bo', opponentName: 'Ada', opponentScore: 8, score: 7, total: 10 };
+
+  it('keeps a well-formed source and drops anything else', () => {
+    expect(parseAppClipHandoff(payload({ source: challenge }), now)?.source).toEqual(challenge);
+    expect(parseAppClipHandoff(payload({ source: { kind: 'live', id: 'ABC234', nickname: 'Bo', score: 3, total: 5 } }), now)?.source).toEqual({
+      kind: 'live', id: 'ABC234', nickname: 'Bo', score: 3, total: 5,
+    });
+    expect(parseAppClipHandoff(payload({ source: { kind: 'redeem', id: 'UNILAG' } }), now)?.source).toBeUndefined();
+    expect(parseAppClipHandoff(payload({ source: { kind: 'challenge', id: '../etc' } }), now)?.source).toBeUndefined();
+    expect(parseAppClipHandoff(payload({ source: { kind: 'challenge', id: 'abc12345', score: -1, opponentName: 7 } }), now)?.source).toEqual({
+      kind: 'challenge', id: 'abc12345',
+    });
+  });
+
+  it('saves the challenge quiz after sign-in and offers the rematch once', async () => {
+    group[APP_CLIP_HANDOFF_KEY] = JSON.stringify({ v: 1, ts: Date.now(), quiz: { subject: 'Photosynthesis', answers }, source: challenge });
+    await runAppClipHandoff(false);
+    expect(alert).not.toHaveBeenCalled();
+    expect(JSON.parse(store[PENDING_REMATCH_KEY])).toMatchObject({ kind: 'challenge', id: 'abc12345' });
+
+    await runAppClipHandoff(true);
+    await new Promise((r) => setTimeout(r, 0));
+    const rematch = alert.mock.calls.find((c) => c[0] === 'Rematch with Ada?')!;
+    expect(rematch[1]).toContain('You got 7/10 and Ada got 8/10.');
+    expect(rematch[2].map((b: { text: string }) => b.text)).toEqual(['Not now', 'Rematch']);
+    expect(store[PENDING_REMATCH_KEY]).toBeUndefined();
+    alert.mockClear();
+    expect(await offerPendingRematch()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('a live quiz hand-off saves the quiz without a rematch prompt', async () => {
+    group[APP_CLIP_HANDOFF_KEY] = JSON.stringify({ v: 1, ts: Date.now(), quiz: { subject: 'Cells', answers }, source: { kind: 'live', id: 'ABC234' } });
+    await runAppClipHandoff(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(saveResult).toHaveBeenCalledTimes(1);
+    expect(saveResult.mock.calls[0][0]).toMatchObject({ topic: 'Cells' });
+    expect(store[PENDING_REMATCH_KEY]).toBeUndefined();
+    expect(alert.mock.calls.some((c) => String(c[0]).startsWith('Rematch'))).toBe(false);
+  });
+
+  it('ignores a stale rematch', async () => {
+    store[PENDING_REMATCH_KEY] = JSON.stringify({ ...challenge, ts: Date.now() - HANDOFF_MAX_AGE_MS - 1 });
+    expect(await offerPendingRematch()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
   });
 });
