@@ -266,3 +266,28 @@ describe('deepLinkRouter — holdPendingRoute (BUG-023 handoff)', () => {
     expect(await AsyncStorage.getItem('pending_deep_link_route')).toBeNull();
   }, 30000);
 });
+
+describe('deepLinkRouter — community redeem links', () => {
+  it('keeps the code instead of navigating', async () => {
+    jest.resetModules();
+    const stashRedeemCode = jest.fn().mockResolvedValue(true);
+    const runAppClipHandoff = jest.fn().mockResolvedValue({ status: 'none' });
+    jest.doMock('@/lib/appClip/handoff', () => ({ stashRedeemCode, runAppClipHandoff }));
+    const listeners: Record<string, (d: unknown) => void> = {};
+    jest.doMock('../appsflyer', () => ({
+      appsFlyerService: {
+        onDeepLink: (cb: (d: unknown) => void) => { listeners.deepLink = cb; },
+        onConversionData: (cb: (d: unknown) => void) => { listeners.conversion = cb; },
+      },
+    }));
+    const push = jest.fn();
+    jest.doMock('expo-router', () => ({ router: { push } }));
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('../deepLinkRouter');
+    mod.attachAppsFlyerDeepLinkRouting();
+    listeners.conversion({ is_first_launch: true, deep_link_value: 'learnrithm://redeem/UNILAG-2026' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stashRedeemCode).toHaveBeenCalledWith('UNILAG-2026', 'deferred-link');
+    expect(push).not.toHaveBeenCalled();
+  });
+});

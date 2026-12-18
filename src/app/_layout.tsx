@@ -16,6 +16,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KoahRoot } from '@/lib/ads/koah';
 import Constants from 'expo-constants';
+import { runAppClipHandoff } from '@/lib/appClip/handoff';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { GamifiedOnboardingProvider } from '@/context/GamifiedOnboardingContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -142,6 +143,13 @@ function ExpoNotificationsInitializer() {
   useEffect(() => {
     if (Constants.appOwnership === 'expo' || !isAuthenticated || !user?.id) return;
     return startPushTokenSync(user.id);
+  }, [isAuthenticated, user?.id]);
+
+  // "Try without installing": pick up what the iOS App Clip left behind (the
+  // community redeem code and the quiz answered there), and once signed in
+  // redeem any pending community code (clip, /redeem link or deferred link).
+  useEffect(() => {
+    void runAppClipHandoff(Boolean(isAuthenticated && user?.id));
   }, [isAuthenticated, user?.id]);
 
   return null;
