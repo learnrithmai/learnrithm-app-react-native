@@ -367,9 +367,22 @@ export async function completeStudySession(now: number = Date.now()): Promise<Co
       /* ignore */
     }
     const credited = already ? Promise.resolve() : creditDailyGoal();
+    if (!already) reportAchievement();
     return { session, awarded: !already, xp, credited };
   } finally {
     crediting.delete(session.id);
+  }
+}
+
+/** Focus achievements ("Locked In", "Deep Focus"). Once per session; never throws. */
+function reportAchievement(): void {
+  try {
+    // Lazy, like the API client below: keeps this bridge light for tests.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { reportProgress } = require('@/lib/achievements/store');
+    Promise.resolve(reportProgress({ type: 'study_lock_session_completed' })).catch(() => {});
+  } catch {
+    /* achievements are never allowed to break a session */
   }
 }
 

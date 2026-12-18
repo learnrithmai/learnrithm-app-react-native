@@ -63,6 +63,7 @@ describe('routing', () => {
     expect(deepLinkToRoute('learnrithm://quiz?topic=Cell%20Biology')).toBe('/quiz?topic=Cell%20Biology');
     expect(deepLinkToRoute('learnrithm://course/detail/abc123')).toBe('/course/detail/abc123');
     expect(deepLinkToRoute('learnrithm://dashboard')).toBe('/dashboard');
+    expect(deepLinkToRoute('learnrithm://study-lock')).toBe('/study-lock');
     expect(deepLinkToRoute('/scan-notes')).toBe('/scan-notes');
   });
 

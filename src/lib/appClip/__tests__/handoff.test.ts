@@ -60,7 +60,7 @@ const answers = [
   { id: 2, question: 'Q2?', options: ['c', 'd', 'e'], correctAnswer: 0, userAnswer: 2, explanation: '' },
 ];
 const payload = (over: Record<string, unknown> = {}) =>
-  JSON.stringify({ v: 1, ts: now, redeemCode: 'UNILAG-2026', quiz: { subject: 'Biology', answers }, ...over });
+  JSON.stringify({ v: 1, ts: now, quiz: { subject: 'Biology', answers }, ...over });
 
 beforeEach(() => {
   Object.keys(store).forEach((k) => delete store[k]);
@@ -76,9 +76,14 @@ describe('parseAppClipHandoff', () => {
   it('accepts the clip payload', () => {
     expect(parseAppClipHandoff(payload(), now)).toEqual({
       ts: now,
-      redeemCode: 'UNILAG-2026',
       quiz: { subject: 'Biology', answers },
     });
+  });
+
+  it('never takes a redeem code from the clip', () => {
+    const out = parseAppClipHandoff(payload({ redeemCode: 'UNILAG-2026' }), now);
+    expect(out).toEqual({ ts: now, quiz: { subject: 'Biology', answers } });
+    expect(parseAppClipHandoff(JSON.stringify({ v: 1, ts: now, redeemCode: 'UNILAG-2026' }), now)).toBeNull();
   });
 
   it('rejects junk, non-objects and stale payloads', () => {
@@ -90,10 +95,9 @@ describe('parseAppClipHandoff', () => {
     expect(parseAppClipHandoff(payload({ ts: now - HANDOFF_MAX_AGE_MS - 1 }), now)).toBeNull();
   });
 
-  it('drops an unsafe code and malformed answers but keeps the rest', () => {
+  it('drops malformed answers but keeps the rest', () => {
     const out = parseAppClipHandoff(
       payload({
-        redeemCode: 'bad code/../x',
         quiz: {
           subject: '  ',
           answers: [
@@ -111,7 +115,7 @@ describe('parseAppClipHandoff', () => {
   });
 
   it('is null when nothing usable is left', () => {
-    expect(parseAppClipHandoff(JSON.stringify({ ts: now, redeemCode: '!!', quiz: { answers: [] } }), now)).toBeNull();
+    expect(parseAppClipHandoff(JSON.stringify({ ts: now, quiz: { answers: [] } }), now)).toBeNull();
   });
 });
 
@@ -144,7 +148,7 @@ describe('codes', () => {
 describe('reading the App Group', () => {
   it('reads once and removes the key', () => {
     group[APP_CLIP_HANDOFF_KEY] = payload();
-    expect(readAppClipHandoff(now)?.redeemCode).toBe('UNILAG-2026');
+    expect(readAppClipHandoff(now)?.quiz?.subject).toBe('Biology');
     expect(group[APP_CLIP_HANDOFF_KEY]).toBeUndefined();
     expect(readAppClipHandoff(now)).toBeNull();
   });
@@ -155,20 +159,21 @@ describe('reading the App Group', () => {
     expect(readAppClipHandoff(now)).toBeNull();
   });
 
-  it('moves the code and quiz into app storage exactly once', async () => {
-    group[APP_CLIP_HANDOFF_KEY] = payload();
-    expect(await consumeAppClipHandoff()).toEqual({ redeemCode: true, quiz: true });
-    expect(JSON.parse(store[PENDING_REDEEM_KEY])).toMatchObject({ code: 'UNILAG-2026', source: 'app-clip' });
+  it('moves the quiz into app storage exactly once, and no redeem code', async () => {
+    group[APP_CLIP_HANDOFF_KEY] = payload({ redeemCode: 'UNILAG-2026' });
+    expect(await consumeAppClipHandoff()).toEqual({ quiz: true });
+    expect(store[PENDING_REDEEM_KEY]).toBeUndefined();
     expect(JSON.parse(store[ONBOARDING_QUIZ_KEY])).toEqual({ subject: 'Biology', answers });
-    group[APP_CLIP_HANDOFF_KEY] = payload({ redeemCode: 'OTHER' });
-    expect(await consumeAppClipHandoff()).toEqual({ redeemCode: false, quiz: false });
-    expect(JSON.parse(store[PENDING_REDEEM_KEY]).code).toBe('UNILAG-2026');
+    delete store[ONBOARDING_QUIZ_KEY];
+    group[APP_CLIP_HANDOFF_KEY] = payload();
+    expect(await consumeAppClipHandoff()).toEqual({ quiz: false });
+    expect(store[ONBOARDING_QUIZ_KEY]).toBeUndefined();
   });
 
   it('keeps a quiz already answered in the app', async () => {
     store[ONBOARDING_QUIZ_KEY] = '{"subject":"Maths","answers":[]}';
     group[APP_CLIP_HANDOFF_KEY] = payload();
-    expect(await consumeAppClipHandoff()).toEqual({ redeemCode: true, quiz: false });
+    expect(await consumeAppClipHandoff()).toEqual({ quiz: false });
     expect(store[ONBOARDING_QUIZ_KEY]).toContain('Maths');
   });
 });
@@ -206,17 +211,27 @@ describe('redeeming', () => {
 });
 
 describe('runAppClipHandoff', () => {
-  it('signed out: keeps everything and calls nothing', async () => {
+  it('signed out: keeps the clip quiz and calls nothing', async () => {
     group[APP_CLIP_HANDOFF_KEY] = payload();
     expect(await runAppClipHandoff(false)).toEqual({ status: 'none' });
     expect(post).not.toHaveBeenCalled();
     expect(saveResult).not.toHaveBeenCalled();
-    expect(store[PENDING_REDEEM_KEY]).toBeDefined();
+    expect(store[PENDING_REDEEM_KEY]).toBeUndefined();
     expect(store[ONBOARDING_QUIZ_KEY]).toBeDefined();
   });
 
-  it('signed in: saves the clip quiz, redeems and tells the learner', async () => {
+  it('signed in: saves the clip quiz and redeems nothing on its own', async () => {
     group[APP_CLIP_HANDOFF_KEY] = payload();
+    expect(await runAppClipHandoff(true)).toEqual({ status: 'none' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(saveResult).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('signed in with a code from a redeem link: saves the clip quiz, redeems and tells the learner', async () => {
+    group[APP_CLIP_HANDOFF_KEY] = payload();
+    await stashRedeemCode('UNILAG-2026', 'link');
     post.mockResolvedValue({ data: { success: true, community: { name: 'UNILAG' } } });
     expect(await runAppClipHandoff(true)).toEqual({ status: 'success', communityName: 'UNILAG' });
     await new Promise((r) => setTimeout(r, 0));
@@ -226,7 +241,7 @@ describe('runAppClipHandoff', () => {
   });
 
   it('sign-in after a signed-out launch redeems the kept code', async () => {
-    group[APP_CLIP_HANDOFF_KEY] = payload({ quiz: undefined });
+    await stashRedeemCode('UNILAG-2026', 'deferred-link');
     await runAppClipHandoff(false);
     post.mockResolvedValue({ data: { success: true } });
     expect(await runAppClipHandoff(true)).toEqual({ status: 'success', communityName: 'your community' });
@@ -241,6 +256,11 @@ describe('native sources agree with the reader', () => {
     const swift = read('targets/clip/ClipModel.swift');
     expect(swift).toContain(`let clipAppGroup = "${APP_GROUP}"`);
     expect(swift).toContain(`let clipHandoffKey = "${APP_CLIP_HANDOFF_KEY}"`);
+  });
+
+  it('the clip has no redeem invocation', () => {
+    expect(read('targets/clip/ClipModel.swift')).not.toMatch(/redeemCode|cleanCode/);
+    expect(read('targets/clip/index.swift')).not.toMatch(/redeem|community code/i);
   });
 
   it('declares the App Clip associated domain on app and clip', () => {

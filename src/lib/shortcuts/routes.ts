@@ -5,7 +5,7 @@
  */
 import { APP_SCHEME, QUICK_ACTION_IDS, SHORTCUT_ROUTES } from './constants';
 
-const ALLOWED_PREFIXES = ['/quiz', '/course/detail/', '/courses', '/dashboard', '/ai-helper', '/scan-notes', '/streak'];
+const ALLOWED_PREFIXES = ['/quiz', '/course/detail/', '/courses', '/dashboard', '/ai-helper', '/scan-notes', '/study-lock', '/streak'];
 
 export function isAllowedRoute(route: string): boolean {
   if (!route.startsWith('/') || route.startsWith('//')) return false;

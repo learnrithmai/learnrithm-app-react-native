@@ -94,7 +94,27 @@ export async function fetchQotd(opts: { force?: boolean } = {}): Promise<QotdSta
   if (!question) return null;
   const state = fromServer(question, stored);
   await save(state);
+  // Answered somewhere this JS never saw (the iOS widget answers natively,
+  // or another device): it still counts for today's achievements.
+  const knewAnswer = stored?.question.id === state.question.id && Boolean(stored.result);
+  if (state.result && !knewAnswer) reportQotdAnswered();
   return state;
+}
+
+/**
+ * Achievements: an answered question of the day. Every JS answer path (in-app
+ * card, notification buttons, Android widget) goes through submitQotdAnswer;
+ * the achievements engine counts a day once, so repeats are harmless.
+ */
+function reportQotdAnswered(): void {
+  try {
+    // Lazy: this store also runs in headless tasks before the app UI exists.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { reportProgress } = require('@/lib/achievements/store');
+    Promise.resolve(reportProgress({ type: 'qotd_answered' })).catch(() => {});
+  } catch {
+    /* achievements are never allowed to break answering */
+  }
 }
 
 /** Remember a question that arrived another way (push payload). */
@@ -128,5 +148,6 @@ export async function submitQotdAnswer(
     },
   };
   await save(state);
+  reportQotdAnswered();
   return { state, result };
 }

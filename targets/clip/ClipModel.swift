@@ -40,40 +40,26 @@ struct ClipQuestion: Decodable, Identifiable {
   }
 }
 
-/// What the invocation URL asked for.
-///   https://app.learnrithm.com/redeem/<code>
-///   https://app.learnrithm.com/try?subject=Biology&level=...&code=<code>
+/// What the invocation URL asked for. One invocation today:
+///   https://app.learnrithm.com/try?subject=Biology&level=...
+/// Community redeem links are deliberately not a clip invocation: the web
+/// redeem page and the full app own that flow.
 struct ClipInvocation: Equatable {
-  var redeemCode: String?
   var subject: String?
   var level: String?
 
   static func parse(_ url: URL) -> ClipInvocation {
     var out = ClipInvocation()
-    let parts = url.pathComponents.filter { $0 != "/" }
-    if parts.count >= 2, parts[0].lowercased() == "redeem" {
-      out.redeemCode = cleanCode(parts[1])
-    }
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     for item in items {
       guard let value = item.value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { continue }
       switch item.name.lowercased() {
       case "subject": out.subject = String(value.prefix(60))
       case "level": out.level = String(value.prefix(40))
-      case "code", "redeem": if out.redeemCode == nil { out.redeemCode = cleanCode(value) }
       default: break
       }
     }
     return out
-  }
-
-  /// Codes are short URL-safe tokens; anything else is dropped, never passed on.
-  static func cleanCode(_ raw: String) -> String? {
-    let trimmed = (raw.removingPercentEncoding ?? raw).trimmingCharacters(in: .whitespacesAndNewlines)
-    let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-    guard !trimmed.isEmpty, trimmed.count <= 64,
-          trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
-    return trimmed
   }
 }
 
@@ -97,10 +83,7 @@ final class ClipModel: ObservableObject {
 
   func handle(url: URL) {
     let parsed = ClipInvocation.parse(url)
-    // A later invocation without a code must not drop one we already hold.
-    if parsed.redeemCode != nil { invocation.redeemCode = parsed.redeemCode }
     if parsed.level != nil { invocation.level = parsed.level }
-    writeHandoff()
     if let s = parsed.subject, phase == .pickSubject || phase == .failed {
       invocation.subject = s
       start(subject: s)
@@ -163,8 +146,8 @@ final class ClipModel: ObservableObject {
     writeHandoff()
   }
 
-  /// Leaves the redeem code and the finished quiz in the shared App Group so
-  /// the full app picks them up on first launch (src/lib/appClip/handoff.ts).
+  /// Leaves the finished quiz in the shared App Group so
+  /// the full app picks it up on first launch (src/lib/appClip/handoff.ts).
   /// A JSON string, because the app's bridge reads App Group values as strings.
   private func writeHandoff() {
     guard let defaults = UserDefaults(suiteName: clipAppGroup) else { return }
@@ -172,7 +155,6 @@ final class ClipModel: ObservableObject {
       "v": 1,
       "ts": Int(Date().timeIntervalSince1970 * 1000),
     ]
-    if let code = invocation.redeemCode { payload["redeemCode"] = code }
     if phase == .result, !questions.isEmpty, answers.count == questions.count {
       let rows: [[String: Any]] = zip(questions, answers).map { q, a in
         [
@@ -186,7 +168,7 @@ final class ClipModel: ObservableObject {
       }
       payload["quiz"] = ["subject": subject, "answers": rows]
     }
-    guard payload["redeemCode"] != nil || payload["quiz"] != nil,
+    guard payload["quiz"] != nil,
           let data = try? JSONSerialization.data(withJSONObject: payload),
           let json = String(data: data, encoding: .utf8) else { return }
     defaults.set(json, forKey: clipHandoffKey)

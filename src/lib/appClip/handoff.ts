@@ -1,19 +1,19 @@
 /**
- * "Try without installing" hand-off into the full app.
+ * "Try without installing" hand-off into the full app, plus the app's own
+ * community-code redeem flow. The two are independent.
  *
- * iOS: the App Clip (targets/clip) leaves a JSON string in the shared App
- * Group — the community redeem code from the link/QR that opened it and the
- * 5-question quiz the learner answered. On first launch the full app reads it
- * once here, then:
- *  - the quiz goes into the existing onboarding carry-over
- *    (services/onboardingQuizCarryOver), so it is saved to the learner's quiz
- *    history as soon as they have an account;
- *  - the redeem code is kept until they are signed in, then redeemed through
- *    the same backend endpoint the web /redeem/<code> page uses.
+ * App Clip (iOS, targets/clip): the clip leaves a JSON string in the shared
+ * App Group with the 5-question quiz the learner answered. On first launch
+ * the full app reads it once here and puts the quiz into the existing
+ * onboarding carry-over (services/onboardingQuizCarryOver), so it is saved to
+ * the learner's quiz history as soon as they have an account. The clip never
+ * carries a redeem code: redeem links are not a clip invocation.
  *
- * Android (no Instant Apps any more) and plain links reach the same pending
- * code through stashRedeemCode: the /redeem/<code> route (App Links) and
- * AppsFlyer deferred deep links (services/deepLinkRouter).
+ * Redeem links (both platforms, no clip involved): the app's /redeem/<code>
+ * route and AppsFlyer `learnrithm://redeem/<code>` deep links
+ * (services/deepLinkRouter) keep the code through stashRedeemCode until the
+ * learner is signed in, then redeem it through the same backend endpoint the
+ * web redeem page uses.
  *
  * Everything is best-effort and never throws: a binary without the native
  * bridge, Android, web and tests simply find nothing.
@@ -42,12 +42,11 @@ const CODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_QUESTIONS = 20;
 
 export interface AppClipHandoff {
-  redeemCode?: string;
   quiz?: OnboardingQuizRecord;
   ts: number;
 }
 
-export type RedeemSource = 'app-clip' | 'link' | 'deferred-link';
+export type RedeemSource = 'link' | 'deferred-link';
 
 export function cleanRedeemCode(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -100,9 +99,6 @@ export function parseAppClipHandoff(raw: unknown, now: number = Date.now()): App
   if (!ts || now - ts > HANDOFF_MAX_AGE_MS) return null;
 
   const result: AppClipHandoff = { ts };
-  const code = cleanRedeemCode(data.redeemCode);
-  if (code) result.redeemCode = code;
-
   if (data.quiz && typeof data.quiz === 'object') {
     const q = data.quiz as Record<string, unknown>;
     const answers = cleanAnswers(q.answers);
@@ -111,7 +107,7 @@ export function parseAppClipHandoff(raw: unknown, now: number = Date.now()): App
       result.quiz = { subject, answers };
     }
   }
-  return result.redeemCode || result.quiz ? result : null;
+  return result.quiz ? result : null;
 }
 
 /**
@@ -178,15 +174,12 @@ let consumed = false;
  * Move the clip's hand-off into the app's own storage. Safe to call on every
  * launch: after the first read the App Group key is gone.
  */
-export async function consumeAppClipHandoff(): Promise<{ redeemCode: boolean; quiz: boolean }> {
-  const done = { redeemCode: false, quiz: false };
+export async function consumeAppClipHandoff(): Promise<{ quiz: boolean }> {
+  const done = { quiz: false };
   if (consumed) return done;
   consumed = true;
   const handoff = readAppClipHandoff();
   if (!handoff) return done;
-  if (handoff.redeemCode) {
-    done.redeemCode = await stashRedeemCode(handoff.redeemCode, 'app-clip');
-  }
   if (handoff.quiz) {
     try {
       // A quiz answered inside the app itself wins over the clip's.
@@ -286,8 +279,9 @@ function announce(outcome: RedeemOutcome): void {
 }
 
 /**
- * Boot hook (root layout): pull in the clip's hand-off, and once the learner
- * is signed in save the clip quiz and redeem the pending code. Never throws.
+ * Boot hook (root layout): pull in the clip's quiz hand-off, and once the
+ * learner is signed in save that quiz and redeem any code kept from a redeem
+ * link (never from the clip). Never throws.
  */
 export async function runAppClipHandoff(isAuthenticated: boolean): Promise<RedeemOutcome> {
   try {

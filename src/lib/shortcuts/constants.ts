@@ -14,6 +14,8 @@ export const SHORTCUT_ROUTES = {
   newQuiz: '/quiz',
   snapNotes: '/scan-notes',
   askKito: '/ai-helper',
+  /** Siri "Start a study session" (StartStudySessionIntent). */
+  studySession: '/study-lock',
   dashboard: '/dashboard',
 } as const;
 

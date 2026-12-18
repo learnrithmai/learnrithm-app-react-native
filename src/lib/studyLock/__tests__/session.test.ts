@@ -24,6 +24,9 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 });
 
 const mockCompleteDailyTask = jest.fn((_type: string) => Promise.resolve({ success: true }));
+const mockReportProgress = jest.fn(async (_event: unknown) => []);
+jest.mock('@/lib/achievements/store', () => ({ reportProgress: (event: unknown) => mockReportProgress(event) }));
+
 jest.mock('@/lib/api/client', () => ({
   __esModule: true,
   default: { post: jest.fn(() => Promise.resolve({})) },
@@ -152,6 +155,8 @@ describe('study lock bridge', () => {
       expect(result).toMatchObject({ awarded: true, xp: 30 });
       expect(mockLock.end).not.toHaveBeenCalled();
       expect(await getCurrentStudySession()).toBeNull();
+      // Achievements hear about a finished session exactly once.
+      expect(mockReportProgress.mock.calls).toEqual([[{ type: 'study_lock_session_completed' }]]);
     });
 
     it('does not throw on web', async () => {

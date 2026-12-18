@@ -145,9 +145,9 @@ function ExpoNotificationsInitializer() {
     return startPushTokenSync(user.id);
   }, [isAuthenticated, user?.id]);
 
-  // "Try without installing": pick up what the iOS App Clip left behind (the
-  // community redeem code and the quiz answered there), and once signed in
-  // redeem any pending community code (clip, /redeem link or deferred link).
+  // "Try without installing": pick up the quiz answered in the iOS App Clip.
+  // Separately, once signed in, redeem a community code kept from the app's
+  // own /redeem link or a deferred deep link (the clip never carries one).
   useEffect(() => {
     void runAppClipHandoff(Boolean(isAuthenticated && user?.id));
   }, [isAuthenticated, user?.id]);
