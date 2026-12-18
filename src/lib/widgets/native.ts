@@ -44,6 +44,10 @@ export interface LiveActivityNativeModule {
   update(activityId: string, state: ProgressStateRecord): Promise<boolean>;
   end(activityId: string, state: ProgressStateRecord, dismissAfterSeconds: number): Promise<boolean>;
   endAll(kind: string | null): Promise<void>;
+  /** Assignment-due countdown (newer binaries only). dueAt = epoch seconds. */
+  startAssignment?(assignmentId: string, title: string, dueAt: number): string | null;
+  endAssignment?(assignmentId: string, submitted: boolean): Promise<boolean>;
+  listAssignmentActivities?(): { id: string; assignmentId: string; dueAt: number }[];
   addListener(
     event: 'onPushToken' | 'onActivityEnded',
     listener: (payload: { activityId: string; pushToken?: string; kind: string; refId: string }) => void
@@ -79,6 +83,26 @@ export function getAndroidWidgetLib(): typeof import('react-native-android-widge
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('react-native-android-widget');
+  } catch {
+    return null;
+  }
+}
+
+export interface DueNotificationNativeModule {
+  isEnabled(): boolean;
+  /** dueAt = epoch seconds. Returns false when it could not be shown. */
+  show(assignmentId: string, title: string, dueAt: number): boolean;
+  markSubmitted(assignmentId: string, title: string): void;
+  cancel(assignmentId: string): void;
+}
+
+/** Android: the pinned assignment-due countdown from the same local module, if linked. */
+export function getDueNotificationModule(): DueNotificationNativeModule | null {
+  if (Platform.OS !== 'android') return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { requireOptionalNativeModule } = require('expo-modules-core');
+    return requireOptionalNativeModule('LearnrithmDueNotification') as DueNotificationNativeModule | null;
   } catch {
     return null;
   }

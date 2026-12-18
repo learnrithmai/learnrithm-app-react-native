@@ -32,3 +32,18 @@ struct LearnrithmProgressAttributes: ActivityAttributes {
   /// e.g. "Building your Biology course".
   var title: String
 }
+
+/// "Assignment due" Live Activity: title + a countdown to dueAt that the
+/// system ticks itself (Text(timerInterval:)), so no updates are needed.
+struct LearnrithmAssignmentAttributes: ActivityAttributes {
+  public struct ContentState: Codable, Hashable {
+    var title: String
+    /// Due time, epoch seconds.
+    var dueAt: Double
+    var submitted: Bool
+  }
+
+  /// Always "assignment"; lets the token upload say what it tracks.
+  var kind: String
+  var assignmentId: String
+}

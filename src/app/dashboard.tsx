@@ -47,6 +47,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
 import { pickContinueCourse, updateWidgetData } from '@/lib/widgets/widgetData';
+import { refreshAssignmentDueCountdowns } from '@/lib/widgets/assignmentDue';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -133,6 +134,8 @@ export default function Dashboard() {
         // "Continue learning" home-screen widget.
         updateWidgetData({ course: pickContinueCourse(transformedCourses) }).catch(() => {});
       }
+      // Assignment due today → Lock Screen / pinned countdown (no-op without native support).
+      refreshAssignmentDueCountdowns().catch(() => {});
 
       if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {
         // Transform backend data to match dashboard format

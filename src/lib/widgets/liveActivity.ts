@@ -59,7 +59,7 @@ export async function postLiveActivityToken(payload: {
   }
 }
 
-function ensureTokenListener() {
+export function ensureLiveActivityTokenListener() {
   if (tokenSubscription) return;
   const mod = getLiveActivityModule();
   if (!mod?.addListener) return;
@@ -89,7 +89,7 @@ export function startLiveActivity(
   if (!mod) return null;
   try {
     if (!mod.areActivitiesEnabled()) return null;
-    ensureTokenListener();
+    ensureLiveActivityTokenListener();
     return mod.start(kind, refId, title, toRecord('building', state, deepLink)) ?? null;
   } catch (error) {
     console.warn('[widgets] Live Activity start failed:', error);

@@ -10,6 +10,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { endAssignmentDueCountdown, startAssignmentDueCountdown } from '@/lib/widgets/assignmentDue';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -92,6 +93,11 @@ export default function AssignmentDetailScreen() {
         assignmentApi.getAssignmentQuestions(assignmentId).catch(() => ({ success: false, questions: [] as AssignmentQuestion[], readingPassages: [] as ReadingPassage[] })),
       ]);
       setAssignment(detailRes.assignment);
+      // Due today and not submitted → countdown on the Lock Screen (iOS) or a
+      // pinned notification (Android). Also clears it if already submitted.
+      if (detailRes.assignment) {
+        startAssignmentDueCountdown({ ...detailRes.assignment, id: detailRes.assignment.id ?? assignmentId });
+      }
       setQuestions(questionsRes.questions || []);
       setPassages(Array.isArray(questionsRes.readingPassages) ? questionsRes.readingPassages : []);
       if (detailRes.assignment?.grade) setGrade(detailRes.assignment.grade);
@@ -182,6 +188,7 @@ export default function AssignmentDetailScreen() {
           answers: answerArray,
         } as any);
       }
+      endAssignmentDueCountdown(assignmentId, true).catch(() => {});
       // Poll for grade
       for (let i = 0; i < 20; i++) {
         await new Promise(r => setTimeout(r, 1000));

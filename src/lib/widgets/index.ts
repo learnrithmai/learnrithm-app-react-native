@@ -26,5 +26,12 @@ export {
   courseActivityTitle,
   progressSurface,
 } from './progressActivity';
+export {
+  startAssignmentDueCountdown,
+  endAssignmentDueCountdown,
+  syncAssignmentDueCountdowns,
+  shouldShowDueCountdown,
+  refreshAssignmentDueCountdowns,
+} from './assignmentDue';
 export { isLiveActivitySupported, endAllLiveActivities } from './liveActivity';
 export type { WidgetData, WidgetCourse, ProgressState, ProgressKind } from './types';
