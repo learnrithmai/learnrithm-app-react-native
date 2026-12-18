@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -443,11 +444,20 @@ export function useExpoNotifications(): UseExpoNotificationsReturn {
 
     // Foreground handler — show the notification; do NOT auto-navigate.
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: true,
-      }),
+      handleNotification: async (notification: any) => {
+        // "Kito replied" is sent for every app chat (iOS keeps a backgrounded
+        // app's connection open, so the server can't tell you left). While
+        // the app is open you're already looking at the reply: don't show it.
+        const type = notification?.request?.content?.data?.type;
+        const quiet = type === 'chat' && AppState.currentState === 'active';
+        return {
+          shouldShowAlert: !quiet,
+          shouldShowBanner: !quiet,
+          shouldShowList: !quiet,
+          shouldPlaySound: !quiet,
+          shouldSetBadge: !quiet,
+        };
+      },
     });
 
     // Foreground receipt: no navigation. Cheap best-effort badge sync if the
