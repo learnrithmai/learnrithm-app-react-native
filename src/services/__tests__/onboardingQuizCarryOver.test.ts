@@ -34,7 +34,7 @@ describe('onboarding quiz carry-over', () => {
     expect(saveResult).toHaveBeenCalledTimes(1);
     const body = saveResult.mock.calls[0][0];
     expect(body).toMatchObject({ topic: 'Biology', score: 1, totalQuestions: 2 });
-    expect(body.questions[1]).toMatchObject({ userAnswer: 1, isCorrect: false, selectedAnswer: 'd' });
+    expect(body.questions[1]).toMatchObject({ userAnswer: 'd', correctAnswer: 'c', isCorrect: false, selectedAnswer: 'd' });
     expect(store[ONBOARDING_QUIZ_KEY]).toBeUndefined();
   });
 
