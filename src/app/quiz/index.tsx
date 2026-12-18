@@ -10,7 +10,7 @@
  * - Trending topics section
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
@@ -56,6 +56,7 @@ import {
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
+import { scanNotesToQuiz, NO_TEXT_MESSAGE, type ScanQuizStage } from '@/lib/scan';
 
 /** Module-scope so the impure Date.now/Math.random calls stay out of the
  * component body (react-hooks/purity flags them in render scope). */
@@ -102,6 +103,15 @@ export default function QuizCreation() {
   const [pendingBankRequest, setPendingBankRequest] = useState<GenerateFromBankRequest | null>(null);
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploadingPDF, setIsUploadingPDF] = useState(false);
+  const [scanStage, setScanStage] = useState<ScanQuizStage | null>(null);
+
+  // "Quiz me on <subject>" (Siri / shortcuts) opens /quiz?topic=<subject>.
+  const { topic: topicParam } = useLocalSearchParams<{ topic?: string }>();
+  useEffect(() => {
+    if (typeof topicParam === 'string' && topicParam.trim()) {
+      setTopic(topicParam.trim().slice(0, 120));
+    }
+  }, [topicParam]);
   const [showQuizLimitModal, setShowQuizLimitModal] = useState(false);
   const [limitModalShownRecently, setLimitModalShownRecently] = useState(false);
   const [showPermissionModal, setShowPermissionModal] = useState(false);
@@ -853,6 +863,44 @@ export default function QuizCreation() {
     setSelectedFile(null);
   };
 
+  /** Scan paper notes with the camera → existing upload-document → quiz. */
+  const handleScanNotes = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const numQuestions = parseInt(questionCount) || 10;
+    try {
+      const outcome = await scanNotesToQuiz({
+        numberOfQuestions: numQuestions,
+        beforeGenerate: () => {
+          if (checkQuizGenerationLimit(numQuestions)) {
+            setIsUploadingPDF(true);
+            return true;
+          }
+          setShowPDFUploadSheet(false);
+          setShowQuizLimitModal(true);
+          return false;
+        },
+        onStage: setScanStage,
+      });
+      if (outcome.status === 'no_text') {
+        Alert.alert('No text found', NO_TEXT_MESSAGE, [{ text: 'OK' }]);
+        return;
+      }
+      if (outcome.status !== 'created') return;
+      setShowPDFUploadSheet(false);
+      router.push(outcome.route as any);
+    } catch (scanError) {
+      console.error('Failed to create quiz from scanned notes:', scanError);
+      Alert.alert(
+        'Could not create the quiz',
+        'Something went wrong turning your notes into a quiz. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setScanStage(null);
+      setIsUploadingPDF(false);
+    }
+  };
+
   const handleUpgradeToPro = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     router.push('/pricing');
@@ -1347,7 +1395,13 @@ export default function QuizCreation() {
                     {isUploadingPDF ? (
                       <View style={styles.uploadArea}>
                         <ActivityIndicator size="large" color={Colors.primary} />
-                        <Text style={styles.uploadTitle}>Processing PDF...</Text>
+                        <Text style={styles.uploadTitle}>
+                          {scanStage === 'generating'
+                            ? 'Writing your quiz...'
+                            : scanStage
+                              ? 'Reading your notes...'
+                              : 'Processing PDF...'}
+                        </Text>
                         <Text style={styles.uploadDescription}>
                           Extracting text and generating quiz questions
                         </Text>
@@ -1383,6 +1437,18 @@ export default function QuizCreation() {
                           title="Choose File"
                           onPress={handlePickFile}
                         />
+                        <TouchableOpacity
+                          onPress={handleScanNotes}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel="Scan notes with the camera"
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: Spacing.md }}
+                        >
+                          <Ionicons name="scan" size={20} color={Colors.primary} />
+                          <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: '600' }}>
+                            Scan notes with camera
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                     )}
                   </View>

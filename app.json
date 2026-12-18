@@ -112,6 +112,7 @@
     "./plugins/withKotlinFix.js",
     "./plugins/withAndroidBackupRulesConflictFix.js",
     "./plugins/withZohoMavenRepo.js",
+    "./plugins/withAndroidStaticShortcuts.js",
     [
       "@react-native-google-signin/google-signin",
       {
@@ -192,6 +193,7 @@
       ],
       "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy.",
       "NSPrivacyTracking": true,
+      "NSCameraUsageDescription": "Learnrithm uses the camera to scan your notes and study materials so it can turn them into quizzes and courses, and to take a profile photo.",
       "NSMicrophoneUsageDescription": "Learnrithm uses the microphone so your AI teacher can hear you during live tutoring sessions.",
       "NSSupportsLiveActivities": true,
       "NSSupportsLiveActivitiesFrequentUpdates": true
