@@ -1,0 +1,7 @@
+{
+  "name": "learnrithm-game-center",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module: Game Center achievements and leaderboards (iOS). GameKit is only compiled in when the build sets EXPO_PUBLIC_ENABLE_GAME_CENTER=true.",
+  "main": "index.js"
+}

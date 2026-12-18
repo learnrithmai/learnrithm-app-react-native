@@ -511,6 +511,22 @@ export default function Profile() {
           )}
 
           <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/achievements' as any)}
+            activeOpacity={0.8}
+            testID="profile-achievements"
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="trophy-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Achievements</Text>
+              <Text style={styles.actionSubtitle}>See what you have unlocked and what is next</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.actionCard, styles.signOutCard]}
             onPress={handleSignOut}
             activeOpacity={0.8}

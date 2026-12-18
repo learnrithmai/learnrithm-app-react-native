@@ -28,6 +28,8 @@ interface AchievementUnlockModalProps {
   achievementsQueue?: AchievementUnlockEvent[];
   autoClose?: boolean;
   autoCloseDelay?: number;
+  /** Called when the Share button is pressed. */
+  onShare?: () => void;
 }
 
 export default function AchievementUnlockModal({
@@ -37,6 +39,7 @@ export default function AchievementUnlockModal({
   achievementsQueue = [],
   autoClose = true,
   autoCloseDelay = 3000,
+  onShare,
 }: AchievementUnlockModalProps) {
   const [animationProgress] = useState(new Animated.Value(0));
   const [scaleAnimation] = useState(new Animated.Value(0));
@@ -300,7 +303,9 @@ export default function AchievementUnlockModal({
               <TouchableOpacity
                 style={[styles.actionButton, styles.shareButton]}
                 onPress={() => {
-                  // Share functionality
+                  // Keep the modal up while the share sheet is open.
+                  if (timerRef.current) clearTimeout(timerRef.current);
+                  onShare?.();
                 }}
               >
                 <Ionicons name="share-social" size={20} color={Colors.primary} />
