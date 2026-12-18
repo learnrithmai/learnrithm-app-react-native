@@ -1,6 +1,6 @@
 {
   "name": "learnrithm-app",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "version": "1.0.0",
   "scripts": {
     "start": "APP_VARIANT=development expo start --lan",
@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@anam-ai/js-sdk": "^4.27.1",
+    "@bacons/apple-targets": "^5.0.0",
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/playfair-display": "^0.4.1",
@@ -87,6 +88,7 @@
     "react-dom": "19.2.3",
     "react-i18next": "^17.0.8",
     "react-native": "0.86.3",
+    "react-native-android-widget": "^0.26.1",
     "react-native-appsflyer": "^6.18.0",
     "react-native-fbsdk-next": "^13.4.3",
     "react-native-gesture-handler": "~2.32.0",

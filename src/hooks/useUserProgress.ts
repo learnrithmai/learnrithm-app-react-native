@@ -19,6 +19,7 @@ import {
   UserProgress,
   registerGamificationStateSyncHandler,
 } from '@/types/quizGamification';
+import { updateWidgetData } from '@/lib/widgets/widgetData';
 
 // ----------------------------------------------------------------------------
 // Module-level shared cache
@@ -92,6 +93,8 @@ function fetchProgressInner(): Promise<UserProgress> {
       _cache = p;
       _lastFetch = Date.now();
       notify(p);
+      // Home-screen streak widget (no-op without the native widget build).
+      updateWidgetData({ streak: p.currentStreak ?? 0 }).catch(() => {});
       return p;
     })
     .finally(() => {

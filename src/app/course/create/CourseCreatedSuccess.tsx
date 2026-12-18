@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useCourseCreation } from '../../../context/CourseCreationContext';
 import { AIGenerationProgress } from '../../../components/AIGenerationProgress';
@@ -17,6 +17,13 @@ import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
 import { showInAppNotice } from '@/services/inAppNotice';
+import {
+  startCourseProgress,
+  updateCourseProgress,
+  completeCourseProgress,
+  failCourseProgress,
+  cancelCourseProgress,
+} from '@/lib/widgets/progressActivity';
 
 
 export default function CourseCreatedSuccess() {
@@ -44,6 +51,29 @@ export default function CourseCreatedSuccess() {
   // AsyncStorage key of the running course job, so a re-mount after the app
   // was killed resumes polling that job instead of starting a second one.
   const courseJobKeyRef = useRef<string | null>(null);
+  // Job the Live Activity (iOS) / progress notification (Android) tracks.
+  const progressJobRef = useRef<string | null>(null);
+
+  // Start the Lock Screen / Dynamic Island activity (or Android ongoing
+  // notification) as soon as there is a job to follow. No-op without native support.
+  useEffect(() => {
+    if (!jobId || !showProgress) return;
+    progressJobRef.current = jobId;
+    startCourseProgress(jobId, state.courseSubject).catch(() => {});
+  }, [jobId, showProgress, state.courseSubject]);
+
+  // Leaving the screen mid-build: iOS keeps the activity (the backend can
+  // finish it by push); Android drops the ongoing notice so it can't go stale.
+  useEffect(() => () => {
+    const pending = progressJobRef.current;
+    if (pending && Platform.OS === 'android') cancelCourseProgress(pending).catch(() => {});
+  }, []);
+
+  const handleProgressUpdate = (percent: number, statusText: string) => {
+    if (progressJobRef.current) {
+      updateCourseProgress(progressJobRef.current, { percent, statusText }).catch(() => {});
+    }
+  };
 
   // 429 Retry-After countdown — the Try Again button stays disabled until
   // the server's window elapses, so "retry" never fires straight into
@@ -159,6 +189,12 @@ export default function CourseCreatedSuccess() {
       // Check and send usage limit warning notification for course creation
       await checkAndSendUsageWarning(usageStats, 'course');
 
+      // Flip the Live Activity / progress notification to "ready".
+      if (progressJobRef.current) {
+        completeCourseProgress(progressJobRef.current, courseId).catch(() => {});
+        progressJobRef.current = null;
+      }
+
       // Navigate to course details using the actual course ID
       if (courseId) {
         router.push(`/course/detail/${courseId}`);
@@ -181,6 +217,10 @@ export default function CourseCreatedSuccess() {
   const handleAIGenerationError = (error: Error, phase: string) => {
     // A failed job must not be resumed by Try Again — forget it.
     if (courseJobKeyRef.current) clearPersistedJob(courseJobKeyRef.current);
+    if (progressJobRef.current) {
+      failCourseProgress(progressJobRef.current).catch(() => {});
+      progressJobRef.current = null;
+    }
     console.error('AI generation error:', error);
     // Classify against the typed backend contract (429 + Retry-After,
     // retryable 502, 409 duplicate, 403 quota) and surface the specific,
@@ -254,6 +294,10 @@ export default function CourseCreatedSuccess() {
   };
 
   const handleCancelGeneration = () => {
+    if (progressJobRef.current) {
+      cancelCourseProgress(progressJobRef.current).catch(() => {});
+      progressJobRef.current = null;
+    }
     setShowProgress(false);
     router.back();
   };
@@ -585,6 +629,7 @@ export default function CourseCreatedSuccess() {
           onComplete={handleAIGenerationComplete}
           onError={(error) => handleAIGenerationError(error, PARAM_VALUES.FAILURE_PHASE.JOB_FAILED)}
           onCancel={handleCancelGeneration}
+          onProgressUpdate={handleProgressUpdate}
         />
       ) : (
         <View style={styles.loadingContainer}>
