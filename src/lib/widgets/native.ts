@@ -9,6 +9,9 @@ import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
 export interface ExtensionStorageLike {
   set(key: string, value: string | number | undefined): void;
+  /** Present on current @bacons/apple-targets; optional for older binaries. */
+  get?(key: string): string | null;
+  remove?(key: string): void;
 }
 export interface ExtensionStorageStatic {
   new (appGroup: string): ExtensionStorageLike;

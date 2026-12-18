@@ -175,7 +175,8 @@
     "bundleIdentifier": "com.learnrithm.learnrithmai",
     "buildNumber": "12",
     "associatedDomains": [
-      "applinks:app.learnrithm.com"
+      "applinks:app.learnrithm.com",
+      "appclips:app.learnrithm.com"
     ],
     "icon": "./icon.png",
     "config": {
