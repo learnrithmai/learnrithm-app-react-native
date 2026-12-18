@@ -14,7 +14,7 @@
  *
  * Module-level store (no provider), kept for the app session.
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { TpcMessage } from '@/components/chatAdHtml';
 
 export interface KitoTurn {
@@ -26,6 +26,8 @@ export interface KitoTurn {
   reply?: string;
   /** Shown in the chat only; never sent to the backend or ad networks. */
   private?: boolean;
+  /** When the answer was recorded (ms), for the pair wait in the ad docks. */
+  at?: number;
 }
 
 /** Shown when the AI reply fails or takes longer than 20 seconds. Onboarding never waits on it. */
@@ -52,10 +54,13 @@ function safePost(path: string, body: unknown, timeout: number): Promise<{ data?
   }
 }
 
-/** Separate chats: onboarding, and course creation (a fresh chat each course). */
-export type KitoFlow = 'onboarding' | 'course';
+/**
+ * Separate chats: onboarding, course creation (a fresh chat each course), and
+ * the signup wizard (plus its Welcome / AuthChoice opener).
+ */
+export type KitoFlow = 'onboarding' | 'course' | 'signup';
 const EMPTY: KitoTurn[] = [];
-const flows: Record<KitoFlow, KitoTurn[]> = { onboarding: EMPTY, course: EMPTY };
+const flows: Record<KitoFlow, KitoTurn[]> = { onboarding: EMPTY, course: EMPTY, signup: EMPTY };
 const listeners = new Set<() => void>();
 function emit() {
   for (const l of listeners) l();
@@ -63,6 +68,22 @@ function emit() {
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
+}
+
+/**
+ * The question Kito has asked on screen but the student has not answered yet
+ * (Welcome / AuthChoice opener). Until the first answer the dock sends it as
+ * the opening assistant turn, so the first request already carries Kito's
+ * real words rather than nothing or a fixed line.
+ */
+const openers: Record<KitoFlow, string | null> = { onboarding: null, course: null, signup: null };
+export function setFlowOpener(flow: KitoFlow, question: string | null) {
+  if (openers[flow] === question) return;
+  openers[flow] = question;
+  emit();
+}
+export function getFlowOpener(flow: KitoFlow): string | null {
+  return openers[flow];
 }
 
 /** Read-only: a flow's current transcript (for tests and callers outside React). */
@@ -73,6 +94,7 @@ export function getOnboardingTurns(flow: KitoFlow = 'onboarding'): KitoTurn[] {
 /** Start a flow over (onboarding restarted, a new course started). */
 export function resetOnboardingChat(flow: KitoFlow = 'onboarding') {
   flows[flow] = EMPTY;
+  openers[flow] = null;
   emit();
 }
 
@@ -90,7 +112,7 @@ export function recordOnboardingAnswer(
   const flow = opts.flow ?? 'onboarding';
   const a = opts.private ? answer.trim() : scrub(answer);
   if (!question || !a) return;
-  const turn: KitoTurn = { question, answer: a, ...(opts.private ? { private: true } : {}) };
+  const turn: KitoTurn = { question, answer: a, at: Date.now(), ...(opts.private ? { private: true } : {}) };
   flows[flow] = [...flows[flow].filter((t) => t.question !== question), turn].slice(-MAX_TURNS);
   emit();
 
@@ -133,4 +155,85 @@ export function onboardingAdMessages(list: KitoTurn[]): TpcMessage[] {
     if (t.reply && t.reply !== KITO_FALLBACK_REPLY) out.push({ role: 'assistant', content: t.reply });
   }
   return out.slice(-12);
+}
+
+/** Exact age → a band, so the exact age is never stored or sent. */
+export function ageBand(age: number | string): string | null {
+  const n = typeof age === 'number' ? age : parseInt(String(age), 10);
+  if (!Number.isFinite(n) || n < 5 || n > 100) return null;
+  if (n <= 12) return 'Under 13';
+  if (n <= 15) return '13–15';
+  if (n <= 18) return '16–18';
+  if (n <= 24) return '19–24';
+  if (n <= 34) return '25–34';
+  if (n <= 49) return '35–49';
+  return '50+';
+}
+
+/** How long a dock waits for Kito's reply before bidding with the answer alone. */
+export const PAIR_WAIT_MS = 3000;
+
+const turnKey = (t: KitoTurn) => `${t.question}\u0000${t.answer}`;
+
+/**
+ * Ad messages that only ever carry COMPLETE pairs:
+ *  - the latest answer without Kito's reply yet is held back (the previous
+ *    messages are used) until the reply arrives or `waitMs` has passed;
+ *  - after the wait it goes out as question + answer, and that turn is
+ *    remembered in `sentWithoutReply` so a reply arriving later does NOT
+ *    change the messages (no second request for the same answer).
+ * `retryAt` is when the caller should call again (a held-back turn's wait ends).
+ */
+export function pairedAdMessages(
+  list: KitoTurn[],
+  now: number,
+  sentWithoutReply: Set<string>,
+  waitMs = PAIR_WAIT_MS,
+): { messages: TpcMessage[]; retryAt: number | null } {
+  let retryAt: number | null = null;
+  const ready: KitoTurn[] = [];
+  for (const t of list) {
+    if (t.private) continue;
+    const key = turnKey(t);
+    if (sentWithoutReply.has(key)) {
+      ready.push({ ...t, reply: undefined });
+    } else if (t.reply !== undefined) {
+      ready.push(t);
+    } else {
+      const due = (t.at ?? 0) + waitMs;
+      if (now >= due) {
+        sentWithoutReply.add(key);
+        ready.push(t);
+      } else {
+        retryAt = retryAt === null ? due : Math.min(retryAt, due);
+      }
+    }
+  }
+  return { messages: onboardingAdMessages(ready), retryAt };
+}
+
+/**
+ * A flow's transcript for its ad dock, complete pairs only (see
+ * pairedAdMessages). The array identity only changes when the content does.
+ */
+export function usePairedChatAdMessages(flow: KitoFlow | null): TpcMessage[] {
+  const chat = useOnboardingChat(flow ?? 'onboarding');
+  const getOpener = () => (flow ? openers[flow] : null);
+  const opener = useSyncExternalStore(subscribe, getOpener, getOpener);
+  const list = flow ? chat : EMPTY;
+  // Turns already sent without a reply (mutable set, one per mounted dock).
+  const [sent] = useState(() => new Set<string>());
+  // Clock for the pair wait: advanced by a timer when a held-back turn is due.
+  const [now, setNow] = useState(() => Date.now());
+  const { messages, retryAt } = useMemo(() => pairedAdMessages(list, now, sent), [list, now, sent]);
+  useEffect(() => {
+    if (retryAt === null) return;
+    const t = setTimeout(() => setNow(Date.now()), Math.max(0, retryAt - Date.now()) + 10);
+    return () => clearTimeout(t);
+  }, [retryAt]);
+  const out: TpcMessage[] = messages.length || !opener ? messages : [{ role: 'assistant', content: opener }];
+  const json = JSON.stringify(out);
+  // Same content → same array identity (no new ad request).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => out, [json]);
 }

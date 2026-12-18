@@ -12,6 +12,7 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -145,6 +146,8 @@ export default function SignupStepPassword() {
         </View>
 
         {/* Header */}
+        {/* The signup chat so far: the last answer and Kito's reply. */}
+        <KitoChatRecap flow="signup" />
         <MascotSays
           text={copy.signup.step2.title}
           detail={copy.signup.step2.subtitle}

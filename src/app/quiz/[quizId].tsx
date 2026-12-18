@@ -85,7 +85,7 @@ import { useQuizSession } from '@/hooks/useQuizErrorHandling';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import LevelUpCelebrationModal from '@/components/LevelUpCelebrationModal';
 import AppButton from '@/components/AppButton';
-import { MIN_AD_ON_SCREEN_MS, questionAdMessages, useHeldValue, type AnsweredQuestion } from '@/lib/ads/screenConversations';
+import { MIN_AD_ON_SCREEN_MS, questionAdMessages, questionOpenerAdMessages, useHeldValue, type AnsweredQuestion } from '@/lib/ads/screenConversations';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
@@ -207,7 +207,15 @@ export default function QuizTakingScreen() {
   // Answered questions this session, for the ads' conversation context.
   const [adAnswered, setAdAnswered] = useState<AnsweredQuestion[]>([]);
   const quizAdMessages = useHeldValue(
-    useMemo(() => questionAdMessages(adAnswered), [adAnswered]),
+    useMemo(() => {
+      if (adAnswered.length) return questionAdMessages(adAnswered);
+      // Before the first pick: the question on screen as the opening turn.
+      const q = questions[currentQuestionIndex];
+      return questionOpenerAdMessages(
+        q ? String(q.question ?? '') : '',
+        Array.isArray(q?.options) ? q.options.map(String) : [],
+      );
+    }, [adAnswered, questions, currentQuestionIndex]),
     MIN_AD_ON_SCREEN_MS,
   );
   const [isCorrect, setIsCorrect] = useState(false);

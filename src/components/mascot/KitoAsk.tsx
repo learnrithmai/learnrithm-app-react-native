@@ -16,6 +16,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import apiClient from '@/lib/api/client';
 import MascotSays from '@/components/mascot/MascotSays';
 import type { TpcMessage } from '@/components/chatAdHtml';
+import { PAIR_WAIT_MS } from '@/lib/ads/onboardingChat';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
 
 /** Never throws synchronously (a missing client must not crash the screen). */
@@ -84,17 +85,28 @@ export default function KitoAsk({
     const text = draft.trim().slice(0, 300);
     if (!question || text.length < 2 || answer) return;
     setAnswer(text);
+    // The ad gets the complete pair: Kito's reply is waited for up to
+    // PAIR_WAIT_MS; if it is slower, the pair goes out with the question and
+    // answer only, and the late reply does not trigger a second request.
+    let sent = false;
+    const sendExchange = (ai: string) => {
+      if (sent) return;
+      sent = true;
+      const turns: TpcMessage[] = [
+        { role: 'assistant', content: question },
+        { role: 'user', content: text },
+      ];
+      if (ai) turns.push({ role: 'assistant', content: ai });
+      onExchange(turns);
+    };
+    const waitTimer = setTimeout(() => sendExchange(''), PAIR_WAIT_MS);
     safePost('/onboarding-chat/reply', { turns: [{ question, answer: text }] }, REPLY_TIMEOUT_MS)
       .then((res) => (typeof res?.data?.reply === 'string' ? res.data.reply.trim() : ''))
       .catch(() => '')
       .then((ai: string) => {
+        clearTimeout(waitTimer);
         setReply(ai || FALLBACK_REPLY);
-        const turns: TpcMessage[] = [
-          { role: 'assistant', content: question },
-          { role: 'user', content: text },
-        ];
-        if (ai) turns.push({ role: 'assistant', content: ai });
-        onExchange(turns);
+        sendExchange(ai);
       });
   };
 

@@ -105,6 +105,65 @@ describe('ChatAdBanner pair (Hola + Koah)', () => {
     expect(r.getAllByTestId('ad-webview')).toHaveLength(1);
   });
 
+  it('pair={false}: an empty single spot (Hola and its Koah stand-in) bids again after 30s, at most twice', () => {
+    jest.useFakeTimers();
+    const r = render(<ChatAdBanner messages={MSGS} compact pair={false} />);
+    // Each attempt: Hola grace window (empty) -> Koah stand-in mounts -> no fill.
+    let attempts = 0;
+    for (let round = 0; round < 4; round++) {
+      const before = koahEvents.length;
+      act(() => {
+        jest.advanceTimersByTime(7000);
+      });
+      if (koahEvents.length > before) {
+        attempts++;
+        expect(r.getByTestId('koah-a')).toBeTruthy();
+        act(() => koahEvents[koahEvents.length - 1]({ kind: 'noAdFill' }));
+      }
+      act(() => {
+        jest.advanceTimersByTime(30000);
+      });
+    }
+    expect(attempts).toBe(3); // first request + 2 retries, then no more
+    r.unmount();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('pair={false}: a filled Koah stand-in is never replaced by a retry', () => {
+    jest.useFakeTimers();
+    const r = render(<ChatAdBanner messages={MSGS} compact pair={false} />);
+    act(() => {
+      jest.advanceTimersByTime(7000);
+    });
+    act(() => koahEvents[koahEvents.length - 1]({ kind: 'adServed' }));
+    const n = koahEvents.length;
+    act(() => {
+      jest.advanceTimersByTime(60000);
+    });
+    expect(r.getByTestId('koah-a')).toBeTruthy();
+    expect(koahEvents.length).toBe(n);
+    r.unmount();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('a Koah card that never reports gives its cell to a second Hola auction', () => {
+    jest.useFakeTimers();
+    const r = render(<ChatAdBanner messages={MSGS} compact />);
+    act(() => {
+      jest.advanceTimersByTime(5000); // Hola still in its grace window
+    });
+    expect(r.getByTestId('koah-a')).toBeTruthy();
+    act(() => {
+      jest.advanceTimersByTime(10500); // Koah silent for 15s
+    });
+    expect(r.queryByTestId('koah-a')).toBeNull();
+    r.unmount();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
   it('Pro users get no ads at all', () => {
     mockIsPro = true;
     const r = render(<ChatAdBanner messages={MSGS} compact />);

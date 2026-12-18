@@ -39,6 +39,17 @@ export function questionAdMessages(answered: AnsweredQuestion[], keep = 2): TpcM
 }
 
 /**
+ * The quiz before the first answer: the question on screen as Kito's opening
+ * turn (with its options), so the spot is never empty. Replaced by
+ * questionAdMessages the moment the student picks an option.
+ */
+export function questionOpenerAdMessages(question?: string, options?: string[]): TpcMessage[] {
+  if (!question?.trim()) return [];
+  const opts = options?.length ? `\n${options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}` : '';
+  return [{ role: 'assistant', content: clip(question, 400) + opts.slice(0, 400) }];
+}
+
+/**
  * `value`, but changes are applied no sooner than `holdMs` after the last
  * applied change (the latest value wins once the hold ends), so an ad on
  * screen is seen before a new answer replaces it.

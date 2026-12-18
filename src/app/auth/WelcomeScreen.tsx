@@ -11,6 +11,7 @@
  * - Delightful micro-animations
  */
 
+import KitoOpener from '@/components/mascot/KitoOpener';
 import React, { useEffect, useRef } from 'react';
 import {
   View,
@@ -192,6 +193,9 @@ export default function WelcomeScreen() {
           {copy.welcome.subhero}
         </Text>
       </Animated.View>
+
+      {/* Kito's opener: the first ad already carries a real exchange. */}
+      <KitoOpener />
 
       {/* Spacer for unexpected layout */}
       <View style={styles.spacer} />
