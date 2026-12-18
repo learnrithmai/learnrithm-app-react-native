@@ -30,6 +30,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CopyButton, copyMessage } from '@/components/chat/CopyMessage';
+import { isDroppedConnection, recoverReply } from '@/lib/chat/recoverReply';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Colors,
@@ -258,6 +259,7 @@ export default function AIHelper() {
 
     // Stream AI response from API
     let fullAIResponse = '';
+    const sentTextForRecovery = String(chatMessages[chatMessages.length - 1]?.content ?? '');
     await chatService.streamChat(
       {
         messages: chatMessages,
@@ -298,7 +300,20 @@ export default function AIHelper() {
       },
 
       (error) => {
-        // Handle error
+        // iOS drops the request when the app goes to the background, but the
+        // backend still saves Kito's reply (and sends "Kito replied"). Keep
+        // "typing" and pull the saved reply instead of showing an error.
+        if (isDroppedConnection(error)) {
+          recoverReply(currentConversationId || '', sentTextForRecovery).then((r) => {
+            setIsTyping(false);
+            if (r) {
+              setMessages(r.messages);
+              setCurrentConversationId(r.conversationId);
+            }
+            else Alert.alert('Connection lost', "Kito's reply didn't arrive. Pull down or reopen the chat to load it.");
+          });
+          return;
+        }
         setIsTyping(false);
         Alert.alert('Error', error);
       }
