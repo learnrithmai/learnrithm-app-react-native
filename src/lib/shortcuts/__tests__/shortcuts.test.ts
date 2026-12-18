@@ -64,6 +64,7 @@ describe('routing', () => {
     expect(deepLinkToRoute('learnrithm://course/detail/abc123')).toBe('/course/detail/abc123');
     expect(deepLinkToRoute('learnrithm://dashboard')).toBe('/dashboard');
     expect(deepLinkToRoute('learnrithm://study-lock')).toBe('/study-lock');
+    expect(deepLinkToRoute('learnrithm://course/tutor?source=siri')).toBe('/course/tutor?source=siri');
     expect(deepLinkToRoute('/scan-notes')).toBe('/scan-notes');
   });
 
@@ -81,6 +82,7 @@ describe('routing', () => {
     expect(quickActionToRoute({ id: QUICK_ACTION_IDS.newQuiz })).toBe('/quiz');
     expect(quickActionToRoute({ id: QUICK_ACTION_IDS.snapNotes, params: { href: 'https://x.y' } })).toBe('/scan-notes');
     expect(quickActionToRoute({ id: QUICK_ACTION_IDS.askKito, params: null })).toBe('/ai-helper');
+    expect(quickActionToRoute({ id: QUICK_ACTION_IDS.learnOlivia })).toBe('/course/tutor?source=shortcut');
     expect(quickActionToRoute({ id: QUICK_ACTION_IDS.continueCourse })).toBe('/courses');
     expect(quickActionToRoute({ id: 'unknown' })).toBeNull();
     expect(quickActionToRoute(null)).toBeNull();
@@ -90,7 +92,7 @@ describe('routing', () => {
     expect(SHORTCUTS.map((s: any) => s.id)).toEqual([
       QUICK_ACTION_IDS.newQuiz,
       QUICK_ACTION_IDS.snapNotes,
-      QUICK_ACTION_IDS.askKito,
+      QUICK_ACTION_IDS.learnOlivia,
     ]);
     SHORTCUTS.forEach((s: any) => expect(deepLinkToRoute(s.link)).not.toBeNull());
   });
@@ -101,9 +103,9 @@ describe('quick action items', () => {
 
   it('builds the four iOS actions with the current course first', () => {
     const items = buildQuickActions({ id: 'c1', title: 'Biology' }, 'ios');
-    expect(items.map((i) => i.id)).toEqual(['continue_course', 'new_quiz', 'snap_notes', 'ask_kito']);
+    expect(items.map((i) => i.id)).toEqual(['continue_course', 'new_quiz', 'snap_notes', 'learn_olivia']);
     expect(items[0]).toMatchObject({ title: 'Continue Biology', params: { href: '/course/detail/c1' } });
-    expect(items.map((i) => i.params.href).slice(1)).toEqual(['/quiz', '/scan-notes', '/ai-helper']);
+    expect(items.map((i) => i.params.href).slice(1)).toEqual(['/quiz', '/scan-notes', '/course/tutor?source=shortcut']);
     items.forEach((i) => expect(quickActionToRoute(i)).toBe(i.params.href));
   });
 

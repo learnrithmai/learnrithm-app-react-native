@@ -204,7 +204,8 @@
         }
       ],
       "UIBackgroundModes": [
-        "remote-notification"
+        "remote-notification",
+        "audio"
       ],
       "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy.",
       "NSPrivacyTracking": true,
@@ -247,7 +248,9 @@
     "permissions": [
       "android.permission.RECORD_AUDIO",
       "android.permission.POST_NOTIFICATIONS",
-      "android.permission.RECEIVE_BOOT_COMPLETED"
+      "android.permission.RECEIVE_BOOT_COMPLETED",
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.FOREGROUND_SERVICE_MICROPHONE"
     ],
     "googleServicesFile": "./google-services.json",
     "icon": "./icon.png",

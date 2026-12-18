@@ -5,7 +5,7 @@
  */
 import { APP_SCHEME, QUICK_ACTION_IDS, SHORTCUT_ROUTES } from './constants';
 
-const ALLOWED_PREFIXES = ['/quiz', '/course/detail/', '/courses', '/dashboard', '/ai-helper', '/scan-notes', '/study-lock', '/streak'];
+const ALLOWED_PREFIXES = ['/quiz', '/course/detail/', '/courses', '/dashboard', '/ai-helper', '/scan-notes', '/study-lock', '/streak', '/course/tutor'];
 
 export function isAllowedRoute(route: string): boolean {
   if (!route.startsWith('/') || route.startsWith('//')) return false;
@@ -50,6 +50,8 @@ export function quickActionToRoute(action: QuickActionLike | null | undefined): 
       return SHORTCUT_ROUTES.snapNotes;
     case QUICK_ACTION_IDS.askKito:
       return SHORTCUT_ROUTES.askKito;
+    case QUICK_ACTION_IDS.learnOlivia:
+      return SHORTCUT_ROUTES.learnOlivia;
     default:
       return null;
   }
