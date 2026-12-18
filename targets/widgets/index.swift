@@ -6,6 +6,7 @@ struct LearnrithmWidgetBundle: WidgetBundle {
   var body: some Widget {
     StreakWidget()
     ContinueLearningWidget()
+    QuestionWidget()
     ProgressLiveActivity()
     AssignmentDueLiveActivity()
   }

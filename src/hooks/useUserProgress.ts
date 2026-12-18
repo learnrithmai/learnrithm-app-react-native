@@ -19,7 +19,7 @@ import {
   UserProgress,
   registerGamificationStateSyncHandler,
 } from '@/types/quizGamification';
-import { updateWidgetData } from '@/lib/widgets/widgetData';
+import { updateWidgetData, streakDayKeyFrom } from '@/lib/widgets/widgetData';
 
 // ----------------------------------------------------------------------------
 // Module-level shared cache
@@ -94,7 +94,8 @@ function fetchProgressInner(): Promise<UserProgress> {
       _lastFetch = Date.now();
       notify(p);
       // Home-screen streak widget (no-op without the native widget build).
-      updateWidgetData({ streak: p.currentStreak ?? 0 }).catch(() => {});
+      // streakDayKey lets the lock-screen widget say "done" vs "study today".
+      updateWidgetData({ streak: p.currentStreak ?? 0, streakDayKey: streakDayKeyFrom(p.lastActive) }).catch(() => {});
       return p;
     })
     .finally(() => {

@@ -5,7 +5,14 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { ANDROID_WIDGETS, APP_GROUP, WIDGET_DATA_KEY } from '../constants';
+import {
+  ANDROID_WIDGETS,
+  APP_GROUP,
+  QOTD_API_BASE_KEY,
+  QOTD_TOKEN_KEY,
+  QOTD_WIDGET_KEY,
+  WIDGET_DATA_KEY,
+} from '../constants';
 
 const root = path.resolve(__dirname, '../../../..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -54,5 +61,50 @@ describe('assignment due native sources', () => {
     );
     expect(kt).toContain('setChronometerCountDown(true)');
     expect(kt).toContain('setOngoing(true)');
+  });
+});
+
+describe('question of the day + lock-screen streak native sources', () => {
+  it('the interactive widget is in the bundle and reads the keys the app writes', () => {
+    expect(read('targets/widgets/index.swift')).toContain('QuestionWidget()');
+    const swift = read('targets/widgets/QuestionWidget.swift');
+    expect(swift).toContain(`let learnrithmQotdKey = "${QOTD_WIDGET_KEY}"`);
+    expect(swift).toContain(`let learnrithmQotdTokenKey = "${QOTD_TOKEN_KEY}"`);
+    expect(swift).toContain(`let learnrithmApiBaseKey = "${QOTD_API_BASE_KEY}"`);
+    expect(swift).toContain('let learnrithmQuestionWidgetKind = "LearnrithmQuestionWidget"');
+    ['id', 'question', 'options', 'topic', 'dayKey', 'answered', 'answerIndex', 'correct', 'correctIndex', 'streakDays'].forEach((f) =>
+      expect(swift).toMatch(new RegExp(`var ${f}\\b`))
+    );
+  });
+
+  it('answers through an iOS 17 AppIntent button against the question-of-the-day routes only', () => {
+    const swift = read('targets/widgets/QuestionWidget.swift');
+    expect(swift).toMatch(/@available\(iOS 17\.0, \*\)\s+struct AnswerQuestionIntent: AppIntent/);
+    expect(swift).toContain('Button(intent: AnswerQuestionIntent(');
+    const paths = [...swift.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]);
+    expect(paths.sort()).toEqual(['/quiz/question-of-the-day', '/quiz/question-of-the-day/answer']);
+    expect(swift).not.toContain('auth_access_token');
+    expect(read('targets/widgets/expo-target.config.js')).toContain("'AppIntents'");
+  });
+
+  it('lock-screen streak shows done / study today and refreshes at local midnight', () => {
+    const streak = read('targets/widgets/StreakWidget.swift');
+    expect(streak).toContain('.accessoryCircular, .accessoryInline, .accessoryRectangular');
+    expect(streak).toContain('"🔥 \\(streak) · \\(statusWord)"');
+    expect(streak).toContain('doneToday ? "done" : "study today"');
+    const data = read('targets/widgets/WidgetData.swift');
+    expect(data).toMatch(/var streakDayKey\b/);
+    expect(data).toContain('LearnrithmEntry(date: midnight, data: data)');
+    expect(read('targets/widgets/QuestionWidget.swift')).toContain(`"${'LearnrithmStreakWidget'}"`);
+    expect(streak).toContain('let kind = "LearnrithmStreakWidget"');
+  });
+
+  it('Android: streak widget opts in to the lock screen; the task dependency is declared', () => {
+    const app = JSON.parse(read('app.json'));
+    const android = app.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'react-native-android-widget');
+    const streak = android[1].widgets.find((w: { name: string }) => w.name === ANDROID_WIDGETS.streak);
+    expect(streak.widgetCategory).toBe('home_screen|keyguard');
+    expect(JSON.parse(read('package.json')).dependencies['expo-task-manager']).toBeTruthy();
+    expect(read('index.js')).toContain('setupInteractiveNotifications()');
   });
 });

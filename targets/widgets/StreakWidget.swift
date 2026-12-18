@@ -2,7 +2,8 @@ import SwiftUI
 import WidgetKit
 
 /// Small "Streak & daily goal": flame + streak days, ring of today's progress
-/// toward the daily goal. Lock Screen variants: circular, inline, rectangular.
+/// toward the daily goal. Lock Screen variants (circular, inline, rectangular)
+/// show the streak and whether today is done: "🔥 12 · done" / "🔥 12 · study today".
 struct StreakWidget: Widget {
   let kind = "LearnrithmStreakWidget"
 
@@ -12,7 +13,7 @@ struct StreakWidget: Widget {
         .widgetURL(URL(string: "learnrithm://dashboard"))
     }
     .configurationDisplayName("Streak & daily goal")
-    .description("Your learning streak and today's goal.")
+    .description("Your streak and whether today is done. Add it to your Lock Screen.")
     .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryInline, .accessoryRectangular])
   }
 }
@@ -42,18 +43,26 @@ struct StreakWidgetView: View {
   private var fraction: Double { entry.data.dailyFraction(on: entry.date) }
   private var signedIn: Bool { entry.data.signedIn ?? false }
   private var dayWord: String { streak == 1 ? "day" : "days" }
+  private var doneToday: Bool { entry.data.streakDone(on: entry.date) }
+  private var statusWord: String { doneToday ? "done" : "study today" }
 
   var body: some View {
     switch family {
     case .accessoryInline:
-      Text(signedIn ? "🔥 \(streak) \(dayWord) · \(done)/\(goal) today" : "Learnrithm · Sign in")
+      Text(signedIn ? "🔥 \(streak) · \(statusWord)" : "Learnrithm · Sign in")
     case .accessoryCircular:
       ZStack {
         AccessoryWidgetBackgroundCompat()
-        Gauge(value: fraction) {
+        // Full ring once today is done; otherwise today's progress so far.
+        Gauge(value: doneToday ? 1 : fraction) {
           Image(systemName: "flame.fill")
         } currentValueLabel: {
-          Text("\(streak)")
+          VStack(spacing: -2) {
+            Text("\(streak)")
+              .font(.system(size: 17, weight: .bold, design: .rounded))
+            Image(systemName: doneToday ? "checkmark" : "flame.fill")
+              .font(.system(size: 8, weight: .bold))
+          }
         }
         .gaugeStyle(.accessoryCircularCapacity)
       }
@@ -62,9 +71,9 @@ struct StreakWidgetView: View {
       VStack(alignment: .leading, spacing: 2) {
         Label("\(streak)-day streak", systemImage: "flame.fill")
           .font(.headline)
-        Text(goal > 0 ? "\(done) of \(goal) daily tasks" : "Open Learnrithm to start")
+        Text(!signedIn ? "Open Learnrithm to start" : doneToday ? "Done for today" : "Study today to keep it")
           .font(.caption)
-        Gauge(value: fraction) { EmptyView() }
+        Gauge(value: doneToday ? 1 : fraction) { EmptyView() }
           .gaugeStyle(.accessoryLinearCapacity)
       }
       .learnrithmWidgetBackground(.clear)
@@ -95,7 +104,7 @@ struct StreakWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
           Text("Today")
             .font(.caption.weight(.semibold))
-          Text(signedIn ? (fraction >= 1 ? "Goal done!" : "daily goal") : "Sign in")
+          Text(signedIn ? (fraction >= 1 ? "Goal done!" : (doneToday ? "streak done" : "study today")) : "Sign in")
             .font(.caption2)
             .foregroundColor(.secondary)
         }

@@ -23,6 +23,8 @@ struct WidgetCourse: Codable, Hashable {
 struct LearnrithmWidgetData: Codable, Hashable {
   var streak: Int?
   var streakActiveToday: Bool?
+  /// Local calendar day (yyyy-MM-dd) the streak was last kept.
+  var streakDayKey: String?
   var dailyDone: Int?
   var dailyGoal: Int?
   /// Local calendar day (yyyy-MM-dd) the daily numbers belong to.
@@ -31,7 +33,7 @@ struct LearnrithmWidgetData: Codable, Hashable {
   var signedIn: Bool?
 
   static let placeholder = LearnrithmWidgetData(
-    streak: 7, streakActiveToday: true, dailyDone: 3, dailyGoal: 5,
+    streak: 7, streakActiveToday: true, streakDayKey: LearnrithmWidgetData.todayKey(), dailyDone: 3, dailyGoal: 5,
     dayKey: nil,
     course: WidgetCourse(id: "", title: "Introduction to Biology", nextLesson: 4, totalLessons: 12, progress: 25),
     signedIn: true
@@ -55,6 +57,13 @@ struct LearnrithmWidgetData: Codable, Hashable {
     f.timeZone = .current
     f.dateFormat = "yyyy-MM-dd"
     return f.string(from: date)
+  }
+
+  /// Streak kept today? Evaluated per timeline entry, so the midnight entry
+  /// flips back to "study today" without the app running.
+  func streakDone(on date: Date) -> Bool {
+    guard let key = streakDayKey else { return false }
+    return key == Self.todayKey(date)
   }
 
   /// Daily progress only counts if it was written today.
@@ -95,7 +104,9 @@ struct LearnrithmProvider: TimelineProvider {
       LearnrithmEntry(date: now, data: data),
       LearnrithmEntry(date: midnight, data: data),
     ]
-    completion(Timeline(entries: entries, policy: .after(midnight.addingTimeInterval(3600))))
+    // Ask for a fresh timeline right after midnight; the midnight entry above
+    // already shows the new day ("study today", empty ring) on time.
+    completion(Timeline(entries: entries, policy: .after(midnight.addingTimeInterval(60))))
   }
 }
 
