@@ -2,6 +2,9 @@
  * iOS widget extension (WidgetKit + ActivityKit), generated at prebuild by
  * @bacons/apple-targets. Nothing here is committed under ios/.
  *
+ * assets/olivia.png (a frame from the Olivia intro video) is bundled as a plain
+ * resource by the synchronized target folder and read with Image("olivia").
+ *
  * App Group: must match ios.entitlements in app.json and APP_GROUP in
  * src/lib/widgets/constants.ts.
  *

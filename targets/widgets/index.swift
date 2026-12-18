@@ -9,5 +9,6 @@ struct LearnrithmWidgetBundle: WidgetBundle {
     QuestionWidget()
     ProgressLiveActivity()
     AssignmentDueLiveActivity()
+    OliviaLiveActivity()
   }
 }

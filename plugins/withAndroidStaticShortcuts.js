@@ -16,7 +16,7 @@ const { withAndroidManifest, withDangerousMod, withStringsXml, AndroidConfig } =
 const SHORTCUTS = [
   { id: 'new_quiz', label: 'New quiz', long: 'Create a new quiz', icon: 'shortcut_quiz', link: 'learnrithm://quiz' },
   { id: 'snap_notes', label: 'Snap notes', long: 'Snap notes into a quiz', icon: 'shortcut_scan', link: 'learnrithm://scan-notes' },
-  { id: 'ask_kito', label: 'Ask Kito', long: 'Ask Kito a question', icon: 'shortcut_kito', link: 'learnrithm://ai-helper' },
+  { id: 'learn_olivia', label: 'Learn with Olivia', long: 'Live lesson with Olivia', icon: 'shortcut_olivia', link: 'learnrithm://course/tutor?source=shortcut' },
 ];
 
 const INDIGO = '#4F46E5';
@@ -27,8 +27,9 @@ const GLYPHS = {
     'M24,12a12,12 0,1 0,0 24a12,12 0,0 0,0 -24zM25.2,31.2h-2.4v-2.4h2.4zM27.7,22.9l-1.1,1.1c-0.9,0.9 -1.4,1.6 -1.4,3.4h-2.4v-0.6c0,-1.3 0.5,-2.5 1.4,-3.4l1.5,-1.5c0.4,-0.4 0.7,-1 0.7,-1.7a2.4,2.4 0,0 0,-4.8 0h-2.4a4.8,4.8 0,1 1,9.6 0c0,1.1 -0.4,2 -1.1,2.7z',
   shortcut_scan:
     'M14,19v-5h5v2h-3v3zM29,14h5v5h-2v-3h-3zM34,29v5h-5v-2h3v-3zM19,34h-5v-5h2v3h3zM18,20h12v2h-12zM18,24h12v2h-12zM18,28h8v2h-8z',
-  shortcut_kito:
-    'M24,13l2.6,6.4l6.4,2.6l-6.4,2.6l-2.6,6.4l-2.6,-6.4l-6.4,-2.6l6.4,-2.6zM32,28l1.2,2.8l2.8,1.2l-2.8,1.2l-1.2,2.8l-1.2,-2.8l-2.8,-1.2l2.8,-1.2z',
+  // Person (head + shoulders) with a sound wave: a live, spoken lesson.
+  shortcut_olivia:
+    'M21,15a4,4 0,1 0,0 8a4,4 0,0 0,0 -8zM13,33c0,-4 3.6,-7 8,-7s8,3 8,7v1h-16zM30.5,17.5l1.5,-1.3c1.8,2 2.8,4.4 2.8,6.8s-1,4.8 -2.8,6.8l-1.5,-1.3c1.5,-1.6 2.3,-3.5 2.3,-5.5s-0.8,-3.9 -2.3,-5.5z',
   shortcut_course:
     'M24,15.5c-2,-1.5 -5,-2 -9,-2v17c4,0 7,0.5 9,2c2,-1.5 5,-2 9,-2v-17c-4,0 -7,0.5 -9,2zM23,29.4c-1.7,-0.8 -3.7,-1.2 -6,-1.3v-12.5c2.5,0.1 4.5,0.6 6,1.5zM31,28.1c-2.3,0.1 -4.3,0.5 -6,1.3v-12.3c1.5,-0.9 3.5,-1.4 6,-1.5z',
 };

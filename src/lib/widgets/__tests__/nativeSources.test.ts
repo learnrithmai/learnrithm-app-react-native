@@ -108,3 +108,60 @@ describe('question of the day + lock-screen streak native sources', () => {
     expect(read('index.js')).toContain('setupInteractiveNotifications()');
   });
 });
+
+describe('Olivia live native sources', () => {
+  const kotlinDir = 'modules/learnrithm-live-activity/android/src/main/java/expo/modules/learnrithmliveactivity';
+
+  it('the activity is in the bundle with the content state JS sends', () => {
+    expect(read('targets/widgets/index.swift')).toContain('OliviaLiveActivity()');
+    const attrs = read('targets/widgets/LearnrithmProgressAttributes.swift');
+    expect(attrs).toContain('struct LearnrithmOliviaAttributes: ActivityAttributes');
+    ['topic: String', 'startedAt: Double', 'state: String', 'minutesLeft: Int'].forEach((f) =>
+      expect(attrs).toContain(`var ${f}`)
+    );
+    const ui = read('targets/widgets/OliviaLiveActivity.swift');
+    expect(ui).toContain('Text(timerInterval:');
+    expect(ui).toContain('Image("olivia")');
+    expect(fs.existsSync(path.join(root, 'targets/widgets/assets/olivia.png'))).toBe(true);
+    expect(ui).toContain('learnrithm://course/tutor?resume=1');
+  });
+
+  it('Mute / End are LiveActivityIntents that reach the module through one notification name', () => {
+    const intents = read('targets/widgets/_shared/LearnrithmIntents.swift');
+    expect(intents).toMatch(/@available\(iOS 17\.0, \*\)\s+struct OliviaToggleMuteIntent: LiveActivityIntent/);
+    expect(intents).toMatch(/@available\(iOS 17\.0, \*\)\s+struct OliviaEndIntent: LiveActivityIntent/);
+    expect(intents).toContain('struct LearnWithOliviaIntent: AppIntent');
+    expect(intents).toContain('learnrithm://course/tutor?source=siri');
+    const ui = read('targets/widgets/OliviaLiveActivity.swift');
+    expect(ui).toContain('Button(intent: OliviaToggleMuteIntent())');
+    expect(ui).toContain('Button(intent: OliviaEndIntent())');
+    const mod = read('modules/learnrithm-live-activity/ios/LearnrithmLiveActivityModule.swift');
+    const name = 'Notification.Name("LearnrithmOliviaControl")';
+    expect(intents).toContain(name);
+    expect(mod).toContain(name);
+    ['oliviaBackgroundSupported', 'oliviaConfigureAudio', 'startOlivia', 'updateOlivia', 'endOlivia', 'oliviaAckControl'].forEach(
+      (fn) => expect(mod).toContain(`"${fn}"`)
+    );
+    expect(mod).toContain('AVAudioSession.interruptionNotification');
+  });
+
+  it('declares background audio (iOS) and the microphone foreground service (Android)', () => {
+    const app = JSON.parse(read('app.json'));
+    expect(app.ios.infoPlist.UIBackgroundModes).toEqual(expect.arrayContaining(['remote-notification', 'audio']));
+    expect(app.ios.infoPlist.NSMicrophoneUsageDescription).toBeTruthy();
+    expect(app.android.permissions).toEqual(
+      expect.arrayContaining(['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE'])
+    );
+    const manifest = read('modules/learnrithm-live-activity/android/src/main/AndroidManifest.xml');
+    expect(manifest).toContain('android:foregroundServiceType="microphone"');
+    expect(manifest).toContain('OliviaSessionService');
+    expect(manifest).toContain('OliviaActionReceiver');
+    const cfg = JSON.parse(read('modules/learnrithm-live-activity/expo-module.config.json'));
+    expect(cfg.android.modules).toContain('expo.modules.learnrithmliveactivity.LearnrithmOliviaModule');
+    const service = read(`${kotlinDir}/OliviaSessionService.kt`);
+    expect(service).toContain('FOREGROUND_SERVICE_TYPE_MICROPHONE');
+    expect(service).toContain('setUsesChronometer(true)');
+    expect(service).toContain('setOngoing(true)');
+    expect(read(`${kotlinDir}/LearnrithmOliviaModule.kt`)).toContain('Name("LearnrithmOlivia")');
+  });
+});

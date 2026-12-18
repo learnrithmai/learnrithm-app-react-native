@@ -108,6 +108,53 @@ struct SnapNotesIntent: AppIntent {
   }
 }
 
+/// Opens the app straight into a live session with Olivia for the lesson the
+/// student was last on (the tutor screen starts the session by itself and
+/// shows the credits sheet when there are no tutor credits).
+@available(iOS 16.0, *)
+struct LearnWithOliviaIntent: AppIntent {
+  static var title: LocalizedStringResource = "Learn with Olivia"
+  static var description = IntentDescription("Start a live lesson with Olivia, your AI teacher.")
+  static var openAppWhenRun: Bool = true
+
+  func perform() async throws -> some IntentResult {
+    IntentStore.queue(link: "learnrithm://course/tutor?source=siri")
+    return .result()
+  }
+}
+
+// "Olivia live" Live Activity buttons. LiveActivityIntents run in the APP
+// process, where the live session lives: they post an in-process notification
+// that modules/learnrithm-live-activity forwards to the JS session
+// (src/lib/olivia). Names must match LearnrithmLiveActivityModule.swift.
+let oliviaControlNotification = Notification.Name("LearnrithmOliviaControl")
+
+private func sendOliviaControl(_ action: String) {
+  NotificationCenter.default.post(name: oliviaControlNotification, object: nil, userInfo: ["action": action])
+}
+
+@available(iOS 17.0, *)
+struct OliviaToggleMuteIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Mute or Unmute Olivia Session"
+  static var isDiscoverable: Bool = false
+
+  func perform() async throws -> some IntentResult {
+    sendOliviaControl("toggleMute")
+    return .result()
+  }
+}
+
+@available(iOS 17.0, *)
+struct OliviaEndIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "End Olivia Session"
+  static var isDiscoverable: Bool = false
+
+  func perform() async throws -> some IntentResult {
+    sendOliviaControl("end")
+    return .result()
+  }
+}
+
 /// Answered by Siri without opening the app.
 @available(iOS 16.0, *)
 struct StreakIntent: AppIntent {
@@ -165,6 +212,16 @@ struct LearnrithmShortcuts: AppShortcutsProvider {
       ],
       shortTitle: "Study session",
       systemImageName: "timer"
+    )
+    AppShortcut(
+      intent: LearnWithOliviaIntent(),
+      phrases: [
+        "Learn with Olivia in \(.applicationName)",
+        "Talk to Olivia in \(.applicationName)",
+        "Start a lesson with Olivia in \(.applicationName)",
+      ],
+      shortTitle: "Learn with Olivia",
+      systemImageName: "person.wave.2"
     )
     AppShortcut(
       intent: StreakIntent(),

@@ -12,6 +12,7 @@
   "android": {
     "modules": [
       "expo.modules.learnrithmliveactivity.LearnrithmDueNotificationModule",
+      "expo.modules.learnrithmliveactivity.LearnrithmOliviaModule",
       "expo.modules.learnrithmliveactivity.LearnrithmScannerModule"
     ]
   }

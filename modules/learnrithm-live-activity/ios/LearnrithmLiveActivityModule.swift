@@ -1,4 +1,5 @@
 import ActivityKit
+import AVFoundation
 import ExpoModulesCore
 import Foundation
 
@@ -23,11 +24,117 @@ struct ProgressStateRecord: Record {
   }
 }
 
+/// "Olivia live" content state as it arrives from JS.
+struct OliviaStateRecord: Record {
+  @Field var topic: String = ""
+  /// Epoch seconds.
+  @Field var startedAt: Double = 0
+  @Field var state: String = "listening"
+  @Field var minutesLeft: Int = 0
+
+  func toContentState() -> LearnrithmOliviaAttributes.ContentState {
+    LearnrithmOliviaAttributes.ContentState(
+      topic: topic,
+      startedAt: startedAt,
+      state: state,
+      minutesLeft: max(minutesLeft, 0)
+    )
+  }
+}
+
+/// Posted in-process by the Live Activity buttons
+/// (targets/widgets/_shared/LearnrithmIntents.swift).
+private let oliviaControlNotification = Notification.Name("LearnrithmOliviaControl")
+/// JS must acknowledge an "end" within this long, or native ends it itself.
+private let oliviaAckTimeout: TimeInterval = 3
+
 public class LearnrithmLiveActivityModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LearnrithmLiveActivity")
 
-    Events("onPushToken", "onActivityEnded")
+    Events("onPushToken", "onActivityEnded", "onOliviaControl", "onOliviaInterruption")
+
+    OnCreate {
+      self.observeOlivia()
+      // A fresh process has no live session: clear an activity left by a
+      // session that died with the previous process.
+      if #available(iOS 16.2, *) {
+        Task { await self.endOliviaActivities(finalState: nil, dismissAfter: 0) }
+      }
+    }
+
+    OnDestroy {
+      self.oliviaObservers.forEach { NotificationCenter.default.removeObserver($0) }
+      self.oliviaObservers.removeAll()
+    }
+
+    OnStartObserving("onOliviaControl") { self.hasJsListeners = true }
+    OnStopObserving("onOliviaControl") { self.hasJsListeners = false }
+
+    /// True when this binary can keep a session alive in the background
+    /// (the "audio" background mode is in Info.plist).
+    Function("oliviaBackgroundSupported") { () -> Bool in
+      let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
+      return modes.contains("audio")
+    }
+
+    /// Two-way call audio that survives backgrounding: playAndRecord with
+    /// echo cancellation, Bluetooth allowed, loudspeaker unless a headset or
+    /// the earpiece is chosen. WebRTC re-asserts its own configuration when
+    /// its audio unit starts, so JS calls this again after the stream is live.
+    Function("oliviaConfigureAudio") { (speaker: Bool) -> Bool in
+      let session = AVAudioSession.sharedInstance()
+      var options: AVAudioSession.CategoryOptions = [.allowBluetooth, .allowBluetoothA2DP]
+      if speaker { options.insert(.defaultToSpeaker) }
+      do {
+        try session.setCategory(.playAndRecord, mode: speaker ? .videoChat : .voiceChat, options: options)
+        try session.setActive(true)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    /// Starts (or re-uses) the "Olivia live" activity. Local only: no push token.
+    /// Must first be called while the app is in the foreground (ActivityKit rule).
+    Function("startOlivia") { (sessionId: String, state: OliviaStateRecord) -> String? in
+      guard #available(iOS 16.2, *) else { return nil }
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+      if let existing = Activity<LearnrithmOliviaAttributes>.activities.first(where: { $0.attributes.sessionId == sessionId }) {
+        let content = ActivityContent(state: state.toContentState(), staleDate: nil)
+        Task { await existing.update(content) }
+        return existing.id
+      }
+      let attributes = LearnrithmOliviaAttributes(sessionId: sessionId)
+      let content = ActivityContent(state: state.toContentState(), staleDate: nil)
+      let activity = try? Activity<LearnrithmOliviaAttributes>.request(attributes: attributes, content: content, pushType: nil)
+      return activity?.id
+    }
+
+    AsyncFunction("updateOlivia") { (state: OliviaStateRecord) async -> Bool in
+      guard #available(iOS 16.2, *) else { return false }
+      var updated = false
+      for activity in Activity<LearnrithmOliviaAttributes>.activities {
+        await activity.update(ActivityContent(state: state.toContentState(), staleDate: nil))
+        updated = true
+      }
+      return updated
+    }
+
+    /// dismissAfterSeconds <= 0 removes it now (back in the app); otherwise
+    /// the final "Session ended" state stays that long.
+    AsyncFunction("endOlivia") { (state: OliviaStateRecord, dismissAfterSeconds: Double) async -> Bool in
+      guard #available(iOS 16.2, *) else { return false }
+      return await self.endOliviaActivities(
+        finalState: dismissAfterSeconds > 0 ? state.toContentState() : nil,
+        dismissAfter: dismissAfterSeconds
+      )
+    }
+
+    /// JS confirms it handled a control event (see oliviaAckTimeout).
+    Function("oliviaAckControl") { (id: String) in
+      self.pendingOliviaControls.remove(id)
+    }
 
     Function("areActivitiesEnabled") { () -> Bool in
       if #available(iOS 16.2, *) {
@@ -184,6 +291,9 @@ public class LearnrithmLiveActivityModule: Module {
       for activity in Activity<LearnrithmProgressAttributes>.activities where kind == nil || activity.attributes.kind == kind {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
+      if kind == nil || kind == "olivia" {
+        await self.endOliviaActivities(finalState: nil, dismissAfter: 0)
+      }
       if kind == nil || kind == "assignment" || kind == "study" {
         for activity in Activity<LearnrithmAssignmentAttributes>.activities
         where kind == nil || (activity.attributes.kind == "study") == (kind == "study") {
@@ -194,6 +304,76 @@ public class LearnrithmLiveActivityModule: Module {
   }
 
   private var observed = Set<String>()
+
+  // MARK: - Olivia live
+
+  private var hasJsListeners = false
+  private var oliviaObservers: [NSObjectProtocol] = []
+  private var pendingOliviaControls = Set<String>()
+
+  private func observeOlivia() {
+    guard oliviaObservers.isEmpty else { return }
+    let center = NotificationCenter.default
+    oliviaObservers.append(center.addObserver(forName: oliviaControlNotification, object: nil, queue: .main) { [weak self] note in
+      guard let action = note.userInfo?["action"] as? String else { return }
+      self?.handleOliviaControl(action)
+    })
+    oliviaObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+      guard
+        let self = self,
+        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+        let type = AVAudioSession.InterruptionType(rawValue: raw)
+      else { return }
+      if type == .began {
+        self.sendEvent("onOliviaInterruption", ["type": "began", "shouldResume": false])
+      } else {
+        let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+        let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume)
+        self.sendEvent("onOliviaInterruption", ["type": "ended", "shouldResume": shouldResume])
+      }
+    })
+  }
+
+  /// A Live Activity button was pressed. Normal path: hand it to the JS
+  /// session. If JS is not listening, or does not acknowledge an "end" in
+  /// time, end natively: release the audio session (stops mic + playback)
+  /// and close the activity. The session itself is then settled by the
+  /// server-side cap / the next app launch.
+  private func handleOliviaControl(_ action: String) {
+    let id = UUID().uuidString
+    guard hasJsListeners else {
+      if action == "end" { nativeEndOlivia() }
+      return
+    }
+    pendingOliviaControls.insert(id)
+    sendEvent("onOliviaControl", ["action": action, "id": id])
+    DispatchQueue.main.asyncAfter(deadline: .now() + oliviaAckTimeout) { [weak self] in
+      guard let self = self, self.pendingOliviaControls.remove(id) != nil else { return }
+      if action == "end" { self.nativeEndOlivia() }
+    }
+  }
+
+  private func nativeEndOlivia() {
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    if #available(iOS 16.2, *) {
+      Task { await self.endOliviaActivities(finalState: nil, dismissAfter: 0) }
+    }
+  }
+
+  @available(iOS 16.2, *)
+  @discardableResult
+  private func endOliviaActivities(finalState: LearnrithmOliviaAttributes.ContentState?, dismissAfter: Double) async -> Bool {
+    var ended = false
+    for activity in Activity<LearnrithmOliviaAttributes>.activities {
+      let policy: ActivityUIDismissalPolicy = dismissAfter <= 0
+        ? .immediate
+        : .after(Date().addingTimeInterval(dismissAfter))
+      let content = finalState.map { ActivityContent(state: $0, staleDate: nil) }
+      await activity.end(content, dismissalPolicy: policy)
+      ended = true
+    }
+    return ended
+  }
 
   @available(iOS 16.2, *)
   private func observe(_ activity: Activity<LearnrithmProgressAttributes>) {

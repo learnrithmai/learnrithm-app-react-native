@@ -47,3 +47,20 @@ struct LearnrithmAssignmentAttributes: ActivityAttributes {
   var kind: String
   var assignmentId: String
 }
+
+/// "Olivia live": the AI teacher session that keeps running after the
+/// student leaves the app. Updated locally from JS on state changes only.
+struct LearnrithmOliviaAttributes: ActivityAttributes {
+  public struct ContentState: Codable, Hashable {
+    /// "{course}: {lesson}".
+    var topic: String
+    /// Session start, epoch seconds (the timer counts up from here).
+    var startedAt: Double
+    /// "speaking" | "listening" | "muted" | "paused" | "ended"
+    var state: String
+    /// Paid tutor minutes left in this session.
+    var minutesLeft: Int
+  }
+
+  var sessionId: String
+}

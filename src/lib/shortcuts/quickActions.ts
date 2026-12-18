@@ -3,7 +3,9 @@
  * through expo-quick-actions.
  *
  *  - iOS: all four are set from JS (they persist after the first launch).
- *  - Android: "New quiz", "Snap notes" and "Ask Kito" are static shortcuts
+ *    "Learn with Olivia" took the fourth slot from "Ask Kito" (iOS shows four;
+ *    Kito is one tap away on the dashboard).
+ *  - Android: "New quiz", "Snap notes" and "Learn with Olivia" are static shortcuts
  *    declared in the manifest (plugins/withAndroidStaticShortcuts.js), so
  *    only the dynamic "Continue {course}" is set here — setting the others
  *    too would list them twice.
@@ -66,10 +68,11 @@ export function buildQuickActions(
       params: { href: SHORTCUT_ROUTES.snapNotes },
     },
     {
-      id: QUICK_ACTION_IDS.askKito,
-      title: 'Ask Kito',
-      icon: 'symbol:sparkles',
-      params: { href: SHORTCUT_ROUTES.askKito },
+      id: QUICK_ACTION_IDS.learnOlivia,
+      title: 'Learn with Olivia',
+      subtitle: 'Live lesson with your AI teacher',
+      icon: 'symbol:person.wave.2.fill',
+      params: { href: SHORTCUT_ROUTES.learnOlivia },
     },
   ];
 }

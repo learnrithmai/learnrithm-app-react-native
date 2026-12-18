@@ -1,7 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Live lesson with Olivia keeps running in the background (also declared in app.json). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
   <application>
     <receiver
       android:name="expo.modules.learnrithmliveactivity.AssignmentDueReceiver"
+      android:exported="false" />
+    <service
+      android:name="expo.modules.learnrithmliveactivity.OliviaSessionService"
+      android:exported="false"
+      android:foregroundServiceType="microphone" />
+    <receiver
+      android:name="expo.modules.learnrithmliveactivity.OliviaActionReceiver"
       android:exported="false" />
   </application>
 </manifest>
