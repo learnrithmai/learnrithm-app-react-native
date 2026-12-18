@@ -9,8 +9,6 @@ interface AIGenerationProgressProps {
   onComplete: (result: GeneratedCourse) => void;
   onError: (error: Error) => void;
   onCancel?: () => void;
-  /** Mirrors the bar + status line (drives the Live Activity / Android progress notification). */
-  onProgressUpdate?: (percent: number, statusText: string) => void;
 }
 
 const readStepName = (progress: number | JobProgress | undefined): string | undefined =>
@@ -20,8 +18,7 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
   jobId,
   onComplete,
   onError,
-  onCancel,
-  onProgressUpdate,
+  onCancel
 }) => {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Starting AI generation...');
@@ -34,18 +31,6 @@ export const AIGenerationProgress: React.FC<AIGenerationProgressProps> = ({
   // reports a lower percentage than the last) must never visibly UNDO the
   // bar — regressions read as "it's broken" and users abandon.
   const progressRef = useRef(0);
-  const onProgressUpdateRef = useRef(onProgressUpdate);
-  useEffect(() => {
-    onProgressUpdateRef.current = onProgressUpdate;
-  }, [onProgressUpdate]);
-
-  useEffect(() => {
-    try {
-      onProgressUpdateRef.current?.(progress, status);
-    } catch {
-      // a listener must never break the progress screen
-    }
-  }, [progress, status]);
 
   useEffect(() => {
     const controller = new JobPollingController();
