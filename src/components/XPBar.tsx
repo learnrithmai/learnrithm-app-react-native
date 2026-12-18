@@ -5,7 +5,7 @@
  * Uses react-native-reanimated for smooth animations.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -15,6 +15,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Colors, Spacing } from '@/styles/theme';
+import { haptic } from '@/lib/haptics';
 
 interface XPBarProps {
   progress: number; // 0-100 percentage
@@ -30,8 +31,12 @@ export const XPBar: React.FC<XPBarProps> = ({
   showXP = false,
 }) => {
   const progressValue = useSharedValue(0);
+  const prevProgressRef = useRef<number | null>(null);
 
   useEffect(() => {
+    // XP gained after the first paint → tick while the bar fills.
+    if (prevProgressRef.current !== null && progress > prevProgressRef.current) haptic.countUp(600);
+    prevProgressRef.current = progress;
     if (animated) {
       progressValue.value = withSpring(progress, {
         damping: 15,

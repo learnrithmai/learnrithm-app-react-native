@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { AchievementUnlockEvent } from '@/types/quizGamification';
 import AppButton from '@/components/AppButton';
+import { haptic } from '@/lib/haptics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -48,6 +49,7 @@ export default function AchievementUnlockModal({
 
   useEffect(() => {
     if (visible) {
+      haptic.celebrate();
       // Reset animations
       animationProgress.setValue(0);
       scaleAnimation.setValue(0);

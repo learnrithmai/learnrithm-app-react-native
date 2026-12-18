@@ -24,6 +24,7 @@ import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
 import { holdPendingRoute } from '@/services/deepLinkRouter';
 import { reportProgress } from '@/lib/achievements/store';
+import { haptic } from '@/lib/haptics';
 
 const AUTH_TOKEN_KEY = 'auth_access_token';
 // How long the screen waits for a session to appear when opened signed-out
@@ -153,6 +154,7 @@ export default function AssignmentDetailScreen() {
   // (cold start) — router.back() would no-op and strand the student. Fall
   // back to the dashboard only on an explicit tap.
   const goBack = useCallback(() => {
+    haptic.tap();
     try {
       if (typeof router.canGoBack === 'function' && router.canGoBack()) {
         router.back();
@@ -194,6 +196,7 @@ export default function AssignmentDetailScreen() {
         const due = assignment?.dueDate ? new Date(assignment.dueDate).getTime() : NaN;
         reportProgress({ type: 'assignment_submitted', onTime: Number.isNaN(due) || Date.now() <= due });
       }
+      haptic.success();
       // Poll for grade
       for (let i = 0; i < 20; i++) {
         await new Promise(r => setTimeout(r, 1000));
@@ -206,6 +209,7 @@ export default function AssignmentDetailScreen() {
         } catch {}
       }
     } catch (e: any) {
+      haptic.error();
       setError(e.message || 'Failed to submit');
     } finally {
       setSubmitting(false);
@@ -213,6 +217,11 @@ export default function AssignmentDetailScreen() {
   };
 
   const setAnswer = (qid: string, val: string) => setAnswers(prev => ({ ...prev, [qid]: val }));
+  // Picking an option (not typing) gets a selection tick.
+  const pickAnswer = (qid: string, val: string) => {
+    haptic.select();
+    setAnswer(qid, val);
+  };
 
   // ─── Loading ─────────────────────────────────────────────────────────────
   if (loading) {
@@ -393,7 +402,7 @@ export default function AssignmentDetailScreen() {
                     <TouchableOpacity
                       key={oi}
                       style={[S.optionBtn, selected && S.optionSelected]}
-                      onPress={() => setAnswer(q.id, opt)}
+                      onPress={() => pickAnswer(q.id, opt)}
                     >
                       <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? Colors.primary : Colors.text.tertiary} />
                       <Text style={[S.optionText, selected && { color: Colors.primary, fontWeight: '600' }]}>{opt}</Text>
@@ -410,7 +419,7 @@ export default function AssignmentDetailScreen() {
                         <TouchableOpacity
                           key={val}
                           style={[S.tfBtn, selected && S.optionSelected]}
-                          onPress={() => setAnswer(q.id, val)}
+                          onPress={() => pickAnswer(q.id, val)}
                         >
                           <Text style={[S.tfText, selected && { color: Colors.primary, fontWeight: '600' }]}>
                             {val === 'true' ? 'True' : 'False'}

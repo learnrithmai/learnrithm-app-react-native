@@ -32,7 +32,7 @@ import {
   BorderRadius,
   Shadows,
 } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
 import { scanNotesToFile, NO_TEXT_MESSAGE } from '@/lib/scan';
@@ -125,16 +125,16 @@ export default function ChatSession() {
   const handleSend = async () => {
 
     if (isTyping) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
     if (!inputText.trim() && !uploadedFile) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Set typing state immediately
     setIsTyping(true);
@@ -233,6 +233,7 @@ export default function ChatSession() {
       },
       (fullContent, conversationId) => {
         // Handle completion
+        haptic.select(); // Kito's reply landed — the lightest tick
         setIsTyping(false);
       },
       (error) => {
@@ -255,12 +256,12 @@ export default function ChatSession() {
 
 
   const handleFileUpload = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setShowFileUpload(true);
   };
 
   const handlePickFile = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: [
@@ -289,7 +290,7 @@ export default function ChatSession() {
 
   /** Camera scan of paper notes → the same attachment slot a picked file uses. */
   const handleScanNotes = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const scanned = await scanNotesToFile();
       if (scanned.status === 'no_text') {
@@ -306,17 +307,17 @@ export default function ChatSession() {
   };
 
   const handleRemoveFile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setUploadedFile(null);
   };
 
   const handleCloseFileUpload = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowFileUpload(false);
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 

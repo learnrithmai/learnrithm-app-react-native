@@ -8,6 +8,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useHapticFeedback } from '@/hooks/useHapticFeedback';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { __resetHapticsForTests } from '@/lib/haptics';
 
 // Mock expo-haptics
 jest.mock('expo-haptics', () => ({
@@ -33,6 +34,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 describe('useHapticFeedback', () => {
   beforeEach(() => {
+    // The app-wide haptics gate caches the user's on/off choice; start each
+    // test from the default (on) so one test's "disabled" can't leak.
+    __resetHapticsForTests();
     jest.clearAllMocks();
     ( AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
   });

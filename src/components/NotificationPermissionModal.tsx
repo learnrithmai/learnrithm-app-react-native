@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { Colors } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { Platform } from 'react-native';
 
 const { width } = Dimensions.get('window');
@@ -53,7 +53,7 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
 
   useEffect(() => {
     if (visible) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       // Animate in
       Animated.parallel([
@@ -77,7 +77,7 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
 
   const openAppSettings = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       // Open app settings on both iOS and Android
       if (Platform.OS === 'ios') {
@@ -122,17 +122,17 @@ export const NotificationPermissionModal: React.FC<NotificationPermissionModalPr
   };
 
   const handleEnable = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
     onEnable();
   };
 
   const handleDisable = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onDisable();
   };
 
   const handleDismiss = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onDismiss();
   };
 

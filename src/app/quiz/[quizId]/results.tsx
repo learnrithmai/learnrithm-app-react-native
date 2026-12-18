@@ -26,7 +26,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import {
   Colors,
   Spacing,
@@ -292,7 +292,7 @@ export default function QuizResultsScreen() {
 
   const handleShare = async (platform: string) => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       // Log sharing analytics
       await logQuizEvent('QUIZ_RESULT_SHARED', {
@@ -320,7 +320,7 @@ export default function QuizResultsScreen() {
   };
 
   const handleTryAgain = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setIsRetrying(true);
 
     try {
@@ -391,7 +391,7 @@ export default function QuizResultsScreen() {
   };
 
   const handleCreateNew = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     router.push('/quiz');
   };
 
@@ -401,7 +401,7 @@ export default function QuizResultsScreen() {
   };
 
   const handleNextLesson = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     try {
       if (nextTopicId && courseId) {

@@ -18,6 +18,7 @@ import { createOliviaSession, isOliviaPipSupported } from '@/lib/olivia/runtime'
 import { getActiveOliviaSession, type OliviaSession, type OliviaState } from '@/lib/olivia/session';
 import { courseRoute } from '@/lib/widgets/constants';
 import { getWidgetData } from '@/lib/widgets/widgetData';
+import { haptic, setHapticsQuiet } from '@/lib/haptics';
 
 const IDLE_STATE: OliviaState = {
   phase: 'connecting', activity: 'listening', muted: false, speakerOn: true, backgrounded: false,
@@ -135,6 +136,15 @@ export default function TutorScreen() {
   // is authoritative at settle). Anchored to the CLIENT clock at mint receipt
   // so device clock skew can't make the timer jump; counts down to the same
   // reserved×60 cap Anam enforces server-side.
+  // No vibration may land on Olivia's voice: hold the app-wide quiet flag for
+  // as long as her session is connecting or live, and release it on the way
+  // out (ended / error / unmount).
+  useEffect(() => {
+    setHapticsQuiet(phase === 'connecting' || phase === 'live');
+    if (phase === 'error') haptic.error();
+    return () => setHapticsQuiet(false);
+  }, [phase]);
+
   useEffect(() => {
     if (phase !== 'live' || !sessionRef.current) return;
     const tick = () => setSecondsLeft(sessionRef.current?.secondsLeft() ?? 0);
@@ -209,7 +219,11 @@ export default function TutorScreen() {
         {phase !== 'error' && (
           <TouchableOpacity
             style={styles.endButton}
-            onPress={() => (phase === 'ended' ? router.back() : endSession())}
+            onPress={() => {
+              haptic.tap();
+              if (phase === 'ended') router.back();
+              else endSession();
+            }}
           >
             <Text style={styles.endButtonText}>
               {phase === 'live' ? 'End session' : phase === 'connecting' ? 'Cancel' : 'Close'}
@@ -255,20 +269,20 @@ export default function TutorScreen() {
           </TouchableOpacity>
         )}
         {phase === 'error' && errorCode === 'NO_CREDITS' && (
-          <TouchableOpacity style={styles.buyButton} onPress={() => setShowPacks(true)}>
+          <TouchableOpacity style={styles.buyButton} onPress={() => { haptic.tap(); setShowPacks(true); }}>
             <Text style={styles.buyButtonText}>Get tutor credits</Text>
           </TouchableOpacity>
         )}
         {phase === 'error' && errorCode === ConnectionClosedCode.MICROPHONE_PERMISSION_DENIED && (
           <TouchableOpacity
             style={styles.settingsButton}
-            onPress={() => { Linking.openSettings().catch(() => {}); }}
+            onPress={() => { haptic.tap(); Linking.openSettings().catch(() => {}); }}
           >
             <Text style={styles.settingsButtonText}>Open settings</Text>
           </TouchableOpacity>
         )}
         {phase === 'error' && (
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backButton} onPress={() => { haptic.tap(); router.back(); }}>
             <Text style={styles.backButtonText}>BACK TO LESSON</Text>
           </TouchableOpacity>
         )}

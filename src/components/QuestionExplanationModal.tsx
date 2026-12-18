@@ -30,7 +30,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { YouTubeVideoPlayer } from './YouTubeVideoPlayer';
 import { QuizQuestion } from '@/lib/api/client';
 import {
@@ -69,7 +69,7 @@ export const QuestionExplanationModal: React.FC<QuestionExplanationModalProps> =
   // Animate modal in/out
   useEffect(() => {
     if (visible) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
       Animated.timing(slideAnimation, {
         toValue: 0,
         duration: 300,
@@ -85,7 +85,7 @@ export const QuestionExplanationModal: React.FC<QuestionExplanationModalProps> =
   }, [visible, slideAnimation]);
 
   const handleClose = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onClose();
   };
 

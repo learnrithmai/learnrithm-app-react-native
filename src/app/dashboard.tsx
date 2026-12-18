@@ -52,6 +52,7 @@ import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
 import { pickContinueCourse, updateWidgetData } from '@/lib/widgets/widgetData';
 import { refreshAssignmentDueCountdowns } from '@/lib/widgets/assignmentDue';
+import { haptic } from '@/lib/haptics';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -269,10 +270,12 @@ export default function Dashboard() {
   }
 
   const handleNavigate = (route: string) => {
+    haptic.tap();
     router.push(route as any);
   };
 
   const handleUpgradeToPro = () => {
+    haptic.tap();
     router.push('/pricing');
   };
 

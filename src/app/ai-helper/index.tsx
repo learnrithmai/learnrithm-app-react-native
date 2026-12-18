@@ -38,7 +38,7 @@ import {
   BorderRadius,
   Shadows,
 } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
 import { scanNotesToFile, NO_TEXT_MESSAGE } from '@/lib/scan';
@@ -186,16 +186,16 @@ export default function AIHelper() {
 
   const handleSend = async () => {
     if (isTyping) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
     if (!inputText.trim() && !uploadedFile) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Set typing state immediately
     setIsTyping(true);
@@ -294,6 +294,7 @@ export default function AIHelper() {
       },
       (fullContent, conversationId) => {
         // Handle completion
+        haptic.select(); // Kito's reply landed — the lightest tick
         setIsTyping(false);
         setCurrentConversationId(conversationId);
         // Reload conversations to update list with newly created chat
@@ -323,12 +324,12 @@ export default function AIHelper() {
 
 
   const handleFileUpload = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setShowFileUpload(true);
   };
 
   const handlePickFile = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: [
@@ -392,17 +393,17 @@ export default function AIHelper() {
   };
 
   const handleRemoveFile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setUploadedFile(null);
   };
 
   const handleCloseFileUpload = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowFileUpload(false);
   };
 
   const handleNewChat = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setMessages([]);
     setInputText('');
     setCurrentConversationId(null);
@@ -412,7 +413,7 @@ export default function AIHelper() {
   };
 
   const handleOpenSession = async (conversationId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowHistory(false);
 
     try {
@@ -458,7 +459,7 @@ export default function AIHelper() {
 
 
   const handleDeleteSession = (conversationId: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    haptic.warning();
     Alert.alert(
       'Delete Chat',
       'Are you sure you want to delete this chat?',

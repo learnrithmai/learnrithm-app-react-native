@@ -27,7 +27,7 @@ import {
   Pressable,
   type ViewStyle,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -258,9 +258,7 @@ export default function StreakCompletionAnimation({
     }
 
     // Celebration haptic (best-effort — silently skipped if unavailable).
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-      () => undefined,
-    );
+    haptic.celebrate();
 
     // Card pop-in.
     cardOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
@@ -366,7 +364,7 @@ export default function StreakCompletionAnimation({
 
   // --- Handlers --------------------------------------------------------------
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    haptic.tap();
     onContinue?.();
   };
 

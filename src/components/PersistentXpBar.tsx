@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import { useAuth } from '@/context/AuthContext';
 import { Colors } from '@/styles/theme';
+import { haptic } from '@/lib/haptics';
 
 const ACCENT = '#0269E0'; // XP/level accent (matches XpLevelHeader)
 const GOLD = '#F5A623'; // streak / level-up accent
@@ -62,6 +63,13 @@ function PersistentXpBarInner() {
   const [trackWidth, setTrackWidth] = useState(0);
   const widthAnim = useMemo(() => new Animated.Value(0), []);
 
+  // XP gained (never on first paint) → a few ticks while the bar fills.
+  const prevPctRef = useRef(pct);
+  useEffect(() => {
+    if (pct > prevPctRef.current) haptic.countUp(500);
+    prevPctRef.current = pct;
+  }, [pct]);
+
   useEffect(() => {
     if (trackWidth <= 0) return;
     Animated.timing(widthAnim, {
@@ -82,6 +90,7 @@ function PersistentXpBarInner() {
 
   useEffect(() => {
     if (level > prevLevelRef.current) {
+      haptic.celebrate();
       Animated.sequence([
         Animated.timing(flashAnim, {
           toValue: 1,

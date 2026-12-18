@@ -13,7 +13,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { Haptics } from '@/lib/haptics';
 import { QuizConfetti } from './QuizConfetti';
 import { QuizSuccessAnimation } from './QuizSuccessAnimation';
 import { QuizScoreCelebration } from './QuizScoreCelebration';

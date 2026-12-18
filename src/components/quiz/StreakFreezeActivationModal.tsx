@@ -21,7 +21,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -92,7 +92,7 @@ const StreakFreezeActivationModal: React.FC<StreakFreezeActivationModalProps> = 
 
   useEffect(() => {
     if (visible) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       Animated.parallel([
         Animated.timing(fadeAnimation, {
@@ -126,7 +126,7 @@ const StreakFreezeActivationModal: React.FC<StreakFreezeActivationModalProps> = 
   };
 
   const handleCancel = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onCancel();
   };
 

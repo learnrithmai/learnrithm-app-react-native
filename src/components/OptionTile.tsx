@@ -10,7 +10,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, type AccessibilityRole } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
 
 export type OptionIcon = { name: keyof typeof Ionicons.glyphMap; tint: string };
@@ -43,7 +43,7 @@ export default function OptionTile({
   return (
     <Pressable
       onPress={() => {
-        Haptics.selectionAsync().catch(() => {});
+        haptic.select();
         onPress();
       }}
       disabled={disabled}

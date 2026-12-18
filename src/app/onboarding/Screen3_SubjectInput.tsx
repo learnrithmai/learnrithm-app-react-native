@@ -28,6 +28,7 @@ import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 /** Kito's required free-text question on this step. */
 export const GOAL_QUESTION = 'What do you want to learn, and why?';
@@ -47,6 +48,7 @@ export default function Screen3_SubjectInput() {
   }, [subject, goal]);
 
   const handleTrendingTopic = (topic: string) => {
+    haptic.select();
     setSubject(topic);
     // Provide haptic feedback
   };

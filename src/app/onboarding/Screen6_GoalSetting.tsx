@@ -35,6 +35,7 @@ import { DAILY_GOAL_OPTIONS, SCREEN_XP_VALUES, SCREEN_PROGRESS, ONBOARDING_COPY 
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 export default function Screen6_GoalSetting() {
   const insets = useSafeAreaInsets();
@@ -86,6 +87,7 @@ export default function Screen6_GoalSetting() {
   };
 
   const handleGoalSelect = (goalId: string, minutes: number) => {
+    haptic.select();
     if (selectedGoal) return;
 
     setSelectedGoal(goalId);

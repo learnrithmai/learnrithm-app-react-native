@@ -5,7 +5,8 @@
  * Manages vibration patterns, preferences, and provides type-safe APIs.
  */
 
-import * as Haptics from 'expo-haptics';
+import type { ImpactFeedbackStyle as ExpoImpactFeedbackStyle } from 'expo-haptics';
+import { Haptics } from '@/lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   VibrationPattern,
@@ -267,7 +268,7 @@ export class QuizVibrationManager {
    */
   private getIntensityStyle(
     intensity: 'light' | 'medium' | 'heavy'
-  ): Haptics.ImpactFeedbackStyle {
+  ): ExpoImpactFeedbackStyle {
     switch (intensity) {
       case 'light':
         return Haptics.ImpactFeedbackStyle.Light;

@@ -25,7 +25,7 @@ import {
   getQuizShufflePreference,
   type QuizShuffleSettings,
 } from '@/utils/quizSettingsStorage';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 interface ShuffleToggleProps {
   onSettingsChange?: (settings: QuizShuffleSettings) => void;
@@ -64,7 +64,7 @@ const ShuffleToggle: React.FC<ShuffleToggleProps> = ({
   };
 
   const handleToggleQuestions = async (value: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const newSettings = {
       ...settings,
@@ -76,7 +76,7 @@ const ShuffleToggle: React.FC<ShuffleToggleProps> = ({
   };
 
   const handleToggleOptions = async (value: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const newSettings = {
       ...settings,

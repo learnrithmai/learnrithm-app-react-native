@@ -7,7 +7,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import { useCourseCreation } from '@/context/CourseCreationContext';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 export default function CourseCreateIndex() {
   const router = useRouter();
@@ -22,7 +22,7 @@ export default function CourseCreateIndex() {
 
     // Reset the course creation context for a fresh start
     reset();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Navigate to the first step
     router.push('/course/create/Step1CourseSubject');

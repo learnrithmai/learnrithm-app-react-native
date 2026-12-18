@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { logQuizEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 
@@ -75,7 +75,7 @@ export function QuizResumeModal({
 
   useEffect(() => {
     if (visible) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       logQuizEvent('quiz_resume_prompt_shown', {
         [ANALYTICS_PARAMS.QUIZ_TITLE]: quizTitle || 'unknown',
         [ANALYTICS_PARAMS.QUIZ_PROGRESS]: progressSummary?.completionPercentage || 0,
@@ -92,7 +92,7 @@ export function QuizResumeModal({
   };
 
   const handleRestart = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     logQuizEvent('quiz_restart_selected', {
       [ANALYTICS_PARAMS.QUIZ_TITLE]: quizTitle || 'unknown',
     });
@@ -100,7 +100,7 @@ export function QuizResumeModal({
   };
 
   const handleDismiss = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     logQuizEvent('quiz_resume_dismissed', {
       [ANALYTICS_PARAMS.QUIZ_TITLE]: quizTitle || 'unknown',
     });

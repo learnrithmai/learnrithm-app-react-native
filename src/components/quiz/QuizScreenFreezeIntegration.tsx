@@ -21,7 +21,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 import StreakFreezeButton from './StreakFreezeButton';
 import StreakFreezeActiveIndicator from './StreakFreezeActiveIndicator';
@@ -93,9 +93,9 @@ const QuizScreenFreezeExample: React.FC<QuizScreenFreezeExampleProps> = ({
 
     // Haptic feedback
     if (correct) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.correct();
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.wrong();
     }
 
     // Calculate base points
@@ -118,7 +118,7 @@ const QuizScreenFreezeExample: React.FC<QuizScreenFreezeExampleProps> = ({
         setTimeout(() => {
           if (!isFreezeActive()) {
             setShowFreezePrompt(true);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            haptic.warning();
           }
         }, 1000);
       }
@@ -140,7 +140,7 @@ const QuizScreenFreezeExample: React.FC<QuizScreenFreezeExampleProps> = ({
   // Handle freeze activation
   const handleActivateFreeze = useCallback((freezeId?: string) => {
     if (isFreezeActive() || !hasAvailableFreezes()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
@@ -182,7 +182,7 @@ const QuizScreenFreezeExample: React.FC<QuizScreenFreezeExampleProps> = ({
           [{ text: 'Continue', onPress: () => {} }]
         );
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        haptic.error();
         Alert.alert('Activation Failed', result.message);
       }
     } catch (error) {
@@ -196,7 +196,7 @@ const QuizScreenFreezeExample: React.FC<QuizScreenFreezeExampleProps> = ({
     setShowActivationModal(false);
     setShowFreezePrompt(false);
     setSelectedFreezeId(null);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
   };
 
   // Next question

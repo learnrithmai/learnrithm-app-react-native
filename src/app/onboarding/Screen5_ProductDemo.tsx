@@ -57,6 +57,7 @@ import { logQuizEvent, logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/a
 import { maybePromptReview } from '@/services/appReview';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 import { storeOnboardingQuiz, OnboardingQuizAnswer } from '@/services/onboardingQuizCarryOver';
+import { haptic } from '@/lib/haptics';
 
 // "Focused Ember" tokens for the value-moment card. Kept local to this screen
 // (the rest of onboarding stays on the shared app palette).
@@ -190,6 +191,7 @@ export default function Screen5_ProductDemo() {
 
   const handleSelect = (index: number) => {
     if (revealed) return;
+    haptic.select();
     setSelectedIndex(index);
   };
 
@@ -199,6 +201,8 @@ export default function Screen5_ProductDemo() {
 
     setRevealed(true);
     setLastCorrect(correct);
+    if (correct) haptic.correct();
+    else haptic.wrong();
     answersRef.current.push({
       id: currentQuestion.id ?? currentIndex,
       question: currentQuestion.question,
@@ -224,6 +228,7 @@ export default function Screen5_ProductDemo() {
   const finalize = () => {
     if (finalizedRef.current) return;
     finalizedRef.current = true;
+    haptic.success();
     storeOnboardingQuiz({ subject: data.subject, answers: answersRef.current }).catch(console.error);
 
     // Record the score (shape: { subject, correct, total }) for Screen 10.
@@ -286,6 +291,7 @@ export default function Screen5_ProductDemo() {
 
   // Resilience path: skip the mini-quiz and keep the funnel moving.
   const handleSkip = () => {
+    haptic.tap();
     completeScreen(5);
     logOnboardingEvent('ONBOARDING_STEP_COMPLETED', {
       [ANALYTICS_PARAMS.STEP_NUMBER]: 5,

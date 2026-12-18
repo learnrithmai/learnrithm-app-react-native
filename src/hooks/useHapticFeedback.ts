@@ -12,7 +12,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import * as Haptics from 'expo-haptics';
+import type {
+  ImpactFeedbackStyle as ExpoImpactFeedbackStyle,
+  NotificationFeedbackType as ExpoNotificationFeedbackType,
+} from 'expo-haptics';
+import { Haptics, applyHapticSettings, HAPTIC_SETTINGS_KEY } from '@/lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Platform from 'react-native/Libraries/Utilities/Platform';
 
@@ -42,8 +46,6 @@ const DEFAULT_SETTINGS: HapticSettings = {
   reduceMotion: false,
 };
 
-// Storage key
-const HAPTIC_SETTINGS_KEY = 'haptic_feedback_settings';
 
 /**
  * Haptic Feedback Hook
@@ -66,6 +68,7 @@ export const useHapticFeedback = () => {
       if (savedSettings) {
         const parsed = JSON.parse(savedSettings);
         setSettings({ ...DEFAULT_SETTINGS, ...parsed });
+        applyHapticSettings(parsed);
       }
     } catch (error) {
       console.error('Failed to load haptic settings:', error);
@@ -85,6 +88,8 @@ export const useHapticFeedback = () => {
     }
     // Always update local state, even if storage fails
     setSettings(newSettings);
+    // ...and the app-wide gate, so the switch takes effect at once everywhere
+    applyHapticSettings(newSettings);
   };
 
   /**
@@ -98,7 +103,7 @@ export const useHapticFeedback = () => {
   /**
    * Get impact feedback style based on intensity
    */
-  const getImpactStyle = (intensity?: HapticIntensity): Haptics.ImpactFeedbackStyle => {
+  const getImpactStyle = (intensity?: HapticIntensity): ExpoImpactFeedbackStyle => {
     const targetIntensity = intensity || settings.intensity;
 
     switch (targetIntensity) {
@@ -150,7 +155,7 @@ export const useHapticFeedback = () => {
     if (!settings.enabled || settings.reduceMotion) return;
 
     try {
-      let notificationType: Haptics.NotificationFeedbackType;
+      let notificationType: ExpoNotificationFeedbackType;
 
       switch (type) {
         case 'success':

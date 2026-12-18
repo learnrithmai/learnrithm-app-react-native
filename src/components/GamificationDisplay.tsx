@@ -8,7 +8,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useGamification, ALL_ACHIEVEMENTS } from '@/context/GamificationContext';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 export default function GamificationDisplay() {
   const { state, addXP } = useGamification();
@@ -44,7 +44,7 @@ export default function GamificationDisplay() {
         <View style={[styles.streakCard, dailyStreak >= 3 && styles.streakCardBurning]}>
           <TouchableOpacity
             style={styles.streakContent}
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => haptic.tap()}
             activeOpacity={0.9}
           >
             <Text style={[styles.streakIcon, dailyStreak >= 3 && styles.streakIconBurning]}>🔥</Text>

@@ -29,6 +29,8 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { quizApi } from '@/lib/api/client';
+import { haptic } from '@/lib/haptics';
+import { playRankMoment } from '@/lib/haptics/moments';
 
 const ACCENT = '#0269E0';
 const GOLD = '#FFC800';
@@ -75,6 +77,8 @@ export default function LeaderboardScreen() {
 
       // Scroll to the current user's position
       const myIndex = list.findIndex((e) => e.isMe);
+      // Climbed since the last visit → celebrate (once per improvement).
+      if (myIndex >= 0) void playRankMoment(list[myIndex].rank);
       if (myIndex > 5 && listRef.current) {
         setTimeout(() => {
           listRef.current?.scrollToIndex({
@@ -98,6 +102,7 @@ export default function LeaderboardScreen() {
   }, [load]);
 
   const onRefresh = useCallback(() => {
+    haptic.tap();
     setRefreshing(true);
     load();
   }, [load]);
@@ -152,7 +157,10 @@ export default function LeaderboardScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => {
+            haptic.tap();
+            router.back();
+          }}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back"

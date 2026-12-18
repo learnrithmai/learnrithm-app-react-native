@@ -29,6 +29,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Colors } from '@/styles/theme';
+import { haptic } from '@/lib/haptics';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -47,6 +48,8 @@ export interface AppButtonProps {
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** Light tap on press (default on). Pass false for a silent button. */
+  haptics?: boolean;
 }
 
 const EDGE_HEIGHT = 4;
@@ -64,8 +67,15 @@ export default function AppButton({
   testID,
   accessibilityLabel,
   accessibilityHint,
+  haptics = true,
 }: AppButtonProps) {
   const inert = disabled || loading;
+
+  const handlePress = () => {
+    if (inert) return;
+    if (haptics) haptic.tap();
+    onPress();
+  };
 
   const fills: Record<AppButtonVariant, { fill: ViewStyle; edge: string; label: string }> = {
     primary: {
@@ -93,7 +103,7 @@ export default function AppButton({
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={inert}
       style={fill ? styles.fillContainer : undefined}
       accessibilityRole="button"

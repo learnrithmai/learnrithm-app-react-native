@@ -13,7 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import Purchases from 'react-native-purchases';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -93,7 +93,7 @@ export default function Screen12_Paywall() {
   };
 
   const handleDismiss = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('PAYWALL_DISMISSED', {
       trigger_source: PARAM_VALUES.PAYWALL_TRIGGER.ONBOARDING,
@@ -119,7 +119,7 @@ export default function Screen12_Paywall() {
   };
 
   const handlePurchaseCompleted = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
       method: user?.method || 'paywall',
@@ -176,7 +176,7 @@ export default function Screen12_Paywall() {
 
   const handlePurchaseError = (error: any) => {
     console.error('[Paywall] Purchase error:', error);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    haptic.error();
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
       error_code: error?.code || error?.underlyingError?.code || 'unknown',
@@ -194,7 +194,7 @@ export default function Screen12_Paywall() {
   };
 
   const handleRestoreCompleted = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
     try {
       await AsyncStorage.setItem('@learnrithm/onboarding_complete', 'true');
     } catch (error) {

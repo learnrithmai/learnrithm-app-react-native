@@ -8,7 +8,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -293,7 +293,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     try {
       setIsLoading(true);
       setAuthError(null);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       const response = await authService.login(credentials);
 
@@ -371,7 +371,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } catch (error: any) {
       const errorMessage = error.message || 'Login failed. Please try again.';
       setAuthError(errorMessage);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       // Don't throw error - let UI handle the error state
     } finally {
       setIsLoading(false);
@@ -382,7 +382,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     try {
       setIsLoading(true);
       setAuthError(null);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       const response = await authService.register(userData);
 
@@ -422,7 +422,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     } catch (error: any) {
       const errorMessage = error.message || 'Registration failed. Please try again.';
       setAuthError(errorMessage);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       // Don't throw error - let UI handle the error state
     } finally {
       setIsLoading(false);
@@ -432,7 +432,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       setIsLoading(true);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       // Log out from RevenueCat
       try {

@@ -20,7 +20,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -86,7 +86,7 @@ export const QuizRetry: React.FC<QuizRetryProps> = ({
     setIsAnimating(true);
 
     try {
-      await Haptics.triggerImpactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       if (onRetryWithOptions) {
         onRetryWithOptions(options || { mode: 'standard' });

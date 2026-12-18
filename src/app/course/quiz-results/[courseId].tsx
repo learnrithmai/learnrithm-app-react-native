@@ -26,6 +26,7 @@ import { quizApi } from '@/lib/api/client';
 import { QuizExportButton } from '@/components/quiz/QuizExportButton';
 import AppButton from '@/components/AppButton';
 import { useLanguage } from '@/context/LanguageContext';
+import { haptic } from '@/lib/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -149,7 +150,10 @@ export default function CourseQuizResultsScreen() {
       <TouchableOpacity
         key={quiz.id}
         style={styles.quizCard}
-        onPress={() => router.push(`/quiz-result/${quiz.id}`)}
+        onPress={() => {
+          haptic.tap();
+          router.push(`/quiz-result/${quiz.id}`);
+        }}
         activeOpacity={0.7}
       >
         {/* Header */}
@@ -286,7 +290,10 @@ export default function CourseQuizResultsScreen() {
           <TouchableOpacity
             key={tab.key}
             style={[styles.tab, selectedTab === tab.key && styles.tabActive]}
-            onPress={() => setSelectedTab(tab.key)}
+            onPress={() => {
+              haptic.select();
+              setSelectedTab(tab.key);
+            }}
             activeOpacity={0.7}
           >
             <Text style={[styles.tabLabel, selectedTab === tab.key && styles.tabLabelActive]}>
@@ -323,7 +330,10 @@ export default function CourseQuizResultsScreen() {
           <Text style={styles.errorMessage}>{error}</Text>
           <AppButton
             title="Go Back"
-            onPress={() => router.back()}
+            onPress={() => {
+            haptic.tap();
+            router.back();
+          }}
             style={styles.errorButton}
           />
         </View>

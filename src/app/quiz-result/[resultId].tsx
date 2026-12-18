@@ -29,6 +29,7 @@ import KitoAsk from '@/components/mascot/KitoAsk';
 import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
+import { haptic } from '@/lib/haptics';
 
 
 interface QuizResultDetail {
@@ -109,6 +110,15 @@ export default function QuizResultDetailsScreen() {
     fetchQuizResult();
   }, [resultId]);
 
+  // Score reveal: felt once, when the result first lands on screen.
+  const revealedResultId = quizResult?.id;
+  useEffect(() => {
+    if (!quizResult) return;
+    const total = Number(quizResult.totalQuestions) || 0;
+    haptic.result(total > 0 ? (Number(quizResult.score) / total) * 100 : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealedResultId]);
+
   const formatTime = (seconds?: number) => {
     if (!seconds) return 'N/A';
     const minutes = Math.floor(seconds / 60);
@@ -147,6 +157,7 @@ export default function QuizResultDetailsScreen() {
   };
 
   const handleViewExplanation = (question: any) => {
+    haptic.tap();
     setSelectedQuestion(question);
     setShowExplanationModal(true);
   };
@@ -182,6 +193,7 @@ export default function QuizResultDetailsScreen() {
       <TouchableOpacity
         style={styles.backButton}
         onPress={() => {
+          haptic.tap();
           try {
             router.back();
           } catch (error) {
@@ -257,7 +269,10 @@ export default function QuizResultDetailsScreen() {
           <View style={styles.filterButtons}>
             <TouchableOpacity
               style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
-              onPress={() => setFilter('all')}
+              onPress={() => {
+                haptic.select();
+                setFilter('all');
+              }}
               activeOpacity={0.8}
             >
               <Text style={styles.filterButtonText}>All Answers</Text>
@@ -266,7 +281,10 @@ export default function QuizResultDetailsScreen() {
             {quizResult.totalQuestions - quizResult.score > 0 && (
               <TouchableOpacity
                 style={[styles.filterButton, filter === 'incorrect' && styles.filterButtonActive]}
-                onPress={() => setFilter('incorrect')}
+                onPress={() => {
+                  haptic.select();
+                  setFilter('incorrect');
+                }}
                 activeOpacity={0.8}
               >
                 <Text style={styles.filterButtonText}>Incorrect Only</Text>

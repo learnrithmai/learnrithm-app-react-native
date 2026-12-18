@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -246,7 +246,7 @@ const FreezeIndicatorComponent: React.FC<FreezeIndicatorProps> = ({
       <TouchableOpacity
         style={styles.activateFreezeButton}
         onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          haptic.tap();
           onActivate();
         }}
         accessible={true}

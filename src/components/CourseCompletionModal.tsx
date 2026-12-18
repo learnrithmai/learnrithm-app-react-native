@@ -18,7 +18,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -106,20 +106,20 @@ export default function CourseCompletionModal({
   }, [visible, courseId]);
 
   const handleViewCertificate = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     // Navigate to certificate view
     router.push(`/course/certificate/${courseId}`);
     onClose();
   };
 
   const handleBackToCourse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
     onClose();
   };
 
   const handleViewResults = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push(`/course/quiz-results/${courseId}`);
     onClose();
   };

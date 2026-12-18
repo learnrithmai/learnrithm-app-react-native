@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getQuiz } from '@/constants/courseData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
 import { progressTracking, QuizCompletionRecord } from '@/services/progressTracking';
 import { quizErrorHandler, QuizError } from '@/utils/quizErrorHandler';
@@ -264,14 +264,14 @@ export default function QuizScreen() {
   const handleSelectAnswer = (answerIndex: number) => {
     if (showResults) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedAnswer(answerIndex);
   };
 
   const handleSubmitAnswer = () => {
     if (selectedAnswer === null || !currentQuestion?.options) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const isCorrect = selectedAnswer === (currentQuestion?.correctAnswer ?? -1);
 
@@ -288,9 +288,9 @@ export default function QuizScreen() {
     }
 
     if (isCorrect) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.correct();
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.wrong();
     }
 
     const answer: UserAnswer = {
@@ -304,7 +304,7 @@ export default function QuizScreen() {
   };
 
   const handleNextQuestion = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (currentQuestionIndex < (quiz?.questions?.length ?? 0) - 1) {
       const nextIndex = currentQuestionIndex + 1;
       setCurrentQuestionIndex(nextIndex);
@@ -325,7 +325,7 @@ export default function QuizScreen() {
   };
 
   const handleRetry = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setCurrentQuestionIndex(0);
     setSelectedAnswer(null);
     setShowExplanation(false);
@@ -334,7 +334,7 @@ export default function QuizScreen() {
   };
 
   const handleBackToLesson = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     router.back();
   };
 

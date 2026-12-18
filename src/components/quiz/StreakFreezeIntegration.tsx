@@ -21,7 +21,7 @@ import StreakFreezeButton from './StreakFreezeButton';
 import StreakFreezeActivationModal from './StreakFreezeActivationModal';
 import StreakFreezeActiveIndicator from './StreakFreezeActiveIndicator';
 import { QuizStreakState, FreezeInventory } from '@/types/quizStreak';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 // ============================================================================
 // TYPES
@@ -76,7 +76,7 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
       // Show prompt after wrong answer if freeze is available
       const timer = setTimeout(() => {
         setShowWrongAnswerPrompt(true);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        haptic.warning();
       }, 1000);
 
       return () => clearTimeout(timer);
@@ -86,7 +86,7 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
   // Handle freeze activation
   const handleActivateFreeze = useCallback(async (freezeId?: string) => {
     if (isFreezeActive() || !hasAvailableFreezes()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
@@ -97,7 +97,7 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
       );
 
       if (availableFreezes.length === 0) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        haptic.error();
         return;
       }
 
@@ -136,13 +136,13 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
         setSelectedFreeze(null);
         onFreezeActivated?.(true);
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        haptic.error();
         Alert.alert('Activation Failed', result.message);
         onFreezeActivated?.(false);
       }
     } catch (error) {
       console.error('Error activating freeze:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert('Error', 'Failed to activate freeze. Please try again.');
       onFreezeActivated?.(false);
     }
@@ -152,7 +152,7 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
   const handleCancelActivation = useCallback(() => {
     setShowActivationModal(false);
     setSelectedFreeze(null);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
   }, []);
 
   // Process answer through streak tracker
@@ -235,7 +235,7 @@ const StreakFreezeIntegration: React.FC<StreakFreezeIntegrationProps> = ({
           onConfirm={handleConfirmActivation}
           onCancel={() => {
             setShowWrongAnswerPrompt(false);
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            haptic.tap();
           }}
           currentStreak={streakState.currentStreak}
           streakTier={streakState.streakTier}

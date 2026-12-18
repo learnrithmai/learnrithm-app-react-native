@@ -41,7 +41,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Spacing, BorderRadius, Colors } from '@/styles/theme';
 import {
@@ -181,7 +181,6 @@ export default function Screen10_CourseReady() {
   // Non-fatal: on failure or empty payload we still advance to Page B with
   // the fallback plan so the storyline never blocks on the preview.
   const handleGenerate = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(console.error);
     setPhase('loading');
 
     const trimmed = gamifiedData.subject?.trim();
@@ -210,6 +209,7 @@ export default function Screen10_CourseReady() {
       // Default-expand every topic so subtopics are visible immediately —
       // the user's core complaint was "couldn't see the topics".
       setExpanded(new Set(resolved.map((t) => t.id)));
+      haptic.success();
       setPhase('ready');
     };
 
@@ -217,7 +217,7 @@ export default function Screen10_CourseReady() {
   };
 
   const toggleTopic = (topicId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(console.error);
+    haptic.select();
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(topicId)) {

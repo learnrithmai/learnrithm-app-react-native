@@ -31,7 +31,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { countries } from '@/constants/countries';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
@@ -64,13 +64,13 @@ export default function SignupStepCountry() {
   );
 
   const handleSelectCountry = (country: typeof countries[0]) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     update('country', country);
     setShowModal(false);
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!selectedCountry) return;
     if (askAdsConsent && !PERSONALISED_ADS_CHECKBOX_OPTIONAL && adsConsent !== true) {
       setAdsError('Please agree to personalised ads to continue');
@@ -81,7 +81,7 @@ export default function SignupStepCountry() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 

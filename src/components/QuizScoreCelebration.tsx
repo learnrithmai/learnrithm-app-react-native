@@ -14,6 +14,7 @@ import { View, StyleSheet, Text, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuizAnimations } from '@/hooks/useQuizAnimations';
 import { Colors, Spacing, Typography, BorderRadius } from '@/styles/theme';
+import { haptic } from '@/lib/haptics';
 
 interface QuizScoreCelebrationProps {
   score?: number;
@@ -73,6 +74,7 @@ export function QuizScoreCelebration({
     // Listen for score animation updates
     const listenerId = scoreAnimation.addListener(({ value }) => {
       setDisplayScore(Math.round(value));
+      haptic.tick(); // throttled inside — a few ticks as the score counts up
     });
 
     // Cleanup when animations complete
