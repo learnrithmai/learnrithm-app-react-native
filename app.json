@@ -135,6 +135,7 @@
             "name": "StreakGoal",
             "label": "Streak & daily goal",
             "description": "Your learning streak and today's goal",
+            "widgetCategory": "home_screen|keyguard",
             "minWidth": "110dp",
             "minHeight": "110dp",
             "targetCellWidth": 2,
@@ -150,6 +151,17 @@
             "minHeight": "110dp",
             "targetCellWidth": 4,
             "targetCellHeight": 2,
+            "updatePeriodMillis": 1800000,
+            "resizeMode": "horizontal|vertical"
+          },
+          {
+            "name": "QuestionOfTheDay",
+            "label": "Question of the day",
+            "description": "Answer today's question right from your home screen",
+            "minWidth": "250dp",
+            "minHeight": "180dp",
+            "targetCellWidth": 4,
+            "targetCellHeight": 3,
             "updatePeriodMillis": 1800000,
             "resizeMode": "horizontal|vertical"
           }

@@ -47,6 +47,23 @@ export function dailyDoneToday(data: WidgetData, now: Date = new Date()): number
   return data.dayKey === localDayKey(now) ? data.dailyDone : 0;
 }
 
+/** Has the streak been kept today? (false again after local midnight) */
+export function streakDoneToday(data: WidgetData, now: Date = new Date()): boolean {
+  return Boolean(data.streakDayKey) && data.streakDayKey === localDayKey(now);
+}
+
+/** "🔥 12 · done" / "🔥 12 · study today" — the lock-screen line. */
+export function streakStatusLine(data: WidgetData, now: Date = new Date()): string {
+  return `🔥 ${data.streak} · ${streakDoneToday(data, now) ? 'done' : 'study today'}`;
+}
+
+/** Local day key of the server's last streak activity, or undefined. */
+export function streakDayKeyFrom(lastActive: string | null | undefined): string | undefined {
+  if (!lastActive) return undefined;
+  const t = Date.parse(lastActive);
+  return Number.isFinite(t) ? localDayKey(new Date(t)) : undefined;
+}
+
 export function nextLessonLine(course: WidgetCourse): string {
   if ((course.progress ?? 0) >= 100) return 'Completed — review anytime';
   if (course.nextLesson) {

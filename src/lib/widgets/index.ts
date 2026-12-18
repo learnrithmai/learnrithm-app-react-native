@@ -34,4 +34,5 @@ export {
   refreshAssignmentDueCountdowns,
 } from './assignmentDue';
 export { isLiveActivitySupported, endAllLiveActivities } from './liveActivity';
+export { installQotdWidgetBridge, syncWidgetToken, clearQotdWidget } from './qotdWidget';
 export type { WidgetData, WidgetCourse, ProgressState, ProgressKind } from './types';

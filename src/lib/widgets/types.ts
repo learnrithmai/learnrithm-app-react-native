@@ -18,6 +18,11 @@ export interface WidgetData {
   signedIn: boolean;
   streak: number;
   streakActiveToday?: boolean;
+  /**
+   * Local yyyy-MM-dd of the last day the streak was kept. The widgets show
+   * "done" only while this is today, so they flip back at midnight on their own.
+   */
+  streakDayKey?: string;
   /** Daily tasks done today vs today's total (the "daily goal" ring). */
   dailyDone: number;
   dailyGoal: number;

@@ -8,6 +8,10 @@
  */
 export const APP_GROUP = 'group.com.learnrithm.learnrithmai.widgets';
 export const WIDGET_DATA_KEY = 'widgetData';
+/** Question of the day (targets/widgets/QuestionWidget.swift reads the same keys). */
+export const QOTD_WIDGET_KEY = 'qotd';
+export const QOTD_TOKEN_KEY = 'qotdToken';
+export const QOTD_API_BASE_KEY = 'apiBaseUrl';
 
 /** AsyncStorage copy, read by the Android widget task handler (headless JS). */
 export const ANDROID_WIDGET_STORAGE_KEY = 'learnrithm_widget_data';
@@ -16,6 +20,7 @@ export const ANDROID_WIDGET_STORAGE_KEY = 'learnrithm_widget_data';
 export const ANDROID_WIDGETS = {
   streak: 'StreakGoal',
   continueLearning: 'ContinueLearning',
+  question: 'QuestionOfTheDay',
 } as const;
 
 export const ANDROID_PROGRESS_CHANNEL_ID = 'generation-progress';

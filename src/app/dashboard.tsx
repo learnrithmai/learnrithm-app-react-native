@@ -35,6 +35,7 @@ import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
+import QuestionOfTheDayCard from '@/components/QuestionOfTheDayCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
@@ -442,6 +443,9 @@ export default function Dashboard() {
 
         {/* This week's streak, and what today needs to keep it. */}
         <StreakWeek />
+
+        {/* One question a day — also answerable from the push and the widget. */}
+        <QuestionOfTheDayCard />
 
         {/* Daily Tasks */}
         <DailyTasksCard />
