@@ -1,6 +1,7 @@
 import { Stack, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { useShortcuts } from '@/lib/shortcuts/useShortcuts';
 import { View } from 'react-native';
 import { ObserveRoot, Observe, useObserve } from 'expo-observe';
 import {
@@ -152,7 +153,7 @@ function RootLayoutNav({
   fontsLoaded: boolean;
   fontError: Error | null;
 }) {
-  const { isInitialLoading } = useAuth();
+  const { isInitialLoading, isAuthenticated } = useAuth();
   const { markInteractive } = useObserve();
 
   // Hide the splash screen once fonts are loaded AND the initial auth check is
@@ -172,6 +173,9 @@ function RootLayoutNav({
       markInteractive();
     }
   }, [fontsReady, isInitialLoading]);
+
+  // Home-screen quick actions + Siri shortcuts → expo-router.
+  useShortcuts({ ready: (fontsLoaded || !!fontError) && !isInitialLoading, signedIn: !!isAuthenticated });
 
   // ADD NAVIGATION TRACKING
   useSentryNavigationTracking();
