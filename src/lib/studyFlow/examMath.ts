@@ -87,3 +87,17 @@ export function clampDay(year: number, monthIndex: number, day: number): number 
   const last = new Date(year, monthIndex + 1, 0).getDate();
   return Math.max(1, Math.min(last, day));
 }
+
+/**
+ * The days of a month laid out in weeks starting on Monday, for the exam
+ * calendar: null pads the days before the 1st and after the last.
+ */
+export function monthGrid(year: number, monthIndex: number): (number | null)[][] {
+  const lead = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const last = new Date(year, monthIndex + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: last }, (_, i) => i + 1)];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}

@@ -15,32 +15,36 @@ interface MarkdownMathRendererProps {
 
 const markdownStyles = StyleSheet.create({
   // Headings
+  // Headings use the app's heading face by name: Typography.display only
+  // resolves a family on iOS/Android, and its 18px subtitle size read as body
+  // text, so "## Heading" in a lesson did not look like a heading.
   heading1: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.title,
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 24,
+    lineHeight: 30,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
     marginTop: Spacing.lg,
   },
   heading2: {
-    ...Typography.display,
-    fontSize: Typography.display.fontSize.subtitle,
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 20,
+    lineHeight: 26,
     color: Colors.text.primary,
     marginBottom: Spacing.md,
     marginTop: Spacing.lg,
   },
   heading3: {
-    ...Typography.display,
+    fontFamily: 'Urbanist_700Bold',
     fontSize: Typography.body.fontSize.large,
-    fontWeight: '700',
+    lineHeight: Typography.body.fontSize.large * 1.35,
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
     marginTop: Spacing.md,
   },
   heading4: {
-    ...Typography.display,
+    fontFamily: 'Urbanist_700Bold',
     fontSize: Typography.body.fontSize.regular,
-    fontWeight: '600',
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
     marginTop: Spacing.sm,

@@ -447,6 +447,9 @@ export default function Dashboard() {
         {/* This week's streak, and what today needs to keep it. */}
         <StreakWeek />
 
+        {/* Study lock: a timed, distraction-free session. */}
+        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
+
         {/* Exam mode: countdown, readiness and today's planned session. */}
         <ExamCard />
 
@@ -460,9 +463,6 @@ export default function Dashboard() {
 
         {/* The achievement closest to unlocking; opens /achievements. */}
         <NextAchievementCard />
-
-        {/* Study lock: a timed, distraction-free session. */}
-        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
 
         {/* Snap notes → quiz: camera to quiz in one flow. */}
         <TouchableOpacity

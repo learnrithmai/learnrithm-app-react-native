@@ -239,5 +239,5 @@ export function isResumable(saved: unknown): saved is FlowState {
 export function shareMessage(summary: StudySummary): string {
   const score = summary.proveTotal > 0 ? ` and scored ${summary.proveCorrect}/${summary.proveTotal} on the exit quiz` : '';
   const streak = summary.streakDays > 1 ? ` ${summary.streakDays}-day streak.` : '';
-  return `I just studied ${summary.title} for ${Math.max(1, summary.minutesFocused)} minutes on Learnrithm${score}.${streak} Study with me: https://app.learnrithm.com`;
+  return `I just studied ${summary.title} for ${Math.max(1, summary.minutesFocused)} minute${Math.max(1, summary.minutesFocused) === 1 ? '' : 's'} on Learnrithm${score}.${streak} Study with me: https://app.learnrithm.com`;
 }

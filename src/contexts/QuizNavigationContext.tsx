@@ -506,6 +506,13 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
   // SPECIAL NAVIGATION CASES
   // ============================================================================
 
+  // Declared before handleQuizCompletion, which lists it as a dependency.
+  const handleCourseCompletion = useCallback((courseId: string) => {
+    // Mark as final quiz and navigate to completion screen
+    setIsFinalQuiz(true);
+    navigateToCompletion(courseId);
+  }, [navigateToCompletion, setIsFinalQuiz]);
+
   const handleQuizCompletion = useCallback((
     quizId: string,
     courseId?: string,
@@ -519,12 +526,6 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
       navigateToResults(quizId, courseId);
     }
   }, [navigateToResults, handleCourseCompletion]);
-
-  const handleCourseCompletion = useCallback((courseId: string) => {
-    // Mark as final quiz and navigate to completion screen
-    setIsFinalQuiz(true);
-    navigateToCompletion(courseId);
-  }, [navigateToCompletion, setIsFinalQuiz]);
 
   const handleBackToLearning = useCallback(() => {
     // Navigate back to the last learning content
