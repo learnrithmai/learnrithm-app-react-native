@@ -27,7 +27,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { roleOptions } from '@/constants/onboardingOptions';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
@@ -47,12 +47,12 @@ export default function SignupStepWhoAreYou() {
   const selectedRole = state.whoAreYou;
 
   const handleSelectRole = (role: typeof roleOptions[0]) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     update('whoAreYou', role.id);
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!selectedRole) return;
     const role = roleOptions.find((r) => r.id === selectedRole);
     if (role) recordOnboardingAnswer(copy.signup.step5.title, role.label, { flow: 'signup' });
@@ -60,7 +60,7 @@ export default function SignupStepWhoAreYou() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 

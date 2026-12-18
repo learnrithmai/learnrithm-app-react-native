@@ -18,7 +18,7 @@ import { Spacing, Colors, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamification } from '@/context/GamificationContext';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import GamificationDisplay from '@/components/GamificationDisplay';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
@@ -45,7 +45,7 @@ export default function Step2FocusAreas() {
   const handleAddArea = () => {
     const trimmed = inputValue.trim();
     if (trimmed && !focusAreas.includes(trimmed) && focusAreas.length < MAX_AREAS) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       // Add XP and check achievements
       addXP(25);
@@ -67,14 +67,14 @@ export default function Step2FocusAreas() {
   };
 
   const handleRemoveArea = (area: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     update('focusAreas', focusAreas.filter((a) => a !== area));
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!canProceed) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
@@ -92,7 +92,7 @@ export default function Step2FocusAreas() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       router.back();
     } catch (error) {

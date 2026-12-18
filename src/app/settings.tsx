@@ -17,7 +17,7 @@
  * - Sophisticated typography
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -38,7 +38,14 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
-import * as Haptics from 'expo-haptics';
+import {
+  Haptics,
+  haptic,
+  isHapticsEnabled,
+  refreshHapticSettings,
+  setHapticsEnabled,
+  subscribeHapticsEnabled,
+} from '@/lib/haptics';
 import authService from '@/lib/api/authService';
 import oauthService from '@/lib/api/oauthService';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
@@ -64,19 +71,34 @@ export default function Settings() {
   // Restore-purchase flow (App Review 3.1.1)
   const [isRestoring, setIsRestoring] = useState(false);
 
+  // Vibration on/off — the one switch every haptic in the app obeys.
+  const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled());
+  useEffect(() => {
+    const unsubscribe = subscribeHapticsEnabled(setHapticsOn);
+    refreshHapticSettings().then(() => setHapticsOn(isHapticsEnabled()));
+    return unsubscribe;
+  }, []);
+
+  const handleToggleHaptics = async () => {
+    const next = !hapticsOn;
+    setHapticsOn(next);
+    await setHapticsEnabled(next);
+    if (next) haptic.success(); // feel it come back on
+  };
+
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Use router.replace instead of router.back to avoid navigation errors
     router.replace('/dashboard');
   };
 
   const handleProfile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push('/profile');
   };
 
   const handlePrivacyPolicy = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const privacyPolicyUrl = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
     if (privacyPolicyUrl) {
       Linking.openURL(privacyPolicyUrl).catch(err => {
@@ -88,7 +110,7 @@ export default function Settings() {
   };
 
   const handleTermsOfService = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const termsOfServiceUrl = process.env.EXPO_PUBLIC_TERMS_OF_SERVICE_URL;
     if (termsOfServiceUrl) {
       Linking.openURL(termsOfServiceUrl).catch(err => {
@@ -100,7 +122,7 @@ export default function Settings() {
   };
 
   const handleContactSupport = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const supportEmail = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || 'support@learnrithm.com';
     Linking.openURL(`mailto:${supportEmail}`).catch(err => {
       Alert.alert('Error', 'Could not open email client');
@@ -110,7 +132,7 @@ export default function Settings() {
   // Live chat with the support team (Zoho SalesIQ) — lives HERE in Settings,
   // not as a floating bubble on every screen (BUG-001/009 follow-up).
   const handleChatWithSupport = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       const { openZohoSalesIQChat } = await import('@/services/zohoSalesIQ');
       await openZohoSalesIQChat();
@@ -124,7 +146,7 @@ export default function Settings() {
   };
 
   const handleRateApp = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Native in-app review dialog when available (user stays in the app),
     // otherwise fall back to the store listing.
     const result = await requestAppReview();
@@ -139,7 +161,7 @@ export default function Settings() {
   };
 
   const handleLinkGoogleAccount = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const result = await oauthService.linkGoogleAccount();
       if (result.error) {
@@ -191,7 +213,7 @@ export default function Settings() {
     // Validate confirmation text
     if (confirmationText.trim().toLowerCase() !== 'delete account') {
       setTextError('Please type "delete account" exactly');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
 
@@ -232,7 +254,7 @@ export default function Settings() {
       }
 
       // Success - navigate first, then clear auth state to avoid flash of unmatched route
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setShowDeleteModal(false);
       setConfirmationText('');
       // Navigate to welcome screen before calling logout to avoid navigation conflicts
@@ -248,7 +270,7 @@ export default function Settings() {
       );
     } catch (error) {
       console.error('Delete account error:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert(
         'Deletion Failed',
         error instanceof Error ? error.message : 'Failed to delete account. Please try again.',
@@ -260,7 +282,7 @@ export default function Settings() {
   };
 
   const handleExportData = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     Alert.alert(
       'Export My Data',
@@ -315,7 +337,7 @@ export default function Settings() {
   };
 
   const handleClearCache = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     Alert.alert(
       'Clear Cache',
@@ -408,7 +430,7 @@ export default function Settings() {
   // App Review 3.1.1: users must be able to restore previous purchases and
   // manage their subscription without leaving the app's ecosystem.
   const handleRestorePurchases = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (isRestoring) return;
     try {
       setIsRestoring(true);
@@ -445,7 +467,7 @@ export default function Settings() {
   };
 
   const handleManageSubscription = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Open the platform-native subscription management page.
     const url =
       Platform.OS === 'ios'
@@ -625,6 +647,17 @@ export default function Settings() {
             Translates quiz screens. Your lessons, quizzes and AI answers also
             follow this language.
           </Text>
+        </View>
+
+        {/* Vibration Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Vibration</Text>
+          {renderSettingItem(
+            hapticsOn ? 'phone-portrait-outline' : 'notifications-off-outline',
+            hapticsOn ? 'Vibration: On' : 'Vibration: Off',
+            hapticsOn ? 'Tap to turn off taps and celebration buzzes' : 'Tap to turn vibration back on',
+            handleToggleHaptics
+          )}
         </View>
 
         {/* Linked Accounts Section */}
@@ -853,7 +886,7 @@ export default function Settings() {
                   setShowDeleteModal(false);
                   setConfirmationText('');
                   setTextError('');
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  haptic.tap();
                 }}
                 variant="secondary"
                 disabled={isDeleting}

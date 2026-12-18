@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
 import oauthService from '@/lib/api/oauthService';
@@ -113,14 +113,14 @@ export default function AuthChoiceScreen() {
   }, []);
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Use router.replace instead of router.back to avoid navigation errors
     router.replace('/');
   };
 
   const handleApple = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       setIsLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
@@ -260,7 +260,7 @@ export default function AuthChoiceScreen() {
 
   const handleGoogle = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       setIsLoading(true);
 
       // Check if running in Expo Go (native modules won't be available)
@@ -460,7 +460,7 @@ export default function AuthChoiceScreen() {
   };
 
   const handleEmail = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setAuthMethod('email');
     // Reset current step for email signup (starts from step 1)
     update('currentStep', 1);
@@ -468,7 +468,7 @@ export default function AuthChoiceScreen() {
   };
 
   const handleSignIn = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push('/auth/SignInScreen');
   };
 

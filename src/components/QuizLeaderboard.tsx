@@ -29,7 +29,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import Animated, {
   FadeInDown,
   FadeInUp,
@@ -102,7 +102,7 @@ const QuizLeaderboardComponent = function QuizLeaderboard({
   const [selectedTimeRange, setSelectedTimeRange] = useState<LeaderboardTimeRange>(currentTimeRange);
 
   const handleTimeRangeChange = useCallback((timeRange: LeaderboardTimeRange) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedTimeRange(timeRange);
     onTimeRangeChange?.(timeRange);
   }, [onTimeRangeChange]);

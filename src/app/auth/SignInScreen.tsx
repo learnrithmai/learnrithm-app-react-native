@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { useAuth } from '@/context/AuthContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import oauthService from '@/lib/api/oauthService';
@@ -144,7 +144,7 @@ export default function SignInScreen() {
   };
 
   const handleSignIn = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (!validate()) return;
 
@@ -166,17 +166,17 @@ export default function SignInScreen() {
   };
 
   const handleForgotPassword = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push('/auth/ForgotPasswordScreen');
   };
 
   const handleCreateAccount = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push('/auth/AuthChoiceScreen');
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // GO_BACK is unhandled when sign-in is the FIRST screen in history
     // (cold start after session expiry, deep link) — guard it and land on
     // the auth entry instead of erroring.
@@ -189,7 +189,7 @@ export default function SignInScreen() {
 
   const handleGoogleSignIn = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {
@@ -367,7 +367,7 @@ export default function SignInScreen() {
 
   const handleAppleSignIn = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       // Check if running in Expo Go (native modules won't be available)
       if (Constants.appOwnership === 'expo') {

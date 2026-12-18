@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -254,9 +254,9 @@ export const AnimatedAnswerOption: React.FC<AnimatedAnswerOptionProps> = ({
     if (isIncorrect && showResult) {
       shakeAnimation = shake(shakeAnim);
       shakeAnimation.start();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.wrong();
     } else if (isCorrect && showResult) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.correct();
     }
 
     return () => {
@@ -267,7 +267,7 @@ export const AnimatedAnswerOption: React.FC<AnimatedAnswerOptionProps> = ({
   const handlePress = () => {
     if (disabled) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const pressAnimation = Animated.sequence([
       Animated.timing(scaleAnim, {

@@ -17,7 +17,7 @@ import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
 import QuizStreakTracker from './QuizStreakTracker';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 import { calculatePoints } from '@/constants/quizData';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 // ============================================================================
 // EXAMPLE USAGE IN QUIZ SCREEN
@@ -84,14 +84,14 @@ export const QuizStreakIntegrationExample: React.FC = () => {
 
       // Haptic feedback
       if (isCorrect) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        haptic.correct();
 
         // Show tier upgrade notification if applicable
         if (calculationResult.isTierUpgrade) {
           console.log(`🎉 Tier Upgraded: ${calculationResult.previousTier} → ${calculationResult.tier}`);
         }
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        haptic.error();
 
         // Show freeze activation prompt if wrong answer and freeze is available
         if (!isFreezeActive() && hasAvailableFreezes()) {
@@ -126,7 +126,7 @@ export const QuizStreakIntegrationExample: React.FC = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       } else {
         console.log('❌ Failed to activate freeze:', result.message);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        haptic.warning();
       }
     } catch (error) {
       console.error('Error activating freeze:', error);

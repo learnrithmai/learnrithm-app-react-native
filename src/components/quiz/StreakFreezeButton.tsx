@@ -22,7 +22,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -278,7 +278,7 @@ const StreakFreezeButton: React.FC<StreakFreezeButtonProps> = ({
   const handlePress = async () => {
     if (!canActivate || isLoading) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (showFreezeSelector && availableFreezes.length > 1) {
       setShowSelector(true);

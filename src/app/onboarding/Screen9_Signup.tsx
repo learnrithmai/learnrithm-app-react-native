@@ -38,6 +38,7 @@ import oauthService from '@/lib/api/oauthService';
 import { storeAppleUserData, getAppleUserData } from '@/lib/utils/appleSecureStore';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 // XP count-up animation value
 const TOTAL_XP = 700; // Sum of all XP from screens 1-8 (screens 9-12 don't award XP)
@@ -116,6 +117,7 @@ export default function Screen9_Signup() {
   }, []);
 
   const handleGoogleSignIn = async () => {
+    haptic.tap();
     try {
       setIsLoading(true);
       setAuthMethod('google');
@@ -253,6 +255,7 @@ export default function Screen9_Signup() {
   };
 
   const handleAppleSignIn = async () => {
+    haptic.tap();
     try {
       setIsLoading(true);
       setAuthMethod('apple');

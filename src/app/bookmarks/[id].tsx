@@ -35,6 +35,7 @@ import {
   BookmarkStorageError,
 } from '@/services/quizBookmarkStorage';
 import AppButton from '@/components/AppButton';
+import { haptic } from '@/lib/haptics';
 
 // ============================================================================
 // MAIN COMPONENT
@@ -116,6 +117,7 @@ export default function BookmarkCollectionDetailScreen() {
   }, [id]);
 
   const onRefresh = useCallback(async () => {
+    haptic.tap();
     setIsRefreshing(true);
     await loadData();
     setIsRefreshing(false);
@@ -172,11 +174,13 @@ export default function BookmarkCollectionDetailScreen() {
 
     try {
       await removeBookmarkFromCollection(selectedBookmark.id, collection.id);
+      haptic.success();
       Alert.alert('Success', 'Bookmark removed from collection');
       setShowDeleteConfirm(false);
       setSelectedBookmark(null);
       await loadData();
     } catch (err) {
+      haptic.error();
       Alert.alert('Error', err instanceof BookmarkStorageError ? err.message : 'Failed to remove bookmark');
     }
   };
@@ -188,17 +192,20 @@ export default function BookmarkCollectionDetailScreen() {
   };
 
   const openNotesModal = (bookmark: QuizQuestionBookmark) => {
+    haptic.tap();
     setSelectedBookmark(bookmark);
     setBookmarkNotes(bookmark.notes || '');
     setShowNotesModal(true);
   };
 
   const openDeleteConfirm = (bookmark: QuizQuestionBookmark) => {
+    haptic.tap();
     setSelectedBookmark(bookmark);
     setShowDeleteConfirm(true);
   };
 
   const navigateToQuiz = (bookmark: QuizQuestionBookmark) => {
+    haptic.tap();
     // Navigate to the original quiz or question
     router.push(`/quiz/${bookmark.quizId}`);
   };
@@ -373,7 +380,10 @@ export default function BookmarkCollectionDetailScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => {
+            haptic.tap();
+            router.back();
+          }}
           accessibilityLabel="Go back"
           accessibilityRole="button"
         >

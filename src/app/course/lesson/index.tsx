@@ -34,6 +34,7 @@ import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import TutorCTACard from '@/components/TutorCTACard';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
+import { haptic } from '@/lib/haptics';
 
 
 export default function CourseLessonScreen() {
@@ -361,6 +362,7 @@ export default function CourseLessonScreen() {
   // only gate (enforced server-side); the tutor screen handles zero balance
   // with the buy-credits sheet.
   const handleOpenTutor = () => {
+    haptic.tap();
     router.push('/course/tutor');
   };
 
@@ -408,6 +410,7 @@ export default function CourseLessonScreen() {
           await quizApi.completeTopic(lesson.id, lesson.courseId);
         }
 
+        haptic.success();
         setCompletionStatus('completed');
 
         // Store the next step data for quiz completion
@@ -424,6 +427,7 @@ export default function CourseLessonScreen() {
         await quizApi.completeTopic(lesson.id, lesson.courseId);
       }
 
+      haptic.success();
       setCompletionStatus('completed');
 
       // Check if this was the final topic
@@ -472,6 +476,7 @@ export default function CourseLessonScreen() {
       }
     } catch (error) {
       console.error('Error getting next step:', error);
+      haptic.error();
       setCompletionStatus('error');
       setCompletionError(error instanceof Error ? error.message : 'Failed to complete lesson');
 
@@ -488,6 +493,7 @@ export default function CourseLessonScreen() {
   };
 
   const handlePreviousLesson = async () => {
+    haptic.tap();
     if (previousLesson && lesson?.courseId) {
       const previousLessonData = { ...previousLesson, courseId: lesson.courseId };
       await AsyncStorage.setItem('currentLessonData', JSON.stringify(previousLessonData));
@@ -571,6 +577,7 @@ export default function CourseLessonScreen() {
   };
 
   const handleLessonSelect = async (selectedLesson: any) => {
+    haptic.select();
     if (selectedLesson && lesson?.courseId) {
       const selectedLessonData = { ...selectedLesson, courseId: lesson.courseId };
       await AsyncStorage.setItem('currentLessonData', JSON.stringify(selectedLessonData));
@@ -580,6 +587,7 @@ export default function CourseLessonScreen() {
   };
 
   const toggleTopic = (topicId: string) => {
+    haptic.select();
     const newExpandedTopics = new Set(expandedTopics);
     if (newExpandedTopics.has(topicId)) {
       newExpandedTopics.delete(topicId);
@@ -609,6 +617,7 @@ export default function CourseLessonScreen() {
   }, [lesson?.youtubeVideoId, course?.metadata?.learningMaterials, isPro]);
 
   const handleUpgradeToPro = () => {
+    haptic.tap();
     setShowPremiumModal(false);
     router.push('/pricing');
   };
@@ -710,6 +719,7 @@ export default function CourseLessonScreen() {
 
       // (setQuizCompleted was removed — it referenced an undeclared setter and
       // threw at runtime; completion status below drives the UI instead.)
+      haptic.result(passed ? 100 : score);
       setCompletionStatus('completed');
 
       // Hide quiz modal
@@ -768,6 +778,7 @@ export default function CourseLessonScreen() {
 
     } catch (error) {
       console.error('Error completing quiz:', error);
+      haptic.error();
       setCompletionStatus('error');
       setCompletionError(error instanceof Error ? error.message : 'Failed to complete quiz');
 
@@ -830,6 +841,7 @@ export default function CourseLessonScreen() {
   };
 
   const handleActivateFreeze = async () => {
+    haptic.tap();
     try {
       const result = await activateFreeze();
       console.log('Freeze activated:', result);

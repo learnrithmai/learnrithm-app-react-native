@@ -31,7 +31,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { AlertTriangle, X } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   StreakAtRiskColors as C,
   StreakAtRiskMetrics as M,
@@ -102,17 +102,17 @@ export function StreakAtRiskBanner({
   }));
 
   const handleTakeQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onTakeQuiz();
   }, [onTakeQuiz]);
 
   const handleUseFreeze = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onUseFreeze();
   }, [onUseFreeze]);
 
   const handleDismiss = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     translateY.value = withTiming(
       A.enterFromY,
       { duration: A.dismissMs, easing: Easing.inOut(Easing.cubic) },

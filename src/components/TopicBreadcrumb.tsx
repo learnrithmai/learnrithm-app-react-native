@@ -27,7 +27,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -76,7 +76,7 @@ export const TopicBreadcrumb: React.FC<TopicBreadcrumbProps> = ({
     // Don't navigate if it's the current item
     if (item.current) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     if (onNavigate) {
       onNavigate(item);

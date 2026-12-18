@@ -30,7 +30,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { useGamification } from '@/context/GamificationContext';
 import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
@@ -136,7 +136,7 @@ export default function GroupQuiz() {
   };
 
   const handleCopyCode = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       await Clipboard.setString(generatedCode);
       setCodeCopied(true);
@@ -147,7 +147,7 @@ export default function GroupQuiz() {
   };
 
   const handleViewCodes = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowLeaderboard(true);
     // Load fresh quiz data when opening
     loadCreatedQuizzes();
@@ -252,7 +252,7 @@ export default function GroupQuiz() {
     setJoinCodeValidation(updateValidationState(joinCodeValidation, validation, true));
 
     if (!validation.isValid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert('Invalid Code', validation.error || 'Please enter a valid 6-character quiz code.');
       return;
     }
@@ -271,7 +271,7 @@ export default function GroupQuiz() {
 
     } catch (error) {
       console.error('Failed to join quiz:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert('Join Failed', 'Invalid quiz code or session has expired/expired.');
     } finally {
       setIsJoining(false);
@@ -279,13 +279,13 @@ export default function GroupQuiz() {
   };
 
   const handleSelectExam = (examId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setSelectedExam(examId);
     setShowYearSelection(true);
   };
 
   const handleSelectYear = (year: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setSelectedYear(year);
     const exam = exams.find(e => e.id === selectedExam);
     if (exam) {
@@ -296,7 +296,7 @@ export default function GroupQuiz() {
   };
 
   const handleBackToExams = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedExam(null);
     setSelectedYear(null);
     setShowYearSelection(false);
@@ -311,7 +311,7 @@ export default function GroupQuiz() {
     setQuestionCountValidation(updateValidationState(questionCountValidation, questionCountValidationResult, true));
 
     if (!topicValidationResult.isValid || !questionCountValidationResult.isValid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert(
         'Validation Error',
         'Please fix the errors before creating your live quiz.'
@@ -364,7 +364,7 @@ export default function GroupQuiz() {
     } catch (error) {
       console.error('Failed to create live quiz:', error);
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
 
       const errorMessage = error instanceof Error && error.message.includes('generate')
         ? 'Failed to generate quiz questions. Please try again.'
@@ -379,7 +379,7 @@ export default function GroupQuiz() {
   const handleShareCode = async () => {
     if (!generatedCode) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const joinLink = `https://app.learnrithm.com/quiz/join/${generatedCode}`;
       const message = `Join my live quiz! Code: ${generatedCode}\n${joinLink}`;
@@ -393,7 +393,7 @@ export default function GroupQuiz() {
   };
 
   const handlePDFUpload = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (isProcessingPDF) return;
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -424,7 +424,7 @@ export default function GroupQuiz() {
       const qs = quizResponse.questions || [];
       if (!Array.isArray(qs) || qs.length === 0) throw new Error('No questions generated');
       setPdfQuestions(qs);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       Alert.alert(
         'PDF Ready',
         `${qs.length} questions loaded from ${file.name}. Tap "Create Live Quiz" to go live.`
@@ -433,7 +433,7 @@ export default function GroupQuiz() {
       console.error('Group PDF upload failed:', error);
       setSelectedFile(null);
       setPdfQuestions(null);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert('PDF Failed', 'Could not generate questions from that PDF. Please try again.');
     } finally {
       setIsProcessingPDF(false);
@@ -542,7 +542,7 @@ export default function GroupQuiz() {
         animationType="slide"
         onRequestClose={() => {
           setShowLeaderboard(false);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          haptic.tap();
         }}
       >
         <View style={styles.modalOverlay}>
@@ -550,7 +550,7 @@ export default function GroupQuiz() {
             style={styles.modalBackdrop}
             onPress={() => {
               setShowLeaderboard(false);
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              haptic.tap();
             }}
             activeOpacity={1}
           />
@@ -563,7 +563,7 @@ export default function GroupQuiz() {
                   style={styles.closeSheetButton}
                   onPress={() => {
                     setShowLeaderboard(false);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    haptic.tap();
                   }}
                 >
                   <Ionicons name="close" size={24} color={Colors.text.primary} />
@@ -640,7 +640,7 @@ export default function GroupQuiz() {
         animationType="slide"
         onRequestClose={() => {
           setSelectedQuizForLeaderboard(null);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          haptic.tap();
         }}
       >
         <View style={styles.modalOverlay}>
@@ -648,7 +648,7 @@ export default function GroupQuiz() {
             style={styles.modalBackdrop}
             onPress={() => {
               setSelectedQuizForLeaderboard(null);
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              haptic.tap();
             }}
             activeOpacity={1}
           />
@@ -663,7 +663,7 @@ export default function GroupQuiz() {
                   style={styles.closeSheetButton}
                   onPress={() => {
                     setSelectedQuizForLeaderboard(null);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    haptic.tap();
                   }}
                 >
                   <Ionicons name="close" size={24} color={Colors.text.primary} />
@@ -774,7 +774,7 @@ export default function GroupQuiz() {
                 style={styles.modeCard}
                 onPress={() => {
                   setMode('join');
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  haptic.tap();
                 }}
                 activeOpacity={0.7}
               >
@@ -792,7 +792,7 @@ export default function GroupQuiz() {
                 style={styles.modeCard}
                 onPress={() => {
                   setMode('create');
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  haptic.tap();
                 }}
                 activeOpacity={0.7}
               >
@@ -849,7 +849,7 @@ export default function GroupQuiz() {
                 style={styles.backButton}
                 onPress={() => {
                   setMode(null);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  haptic.tap();
                 }}
                 activeOpacity={0.6}
               >
@@ -945,7 +945,7 @@ export default function GroupQuiz() {
                 style={styles.backButton}
                 onPress={() => {
                   setMode(null);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  haptic.tap();
                 }}
                 activeOpacity={0.6}
               >
@@ -1073,7 +1073,7 @@ export default function GroupQuiz() {
                   style={styles.optionCard}
                   onPress={() => {
                     setShowExamSheet(true);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    haptic.tap();
                   }}
                   activeOpacity={0.7}
                 >
@@ -1114,7 +1114,7 @@ export default function GroupQuiz() {
                   onPress={() => {
                     setSelectedFile(null);
                     setCreateTopic('');
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    haptic.tap();
                   }}
                   activeOpacity={0.7}
                 >
@@ -1217,7 +1217,7 @@ export default function GroupQuiz() {
                       setSelectedExam(null);
                       setSelectedYear(null);
                       setSelectedFile(null);
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      haptic.tap();
                     }}
                     activeOpacity={0.8}
                   >

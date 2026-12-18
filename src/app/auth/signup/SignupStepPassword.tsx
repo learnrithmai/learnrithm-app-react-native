@@ -29,7 +29,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
@@ -95,7 +95,7 @@ export default function SignupStepPassword() {
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (validate()) {
       update('password', password);
@@ -106,7 +106,7 @@ export default function SignupStepPassword() {
   const [showPassword, setShowPassword] = useState(false);
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 

@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system';
 import { getCourseData } from '@/constants/courseData';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import AppButton from '@/components/AppButton';
 
 // Coursera-inspired color palette
@@ -78,7 +78,7 @@ export default function DownloadScreen() {
   }, [course]);
 
   const handleDownloadAll = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (isDownloading) return;
 
@@ -110,11 +110,11 @@ export default function DownloadScreen() {
     }
 
     setIsDownloading(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
   };
 
   const handleDeleteItem = (itemId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     Alert.alert(
       'Delete Downloaded Content',
@@ -137,7 +137,7 @@ export default function DownloadScreen() {
   };
 
   const handleDeleteAll = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     Alert.alert(
       'Delete All Downloads',
@@ -158,7 +158,7 @@ export default function DownloadScreen() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       router.back();
     } catch (error) {
@@ -251,7 +251,7 @@ export default function DownloadScreen() {
           <TouchableOpacity
             style={[styles.toggleButton, autoDownload && styles.toggleButtonActive]}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              haptic.tap();
               setAutoDownload(!autoDownload);
             }}
             activeOpacity={0.7}
@@ -293,7 +293,7 @@ export default function DownloadScreen() {
               <TouchableOpacity
                 style={styles.downloadItemButton}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  haptic.tap();
                   // Simulate single item download
                   const items = [...downloadItems];
                   items[index] = { ...items[index], status: 'downloading' as const };

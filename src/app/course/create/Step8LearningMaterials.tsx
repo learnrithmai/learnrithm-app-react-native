@@ -18,7 +18,7 @@ import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useAuth } from '@/context/AuthContext';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const human = (s: string) => s.replace(/[-_]+/g, ' ');
@@ -49,7 +49,7 @@ export default function Step8LearningMaterials() {
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     update('learningMaterials', materialsId);
   };
 
@@ -63,9 +63,9 @@ export default function Step8LearningMaterials() {
   };
 
   const handleCreateCourse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!canProceed) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
     logCourseEvent('WIZARD_STEP_COMPLETED', {
@@ -76,7 +76,7 @@ export default function Step8LearningMaterials() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       router.back();
     } catch (error) {

@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { LevelUpCelebration } from '@/types/quizGamification';
 import AppButton from '@/components/AppButton';
+import { haptic } from '@/lib/haptics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -44,6 +45,7 @@ export default function LevelUpCelebrationModal({
 
   useEffect(() => {
     if (visible) {
+      haptic.celebrate();
       // Reset animations
       levelAnimation.setValue(0);
       xpAnimation.setValue(0);

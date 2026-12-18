@@ -30,7 +30,7 @@ import AppButton from '@/components/AppButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useAuth } from '@/context/AuthContext';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { assignmentApi, Assignment as ApiAssignment } from '@/lib/api/client';
 import Mascot from '@/components/mascot/Mascot';
 
@@ -150,12 +150,12 @@ export default function Assignments() {
   };
 
   const handleAssignmentPress = (assignment: Assignment) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push(`/assignments/${assignment.id}`);
   };
 
   const handleFilterPress = (newFilter: typeof filter) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setFilter(newFilter);
   };
 

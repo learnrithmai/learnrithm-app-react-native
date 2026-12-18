@@ -46,6 +46,7 @@ import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
+import { haptic } from '@/lib/haptics';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -259,10 +260,12 @@ export default function Dashboard() {
   }
 
   const handleNavigate = (route: string) => {
+    haptic.tap();
     router.push(route as any);
   };
 
   const handleUpgradeToPro = () => {
+    haptic.tap();
     router.push('/pricing');
   };
 

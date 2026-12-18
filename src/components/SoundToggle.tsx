@@ -15,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSimpleSoundControl } from '@/hooks/useSoundPreferences';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 interface SoundToggleProps {
   size?: number;
@@ -35,7 +35,7 @@ export const SoundToggle: React.FC<SoundToggleProps> = ({
 
   const handleToggle = async () => {
     // Haptic feedback
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Animate button press
     Animated.sequence([

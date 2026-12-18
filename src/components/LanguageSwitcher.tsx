@@ -25,14 +25,14 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 export const LanguageSwitcher: React.FC = () => {
   const { currentLanguage, supportedLanguages, changeLanguage, t } = useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const handleLanguageSelect = async (languageCode: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     await changeLanguage(languageCode);
     setIsModalVisible(false);

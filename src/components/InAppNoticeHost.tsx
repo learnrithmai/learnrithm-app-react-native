@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { haptic } from '@/lib/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Colors } from '@/styles/theme';
@@ -28,6 +29,7 @@ export default function InAppNoticeHost() {
   useEffect(() => {
     const unsubscribe = subscribeInAppNotices((next) => {
       setNotice(next);
+      haptic.select(); // the banner arriving — a soft tick, never a buzz
       anim.setValue(0);
       Animated.timing(anim, { toValue: 1, duration: 220, useNativeDriver: true }).start();
       if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -43,6 +45,7 @@ export default function InAppNoticeHost() {
   if (!notice) return null;
 
   const onPress = () => {
+    haptic.tap();
     const route = notice.route;
     hide();
     if (route) {

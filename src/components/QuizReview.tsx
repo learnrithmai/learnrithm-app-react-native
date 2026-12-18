@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -118,12 +118,12 @@ export function QuizReview({
   }, [visible]);
 
   const handleFilterChange = (newFilter: FilterType) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setFilter(newFilter);
   };
 
   const toggleExplanation = (questionId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setExpandedExplanations(prev => {
       const newSet = new Set(prev);
       if (newSet.has(questionId)) {
@@ -136,12 +136,12 @@ export function QuizReview({
   };
 
   const handleQuestionPress = (questionId: string, index: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     onQuestionPress?.(questionId, index);
   };
 
   const handleClose = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     onClose();
   };
 

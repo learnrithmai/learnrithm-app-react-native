@@ -16,7 +16,7 @@ import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 
 const MAX_LENGTH = 100;
@@ -46,9 +46,9 @@ export default function Step1CourseSubject() {
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!canProceed) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
     logCourseEvent('WIZARD_STEP_COMPLETED', {
@@ -67,7 +67,7 @@ export default function Step1CourseSubject() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       router.back();
     } catch (error) {

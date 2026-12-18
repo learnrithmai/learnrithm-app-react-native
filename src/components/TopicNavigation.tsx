@@ -28,7 +28,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { TopicProgress } from '@/services/progressTracking';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -74,7 +74,7 @@ export const TopicNavigation: React.FC<TopicNavigationProps> = ({
   const handleNext = () => {
     if (disableNext || !nextTopic) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     // Check if quiz is required for current topic
     if (currentTopic?.hasQuiz && currentTopic.quizRequired && !currentTopic.lessonCompleted) {
@@ -92,7 +92,7 @@ export const TopicNavigation: React.FC<TopicNavigationProps> = ({
   const handlePrevious = () => {
     if (disablePrevious || !previousTopic) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     if (onPrevious) {
       onPrevious();

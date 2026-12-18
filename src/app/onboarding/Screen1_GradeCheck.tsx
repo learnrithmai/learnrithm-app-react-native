@@ -42,6 +42,7 @@ import {
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 export default function Screen1_GradeCheck() {
   const insets = useSafeAreaInsets();
@@ -81,6 +82,7 @@ export default function Screen1_GradeCheck() {
   };
 
   const handleGradeSelect = (gradeId: string) => {
+    haptic.select();
     if (selectedGrade) return; // Prevent re-selection
 
     setSelectedGrade(gradeId);

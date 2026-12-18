@@ -10,7 +10,7 @@
  * - Settings persistence
  */
 
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   SoundSettings,
@@ -306,10 +306,10 @@ class QuizSoundManagerClass {
     try {
       switch (pattern) {
         case 'light':
-          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          haptic.tap();
           break;
         case 'medium':
-          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          haptic.tap();
           break;
         case 'heavy':
           await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);

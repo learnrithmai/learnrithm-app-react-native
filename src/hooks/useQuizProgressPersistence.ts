@@ -11,7 +11,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { QuizProgressStorage, QuizState } from '@/services/quizProgressStorage';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 // ============================================================================
 // TYPES
@@ -153,7 +153,7 @@ export function useQuizProgressPersistence(
 
   const saveProgress = useCallback(async (state: QuizState) => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
       await saveProgressInternal(state);
       setQuizState(state);
     } catch (err: any) {
@@ -172,7 +172,7 @@ export function useQuizProgressPersistence(
         throw new Error('No active quiz state');
       }
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       const updatedState: QuizState = {
         ...quizState,
@@ -199,7 +199,7 @@ export function useQuizProgressPersistence(
         throw new Error('No active quiz state');
       }
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       const updatedState: QuizState = {
         ...quizState,
@@ -220,7 +220,7 @@ export function useQuizProgressPersistence(
         throw new Error('No active quiz state');
       }
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       const updatedSkipped = quizState.skipped.includes(questionId)
         ? quizState.skipped
@@ -288,7 +288,7 @@ export function useQuizProgressPersistence(
         throw new Error('No active quiz state');
       }
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       const resetState: QuizState = {
         ...quizState,

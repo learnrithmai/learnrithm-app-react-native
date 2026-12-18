@@ -20,7 +20,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Haptics } from '@/lib/haptics';
 import {
   Colors,
   Typography,

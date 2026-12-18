@@ -29,7 +29,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -179,7 +179,7 @@ export default function QuizResultDisplay({
   };
 
   const handleRetry = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     logQuizEvent('quiz_retry_attempted', {
       [ANALYTICS_PARAMS.QUIZ_ID]: quizId,
       [ANALYTICS_PARAMS.SESSION_CODE]: sessionCode,
@@ -194,7 +194,7 @@ export default function QuizResultDisplay({
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     logQuizEvent('quiz_result_continue', {
       [ANALYTICS_PARAMS.QUIZ_ID]: quizId,
       [ANALYTICS_PARAMS.SESSION_CODE]: sessionCode,
@@ -210,7 +210,7 @@ export default function QuizResultDisplay({
   };
 
   const handleViewLeaderboard = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     logQuizEvent('leaderboard_viewed', {
       [ANALYTICS_PARAMS.SESSION_CODE]: sessionCode,
     });
@@ -221,7 +221,7 @@ export default function QuizResultDisplay({
   };
 
   const handleAnswerPress = (index: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedAnswer(selectedAnswer === index ? null : index);
   };
 

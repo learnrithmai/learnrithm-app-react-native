@@ -19,7 +19,7 @@ import Animated, {
   withSequence,
 } from 'react-native-reanimated';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 interface OnboardingCardProps {
   id: string;
@@ -58,7 +58,7 @@ export const OnboardingCard: React.FC<OnboardingCardProps> = ({
       });
 
       // Provide haptic feedback
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
     } else {
       // Reset to unselected
       scaleValue.value = withSpring(1, { damping: 15, stiffness: 200 });
@@ -76,7 +76,7 @@ export const OnboardingCard: React.FC<OnboardingCardProps> = ({
 
   const handlePress = () => {
     if (!disabled) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
       onPress(id);
     }
   };

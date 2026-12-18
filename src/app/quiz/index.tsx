@@ -30,7 +30,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { quizApi } from '@/lib/api/client';
@@ -127,7 +127,7 @@ export default function QuizCreation() {
       const newCount = Math.min(currentCount + 10, 100);
       setQuestionCount(newCount.toString());
       setQuestionCountValidation(updateValidationState(questionCountValidation, validateQuestionCount(newCount.toString())));
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
     }
   };
 
@@ -138,7 +138,7 @@ export default function QuizCreation() {
       setQuestionCount(newCount.toString());
       setQuestionCountValidation(updateValidationState(questionCountValidation, validateQuestionCount(newCount.toString())));
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
     }
   };
 
@@ -191,7 +191,7 @@ export default function QuizCreation() {
     setQuestionCountValidation(updateValidationState(questionCountValidation, questionCountValidationResult, true));
 
     if (!topicValidationResult.isValid || !questionCountValidationResult.isValid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert(
         'Validation Error',
         'Please fix the errors before creating your quiz.'
@@ -199,7 +199,7 @@ export default function QuizCreation() {
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     // Check for notification permission status before creating quiz
     const dismissed = await AsyncStorage.getItem('@notification_permission_dismissed');
@@ -354,7 +354,7 @@ export default function QuizCreation() {
         errorMessage = 'Could not connect to the quiz service. Please check your internet connection.';
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert(
         errorTitle,
         errorMessage,
@@ -420,7 +420,7 @@ export default function QuizCreation() {
   };
 
   const handleExamPrep = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowExamPrepSheet(true);
     // Fetch the bank catalog on first open (cached in component state after
     // that). The sheet falls back to the static AI list on failure.
@@ -430,7 +430,7 @@ export default function QuizCreation() {
   };
 
   const handlePDFUpload = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowPDFUploadSheet(true);
   };
 
@@ -548,13 +548,13 @@ export default function QuizCreation() {
   };
 
   const handleCloseExamSheet = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowExamPrepSheet(false);
     resetExamSheetState();
   };
 
   const handleSelectExam = (examId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     const exam = sheetExams.find(e => e.id === examId);
     if (!exam) return;
     setSelectedExam(examId);
@@ -569,7 +569,7 @@ export default function QuizCreation() {
   };
 
   const handleSelectSubject = (subjectId: string | null) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     const exam = sheetExams.find(e => e.id === selectedExam);
     if (!exam) return;
     setSelectedSubject(subjectId);
@@ -581,7 +581,7 @@ export default function QuizCreation() {
   };
 
   const handleSelectYear = (year: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setSelectedYear(year);
     const exam = sheetExams.find(e => e.id === selectedExam);
     if (exam) {
@@ -610,7 +610,7 @@ export default function QuizCreation() {
   };
 
   const handleBackStep = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (sheetStep === 'year') {
       const exam = sheetExams.find(e => e.id === selectedExam);
       if (exam && exam.isBank && exam.subjects.length > 1) {
@@ -729,7 +729,7 @@ export default function QuizCreation() {
         errorMessage = 'Could not connect to the quiz service. Please check your internet connection.';
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       Alert.alert(errorTitle, errorMessage, [{ text: 'OK' }]);
     } finally {
       setIsLoading(false);
@@ -737,13 +737,13 @@ export default function QuizCreation() {
   };
 
   const handleClosePDFSheet = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setShowPDFUploadSheet(false);
     setSelectedFile(null);
   };
 
   const handlePickFile = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: 'application/pdf',
@@ -849,7 +849,7 @@ export default function QuizCreation() {
   };
 
   const handleRemoveFile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedFile(null);
   };
 
@@ -990,7 +990,7 @@ export default function QuizCreation() {
                   ]}
                   onPress={() => {
                     setQuestionCount(count);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    haptic.tap();
                     const validation = validateQuestionCount(count);
                     setQuestionCountValidation(updateValidationState(questionCountValidation, validation, true));
                   }}
@@ -1126,7 +1126,7 @@ export default function QuizCreation() {
                 // validation state updates too — otherwise the Create button
                 // could stay disabled with a topic visibly filled in.
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  haptic.tap();
                   Keyboard.dismiss();
                   handleTopicChange(item.topic);
                 }}

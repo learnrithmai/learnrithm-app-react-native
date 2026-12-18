@@ -12,7 +12,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { quizApi, QuizQuestion, QuizSubmitResult, CompletedQuestion } from '@/lib/api/client';
 
 // ============================================================================
@@ -337,7 +337,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
     topicId?: string;
     courseId?: string;
   }) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const newQuizSession: QuizSession = {
       quizId: quizData.quizId,
@@ -364,7 +364,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const endQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     if (currentQuiz) {
       const updatedQuiz: QuizSession = {
@@ -377,7 +377,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   }, [currentQuiz]);
 
   const resetQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (currentQuiz) {
       const resetSession: QuizSession = {
@@ -400,28 +400,28 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   const goToQuestion = useCallback((index: number) => {
     if (!currentQuiz || index < 0 || index >= currentQuiz.questions.length) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: index } : null);
   }, [currentQuiz?.questions.length]);
 
   const nextQuestion = useCallback(() => {
     if (!currentQuiz || currentQuiz.currentIndex >= currentQuiz.questions.length - 1) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: prev.currentIndex + 1 } : null);
   }, [currentQuiz?.currentIndex, currentQuiz?.questions.length]);
 
   const previousQuestion = useCallback(() => {
     if (!currentQuiz || currentQuiz.currentIndex <= 0) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: prev.currentIndex - 1 } : null);
   }, [currentQuiz?.currentIndex]);
 
   const skipQuestion = useCallback(() => {
     if (!currentQuiz) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const currentQuestion = currentQuiz.questions[currentQuiz.currentIndex];
 
@@ -447,7 +447,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   const submitAnswer = useCallback((questionId: string | number, selectedAnswer: string | number, timeSpent?: number) => {
     if (!currentQuiz) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const currentQuestion = currentQuiz.questions.find((q) => q.id === questionId);
     if (!currentQuestion) return;
@@ -638,7 +638,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   }, [quizHistory]);
 
   const retryQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     resetQuiz();
   }, [resetQuiz]);
 
@@ -647,17 +647,17 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   // ============================================================================
 
   const navigateToResults = useCallback((quizId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push(`/course/quiz-results/${quizId}`);
   }, []);
 
   const navigateToTopics = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   }, []);
 
   const navigateToNextTopic = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // This would be customized based on app navigation structure
     router.back();
   }, []);
@@ -942,7 +942,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
 
   const enrollInCourse = useCallback((courseId: string, courseName: string) => {
     initializeCourseProgress({ courseId, courseName });
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
   }, [initializeCourseProgress]);
 
   // ============================================================================

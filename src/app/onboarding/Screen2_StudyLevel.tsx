@@ -40,6 +40,7 @@ import {
 import { XPBar } from '@/components/XPBar';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 export default function Screen2_StudyLevel() {
   const insets = useSafeAreaInsets();
@@ -76,6 +77,7 @@ export default function Screen2_StudyLevel() {
   };
 
   const handleLevelSelect = (levelId: string) => {
+    haptic.select();
     if (selectedLevel) return;
 
     setSelectedLevel(levelId);

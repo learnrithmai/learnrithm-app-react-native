@@ -10,7 +10,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Colors } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import RevenueCatUI from 'react-native-purchases-ui';
 import Purchases from 'react-native-purchases';
 import { initializeRevenueCat, getRevenueCatConfigStatus } from '@/services/revenuecat';
@@ -103,7 +103,7 @@ export default function Pricing() {
   }, []);
 
   const handleDismiss = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('PAYWALL_DISMISSED', {
       [ANALYTICS_PARAMS.TRIGGER_SOURCE]: PARAM_VALUES.PAYWALL_TRIGGER.MANUAL,
@@ -117,7 +117,7 @@ export default function Pricing() {
   };
 
   const handlePurchaseCompleted = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_COMPLETED', {
       method: user?.method || 'paywall',
@@ -153,7 +153,7 @@ export default function Pricing() {
     if (error?.message) {
       console.error('[Pricing] Error details:', error.message);
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    haptic.error();
 
     const dwellMs = Date.now() - paywallViewedAt.current;
     logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', {
@@ -171,7 +171,7 @@ export default function Pricing() {
   };
 
   const handleRestoreCompleted = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    haptic.success();
     logSubscriptionEvent('SUBSCRIPTION_RESTORED').catch(console.error);
     await refreshSubscriptionStatus();
     Alert.alert(
@@ -194,7 +194,7 @@ export default function Pricing() {
 
   const handleRestoreError = (error: any) => {
     console.error('[Pricing] Restore error:', error);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    haptic.error();
 
     let errorMessage = 'Could not restore your purchases. Please check your connection and try again.';
 
@@ -231,7 +231,7 @@ export default function Pricing() {
         onPurchaseCompleted={handlePurchaseCompleted}
         onPurchaseError={handlePurchaseError}
         onPurchaseCancelled={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          haptic.tap();
           logSubscriptionEvent('SUBSCRIPTION_PURCHASE_FAILED', { reason: 'cancelled' }).catch(console.error);
         }}
         onRestoreCompleted={handleRestoreCompleted}

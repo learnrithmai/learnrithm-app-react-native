@@ -17,6 +17,7 @@ import { type TpcMessage } from '@/components/ChatAdBanner';
 import { useAuth } from '@/context/AuthContext';
 import { checkAndSendUsageWarning } from '@/services/usageLimitNotifications';
 import { showInAppNotice } from '@/services/inAppNotice';
+import { haptic } from '@/lib/haptics';
 
 
 export default function CourseCreatedSuccess() {
@@ -161,6 +162,7 @@ export default function CourseCreatedSuccess() {
 
       // Navigate to course details using the actual course ID
       if (courseId) {
+        haptic.success();
         router.push(`/course/detail/${courseId}`);
       } else {
         console.error('No course ID available for navigation');
@@ -182,6 +184,7 @@ export default function CourseCreatedSuccess() {
     // A failed job must not be resumed by Try Again — forget it.
     if (courseJobKeyRef.current) clearPersistedJob(courseJobKeyRef.current);
     console.error('AI generation error:', error);
+    haptic.error();
     // Classify against the typed backend contract (429 + Retry-After,
     // retryable 502, 409 duplicate, 403 quota) and surface the specific,
     // honest message + retry affordance for what actually happened. The
@@ -254,6 +257,7 @@ export default function CourseCreatedSuccess() {
   };
 
   const handleCancelGeneration = () => {
+    haptic.tap();
     setShowProgress(false);
     router.back();
   };
@@ -526,7 +530,10 @@ export default function CourseCreatedSuccess() {
             )}
             <TouchableOpacity
               style={styles.errorLink}
-              onPress={() => router.push('/dashboard')}
+              onPress={() => {
+                haptic.tap();
+                router.push('/dashboard');
+              }}
               disabled={isRetrying}
               activeOpacity={0.6}
               accessibilityRole="button"

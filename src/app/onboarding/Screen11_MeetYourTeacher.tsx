@@ -23,6 +23,7 @@ import { Spacing, BorderRadius } from '@/styles/theme';
 import { useGamifiedOnboarding } from '@/context/GamifiedOnboardingContext';
 import { logOnboardingEvent } from '@/services/analytics';
 import { ANALYTICS_PARAMS } from '@/constants/analyticsEvents';
+import { haptic } from '@/lib/haptics';
 
 const VIDEO = require('../../assets/onboarding/olivia-intro.mp4');
 /** Video is portrait 768×1152 — the card keeps that aspect so she is framed
@@ -96,6 +97,7 @@ export default function Screen11_MeetYourTeacher() {
   }, [player]);
 
   const handleTeachMeNow = () => {
+    haptic.tap();
     router.push('/onboarding/Screen12_Paywall');
   };
 

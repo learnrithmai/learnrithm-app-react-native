@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
+import { Haptics } from '@/lib/haptics';
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import { QuizShareData, SharePlatform } from '@/types/quizSharing';
 import {
