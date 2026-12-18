@@ -10,6 +10,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import React, { useState } from 'react';
 import {
   View,
@@ -52,6 +54,8 @@ export default function SignupStepWhoAreYou() {
   const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!selectedRole) return;
+    const role = roleOptions.find((r) => r.id === selectedRole);
+    if (role) recordOnboardingAnswer(copy.signup.step5.title, role.label, { flow: 'signup' });
     router.push('/auth/signup/SignupStepInstitution');
   };
 
@@ -100,6 +104,8 @@ export default function SignupStepWhoAreYou() {
         </View>
 
         {/* Header */}
+        {/* The signup chat so far: the last answer and Kito's reply. */}
+        <KitoChatRecap flow="signup" />
         <MascotSays
           text={copy.signup.step5.title}
           detail={copy.signup.step5.subtitle}

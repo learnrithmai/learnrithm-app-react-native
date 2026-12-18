@@ -9,6 +9,7 @@
  * - Unexpected asymmetrical layout
  */
 
+import KitoOpener from '@/components/mascot/KitoOpener';
 import React, { useRef, useEffect, useState } from 'react';
 import {
   View,
@@ -503,6 +504,9 @@ export default function AuthChoiceScreen() {
         <Text style={styles.title}>{copy.authChoice.title}</Text>
         <Text style={styles.subtitle}>{copy.authChoice.subtitle}</Text>
       </Animated.View>
+
+      {/* Kito's opener (or the exchange so far): real context for the ads. */}
+      <KitoOpener />
 
       {/* Space for unexpected layout */}
       <View style={styles.dividerSpace} />

@@ -12,6 +12,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { ageBand, recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import React, { useState } from 'react';
 import {
   View,
@@ -69,6 +71,9 @@ export default function SignupStepAge() {
 
     if (!ageError) {
       update('age', age);
+      // Signup chat / ad context: an age band only, never the exact age.
+      const band = ageBand(age);
+      if (band) recordOnboardingAnswer(copy.signup.step3.title, band, { flow: 'signup' });
       router.push('/auth/signup/SignupStepCountry');
     }
   };
@@ -120,6 +125,8 @@ export default function SignupStepAge() {
         </View>
 
         {/* Header */}
+        {/* The signup chat so far: the last answer and Kito's reply. */}
+        <KitoChatRecap flow="signup" />
         <MascotSays
           text={copy.signup.step3.title}
           detail={copy.signup.step3.subtitle}

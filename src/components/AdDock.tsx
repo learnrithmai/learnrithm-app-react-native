@@ -26,15 +26,24 @@ import { usePathname } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/components/KeyboardInset';
-import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
+import ChatAdBanner from '@/components/ChatAdBanner';
 import { AD_ZONES } from '@/components/chatAdHtml';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import { describeSetupChoices } from '@/lib/ads/setupContext';
-import { onboardingAdMessages, useOnboardingChat } from '@/lib/ads/onboardingChat';
+import { usePairedChatAdMessages, type KitoFlow } from '@/lib/ads/onboardingChat';
 import { MIN_AD_ON_SCREEN_MS, useHeldValue } from '@/lib/ads/screenConversations';
 import { Colors, Spacing } from '@/styles/theme';
 
-const AD_MESSAGES: TpcMessage[] = [{ role: 'user', content: 'Learnrithm study app' }];
+/**
+ * Which Kito chat feeds a dock. Every dock path has one (no generic
+ * placeholder message anywhere): onboarding, course creation, and everything
+ * under /auth (Welcome / AuthChoice opener + the signup wizard).
+ */
+export function flowForPath(pathname: string): KitoFlow {
+  if (pathname.includes('/onboarding')) return 'onboarding';
+  if (pathname.includes('/course/create')) return 'course';
+  return 'signup';
+}
 
 /** Path fragment → screen hint fed to /ads/intent (drives per-screen relevance). */
 const SCREEN_CONTEXTS: [RegExp, string][] = [
@@ -83,16 +92,12 @@ export default function AdDock({
 }) {
   const pathname = usePathname();
   const { state: courseSetup } = useCourseCreation();
-  // Onboarding: the ads use the real Kito chat so far, and only change after a
-  // new answer (held for a few seconds so an ad on screen gets seen).
-  // Onboarding and course creation: real Kito chats (separate per flow).
-  const flow = pathname.includes('/onboarding') ? 'onboarding' : pathname.includes('/course/create') ? 'course' : null;
-  const onboarding = flow !== null;
-  const chat = useOnboardingChat(flow ?? 'onboarding');
-  const chatMessages = useHeldValue(
-    useMemo(() => onboardingAdMessages(chat), [chat]),
-    MIN_AD_ON_SCREEN_MS,
-  );
+  // Every flow is a real Kito chat (separate per flow). The ad only bids with
+  // complete pairs (Kito's reply waited for up to 3s, see
+  // usePairedChatAdMessages) and changes after a new answer, held for a few
+  // seconds so an ad on screen gets seen.
+  const flow = flowForPath(pathname);
+  const chatMessages = useHeldValue(usePairedChatAdMessages(flow), MIN_AD_ON_SCREEN_MS);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Short phones get a lower cap so the banner stays a thin footer.
@@ -112,29 +117,24 @@ export default function AdDock({
     // paddingBottom: the dock is the last thing on screen, so without the
     // inset its upgrade line sat underneath Android's gesture bar.
     <View style={[styles.bottomDock, { paddingBottom: insets.bottom }]}>
-      {onboarding ? (
-        // One persistent spot for the whole onboarding (no key per screen):
-        // a new request only when the transcript changes, never on navigation.
-        <ChatAdBanner
-          messages={chatMessages}
-          omitEmptyMessages
-          context={chatMessages.length ? undefined : contextForPath(pathname)}
-          maxAdHeight={cap}
-          compact
-          pair={!short}
-          placementId={AD_ZONES.setup}
-        />
-      ) : (
-        <ChatAdBanner
-          key={pathname}
-          messages={AD_MESSAGES}
-          context={describeSetupChoices(contextForPath(pathname), courseSetup)}
-          maxAdHeight={cap}
-          compact
-          pair={!short}
-          placementId={AD_ZONES.setup}
-        />
-      )}
+      {/* One persistent spot per flow (no key per screen): a new request
+          only when the transcript changes, never on navigation. Before the
+          first answer: the screen's own context (Koah article, Thrad). */}
+      <ChatAdBanner
+        messages={chatMessages}
+        omitEmptyMessages
+        context={
+          chatMessages.length
+            ? undefined
+            : flow === 'course'
+              ? describeSetupChoices(contextForPath(pathname), courseSetup)
+              : contextForPath(pathname)
+        }
+        maxAdHeight={cap}
+        compact
+        pair={!short}
+        placementId={AD_ZONES.setup}
+      />
     </View>
   );
 }

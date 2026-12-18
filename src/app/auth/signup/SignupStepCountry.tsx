@@ -10,6 +10,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import React, { useState } from 'react';
 import {
   View,
@@ -74,6 +76,7 @@ export default function SignupStepCountry() {
       setAdsError('Please agree to personalised ads to continue');
       return;
     }
+    recordOnboardingAnswer(copy.signup.step4.title, selectedCountry.name, { flow: 'signup' });
     router.push('/auth/signup/SignupStepWhoAreYou');
   };
 
@@ -140,6 +143,8 @@ export default function SignupStepCountry() {
         </View>
 
         {/* Header */}
+        {/* The signup chat so far: the last answer and Kito's reply. */}
+        <KitoChatRecap flow="signup" />
         <MascotSays
           text={copy.signup.step4.title}
           detail={copy.signup.step4.subtitle}

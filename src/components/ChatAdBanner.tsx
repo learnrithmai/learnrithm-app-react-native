@@ -386,6 +386,7 @@ function HolaBanner({
   omitEmptyMessages = false,
   onEmpty,
   onFill,
+  onAllEmpty,
 }: ChatAdBannerProps & HolaBannerExtraProps) {
   const router = useRouter();
   // AI intent only where a REAL conversation exists (AI-helper passes chatId).
@@ -469,12 +470,23 @@ function HolaBanner({
   );
 
   const slotEmpty = emptyHtml === html;
+  // Koah stand-in that never reports: treat it as empty after KOAH_WAIT_MS.
+  const [koahFilledHtml, setKoahFilledHtml] = useState<string | null>(null);
+  const koahStandIn = slotEmpty && !!koahClient && koahFallback;
+  useEffect(() => {
+    if (!koahStandIn || koahFilledHtml === html) return;
+    const t = setTimeout(() => onAllEmpty?.(), KOAH_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [koahStandIn, koahFilledHtml, html, onAllEmpty]);
   // One Koah request per Hola request (a new context gets a new Koah ad).
   const koahCacheKey = useMemo(() => `koah-${placementId}-${Date.now().toString(36)}-${html.length}`, [placementId, html]);
+  const withKoah = !!koahClient && koahFallback;
   const handleEmpty = useCallback(() => {
     setEmptyHtml(html);
     onEmpty?.();
-  }, [html, onEmpty]);
+    // Without a Koah stand-in the spot is now empty for good.
+    if (!withKoah) onAllEmpty?.();
+  }, [html, onEmpty, onAllEmpty, withKoah]);
   // Compact banners take no room until they have an ad to show.
   const [filledHtml, setFilledHtml] = useState<string | null>(null);
   const handleFill = useCallback(() => {
@@ -517,7 +529,7 @@ function HolaBanner({
       {/* Mediation: Hola had its turn and came back empty → Koah bids in the
           same slot, with the same on-screen context. */}
       {slotEmpty && koahClient && koahFallback && (
-        <KoahFallbackSlot messages={messages} screen={context} cacheKey={koahCacheKey} />
+        <KoahFallbackSlot messages={messages} screen={context} cacheKey={koahCacheKey} onNoFill={onAllEmpty} onFill={() => setKoahFilledHtml(html)} />
       )}
       {showUpgradeNudge && !slotEmpty && !waitingForAd && (
         <Pressable
@@ -567,6 +579,8 @@ interface HolaBannerExtraProps {
   koahFallback?: boolean;
   onEmpty?: () => void;
   onFill?: () => void;
+  /** Hola came back empty and so did its Koah stand-in (nothing on screen). */
+  onAllEmpty?: () => void;
 }
 
 /**
@@ -578,7 +592,41 @@ interface HolaBannerExtraProps {
  */
 export default function ChatAdBanner({ pair = true, ...props }: ChatAdBannerProps & { pair?: boolean }) {
   if (koahClient && pair) return <AdPair {...props} />;
-  return <HolaBanner {...props} />;
+  return <SingleBanner {...props} />;
+}
+
+function contextKeyFor(props: ChatAdBannerProps): string {
+  return `${props.placementId ?? ''}|${props.context ?? ''}|${props.messages.length}:${adMessagesFingerprint(props.messages)}`;
+}
+
+/**
+ * Bid again when a spot ended up empty: after PAIR_EMPTY_RETRY_MS, at most
+ * PAIR_EMPTY_MAX_RETRIES times for the same context (a new context resets it,
+ * since it is a new request anyway). Returns the key to mount the spot with
+ * (changes per retry → fresh auction) and the callback for "all empty".
+ */
+function useEmptySpotRetry(contextKey: string): { cellsKey: string; onAllEmpty: () => void } {
+  const [retry, setRetry] = useState({ key: contextKey, n: 0 });
+  const tries = retry.key === contextKey ? retry.n : 0;
+  const [emptyAt, setEmptyAt] = useState<string | null>(null);
+  const cellsKey = `${contextKey}#${tries}`;
+  useEffect(() => {
+    if (emptyAt !== cellsKey || tries >= PAIR_EMPTY_MAX_RETRIES) return;
+    const t = setTimeout(() => setRetry({ key: contextKey, n: tries + 1 }), PAIR_EMPTY_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [emptyAt, cellsKey, contextKey, tries]);
+  const onAllEmpty = useCallback(() => setEmptyAt(cellsKey), [cellsKey]);
+  return { cellsKey, onAllEmpty };
+}
+
+/**
+ * The single banner (`pair={false}`, short screens, or no Koah): Hola with
+ * Koah as its stand-in, and the same empty-spot retry as the pair, so a
+ * single spot never stays empty for a whole screen without bidding again.
+ */
+function SingleBanner(props: ChatAdBannerProps) {
+  const { cellsKey, onAllEmpty } = useEmptySpotRetry(contextKeyFor(props));
+  return <HolaBanner key={cellsKey} {...props} onAllEmpty={onAllEmpty} />;
 }
 
 /** Width (dp) the pair needs to sit on one line: Koah's smallest card is
@@ -592,6 +640,8 @@ const PAIR_EMPTY_RETRY_MS = 30000;
 /** …at most this many times for the same screen/context (Hola reads endless
  * re-requests as test traffic). */
 const PAIR_EMPTY_MAX_RETRIES = 2;
+/** Longest a pair waits for Koah to report a fill or no-fill. */
+const KOAH_WAIT_MS = 15000;
 
 /**
  * AdPair — one Hola ad and one Koah ad in the same spot, both slim.
@@ -609,25 +659,17 @@ const PAIR_EMPTY_MAX_RETRIES = 2;
  */
 function AdPair(props: ChatAdBannerProps) {
   const visible = useAdsVisible();
-  const contextKey = `${props.placementId ?? ''}|${props.context ?? ''}|${props.messages.length}:${adMessagesFingerprint(props.messages)}`;
+  const contextKey = contextKeyFor(props);
   // Empty-spot retries for THIS context (resets when the context changes,
   // because a new context is a new pair anyway).
-  const [retry, setRetry] = useState({ key: contextKey, n: 0 });
-  const tries = retry.key === contextKey ? retry.n : 0;
-  const [emptyAt, setEmptyAt] = useState<string | null>(null);
-  const cellsKey = `${contextKey}#${tries}`;
-  useEffect(() => {
-    if (emptyAt !== cellsKey || tries >= PAIR_EMPTY_MAX_RETRIES) return;
-    const t = setTimeout(() => setRetry({ key: contextKey, n: tries + 1 }), PAIR_EMPTY_RETRY_MS);
-    return () => clearTimeout(t);
-  }, [emptyAt, cellsKey, contextKey, tries]);
+  const { cellsKey, onAllEmpty } = useEmptySpotRetry(contextKey);
   if (!visible) return null;
   return (
     <AdPairCells
       key={cellsKey}
       {...props}
       contextKey={contextKey}
-      onAllEmpty={() => setEmptyAt(cellsKey)}
+      onAllEmpty={onAllEmpty}
     />
   );
 }
@@ -674,6 +716,14 @@ function AdPairCells(props: ChatAdBannerProps & { contextKey: string; onAllEmpty
       <HolaBanner {...holaProps} />
     ) : null;
 
+  // A Koah card that never reports (stalled request) must not hold the cell
+  // forever: after KOAH_WAIT_MS it counts as empty, so a second Hola auction
+  // takes the cell and the empty-spot retry can still fire.
+  useEffect(() => {
+    if (koah !== 'wait') return;
+    const t = setTimeout(() => setKoah((k) => (k === 'wait' ? 'empty' : k)), KOAH_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [koah]);
   const allEmpty = hola === 'empty' && koah === 'empty';
   useEffect(() => {
     if (allEmpty) onAllEmpty?.();

@@ -10,6 +10,8 @@
  */
 
 import MascotSays from '@/components/mascot/MascotSays';
+import KitoChatRecap from '@/components/mascot/KitoChatRecap';
+import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import React, { useState } from 'react';
 import {
   View,
@@ -60,6 +62,9 @@ export default function SignupStepDiscoveryReferral() {
     if (!isValid) return;
 
     update('howDidYouHear', discovery);
+    // Signup chat / ad context (the referral code is never recorded).
+    const found = discoveryOptions.find((o) => o.id === discovery);
+    if (found) recordOnboardingAnswer(copy.signup.step7.subtitle, found.label, { flow: 'signup' });
     update('referralCode', referralCode);
 
     // Complete signup - call backend API
@@ -209,6 +214,8 @@ export default function SignupStepDiscoveryReferral() {
         </View>
 
         {/* Header */}
+        {/* The signup chat so far: the last answer and Kito's reply. */}
+        <KitoChatRecap flow="signup" />
         <MascotSays
           text={copy.signup.step7.title}
           detail={copy.signup.step7.subtitle}
