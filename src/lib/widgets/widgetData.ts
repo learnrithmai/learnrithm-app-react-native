@@ -115,10 +115,32 @@ async function ensureLoaded() {
   const stored = await readStoredWidgetData();
   current = { ...stored, ...preLoadPatch, v: 1 };
   preLoadPatch = {};
+  notifyListeners();
 }
 
 export function getWidgetData(): WidgetData {
   return current;
+}
+
+type WidgetDataListener = (data: WidgetData) => void;
+const listeners = new Set<WidgetDataListener>();
+
+/** In-app observers of the same data (home-screen quick actions). */
+export function subscribeWidgetData(listener: WidgetDataListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyListeners() {
+  listeners.forEach((listener) => {
+    try {
+      listener(current);
+    } catch {
+      /* a listener must never break a widget write */
+    }
+  });
 }
 
 /**
@@ -136,6 +158,7 @@ export function updateWidgetData(patch: WidgetDataPatch, opts: { immediate?: boo
   }
   current = { ...current, ...applied, v: 1 };
   if (!loaded) preLoadPatch = { ...preLoadPatch, ...applied };
+  notifyListeners();
   return scheduleFlush(opts.immediate ? 0 : 300);
 }
 
@@ -144,6 +167,7 @@ export function clearWidgetData(): Promise<void> {
   current = { ...EMPTY_WIDGET_DATA };
   preLoadPatch = {};
   loaded = true;
+  notifyListeners();
   return scheduleFlush(0);
 }
 

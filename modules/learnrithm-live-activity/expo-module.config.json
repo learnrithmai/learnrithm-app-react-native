@@ -1,9 +1,18 @@
 {
-  "platforms": ["apple", "android"],
+  "platforms": [
+    "apple",
+    "android"
+  ],
   "apple": {
-    "modules": ["LearnrithmLiveActivityModule"]
+    "modules": [
+      "LearnrithmLiveActivityModule",
+      "LearnrithmScannerModule"
+    ]
   },
   "android": {
-    "modules": ["expo.modules.learnrithmliveactivity.LearnrithmDueNotificationModule"]
+    "modules": [
+      "expo.modules.learnrithmliveactivity.LearnrithmDueNotificationModule",
+      "expo.modules.learnrithmliveactivity.LearnrithmScannerModule"
+    ]
   }
 }

@@ -64,6 +64,14 @@ export interface CourseCreationState {
   // Step 8: Learning materials
   learningMaterials: string | null;
 
+  /**
+   * Optional: text from the learner's own scanned notes (Step 8 "Scan your
+   * notes"). Sent as `documentContent`, which the course generator already
+   * uses to ground the course in a document.
+   */
+  notesContent: string | null;
+  notesTitle: string | null;
+
   // Step 9: Selected subtopics (from TopicsSelection)
   selectedSubtopics: SelectedTopic[];
 
@@ -104,6 +112,8 @@ const initialState: CourseCreationState = {
   schoolName: '',
   curriculum: null,
   learningMaterials: null,
+  notesContent: null,
+  notesTitle: null,
   selectedSubtopics: [],
   currentStep: 1,
   totalSteps: 8,

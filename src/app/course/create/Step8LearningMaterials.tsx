@@ -8,7 +8,7 @@ import MascotSays from '@/components/mascot/MascotSays';
 import KitoChatRecap from '@/components/mascot/KitoChatRecap';
 import { recordOnboardingAnswer, resetOnboardingChat } from '@/lib/ads/onboardingChat';
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +20,8 @@ import { useAuth } from '@/context/AuthContext';
 import AppButton from '@/components/AppButton';
 import * as Haptics from 'expo-haptics';
 import { logCourseEvent, ANALYTICS_PARAMS } from '@/services/analytics';
+import { quizApi } from '@/lib/api/client';
+import { scanNotesToFile, NO_TEXT_MESSAGE } from '@/lib/scan';
 
 const human = (s: string) => s.replace(/[-_]+/g, ' ');
 
@@ -31,6 +33,42 @@ export default function Step8LearningMaterials() {
 
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [pendingSelection, setPendingSelection] = useState<string | null>(null);
+  const [isReadingNotes, setIsReadingNotes] = useState(false);
+
+  /**
+   * Optional: scan paper notes so the course is built around them. The pages
+   * go through the same /quiz/upload-document extraction as an uploaded
+   * file; the text rides along as `documentContent` when the course is
+   * generated.
+   */
+  const handleScanNotes = async () => {
+    if (isReadingNotes) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const scanned = await scanNotesToFile();
+      if (scanned.status === 'no_text') {
+        Alert.alert('No text found', NO_TEXT_MESSAGE);
+        return;
+      }
+      if (scanned.status !== 'ready') return;
+      setIsReadingNotes(true);
+      const upload = await quizApi.uploadDocument(scanned.file);
+      if (!upload?.extractedText) throw new Error('No text extracted');
+      update('notesContent', upload.extractedText);
+      update('notesTitle', scanned.title);
+    } catch (error) {
+      console.error('[Step8] scan notes failed:', error);
+      Alert.alert('Could not read your notes', 'Please try scanning them again.');
+    } finally {
+      setIsReadingNotes(false);
+    }
+  };
+
+  const handleRemoveNotes = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    update('notesContent', null);
+    update('notesTitle', null);
+  };
 
   const { courseSubject, learningMaterials, currentStep, totalSteps } = state;
 
@@ -162,6 +200,36 @@ export default function Step8LearningMaterials() {
               </TouchableOpacity>
             );
           })}
+
+          {/* Optional: build the course around the learner's own notes. */}
+          <TouchableOpacity
+            style={[styles.card, { borderColor: state.notesContent ? subjectColor : Colors.ui.border, borderStyle: state.notesContent ? 'solid' : 'dashed' }]}
+            onPress={state.notesContent ? handleRemoveNotes : handleScanNotes}
+            activeOpacity={0.8}
+            disabled={isReadingNotes}
+            accessibilityRole="button"
+            accessibilityLabel={state.notesContent ? 'Remove scanned notes' : 'Scan your notes with the camera'}
+          >
+            <View style={styles.cardContent}>
+              <View style={styles.iconContainer}>
+                {isReadingNotes ? (
+                  <ActivityIndicator color={subjectColor} />
+                ) : (
+                  <Ionicons name={state.notesContent ? 'document-text' : 'scan'} size={28} color={subjectColor} />
+                )}
+              </View>
+              <View style={styles.textContainer}>
+                <Text style={styles.label}>
+                  {isReadingNotes ? 'Reading your notes...' : state.notesContent ? 'Notes added' : 'Scan your notes'}
+                </Text>
+                <Text style={styles.description} numberOfLines={2}>
+                  {state.notesContent
+                    ? `${state.notesTitle || 'Scanned notes'} · tap to remove`
+                    : 'Optional: snap your class notes and the course is built around them'}
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
         </View>
       </ScrollView>
 

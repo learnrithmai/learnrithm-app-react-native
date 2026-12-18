@@ -452,6 +452,24 @@ export default function Dashboard() {
 
         <XpLevelHeader compact />
 
+        {/* Snap notes → quiz: camera to quiz in one flow. */}
+        <TouchableOpacity
+          style={styles.leaderboardRow}
+          onPress={() => handleNavigate('/scan-notes')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Snap your notes and turn them into a quiz"
+        >
+          <View style={[styles.leaderboardIcon, { backgroundColor: '#EEF2FF' }]}>
+            <Ionicons name="scan" size={22} color={Colors.primary} />
+          </View>
+          <View style={styles.leaderboardText}>
+            <Text style={styles.leaderboardTitle}>Snap notes → quiz</Text>
+            <Text style={styles.leaderboardSubtitle}>Photograph a page and get quizzed on it</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
+        </TouchableOpacity>
+
         {/* Stats Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your Progress</Text>
