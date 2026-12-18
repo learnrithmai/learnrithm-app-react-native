@@ -453,16 +453,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       await authService.logout();
 
-      // Home-screen widgets / Live Activities must not keep showing this
-      // user's streak or course after sign-out.
-      try {
-        const { clearWidgetData, endAllLiveActivities } = require('@/lib/widgets');
-        await clearWidgetData();
-        await endAllLiveActivities(null);
-      } catch (err) {
-        console.warn('[Auth] Failed to clear widget data:', err);
-      }
-
       // Clear notification permission first action data
       try {
         await clearFirstActionCompletion();

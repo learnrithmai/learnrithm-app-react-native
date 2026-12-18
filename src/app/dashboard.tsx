@@ -46,7 +46,6 @@ import WhatsAppJoinCard from '@/components/WhatsAppJoinCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
-import { pickContinueCourse, updateWidgetData } from '@/lib/widgets/widgetData';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -130,8 +129,6 @@ export default function Dashboard() {
         });
 
         setRecentCourses(transformedCourses);
-        // "Continue learning" home-screen widget.
-        updateWidgetData({ course: pickContinueCourse(transformedCourses) }).catch(() => {});
       }
 
       if (quizResponse && quizResponse.success && Array.isArray(quizResponse.quizResults)) {

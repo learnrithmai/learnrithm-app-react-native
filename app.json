@@ -125,37 +125,7 @@
     "expo-splash-screen",
     "expo-tracking-transparency",
     "expo-web-browser",
-    "@config-plugins/react-native-webrtc",
-    "@bacons/apple-targets",
-    [
-      "react-native-android-widget",
-      {
-        "widgets": [
-          {
-            "name": "StreakGoal",
-            "label": "Streak & daily goal",
-            "description": "Your learning streak and today's goal",
-            "minWidth": "110dp",
-            "minHeight": "110dp",
-            "targetCellWidth": 2,
-            "targetCellHeight": 2,
-            "updatePeriodMillis": 1800000,
-            "resizeMode": "horizontal|vertical"
-          },
-          {
-            "name": "ContinueLearning",
-            "label": "Continue learning",
-            "description": "Jump back into your current course",
-            "minWidth": "250dp",
-            "minHeight": "110dp",
-            "targetCellWidth": 4,
-            "targetCellHeight": 2,
-            "updatePeriodMillis": 1800000,
-            "resizeMode": "horizontal|vertical"
-          }
-        ]
-      }
-    ]
+    "@config-plugins/react-native-webrtc"
   ],
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
@@ -192,18 +162,13 @@
       ],
       "NSUserTrackingUsageDescription": "We use your data to improve your experience and deliver relevant ads while respecting your privacy.",
       "NSPrivacyTracking": true,
-      "NSMicrophoneUsageDescription": "Learnrithm uses the microphone so your AI teacher can hear you during live tutoring sessions.",
-      "NSSupportsLiveActivities": true,
-      "NSSupportsLiveActivitiesFrequentUpdates": true
+      "NSMicrophoneUsageDescription": "Learnrithm uses the microphone so your AI teacher can hear you during live tutoring sessions."
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
         "Default"
       ],
-      "aps-environment": "production",
-      "com.apple.security.application-groups": [
-        "group.com.learnrithm.learnrithmai.widgets"
-      ]
+      "aps-environment": "production"
     }
   },
   "android": {
