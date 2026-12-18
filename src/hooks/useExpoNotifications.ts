@@ -173,6 +173,25 @@ export type NotificationData = Record<string, unknown>;
  *   3. Anything unresolved (unknown type, missing id fields, null data) falls
  *      back to `/dashboard` so a tap never dead-ends.
  */
+/** Route for an XP-economy push, or null when the payload isn't one. */
+export function xpEconomyRoute(route: unknown, type: string): string | null {
+  const r = typeof route === 'string' ? route.trim().replace(/^\//, '') : '';
+  if (!r || !['league', 'shop', 'xp', 'streak'].includes(type)) return null;
+  switch (r) {
+    case 'league':
+      return '/league';
+    case 'shop':
+      return '/shop';
+    case 'streak':
+      return '/streak';
+    case 'progress':
+      // Level, coins, power-ups and the next unlock all live on the dashboard.
+      return '/dashboard';
+    default:
+      return null;
+  }
+}
+
 export function resolveDestination(data: NotificationData | null | undefined): string {
   if (!data || typeof data !== 'object') return '/dashboard';
 
@@ -187,6 +206,10 @@ export function resolveDestination(data: NotificationData | null | undefined): s
   const quizId = data.quizId == null ? '' : String(data.quizId);
   const resultId = data.resultId == null ? '' : String(data.resultId);
   const assignmentId = data.assignmentId == null ? '' : String(data.assignmentId);
+
+  // XP economy pushes: { type: league|shop|xp|streak, route: league|shop|progress|streak }.
+  const xpRoute = xpEconomyRoute(data.route, type);
+  if (xpRoute) return xpRoute;
 
   // 2. type → path fallback.
 

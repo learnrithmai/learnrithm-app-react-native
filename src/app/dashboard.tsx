@@ -41,6 +41,8 @@ import ExamCard from '@/components/ExamCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
+import CoinBadge from '@/components/xp/CoinBadge';
+import { EconomyStatus, LeagueCard, NextUnlockRow } from '@/components/xp/DashboardEconomy';
 import StreakBadge from '@/components/StreakBadge';
 import NextAchievementCard from '@/components/NextAchievementCard';
 import StreakCelebration from '@/components/StreakCelebration';
@@ -407,6 +409,7 @@ export default function Dashboard() {
             </TouchableOpacity>
             <StreakBadge />
             <XpBadge />
+            <CoinBadge />
             {isProUser ? (
               // Pro user: show their status instead of nagging them to
               // upgrade (BUG-022). Same pill shape as the upgrade button so
@@ -444,6 +447,9 @@ export default function Dashboard() {
           Good to see you, {userName.split(' ')[0]}!
         </Text>
 
+        {/* Running power-up / Pro pass, and the unused first-session 2×. */}
+        <EconomyStatus />
+
         {/* The course as a trail of lesson buttons: the blue one is next. */}
         {!loading && <LearningPath course={nextCourse} onOpen={handleNavigate} />}
 
@@ -463,6 +469,12 @@ export default function Dashboard() {
         <DailyTasksCard />
 
         <XpLevelHeader compact />
+
+        {/* Weekly league: tier, rank, gap and time left (opens /league). */}
+        <LeagueCard />
+
+        {/* What the next level unlocks. */}
+        <NextUnlockRow />
 
         {/* The achievement closest to unlocking; opens /achievements. */}
         <NextAchievementCard />
@@ -506,24 +518,6 @@ export default function Dashboard() {
           context="user is on their learning dashboard"
           slots={1}
         />
-
-        {/* Weekly ranking — a tap away, with the reason to look. */}
-        <TouchableOpacity
-          style={styles.leaderboardRow}
-          onPress={() => handleNavigate('/leaderboard')}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Open the XP leaderboard"
-        >
-          <View style={styles.leaderboardIcon}>
-            <Ionicons name="trophy" size={22} color="#B77900" />
-          </View>
-          <View style={styles.leaderboardText}>
-            <Text style={styles.leaderboardTitle}>Leaderboard</Text>
-            <Text style={styles.leaderboardSubtitle}>See who you can overtake this week</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
-        </TouchableOpacity>
 
         {/* WhatsApp community invite. Tapping opens WhatsApp natively with
             the channel loaded for one-tap join. */}

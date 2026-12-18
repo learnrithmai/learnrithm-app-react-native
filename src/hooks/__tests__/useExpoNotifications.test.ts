@@ -817,3 +817,15 @@ describe('student push routing', () => {
     ).toBe('/streak');
   });
 });
+
+describe('XP economy push routing', () => {
+  it('maps route league|shop|progress|streak to its screen', () => {
+    expect(resolveDestination({ type: 'league', route: 'league' } as any)).toBe('/league');
+    expect(resolveDestination({ type: 'shop', route: 'shop' } as any)).toBe('/shop');
+    expect(resolveDestination({ type: 'xp', route: 'progress' } as any)).toBe('/dashboard');
+    expect(resolveDestination({ type: 'streak', route: 'streak' } as any)).toBe('/streak');
+  });
+  it('an explicit destination still wins', () => {
+    expect(resolveDestination({ type: 'league', route: 'league', destination: '/x' } as any)).toBe('/x');
+  });
+});

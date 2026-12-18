@@ -512,6 +512,38 @@ export default function Profile() {
 
           <TouchableOpacity
             style={styles.actionCard}
+            onPress={() => router.push('/shop' as any)}
+            activeOpacity={0.8}
+            testID="profile-shop"
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="storefront-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Shop</Text>
+              <Text style={styles.actionSubtitle}>Spend coins on freezes, double XP and a Pro pass</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/league' as any)}
+            activeOpacity={0.8}
+            testID="profile-league"
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="podium-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>League</Text>
+              <Text style={styles.actionSubtitle}>This week's standings and last week's result</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
             onPress={() => router.push('/achievements' as any)}
             activeOpacity={0.8}
             testID="profile-achievements"

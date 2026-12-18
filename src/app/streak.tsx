@@ -471,13 +471,13 @@ export default function StreakScreen() {
         {/* --- Freeze CTA ------------------------------------------------------ */}
         {showFreezeBtn ? (
           <AppButton
-            title={`🛡️ Equip Freeze (${T.FREEZE_COST} coins)`}
-            onPress={handleEquipFreeze}
+            title={`Streak freeze · ${T.FREEZE_COST} coins`}
+            onPress={() => router.push('/shop' as any)}
             variant="secondary"
-            loading={purchasing}
             style={styles.freezeBtn}
-            accessibilityLabel={`Equip Streak Freeze for ${T.FREEZE_COST} coins`}
-            accessibilityHint="Spends 100 coins to protect your streak from one missed day."
+            accessibilityLabel="Get a streak freeze in the shop"
+            accessibilityHint="Opens the coin shop, where a freeze protects your streak from one missed day."
+            testID="streak-freeze-shop"
           />
         ) : null}
 
