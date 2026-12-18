@@ -23,6 +23,7 @@ import { ConversationProvider } from '@/context/ConversationContext';
 import { CourseCreationProvider } from '@/context/CourseCreationContext';
 import { GamificationProvider } from '@/context/GamificationContext';
 import { BadgeProvider } from '@/context/BadgeContext';
+import AchievementUnlockHost from '@/components/AchievementUnlockHost';
 import { QuizFlowProvider } from '@/context/QuizFlowContext';
 import { QuizNavigationProvider } from '@/contexts/QuizNavigationContext';
 import { QuizProgressProvider } from '@/context/QuizProgressContext';
@@ -366,6 +367,7 @@ function RootLayout() {
                                     />
                                     {/* After the navigator so the banner draws above screens. */}
                                     <InAppNoticeHost />
+                                    <AchievementUnlockHost />
                                   </QuizThemeProvider>
                                 </QuizProgressProvider>
                               </QuizNavigationProvider>

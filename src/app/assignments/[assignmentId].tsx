@@ -23,6 +23,7 @@ import {
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
 import { holdPendingRoute } from '@/services/deepLinkRouter';
+import { reportProgress } from '@/lib/achievements/store';
 
 const AUTH_TOKEN_KEY = 'auth_access_token';
 // How long the screen waits for a session to appear when opened signed-out
@@ -189,6 +190,10 @@ export default function AssignmentDetailScreen() {
         } as any);
       }
       endAssignmentDueCountdown(assignmentId, true).catch(() => {});
+      {
+        const due = assignment?.dueDate ? new Date(assignment.dueDate).getTime() : NaN;
+        reportProgress({ type: 'assignment_submitted', onTime: Number.isNaN(due) || Date.now() <= due });
+      }
       // Poll for grade
       for (let i = 0; i < 20; i++) {
         await new Promise(r => setTimeout(r, 1000));

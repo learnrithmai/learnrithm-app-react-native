@@ -20,6 +20,7 @@ import {
   registerGamificationStateSyncHandler,
 } from '@/types/quizGamification';
 import { updateWidgetData, streakDayKeyFrom } from '@/lib/widgets/widgetData';
+import { reportProgress, resetAchievementsSession } from '@/lib/achievements/store';
 
 // ----------------------------------------------------------------------------
 // Module-level shared cache
@@ -96,6 +97,14 @@ function fetchProgressInner(): Promise<UserProgress> {
       // Home-screen streak widget (no-op without the native widget build).
       // streakDayKey lets the lock-screen widget say "done" vs "study today".
       updateWidgetData({ streak: p.currentStreak ?? 0, streakDayKey: streakDayKeyFrom(p.lastActive) }).catch(() => {});
+      // Streak achievements + leaderboards (never throws).
+      reportProgress({
+        type: 'progress_synced',
+        currentStreak: p.currentStreak ?? 0,
+        bestStreak: Math.max(p.bestStreak ?? 0, p.maxStreak ?? 0),
+        totalXp: p.currentXp,
+        totalQuizzesCompleted: p.totalQuizzesCompleted,
+      });
       return p;
     })
     .finally(() => {
@@ -117,6 +126,7 @@ function fetchProgressInner(): Promise<UserProgress> {
 export function clearUserProgressCache(): void {
   _cache = null;
   _lastFetch = 0;
+  resetAchievementsSession();
   // Intentionally leave _inflight running — aborting an axios request from
   // here would require an AbortController plumbing change. Instead, the next
   // fetchProgress() call (after clear) starts a fresh request because _cache
