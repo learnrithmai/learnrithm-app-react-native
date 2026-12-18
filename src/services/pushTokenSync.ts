@@ -99,20 +99,23 @@ export function startPushTokenSync(userId: string, deps: PushTokenSyncDeps = {})
   const appState = deps.appState ?? AppState;
   const subs: { remove: () => void }[] = [];
 
-  if (typeof notifications?.addPushTokenListener === 'function') {
-    subs.push(
-      notifications.addPushTokenListener(() => {
-        // The native token rotated — the Expo token may have too.
-        syncPushTokenIfChanged(userId, notifications, { force: true }).catch(() => {});
-      })
-    );
-  }
+  // NO addPushTokenListener here. On iOS, getExpoPushTokenAsync (called by
+  // the sync) fires the push-token listener, which synced again, which fired
+  // it again: an endless loop that flooded POST /notifications/expo-token and
+  // starved every other request (screens showed no data). A rotated token is
+  // picked up by the foreground check below and at every launch instead.
 
   let lastState = 'active';
+  let syncing = false;
   subs.push(
     appState.addEventListener('change', (next: string) => {
-      if (next === 'active' && lastState !== 'active') {
-        syncPushTokenIfChanged(userId, notifications).catch(() => {});
+      if (next === 'active' && lastState !== 'active' && !syncing) {
+        syncing = true;
+        syncPushTokenIfChanged(userId, notifications)
+          .catch(() => {})
+          .finally(() => {
+            syncing = false;
+          });
       }
       lastState = next;
     })

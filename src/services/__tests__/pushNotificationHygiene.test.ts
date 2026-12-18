@@ -75,26 +75,31 @@ describe('token registration', () => {
     };
   }
 
-  it('re-registers when the push token rotates, and stops on cleanup', async () => {
+  it('never subscribes to the push-token listener (it loops on iOS), one registration per foreground, stops on cleanup', async () => {
     const n = fakeNotifications('ExponentPushToken[rotated1]');
+    // iOS behaviour: fetching the token fires the push-token listener.
+    n.api.getExpoPushTokenAsync.mockImplementation(() => {
+      n.fireRotation();
+      return Promise.resolve({ data: 'ExponentPushToken[rotated1]' });
+    });
     let appCb: ((s: string) => void) | null = null;
     const removeApp = jest.fn();
     const appState = { addEventListener: jest.fn((_t: any, cb: any) => ((appCb = cb), { remove: removeApp })) };
 
     const stop = startPushTokenSync('u1', { notifications: n.api, appState });
-    n.fireRotation();
-    await flush();
-    await flush();
+    expect(n.api.addPushTokenListener).not.toHaveBeenCalled();
+    appCb!('background');
+    appCb!('active');
+    appCb!('background');
+    appCb!('active'); // a second foreground while the first sync is running
+    for (let i = 0; i < 6; i++) await flush();
     expect(mockPost).toHaveBeenCalledTimes(1);
     const body = (mockPost.mock.calls[0] as any[])[1];
     expect(body.expoToken).toBe('ExponentPushToken[rotated1]');
     expect(body.timezone).toBeTruthy();
-    expect(await AsyncStorage.getItem('expo_token')).toBe('ExponentPushToken[rotated1]');
 
     stop();
-    expect(n.removeToken).toHaveBeenCalled();
     expect(removeApp).toHaveBeenCalled();
-    expect(appCb).not.toBeNull();
   });
 
   it('on foreground, re-registers only when the stored token differs', async () => {
