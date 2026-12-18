@@ -9,6 +9,7 @@ export {
   updateWidgetData,
   clearWidgetData,
   getWidgetData,
+  subscribeWidgetData,
   pickContinueCourse,
   localDayKey,
 } from './widgetData';

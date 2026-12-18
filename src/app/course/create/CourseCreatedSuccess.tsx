@@ -458,6 +458,8 @@ export default function CourseCreatedSuccess() {
         // Only include topicCount if user didn't make selections
         ...(hasUserSelections ? {} : { topicCount: 5 }),
         learningMaterials: state.learningMaterials,
+        // The learner's scanned notes, when they added some in Step 8.
+        ...(state.notesContent ? { documentContent: state.notesContent } : {}),
         country: state.country?.name,
         school: state.schoolName, // Backend expects 'school' not 'schoolName'
         curriculum: state.curriculum,

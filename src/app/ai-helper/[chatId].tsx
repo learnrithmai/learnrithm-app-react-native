@@ -35,6 +35,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage } from '@/lib/api/chatService';
+import { scanNotesToFile, NO_TEXT_MESSAGE } from '@/lib/scan';
 import { TpcMessage } from '@/components/ChatAdBanner';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import { AD_ZONES } from '@/components/chatAdHtml';
@@ -286,6 +287,24 @@ export default function ChatSession() {
     }
   };
 
+  /** Camera scan of paper notes → the same attachment slot a picked file uses. */
+  const handleScanNotes = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const scanned = await scanNotesToFile();
+      if (scanned.status === 'no_text') {
+        Alert.alert('No text found', NO_TEXT_MESSAGE);
+        return;
+      }
+      if (scanned.status !== 'ready') return;
+      setUploadedFile(scanned.file as any);
+      setShowFileUpload(false);
+    } catch (error) {
+      console.error('Error scanning notes:', error);
+      Alert.alert('Error', 'Could not scan your notes. Please try again.');
+    }
+  };
+
   const handleRemoveFile = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setUploadedFile(null);
@@ -510,6 +529,18 @@ export default function ChatSession() {
                       <Text style={styles.uploadDescription}>
                         Upload documents, images, or PDFs for AI help
                       </Text>
+                      <TouchableOpacity
+                        onPress={handleScanNotes}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Scan notes with the camera"
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}
+                      >
+                        <Ionicons name="scan" size={20} color={Colors.primary} />
+                        <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: '600' }}>
+                          Scan notes with camera
+                        </Text>
+                      </TouchableOpacity>
                     </TouchableOpacity>
                   )}
                 </View>
