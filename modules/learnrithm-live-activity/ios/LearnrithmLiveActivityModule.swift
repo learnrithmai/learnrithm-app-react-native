@@ -97,11 +97,64 @@ public class LearnrithmLiveActivityModule: Module {
       return true
     }
 
+    /// "Assignment due" countdown. Returns the activity id (re-using one that
+    /// already tracks this assignment), or nil when unavailable.
+    /// staleDate = due time, so the system re-renders it as "Overdue" then.
+    Function("startAssignment") { (assignmentId: String, title: String, dueAt: Double) -> String? in
+      guard #available(iOS 16.2, *) else { return nil }
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+      if let existing = Activity<LearnrithmAssignmentAttributes>.activities.first(where: {
+        $0.attributes.assignmentId == assignmentId
+      }) {
+        self.observeAssignment(existing)
+        return existing.id
+      }
+      let attributes = LearnrithmAssignmentAttributes(kind: "assignment", assignmentId: assignmentId)
+      let state = LearnrithmAssignmentAttributes.ContentState(title: title, dueAt: dueAt, submitted: false)
+      let content = ActivityContent(state: state, staleDate: Date(timeIntervalSince1970: dueAt))
+      var activity: Activity<LearnrithmAssignmentAttributes>?
+      do {
+        activity = try Activity.request(attributes: attributes, content: content, pushType: .token)
+      } catch {
+        activity = try? Activity.request(attributes: attributes, content: content, pushType: nil)
+      }
+      guard let started = activity else { return nil }
+      self.observeAssignment(started)
+      return started.id
+    }
+
+    /// submitted: show the "Submitted" state for a minute, then remove.
+    /// Otherwise (expired) remove immediately.
+    AsyncFunction("endAssignment") { (assignmentId: String, submitted: Bool) async -> Bool in
+      guard #available(iOS 16.2, *) else { return false }
+      var ended = false
+      for activity in Activity<LearnrithmAssignmentAttributes>.activities where activity.attributes.assignmentId == assignmentId {
+        var state = activity.content.state
+        state.submitted = submitted
+        let policy: ActivityUIDismissalPolicy = submitted ? .after(Date().addingTimeInterval(60)) : .immediate
+        await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: policy)
+        ended = true
+      }
+      return ended
+    }
+
+    Function("listAssignmentActivities") { () -> [[String: Any]] in
+      guard #available(iOS 16.2, *) else { return [] }
+      return Activity<LearnrithmAssignmentAttributes>.activities.map {
+        ["id": $0.id, "assignmentId": $0.attributes.assignmentId, "dueAt": $0.content.state.dueAt]
+      }
+    }
+
     /// Ends every activity, or only those of one kind (e.g. on logout).
     AsyncFunction("endAll") { (kind: String?) async -> Void in
       guard #available(iOS 16.2, *) else { return }
       for activity in Activity<LearnrithmProgressAttributes>.activities where kind == nil || activity.attributes.kind == kind {
         await activity.end(nil, dismissalPolicy: .immediate)
+      }
+      if kind == nil || kind == "assignment" {
+        for activity in Activity<LearnrithmAssignmentAttributes>.activities {
+          await activity.end(nil, dismissalPolicy: .immediate)
+        }
       }
     }
   }
@@ -132,6 +185,36 @@ public class LearnrithmLiveActivityModule: Module {
       for await state in activity.activityStateUpdates {
         if state == .ended || state == .dismissed {
           self?.sendEvent("onActivityEnded", ["activityId": activityId, "kind": kind, "refId": refId])
+          self?.observed.remove(activityId)
+          break
+        }
+      }
+    }
+  }
+
+  @available(iOS 16.2, *)
+  private func observeAssignment(_ activity: Activity<LearnrithmAssignmentAttributes>) {
+    guard !observed.contains(activity.id) else { return }
+    observed.insert(activity.id)
+    let activityId = activity.id
+    let refId = activity.attributes.assignmentId
+
+    Task { [weak self] in
+      for await tokenData in activity.pushTokenUpdates {
+        let token = tokenData.map { String(format: "%02x", $0) }.joined()
+        self?.sendEvent("onPushToken", [
+          "activityId": activityId,
+          "pushToken": token,
+          "kind": "assignment",
+          "refId": refId,
+        ])
+      }
+    }
+
+    Task { [weak self] in
+      for await state in activity.activityStateUpdates {
+        if state == .ended || state == .dismissed {
+          self?.sendEvent("onActivityEnded", ["activityId": activityId, "kind": "assignment", "refId": refId])
           self?.observed.remove(activityId)
           break
         }

@@ -42,3 +42,17 @@ describe('native widget sources', () => {
     );
   });
 });
+
+describe('assignment due native sources', () => {
+  it('widget bundle registers the assignment activity, and both platforms declare the module', () => {
+    expect(read('targets/widgets/index.swift')).toContain('AssignmentDueLiveActivity()');
+    expect(read('targets/widgets/AssignmentDueLiveActivity.swift')).toContain('Text(timerInterval:');
+    const cfg = JSON.parse(read('modules/learnrithm-live-activity/expo-module.config.json'));
+    expect(cfg.platforms).toEqual(expect.arrayContaining(['apple', 'android']));
+    const kt = read(
+      'modules/learnrithm-live-activity/android/src/main/java/expo/modules/learnrithmliveactivity/AssignmentDueNotifier.kt'
+    );
+    expect(kt).toContain('setChronometerCountDown(true)');
+    expect(kt).toContain('setOngoing(true)');
+  });
+});

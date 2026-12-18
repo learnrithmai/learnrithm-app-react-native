@@ -2,6 +2,6 @@
   "name": "learnrithm-live-activity",
   "version": "1.0.0",
   "private": true,
-  "description": "Local Expo module: starts/updates/ends the Learnrithm progress Live Activity (ActivityKit) and reports its APNs push token.",
+  "description": "Local Expo module: iOS Live Activities (course progress, assignment due countdown) and the Android pinned assignment-due countdown notification.",
   "main": "index.js"
 }

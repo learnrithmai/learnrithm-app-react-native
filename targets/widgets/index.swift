@@ -7,5 +7,6 @@ struct LearnrithmWidgetBundle: WidgetBundle {
     StreakWidget()
     ContinueLearningWidget()
     ProgressLiveActivity()
+    AssignmentDueLiveActivity()
   }
 }
