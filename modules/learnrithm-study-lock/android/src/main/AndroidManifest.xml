@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Optional Do Not Disturb during a session: lists the app under
+       "Do Not Disturb access" so the student can grant it. Nothing happens
+       unless they do. -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+  <application>
+    <receiver
+      android:name="expo.modules.learnrithmstudylock.StudySessionReceiver"
+      android:exported="false" />
+
+    <!-- Quick Settings tile: "Start 10-min study". -->
+    <service
+      android:name="expo.modules.learnrithmstudylock.StudyLockTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_study_lock_tile"
+      android:label="@string/study_lock_tile_label"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>
