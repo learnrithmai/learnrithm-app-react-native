@@ -268,7 +268,7 @@ describe('study lock bridge', () => {
       const result = await completeStudySession(T0 + 25 * MIN);
       expect(result?.awarded).toBe(false);
       expect(mockCompleteDailyTask).not.toHaveBeenCalled();
-      expect(mockReportProgress).toHaveBeenCalledTimes(1);
+      expect(mockReportProgress).not.toHaveBeenCalled();
     });
 
     it('giving up lifts the lock and earns nothing', async () => {
