@@ -25,10 +25,7 @@ const COUNT_MS = 900;
 function useCountUp(target: number, run: boolean): number {
   const [value, setValue] = useState(run ? 0 : target);
   useEffect(() => {
-    if (!run) {
-      setValue(target);
-      return;
-    }
+    if (!run) return;
     let raf: ReturnType<typeof requestAnimationFrame> | null = null;
     const start = Date.now();
     const step = () => {
@@ -37,13 +34,12 @@ function useCountUp(target: number, run: boolean): number {
       setValue(Math.round(target * eased));
       if (t < 1) raf = requestAnimationFrame(step);
     };
-    setValue(0);
     raf = requestAnimationFrame(step);
     return () => {
       if (raf != null) cancelAnimationFrame(raf);
     };
   }, [target, run]);
-  return value;
+  return run ? value : target;
 }
 
 export function RewardSheetContent({

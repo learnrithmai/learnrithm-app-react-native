@@ -1,6 +1,7 @@
 /**
- * Leaderboard screen haptics: climbing the board since the last visit
- * celebrates; pull-to-refresh and Back give a tap.
+ * All-time leaderboard haptics (/leaderboard opens the league; the all-time
+ * list is its "All time" tab): climbing the board since the last visit
+ * celebrates; pull-to-refresh gives a tap.
  */
 import React from 'react';
 import { render, waitFor, act } from '@testing-library/react-native';
@@ -20,7 +21,11 @@ jest.mock('@/lib/api/client', () => ({
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack, push: jest.fn(), replace: jest.fn() }),
+  useLocalSearchParams: () => ({ tab: 'all' }),
 }));
+
+jest.mock('@/lib/xp/api', () => ({ getLeague: jest.fn(() => new Promise(() => {})) }));
+jest.mock('@/components/mascot/Mascot', () => 'Mascot');
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

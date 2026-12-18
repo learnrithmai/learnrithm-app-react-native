@@ -123,6 +123,7 @@ jest.mock('@/components/StreakWeek', () => 'StreakWeek');
 jest.mock('@/components/StreakBadge', () => 'StreakBadge');
 jest.mock('@/components/StreakCelebration', () => 'StreakCelebration');
 jest.mock('@/components/XpBadge', () => 'XpBadge');
+jest.mock('@/components/xp/DashboardEconomy', () => ({ EconomyStatus: 'EconomyStatus', LeagueCard: 'LeagueCard', NextUnlockRow: 'NextUnlockRow' }));
 jest.mock('@/components/WhatsAppJoinCard', () => 'WhatsAppJoinCard');
 jest.mock('@/components/AppButton', () => {
   const React = require('react');

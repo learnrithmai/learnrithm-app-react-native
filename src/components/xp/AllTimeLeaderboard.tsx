@@ -186,7 +186,7 @@ export default function AllTimeLeaderboard() {
         <ActivityIndicator color={ACCENT} style={{ flex: 1 }} />
       ) : error ? (
         <View style={styles.errorBox}>
-          <Text style={styles.errorText}>Couldn't load leaderboard.</Text>
+          <Text style={styles.errorText}>Couldn&apos;t load leaderboard.</Text>
           <Text style={styles.errorSub}>Check your connection and pull down to refresh.</Text>
         </View>
       ) : (

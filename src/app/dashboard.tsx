@@ -41,7 +41,6 @@ import ExamCard from '@/components/ExamCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
-import CoinBadge from '@/components/xp/CoinBadge';
 import { EconomyStatus, LeagueCard, NextUnlockRow } from '@/components/xp/DashboardEconomy';
 import StreakBadge from '@/components/StreakBadge';
 import NextAchievementCard from '@/components/NextAchievementCard';
@@ -409,7 +408,6 @@ export default function Dashboard() {
             </TouchableOpacity>
             <StreakBadge />
             <XpBadge />
-            <CoinBadge />
             {isProUser ? (
               // Pro user: show their status instead of nagging them to
               // upgrade (BUG-022). Same pill shape as the upgrade button so
@@ -447,7 +445,8 @@ export default function Dashboard() {
           Good to see you, {userName.split(' ')[0]}!
         </Text>
 
-        {/* Running power-up / Pro pass, and the unused first-session 2×. */}
+        {/* Coins (opens the shop), running power-up / Pro pass, and the unused first-session 2×.
+            The coin pill sits here, not in the header row, which is full on most phones. */}
         <EconomyStatus />
 
         {/* The course as a trail of lesson buttons: the blue one is next. */}

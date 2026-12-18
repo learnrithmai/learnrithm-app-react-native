@@ -18,7 +18,6 @@ import AllTimeLeaderboard from '@/components/xp/AllTimeLeaderboard';
 import { TierBadge } from '@/components/xp/TierBadge';
 import { useNow } from '@/components/xp/useNow';
 import { haptic } from '@/lib/haptics';
-import { playRankMoment } from '@/lib/haptics/moments';
 import { Colors, Spacing } from '@/styles/theme';
 import { getLeague } from '@/lib/xp/api';
 import { formatCountdown, lastWeekText, leagueGapText, localEndLabel, ordinal, secondsUntil } from '@/lib/xp/normalize';
@@ -99,7 +98,7 @@ export function LeagueWeek({ view, now }: { view: LeagueView; now: number }) {
         <View style={[styles.card, styles.joinCard]} testID="league-not-joined">
           <Mascot mood="wave" size={110} />
           <Text style={styles.joinTitle}>Earn XP this week to join a league</Text>
-          <Text style={styles.joinBody}>Finish a quiz, a lesson or a study session and you'll be placed with up to 19 learners at your level.</Text>
+          <Text style={styles.joinBody}>Finish a quiz, a lesson or a study session and you&apos;ll be placed with up to 19 learners at your level.</Text>
           <AppButton title="Start learning" onPress={() => router.push('/dashboard' as any)} style={{ alignSelf: 'stretch', marginTop: Spacing.md }} />
         </View>
       ) : (
@@ -147,7 +146,6 @@ export default function LeagueScreen() {
       setError(false);
       const v = await getLeague();
       setView(v);
-      if (v.me) void playRankMoment(v.me.rank);
     } catch (e) {
       console.warn('[League] load failed:', e);
       setError(true);
@@ -196,7 +194,7 @@ export default function LeagueScreen() {
       ) : error || !view ? (
         <View style={styles.empty}>
           <Mascot mood="sad" size={120} />
-          <Text style={styles.joinTitle}>Your league didn't load</Text>
+          <Text style={styles.joinTitle}>Your league didn&apos;t load</Text>
           <AppButton title="Try again" onPress={() => { setLoading(true); load(); }} style={{ alignSelf: 'stretch', marginTop: Spacing.md }} />
         </View>
       ) : (

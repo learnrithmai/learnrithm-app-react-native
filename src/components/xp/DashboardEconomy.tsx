@@ -19,35 +19,33 @@ import { formatCountdown, leagueGapText, ordinal, secondsUntil } from '@/lib/xp/
 import type { LeagueView } from '@/lib/xp/types';
 import { TierBadge } from './TierBadge';
 import { useNow } from './useNow';
+import CoinBadge from './CoinBadge';
 
 export function EconomyStatus() {
   const { economy } = useUserProgress();
   const router = useRouter();
   const now = useNow(1000);
-  if (!economy) return null;
-  const double = economy.activePowerUps.find((p) => secondsUntil(p.endsAt, now) > 0);
-  const passLeft = economy.proPass ? secondsUntil(economy.proPass.endsAt, now) : 0;
-  const showNudge = economy.doubleXpToday.available;
-  if (!double && passLeft <= 0 && !showNudge) return null;
+  const double = economy?.activePowerUps.find((p) => secondsUntil(p.endsAt, now) > 0);
+  const passLeft = economy?.proPass ? secondsUntil(economy.proPass.endsAt, now) : 0;
+  const showNudge = !!economy?.doubleXpToday.available;
 
   return (
     <View style={{ marginBottom: Spacing.md }}>
-      {(double || passLeft > 0) && (
-        <View style={styles.chips}>
-          {double && (
-            <TouchableOpacity style={styles.chip} onPress={() => router.push('/shop' as any)} testID="dashboard-double-chip" accessibilityRole="button">
-              <Ionicons name="flash" size={16} color="#B77900" />
-              <Text style={styles.chipText}>Double XP · {formatCountdown(secondsUntil(double.endsAt, now))}</Text>
-            </TouchableOpacity>
-          )}
-          {passLeft > 0 && (
-            <TouchableOpacity style={styles.chip} onPress={() => router.push('/shop' as any)} testID="dashboard-pass-chip" accessibilityRole="button">
-              <Ionicons name="diamond" size={14} color={Colors.primary} />
-              <Text style={styles.chipText}>Pro pass · {formatCountdown(passLeft)}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
+      <View style={styles.chips}>
+        <CoinBadge />
+        {double && (
+          <TouchableOpacity style={styles.chip} onPress={() => router.push('/shop' as any)} testID="dashboard-double-chip" accessibilityRole="button">
+            <Ionicons name="flash" size={16} color="#B77900" />
+            <Text style={styles.chipText}>Double XP · {formatCountdown(secondsUntil(double.endsAt, now))}</Text>
+          </TouchableOpacity>
+        )}
+        {passLeft > 0 && (
+          <TouchableOpacity style={styles.chip} onPress={() => router.push('/shop' as any)} testID="dashboard-pass-chip" accessibilityRole="button">
+            <Ionicons name="diamond" size={14} color={Colors.primary} />
+            <Text style={styles.chipText}>Pro pass · {formatCountdown(passLeft)}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
       {showNudge && (
         <View style={styles.nudge} testID="dashboard-double-nudge">
           <View style={[styles.icon, { backgroundColor: '#FFF4D1' }]}>
@@ -146,14 +144,14 @@ export function NextUnlockRow() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    height: 34,
-    borderRadius: 17,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 2,
     borderBottomWidth: 4,
     borderColor: Colors.ui.border,

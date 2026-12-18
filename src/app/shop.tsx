@@ -229,7 +229,7 @@ export default function ShopScreen() {
       ) : error || !shop ? (
         <View style={styles.empty}>
           <Mascot mood="sad" size={120} />
-          <Text style={styles.emptyTitle}>The shop didn't load</Text>
+          <Text style={styles.emptyTitle}>The shop didn&apos;t load</Text>
           <Text style={styles.emptyBody}>Check your connection and try again.</Text>
           <AppButton title="Try again" onPress={() => { setLoading(true); load(); }} style={{ marginTop: Spacing.md, alignSelf: 'stretch' }} />
         </View>
