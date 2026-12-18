@@ -128,6 +128,7 @@
     "expo-web-browser",
     "@config-plugins/react-native-webrtc",
     "@bacons/apple-targets",
+    "./plugins/withGameCenter.js",
     [
       "react-native-android-widget",
       {
