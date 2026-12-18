@@ -36,6 +36,7 @@ import { AD_ZONES } from '@/components/chatAdHtml';
 import { type TpcMessage } from '@/components/ChatAdBanner';
 import DailyTasksCard from '@/components/DailyTasksCard';
 import QuestionOfTheDayCard from '@/components/QuestionOfTheDayCard';
+import StudyLockCard from '@/components/StudyLockCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
@@ -451,6 +452,9 @@ export default function Dashboard() {
         <DailyTasksCard />
 
         <XpLevelHeader compact />
+
+        {/* Study lock: a timed, distraction-free session. */}
+        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
 
         {/* Snap notes → quiz: camera to quiz in one flow. */}
         <TouchableOpacity
