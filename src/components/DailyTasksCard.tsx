@@ -12,6 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { updateWidgetData } from '@/lib/widgets/widgetData';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius } from '@/styles/theme';
@@ -75,6 +76,11 @@ export default function DailyTasksCard() {
         return serverTask ?? { taskType, completed: false, xpAwarded: 0 };
       });
       setTasks(ordered);
+      // Daily-goal ring on the home-screen widget.
+      updateWidgetData({
+        dailyDone: ordered.filter((t) => t.completed).length,
+        dailyGoal: ordered.length,
+      }).catch(() => {});
     } catch (error) {
       console.error('[DailyTasksCard] loadTasks failed:', error);
       setHasError(true);

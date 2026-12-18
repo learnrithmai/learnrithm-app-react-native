@@ -1,0 +1,7 @@
+{
+  "name": "learnrithm-live-activity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module: starts/updates/ends the Learnrithm progress Live Activity (ActivityKit) and reports its APNs push token.",
+  "main": "index.js"
+}
