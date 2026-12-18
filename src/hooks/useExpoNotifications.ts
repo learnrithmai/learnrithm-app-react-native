@@ -9,6 +9,7 @@ import {
   reportNotificationOpen,
   registerExpoToken as registerExpoTokenService,
 } from '@/services/notificationService';
+import { isBackgroundAction } from '@/lib/qotd/notificationActions';
 
 // Dynamic imports to handle Expo Go / web / stripped builds gracefully. Any of
 // these native modules may be absent (no native entitlement, Expo Go, jest); we
@@ -239,6 +240,12 @@ export function resolveDestination(data: NotificationData | null | undefined): s
     return resultTarget ? `/quiz-result/${resultTarget}` : '/dashboard';
   }
 
+  // Question of the day (the push itself, or the "tap to see why" follow-up):
+  // the dashboard card shows the question / the explanation.
+  if (type === 'qotd' || type === 'qotd_result') {
+    return '/dashboard';
+  }
+
   if (type.startsWith('streak')) {
     return '/streak';
   }
@@ -351,6 +358,9 @@ export function handleNotificationResponse(
   if (!response) return false;
   try {
     const resp = response as any;
+    // Answer / reply buttons are completed in the background by
+    // lib/qotd/notificationActions — they must not navigate or count as opens.
+    if (isBackgroundAction(resp?.actionIdentifier)) return false;
     const data: NotificationData | undefined =
       resp?.notification?.request?.content?.data;
 

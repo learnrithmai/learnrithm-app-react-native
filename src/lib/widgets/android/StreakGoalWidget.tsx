@@ -6,7 +6,7 @@
 import React from 'react';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetData } from '../types';
-import { dailyDoneToday } from '../widgetData';
+import { dailyDoneToday, streakDoneToday } from '../widgetData';
 
 const INDIGO = '#4F46E5';
 const FLAME = '#F97316';
@@ -58,7 +58,7 @@ export function StreakGoalWidget({ data }: { data: WidgetData }) {
             style={{ fontSize: 14, fontWeight: 'bold', color: INDIGO }}
           />
           <TextWidget
-            text={!data.signedIn ? 'Sign in' : fraction >= 1 ? 'Goal done!' : 'today'}
+            text={!data.signedIn ? 'Sign in' : fraction >= 1 ? 'Goal done!' : streakDoneToday(data) ? 'streak done' : 'study today'}
             style={{ fontSize: 11, color: '#6B7280' }}
           />
         </FlexWidget>
