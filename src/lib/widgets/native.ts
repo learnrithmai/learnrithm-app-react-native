@@ -48,6 +48,9 @@ export interface LiveActivityNativeModule {
   startAssignment?(assignmentId: string, title: string, dueAt: number): string | null;
   endAssignment?(assignmentId: string, submitted: boolean): Promise<boolean>;
   listAssignmentActivities?(): { id: string; assignmentId: string; dueAt: number }[];
+  /** Study lock countdown (newer binaries only). endsAt = epoch seconds. */
+  startStudySession?(sessionId: string, title: string, endsAt: number): string | null;
+  endStudySession?(completed: boolean): Promise<boolean>;
   addListener(
     event: 'onPushToken' | 'onActivityEnded',
     listener: (payload: { activityId: string; pushToken?: string; kind: string; refId: string }) => void

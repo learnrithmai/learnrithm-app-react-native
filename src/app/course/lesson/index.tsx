@@ -26,6 +26,7 @@ import { useProgressTracking } from '@/hooks/useProgressTracking';
 import FinalQuizTrigger from '@/components/FinalQuizTrigger';
 import CourseCompletionModal from '@/components/CourseCompletionModal';
 import AppButton from '@/components/AppButton';
+import StudyLockCard from '@/components/StudyLockCard';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
 import RefreshAdBank from '@/components/RefreshAdBank';
 import KitoAsk from '@/components/mascot/KitoAsk';
@@ -1075,6 +1076,9 @@ export default function CourseLessonScreen() {
               Was previously after Key Takeaways at the very bottom, where
               nobody scrolled. First thing under the title = impossible to miss. */}
           <TutorCTACard onPress={handleOpenTutor} />
+
+          {/* Study lock: block distractions while reading this lesson. */}
+          <StudyLockCard compact courseTitle={course?.title} courseId={lesson.courseId} />
 
           <View style={styles.contentSection}>
             <MarkdownMathErrorBoundary>

@@ -1,0 +1,7 @@
+{
+  "name": "learnrithm-study-lock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module: Study lock. iOS shields chosen apps with the Screen Time API for a timed session; Android runs a focus session (Quick Settings tile, pinned countdown, optional Do Not Disturb, come-back reminder).",
+  "main": "index.js"
+}

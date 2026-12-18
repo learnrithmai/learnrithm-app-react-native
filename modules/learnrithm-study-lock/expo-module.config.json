@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LearnrithmStudyLockModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.learnrithmstudylock.LearnrithmStudyLockModule"]
+  }
+}
