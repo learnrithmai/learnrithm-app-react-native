@@ -10,7 +10,7 @@ struct ProgressLiveActivity: Widget {
     ActivityConfiguration(for: LearnrithmProgressAttributes.self) { context in
       LockScreenProgressView(attributes: context.attributes, state: context.state)
         .padding(16)
-        .activityBackgroundTint(Color.white)
+        .activityBackgroundTint(Color("$widgetBackground"))
         .activitySystemActionForegroundColor(learnrithmIndigo)
         .widgetURL(URL(string: context.state.deepLink))
     } dynamicIsland: { context in
@@ -114,7 +114,7 @@ struct LockScreenProgressView: View {
           .font(.title3)
         Text(state.phase == "ready" ? readyTitle : attributes.title)
           .font(.headline)
-          .foregroundColor(.black)
+          .foregroundColor(.primary)
           .lineLimit(1)
         Spacer()
         if state.phase == "building" {

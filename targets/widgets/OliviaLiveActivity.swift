@@ -20,7 +20,7 @@ struct OliviaLiveActivity: Widget {
     ActivityConfiguration(for: LearnrithmOliviaAttributes.self) { context in
       OliviaLockScreenView(state: context.state)
         .padding(16)
-        .activityBackgroundTint(Color.white)
+        .activityBackgroundTint(Color("$widgetBackground"))
         .activitySystemActionForegroundColor(oliviaBlue)
         .widgetURL(oliviaURL)
     } dynamicIsland: { context in
@@ -169,7 +169,7 @@ struct OliviaLockScreenView: View {
         VStack(alignment: .leading, spacing: 3) {
           Text("Olivia · \(state.topic)")
             .font(.headline)
-            .foregroundColor(.black)
+            .foregroundColor(.primary)
             .lineLimit(1)
           Text(oliviaStateLine(state.state))
             .font(.subheadline)
