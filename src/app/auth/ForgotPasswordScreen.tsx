@@ -24,7 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import authService from '@/lib/api/authService';
 import Logo from '@/components/Logo';
 import AppButton from '@/components/AppButton';
@@ -57,21 +57,21 @@ export default function ForgotPasswordScreen() {
     setIsLoading(true);
 
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       await authService.forgotPassword(email);
 
       setIsSuccess(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
     } catch (error: any) {
       setError(error.message || 'Failed to send reset email. Please try again.');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // GO_BACK is unhandled when this screen is first in history (cold start
     // from an email link) — fall back to the auth entry screen.
     if (router.canGoBack()) {

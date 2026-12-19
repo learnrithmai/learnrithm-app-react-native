@@ -29,7 +29,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { getStepNumber } from '@/utils/signupStepUtils';
 import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
@@ -64,7 +64,7 @@ export default function SignupStepAge() {
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const ageError = validateAge(age);
     setError(ageError || undefined);
@@ -85,7 +85,7 @@ export default function SignupStepAge() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 

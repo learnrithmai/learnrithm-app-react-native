@@ -45,6 +45,20 @@ public class LearnrithmScannerModule: Module {
       camera.delegate = session
       presenter.present(camera, animated: true)
     }.runOnQueue(.main)
+
+    /// On-device text from one image file (a photo picked from the library).
+    /// Resolves "" when nothing is found or the file can't be read.
+    AsyncFunction("recognizeImage") { (uri: String, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let url = URL(string: uri)
+        let path = (url?.isFileURL == true) ? url!.path : uri
+        guard let image = UIImage(contentsOfFile: path) else {
+          promise.resolve("")
+          return
+        }
+        promise.resolve(ScanSession.recognizeUpright(image))
+      }
+    }
   }
 }
 
@@ -105,6 +119,15 @@ private final class ScanSession: NSObject, VNDocumentCameraViewControllerDelegat
         DispatchQueue.main.async { self.completion(.failure(error)) }
       }
     }
+  }
+
+  /// Library photos keep their camera orientation in metadata; draw them
+  /// upright first so recognition reads them the right way up.
+  static func recognizeUpright(_ image: UIImage) -> String {
+    guard image.imageOrientation != .up else { return recognize(image) }
+    let renderer = UIGraphicsImageRenderer(size: image.size)
+    let upright = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+    return recognize(upright)
   }
 
   /// Printed and handwritten text, top-to-bottom, one line per observation.

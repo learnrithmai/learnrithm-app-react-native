@@ -16,6 +16,19 @@ import Mascot from '@/components/mascot/Mascot';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { QuizQuestionExperience } from '@/components/quiz/QuizQuestionExperience';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
+import {
+  failLockNote,
+  focusedLine,
+  focusedMinutesOf,
+  lessonLabel,
+  nextIsRepeat,
+  passMarkLine,
+  passUnlockLine,
+  plural,
+  proveIntro,
+  readinessValue,
+  type Enforcement,
+} from '@/lib/studyFlow/copy';
 import type { StudyLearn, StudyQuestion, StudySummary } from '@/lib/studyFlow/types';
 
 // ─── Learn ───────────────────────────────────────────────────────────────────
@@ -51,7 +64,7 @@ export function LearnPhase({ learn, title, onDone }: { learn: StudyLearn; title:
   return (
     <View testID="study-flow-learn">
       <Text style={styles.kicker}>LEARN · ABOUT {learn.estimatedMinutes} MIN</Text>
-      <Text style={styles.title}>{learn.kind === 'lesson' && learn.lessonNumber ? `Lesson ${learn.lessonNumber}: ${title}` : title}</Text>
+      <Text style={styles.title}>{learn.kind === 'lesson' ? lessonLabel(learn.lessonNumber, title) : title}</Text>
 
       {learn.kind === 'lesson' &&
         (theory === null ? (
@@ -102,7 +115,7 @@ export function LearnPhase({ learn, title, onDone }: { learn: StudyLearn; title:
         </>
       )}
 
-      <AppButton title="Got it. Practise" onPress={onDone} style={styles.cta} testID="study-flow-learn-done" />
+      <AppButton title="Got it, practise" onPress={onDone} style={styles.cta} testID="study-flow-learn-done" />
     </View>
   );
 }
@@ -116,9 +129,28 @@ interface QuestionPhaseProps {
   answers: (number | null)[];
   onAnswer: (index: number) => void;
   onNext: () => void;
+  /** What passing the exit quiz ends on this device (drives the wording). */
+  enforcement?: Enforcement;
+  /** Share of exit-quiz answers needed to pass (0-1). */
+  passMark?: number;
+  /** True when an exit quiz follows practice (the last button says so). */
+  proveFollows?: boolean;
+  /** The feedback card was laid out: the screen scrolls it into view. */
+  onFeedbackLayout?: () => void;
 }
 
-export function QuestionPhase({ mode, questions, index, answers, onAnswer, onNext }: QuestionPhaseProps) {
+export function QuestionPhase({
+  mode,
+  questions,
+  index,
+  answers,
+  onAnswer,
+  onNext,
+  enforcement = 'none',
+  passMark,
+  proveFollows = true,
+  onFeedbackLayout,
+}: QuestionPhaseProps) {
   const question = questions[index];
   if (!question) return null;
   const selected = answers[index] ?? null;
@@ -137,7 +169,7 @@ export function QuestionPhase({ mode, questions, index, answers, onAnswer, onNex
         {practise ? 'PRACTISE' : 'PROVE IT · EXIT QUIZ'} · {index + 1} OF {questions.length}
       </Text>
       {!practise && index === 0 && selected == null ? (
-        <Text style={styles.body}>No hints here. Get 60% or more and your apps unlock straight away.</Text>
+        <Text style={styles.body}>{proveIntro(enforcement, passMark)}</Text>
       ) : null}
       <QuizQuestionExperience
         // Remount per question so the feedback sheet's animation state resets.
@@ -159,6 +191,10 @@ export function QuestionPhase({ mode, questions, index, answers, onAnswer, onNex
         onNext={onNext}
         isLastQuestion={last}
         enableVibration={practise}
+        feedbackPlacement="inline"
+        hidePoints
+        nextLabel={last ? (proveFollows ? 'Go to the exit quiz' : 'Finish practice') : 'Next question'}
+        onFeedbackLayout={onFeedbackLayout}
       />
       {!practise && selected != null ? (
         <AppButton title={last ? 'Finish exit quiz' : 'Next question'} onPress={onNext} style={styles.cta} testID="study-flow-prove-next" />
@@ -171,33 +207,59 @@ export function QuestionPhase({ mode, questions, index, answers, onAnswer, onNex
 
 interface SummaryProps {
   summary: StudySummary;
-  /** "Apps unlock in 4:12" while a failed quiz keeps the lock on; null otherwise. */
-  lockNote: string | null;
+  /** Share of exit-quiz answers needed to pass (0-1), from the plan. */
+  passMark?: number;
+  /** What the lock enforced on this device for this session. */
+  enforcement?: Enforcement;
+  /** "4:12" while a failed quiz keeps the lock running; null once it is off. */
+  lockCountdown: string | null;
+  /** Plan the same goal again (a fresh exit quiz). Null when it can't be offered. */
+  onRetry: (() => void) | null;
   onShare: () => void;
   onNext: (() => void) | null;
   onDone: () => void;
 }
 
-export function SessionSummary({ summary, lockNote, onShare, onNext, onDone }: SummaryProps) {
-  const missed = summary.review.filter((r) => r.yourIndex !== r.correctIndex);
-  const heading = summary.gaveUp ? 'Session ended' : summary.passed ? 'You proved it' : 'Session complete';
-  const next = summary.nextSession;
+export function SessionSummary({ summary, passMark, enforcement = 'none', lockCountdown, onRetry, onShare, onNext, onDone }: SummaryProps) {
+  const review = Array.isArray(summary.review) ? summary.review : [];
+  const learnt = Array.isArray(summary.learnt) ? summary.learnt : [];
+  const missed = review.filter((r) => r.yourIndex !== r.correctIndex);
+  const graded = !summary.gaveUp && summary.proveTotal > 0;
+  const failed = graded && !summary.passed;
+  const heading = summary.gaveUp ? 'Session ended' : summary.passed ? 'You proved it' : failed ? 'Not passed yet' : 'Session complete';
+  const repeat = nextIsRepeat(summary);
+  const next = repeat ? null : summary.nextSession;
+  const readiness = summary.readiness ?? null;
+  const before = readiness ? readinessValue(readiness.before) : null;
+  const after = readiness ? readinessValue(readiness.after) : null;
+  const daysLeft = readiness && Number.isFinite(Number(readiness.daysLeft)) ? Number(readiness.daysLeft) : null;
 
   return (
     <View testID="study-flow-summary">
       <View style={styles.center}>
-        <Mascot mood={summary.passed ? 'cheer' : 'idle'} size={130} />
-        <Text style={styles.heroTitle}>{heading}</Text>
+        <Mascot mood={summary.passed ? 'cheer' : failed ? 'sad' : 'idle'} size={130} />
+        <Text style={styles.heroTitle} testID={failed ? 'study-flow-summary-failed' : 'study-flow-summary-heading'}>
+          {heading}
+        </Text>
         <Text style={styles.heroBody}>
           {summary.gaveUp
             ? 'You stopped early, so this one earns no XP. The plan is still here when you are ready.'
-            : `${summary.title} · ${Math.max(1, summary.minutesFocused)} focused minutes.`}
+            : `${summary.title} · ${focusedLine(focusedMinutesOf(summary))}.`}
         </Text>
-        {!summary.gaveUp && summary.proveTotal > 0 && (
-          <Text style={styles.score}>
-            {summary.proveCorrect}/{summary.proveTotal}
-            <Text style={styles.scoreUnit}> on the exit quiz</Text>
-          </Text>
+        {graded && (
+          <View style={[styles.verdict, summary.passed ? styles.verdictPass : styles.verdictFail]} testID="study-flow-verdict">
+            <Ionicons
+              name={summary.passed ? 'checkmark-circle' : 'close-circle'}
+              size={22}
+              color={summary.passed ? Colors.secondary : Colors.error}
+            />
+            <View style={styles.verdictText}>
+              <Text style={[styles.verdictTitle, { color: summary.passed ? Colors.secondaryDark : Colors.error }]}>
+                {summary.passed ? 'Passed' : 'Not passed'} · {summary.proveCorrect} of {summary.proveTotal} right
+              </Text>
+              <Text style={styles.cardExplanation}>{passMarkLine(summary.proveTotal, passMark)}</Text>
+            </View>
+          </View>
         )}
         {summary.xp > 0 && (
           <View style={styles.xpPill}>
@@ -205,18 +267,40 @@ export function SessionSummary({ summary, lockNote, onShare, onNext, onDone }: S
             <Text style={styles.xpPillText}>+{summary.xp} XP</Text>
           </View>
         )}
-        {lockNote ? <Text style={styles.note}>{lockNote}</Text> : null}
+        {summary.passed ? (
+          <Text style={styles.note} testID="study-flow-unlock-note">
+            {passUnlockLine(enforcement)}
+          </Text>
+        ) : failed && lockCountdown ? (
+          <Text style={styles.note} testID="study-flow-lock-note">
+            {failLockNote(enforcement, lockCountdown)}
+          </Text>
+        ) : null}
       </View>
 
-      {summary.learnt.length > 0 && (
+      {failed && onRetry ? (
+        <AppButton title="Retry the quiz" onPress={onRetry} style={styles.cta} testID="study-flow-retry-quiz" />
+      ) : null}
+
+      {learnt.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.cardHeading}>What you learnt</Text>
-          {summary.learnt.map((line, i) => (
-            <View key={i} style={styles.answerRow}>
-              <Ionicons name="checkmark-circle" size={18} color={Colors.secondary} />
-              <Text style={styles.answerText}>{line}</Text>
-            </View>
-          ))}
+          <Text style={styles.cardHeading}>{failed ? 'What you did' : 'What you learnt'}</Text>
+          {learnt.map((line, i) => {
+            // The exit-quiz line is a result, not an achievement: no green tick on a fail.
+            const quizLine = /^exit quiz/i.test(line);
+            const bad = failed && quizLine;
+            return (
+              <View key={i} style={styles.answerRow}>
+                <Ionicons
+                  name={bad ? 'close-circle' : failed ? 'ellipse' : 'checkmark-circle'}
+                  size={bad || !failed ? 18 : 8}
+                  color={bad ? Colors.error : failed ? Colors.text.tertiary : Colors.secondary}
+                  style={!bad && failed ? styles.dot : undefined}
+                />
+                <Text style={styles.answerText}>{line}</Text>
+              </View>
+            );
+          })}
           {!summary.gaveUp && summary.streakDays > 0 && (
             <View style={styles.answerRow}>
               <Ionicons name="flame" size={18} color={Colors.warningDark} />
@@ -228,22 +312,26 @@ export function SessionSummary({ summary, lockNote, onShare, onNext, onDone }: S
         </View>
       )}
 
-      {summary.readiness && (
+      {readiness && (
         <View style={styles.card}>
           <Text style={styles.cardHeading}>
-            {summary.readiness.subject} exam readiness
+            {readiness.subject} exam readiness
           </Text>
-          <Text style={styles.readiness}>
-            {summary.readiness.before}% → {summary.readiness.after}%
-          </Text>
-          <View style={styles.bar}>
-            <View style={[styles.barFill, { width: `${Math.max(3, summary.readiness.after)}%` }]} />
-          </View>
-          <Text style={styles.cardExplanation}>
-            {summary.readiness.daysLeft === 0
-              ? 'The exam is today. Good luck.'
-              : `${summary.readiness.daysLeft} day${summary.readiness.daysLeft === 1 ? '' : 's'} to go.`}
-          </Text>
+          {after == null ? (
+            <Text style={styles.cardExplanation}>Not scored yet. It fills in as you finish sessions.</Text>
+          ) : (
+            <>
+              <Text style={styles.readiness}>{before == null || before === after ? `${after}%` : `${before}% → ${after}%`}</Text>
+              <View style={styles.bar}>
+                <View style={[styles.barFill, { width: `${Math.max(3, after)}%` }]} />
+              </View>
+            </>
+          )}
+          {daysLeft != null && (
+            <Text style={styles.cardExplanation}>
+              {daysLeft <= 0 ? 'The exam is today. Good luck.' : `${plural(daysLeft, 'day')} to go.`}
+            </Text>
+          )}
         </View>
       )}
 
@@ -254,8 +342,14 @@ export function SessionSummary({ summary, lockNote, onShare, onNext, onDone }: S
             <View key={i} style={styles.missed}>
               <Text style={styles.cardQuestion}>{r.question}</Text>
               <View style={styles.answerRow}>
+                <Ionicons name="close-circle" size={18} color={Colors.error} />
+                <Text style={styles.answerText}>
+                  {r.yourIndex != null && r.options?.[r.yourIndex] != null ? `You said: ${r.options[r.yourIndex]}` : 'You did not answer'}
+                </Text>
+              </View>
+              <View style={styles.answerRow}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.secondary} />
-                <Text style={[styles.answerText, styles.answerRight]}>{r.options[r.correctIndex]}</Text>
+                <Text style={[styles.answerText, styles.answerRight]}>Right answer: {r.options?.[r.correctIndex] ?? ''}</Text>
               </View>
               {r.explanation ? <Text style={styles.cardExplanation}>{r.explanation}</Text> : null}
             </View>
@@ -276,9 +370,15 @@ export function SessionSummary({ summary, lockNote, onShare, onNext, onDone }: S
       )}
 
       {next && next.when !== 'tomorrow' && onNext ? (
-        <AppButton title="Start the next one" onPress={onNext} style={styles.cta} testID="study-flow-next" />
+        <AppButton
+          title="Start the next one"
+          variant={failed && onRetry ? 'secondary' : 'primary'}
+          onPress={onNext}
+          style={failed && onRetry ? styles.ctaSecond : styles.cta}
+          testID="study-flow-next"
+        />
       ) : null}
-      {!summary.gaveUp && (
+      {!summary.gaveUp && !failed && (
         <AppButton title="Share" variant="secondary" onPress={onShare} style={styles.ctaSecond} testID="study-flow-share" />
       )}
       <AppButton title="Done" variant="secondary" onPress={onDone} style={styles.ctaSecond} testID="study-flow-done" />
@@ -328,8 +428,22 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: Spacing.sm,
   },
-  score: { fontFamily: 'Urbanist_700Bold', fontSize: 40, color: Colors.text.primary, marginTop: Spacing.sm },
-  scoreUnit: { fontFamily: 'Syne_400Regular', fontSize: 14, color: Colors.text.secondary },
+  verdict: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 2,
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  // Same tints as the quiz feedback sheet.
+  verdictPass: { backgroundColor: '#E9F6EE', borderColor: '#BFE3CD' },
+  verdictFail: { backgroundColor: '#FDECEE', borderColor: '#F6C6CB' },
+  verdictText: { flex: 1, gap: 2 },
+  verdictTitle: { fontFamily: 'Urbanist_700Bold', fontSize: 17 },
+  dot: { width: 18, textAlign: 'center', marginTop: 6 },
   xpPill: {
     flexDirection: 'row',
     alignItems: 'center',

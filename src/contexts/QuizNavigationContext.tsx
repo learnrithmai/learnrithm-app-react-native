@@ -12,7 +12,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 // ============================================================================
 // TYPES
@@ -195,7 +195,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
     topicId?: string,
     lessonId?: string
   ) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'quiz',
@@ -231,7 +231,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
     courseId?: string,
     topicId?: string
   ) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'lesson',
@@ -265,7 +265,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
     topicId: string,
     courseId?: string
   ) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'topic',
@@ -291,7 +291,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const navigateToCourse = useCallback((courseId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'course',
@@ -312,7 +312,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const navigateBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Check if we can go back based on navigation state
     if (!navigationState.canGoBack) {
@@ -371,7 +371,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
     quizId: string,
     courseId?: string
   ) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'quiz-results',
@@ -506,6 +506,13 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
   // SPECIAL NAVIGATION CASES
   // ============================================================================
 
+  // Declared before handleQuizCompletion, which lists it as a dependency.
+  const handleCourseCompletion = useCallback((courseId: string) => {
+    // Mark as final quiz and navigate to completion screen
+    setIsFinalQuiz(true);
+    navigateToCompletion(courseId);
+  }, [navigateToCompletion, setIsFinalQuiz]);
+
   const handleQuizCompletion = useCallback((
     quizId: string,
     courseId?: string,
@@ -519,12 +526,6 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
       navigateToResults(quizId, courseId);
     }
   }, [navigateToResults, handleCourseCompletion]);
-
-  const handleCourseCompletion = useCallback((courseId: string) => {
-    // Mark as final quiz and navigate to completion screen
-    setIsFinalQuiz(true);
-    navigateToCompletion(courseId);
-  }, [navigateToCompletion, setIsFinalQuiz]);
 
   const handleBackToLearning = useCallback(() => {
     // Navigate back to the last learning content
@@ -545,7 +546,7 @@ export function QuizNavigationProvider({ children }: { children: ReactNode }) {
   }, [navigationState, navigateToTopic, navigateToLesson, navigateToCourse, navigateBack]);
 
   const handleReviewMode = useCallback((quizId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const entry: NavigationHistoryEntry = {
       screen: 'quiz-review',

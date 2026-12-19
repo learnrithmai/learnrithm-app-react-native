@@ -11,7 +11,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { quizApi, courseBookmarkApi } from '@/lib/api/client';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -108,7 +108,7 @@ export default function CourseDetailScreen() {
   // request, revert + alert if the server rejects it.
   const handleToggleBookmark = async () => {
     if (!course?.id || bookmarkBusy) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const next = !bookmarked;
     setBookmarked(next);
     setBookmarkBusy(true);
@@ -270,7 +270,7 @@ export default function CourseDetailScreen() {
   }, [course]);
 
   const handleStartLearning = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
     let lessonToOpen = null;
 
@@ -300,7 +300,7 @@ export default function CourseDetailScreen() {
   };
 
   const handleModulePress = (moduleId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setExpandedModules((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(moduleId)) {
@@ -313,7 +313,7 @@ export default function CourseDetailScreen() {
   };
 
   const handleLessonPress = (lessonId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Find the lesson data to pass as parameter
     const modules = parsedModules.length > 0 ? parsedModules : course?.modules || [];
@@ -339,7 +339,7 @@ export default function CourseDetailScreen() {
   };
 
   const handleDownload = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (course?.id) {
       router.push(`/course/download/${course.id}`);
     } else {
@@ -349,7 +349,7 @@ export default function CourseDetailScreen() {
   };
 
   const handleShare = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       // The share must point at the PUBLIC web page (app.learnrithm.com/
       // course/share/{publicId}) — that's the URL recipients without the

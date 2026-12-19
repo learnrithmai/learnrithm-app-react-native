@@ -39,6 +39,7 @@ import { quizCopy } from '@/constants/quizCopy';
 import { useQuizVibration } from '@/hooks/useQuizVibration';
 import ExplanationVideo from '@/components/quiz/ExplanationVideo';
 import Mascot from '@/components/mascot/Mascot';
+import AppButton from '@/components/AppButton';
 
 // Feedback copy carries emoji; the sheet uses an icon and the mascot instead.
 const stripEmoji = (text: string) =>
@@ -89,6 +90,25 @@ interface QuizQuestionExperienceProps {
   enableVibration?: boolean;
   /** Honors the caller's reduce-motion detection when provided. */
   reduceMotionEnabled?: boolean;
+  /**
+   * 'sheet' (default): feedback slides up over the page. 'inline': feedback is
+   * a card under the options, so the options stay visible (guided study).
+   */
+  feedbackPlacement?: 'sheet' | 'inline';
+  /** Hide the "+N points" line when the question carries no points. */
+  hidePoints?: boolean;
+  /** Label for the button after feedback (defaults to Next Question / See Results). */
+  nextLabel?: string;
+  /** Inline feedback only: called once the feedback card is laid out. */
+  onFeedbackLayout?: () => void;
+}
+
+/** Long questions shrink so the options stay on screen. */
+export function questionTextSize(text: string): { fontSize: number; lineHeight: number } {
+  const length = (text ?? '').length;
+  if (length > 200) return { fontSize: 16, lineHeight: 23 };
+  if (length > 110) return { fontSize: 18, lineHeight: 26 };
+  return { fontSize: 22, lineHeight: 30 };
 }
 
 export function QuizQuestionExperience({
@@ -106,7 +126,12 @@ export function QuizQuestionExperience({
   headerRight,
   enableVibration = true,
   reduceMotionEnabled,
+  feedbackPlacement = 'sheet',
+  hidePoints = false,
+  nextLabel,
+  onFeedbackLayout,
 }: QuizQuestionExperienceProps) {
+  const inline = feedbackPlacement === 'inline';
   // Animations owned here: shake (wrong answer), confetti (correct answer)
   // and the 200ms feedback overlay fade.
   const [shakeAnimation] = useState(new Animated.Value(0));
@@ -242,7 +267,7 @@ export function QuizQuestionExperience({
           accessibilityRole="none"
         >
           <Text
-            style={styles.questionText}
+            style={[styles.questionText, questionTextSize(question.question)]}
             accessible={true}
             accessibilityLabel={`Question ${questionIndex + 1}: ${question.question}`}
             accessibilityRole="text"
@@ -285,6 +310,7 @@ export function QuizQuestionExperience({
                 isSelected && styles.answerSelected,
                 showCorrect && styles.answerCorrect,
                 showIncorrect && styles.answerIncorrect,
+                showIncorrect && inline && styles.answerIncorrectInline,
               ]}
               onPress={() => handlePress(index)}
               disabled={selectedAnswer !== null}
@@ -306,6 +332,7 @@ export function QuizQuestionExperience({
                   isSelected && styles.answerIndicatorSelected,
                   showCorrect && styles.answerIndicatorCorrect,
                   showIncorrect && styles.answerIndicatorIncorrect,
+                  showIncorrect && inline && styles.answerIndicatorIncorrectInline,
                 ]}
                 accessible={true}
                 accessibilityLabel={showCorrect ? 'Correct answer indicator' : showIncorrect ? 'Incorrect answer indicator' : `Answer option ${String.fromCharCode(65 + index)}`}
@@ -343,6 +370,7 @@ export function QuizQuestionExperience({
                   isSelected && styles.answerTextSelected,
                   showCorrect && styles.answerTextCorrect,
                   showIncorrect && styles.answerTextIncorrect,
+                  showIncorrect && inline && styles.answerTextIncorrectInline,
                 ]}
               >
                 {option}
@@ -354,8 +382,59 @@ export function QuizQuestionExperience({
 
       {/* Feedback sheet: slides up from the bottom so the question stays
           readable above it and the Next button is always on screen. */}
+      {inline && showFeedback ? (
+        <View
+          style={[styles.inlineCard, isCorrect ? styles.sheetCorrect : styles.sheetIncorrect]}
+          accessibilityLiveRegion="assertive"
+          onLayout={onFeedbackLayout}
+          testID="quiz-inline-feedback"
+        >
+          <View style={styles.sheetHeader}>
+            <Mascot mood={isCorrect ? 'cheer' : 'sad'} size={56} />
+            <View style={styles.sheetHeaderText}>
+              <View style={styles.sheetVerdictRow}>
+                <Ionicons
+                  name={isCorrect ? 'checkmark-circle' : 'close-circle'}
+                  size={22}
+                  color={isCorrect ? Colors.secondary : Colors.error}
+                />
+                <Text
+                  style={[styles.feedbackTitle, { color: isCorrect ? Colors.secondaryDark : Colors.error }]}
+                  accessibilityRole="alert"
+                >
+                  {isCorrect ? stripEmoji(correctTitle) : 'Not quite'}
+                </Text>
+              </View>
+              {isCorrect ? (
+                streak >= 3 ? (
+                  <Text style={styles.feedbackSubtitle}>{stripEmoji(streakMessage)}</Text>
+                ) : hidePoints ? null : (
+                  <Text style={styles.feedbackSubtitle}>{`+${pointsLabel} points`}</Text>
+                )
+              ) : (
+                <Text style={styles.feedbackSubtitle}>
+                  {`Correct answer: ${question.options[question.correctAnswer] ?? ''}`}
+                </Text>
+              )}
+            </View>
+          </View>
+          {question.explanation ? (
+            <Text style={styles.feedbackExplanation} accessibilityLabel={`Explanation: ${question.explanation}`}>
+              {question.explanation}
+            </Text>
+          ) : null}
+          {!isCorrect && explanationVideoId ? <ExplanationVideo videoId={explanationVideoId} /> : null}
+          <AppButton
+            title={nextLabel ?? (isLastQuestion ? quizCopy.quizTaking.finishButton : quizCopy.quizTaking.nextButton)}
+            onPress={onNext}
+            style={styles.inlineNext}
+            testID="quiz-next-button"
+          />
+        </View>
+      ) : null}
+
       <Modal
-        visible={showFeedback}
+        visible={showFeedback && !inline}
         transparent
         animationType={prefersReducedMotion ? 'none' : 'slide'}
         statusBarTranslucent
@@ -392,7 +471,9 @@ export function QuizQuestionExperience({
                   {isCorrect
                     ? streak >= 3
                       ? stripEmoji(streakMessage)
-                      : `+${pointsLabel} points`
+                      : hidePoints
+                        ? ''
+                        : `+${pointsLabel} points`
                     : `Correct answer: ${question.options[question.correctAnswer]}`}
                 </Text>
               </View>
@@ -431,9 +512,10 @@ export function QuizQuestionExperience({
               testID="quiz-next-button"
             >
               <Text style={styles.nextButtonText}>
-                {isLastQuestion
-                  ? quizCopy.quizTaking.finishButton
-                  : quizCopy.quizTaking.nextButton}
+                {nextLabel ??
+                  (isLastQuestion
+                    ? quizCopy.quizTaking.finishButton
+                    : quizCopy.quizTaking.nextButton)}
               </Text>
             </TouchableOpacity>
           </View>
@@ -497,6 +579,28 @@ const styles = StyleSheet.create({
   answerIncorrect: {
     borderColor: Colors.warning,
     backgroundColor: Colors.warning + '14',
+  },
+  // Inline feedback (guided study): the wrong option matches the red of the
+  // feedback card and the review cards.
+  answerIncorrectInline: {
+    borderColor: Colors.error,
+    backgroundColor: Colors.error + '14',
+  },
+  answerIndicatorIncorrectInline: {
+    backgroundColor: Colors.error,
+  },
+  answerTextIncorrectInline: {
+    color: Colors.error,
+  },
+  inlineCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 2,
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  inlineNext: {
+    alignSelf: 'stretch',
+    marginTop: Spacing.sm,
   },
   answerIndicator: {
     width: 40,

@@ -12,7 +12,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { quizApi, QuizQuestion, QuizSubmitResult, CompletedQuestion } from '@/lib/api/client';
 
 // ============================================================================
@@ -337,7 +337,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
     topicId?: string;
     courseId?: string;
   }) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const newQuizSession: QuizSession = {
       quizId: quizData.quizId,
@@ -364,7 +364,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const endQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     if (currentQuiz) {
       const updatedQuiz: QuizSession = {
@@ -377,7 +377,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   }, [currentQuiz]);
 
   const resetQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     if (currentQuiz) {
       const resetSession: QuizSession = {
@@ -400,28 +400,28 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   const goToQuestion = useCallback((index: number) => {
     if (!currentQuiz || index < 0 || index >= currentQuiz.questions.length) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: index } : null);
   }, [currentQuiz?.questions.length]);
 
   const nextQuestion = useCallback(() => {
     if (!currentQuiz || currentQuiz.currentIndex >= currentQuiz.questions.length - 1) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: prev.currentIndex + 1 } : null);
   }, [currentQuiz?.currentIndex, currentQuiz?.questions.length]);
 
   const previousQuestion = useCallback(() => {
     if (!currentQuiz || currentQuiz.currentIndex <= 0) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setCurrentQuiz((prev) => prev ? { ...prev, currentIndex: prev.currentIndex - 1 } : null);
   }, [currentQuiz?.currentIndex]);
 
   const skipQuestion = useCallback(() => {
     if (!currentQuiz) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const currentQuestion = currentQuiz.questions[currentQuiz.currentIndex];
 
@@ -447,7 +447,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   const submitAnswer = useCallback((questionId: string | number, selectedAnswer: string | number, timeSpent?: number) => {
     if (!currentQuiz) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const currentQuestion = currentQuiz.questions.find((q) => q.id === questionId);
     if (!currentQuestion) return;
@@ -519,6 +519,57 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   // QUIZ COMPLETION
   // ============================================================================
 
+  // Declared before completeQuiz, which lists it as a dependency: read any
+  // earlier it throws "Cannot access 'saveQuizResult' before initialization".
+  const saveQuizResult = useCallback(async (result: QuizResult) => {
+    try {
+      // Save to backend if it's a solo quiz
+      if (!result.metadata?.sessionId) {
+        await quizApi.saveResult({
+          topic: result.topic,
+          score: result.score,
+          totalQuestions: result.totalQuestions,
+          timeSpent: result.timeSpent,
+          questions: result.answers.map((a) => ({
+            questionId: a.questionId,
+            selectedAnswer: a.selectedAnswer,
+            isCorrect: a.isCorrect,
+          })),
+        });
+      }
+
+      // Update local history
+      setQuizHistory((prev) => {
+        if (!prev) return initialHistory;
+
+        const newTotalQuizzes = prev.totalQuizzes + 1;
+        const newTotalQuestions = prev.totalQuestions + result.totalQuestions;
+        const newCorrectAnswers = prev.correctAnswers + Math.round((result.accuracy / 100) * result.totalQuestions);
+        const newAverageScore = Math.round(((prev.averageScore * (prev.totalQuizzes || 1)) + result.score) / (prev.totalQuizzes + 1));
+        const newBestScore = Math.max(prev.bestScore || 0, result.score);
+        const newTopicsStudied = prev.topicsStudied.includes(result.topic)
+          ? prev.topicsStudied
+          : [...prev.topicsStudied, result.topic];
+
+        return {
+          totalQuizzes: newTotalQuizzes,
+          totalQuestions: newTotalQuestions,
+          correctAnswers: newCorrectAnswers,
+          averageScore: newAverageScore,
+          bestScore: newBestScore,
+          recentResults: [result, ...prev.recentResults].slice(0, 10), // Keep last 10
+          topicsStudied: newTopicsStudied,
+          currentStreak: result.passed ? (prev.currentStreak + 1) : 0,
+        };
+      });
+
+      // Persist to AsyncStorage
+      await AsyncStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(quizHistory));
+    } catch (err) {
+      console.error('Failed to save quiz result:', err);
+    }
+  }, [quizHistory]);
+
   const completeQuiz = useCallback(async (apiResult?: QuizSubmitResult) => {
     if (!currentQuiz) return;
 
@@ -588,57 +639,8 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
     }
   }, [currentQuiz?.answers, currentQuiz?.questions, currentQuiz?.quizId, currentQuiz?.title, currentQuiz?.topic, currentQuiz?.startTime, currentQuiz?.metadata, currentQuiz?.sessionCode, quizCompleteCallback, saveQuizResult]);
 
-  const saveQuizResult = useCallback(async (result: QuizResult) => {
-    try {
-      // Save to backend if it's a solo quiz
-      if (!result.metadata?.sessionId) {
-        await quizApi.saveResult({
-          topic: result.topic,
-          score: result.score,
-          totalQuestions: result.totalQuestions,
-          timeSpent: result.timeSpent,
-          questions: result.answers.map((a) => ({
-            questionId: a.questionId,
-            selectedAnswer: a.selectedAnswer,
-            isCorrect: a.isCorrect,
-          })),
-        });
-      }
-
-      // Update local history
-      setQuizHistory((prev) => {
-        if (!prev) return initialHistory;
-
-        const newTotalQuizzes = prev.totalQuizzes + 1;
-        const newTotalQuestions = prev.totalQuestions + result.totalQuestions;
-        const newCorrectAnswers = prev.correctAnswers + Math.round((result.accuracy / 100) * result.totalQuestions);
-        const newAverageScore = Math.round(((prev.averageScore * (prev.totalQuizzes || 1)) + result.score) / (prev.totalQuizzes + 1));
-        const newBestScore = Math.max(prev.bestScore || 0, result.score);
-        const newTopicsStudied = prev.topicsStudied.includes(result.topic)
-          ? prev.topicsStudied
-          : [...prev.topicsStudied, result.topic];
-
-        return {
-          totalQuizzes: newTotalQuizzes,
-          totalQuestions: newTotalQuestions,
-          correctAnswers: newCorrectAnswers,
-          averageScore: newAverageScore,
-          bestScore: newBestScore,
-          recentResults: [result, ...prev.recentResults].slice(0, 10), // Keep last 10
-          topicsStudied: newTopicsStudied,
-          currentStreak: result.passed ? (prev.currentStreak + 1) : 0,
-        };
-      });
-
-      // Persist to AsyncStorage
-      await AsyncStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(quizHistory));
-    } catch (err) {
-      console.error('Failed to save quiz result:', err);
-    }
-  }, [quizHistory]);
-
   const retryQuiz = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     resetQuiz();
   }, [resetQuiz]);
 
@@ -647,17 +649,17 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
   // ============================================================================
 
   const navigateToResults = useCallback((quizId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.push(`/course/quiz-results/${quizId}`);
   }, []);
 
   const navigateToTopics = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   }, []);
 
   const navigateToNextTopic = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // This would be customized based on app navigation structure
     router.back();
   }, []);
@@ -942,7 +944,7 @@ export function QuizFlowProvider({ children }: { children: ReactNode }) {
 
   const enrollInCourse = useCallback((courseId: string, courseName: string) => {
     initializeCourseProgress({ courseId, courseName });
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
   }, [initializeCourseProgress]);
 
   // ============================================================================

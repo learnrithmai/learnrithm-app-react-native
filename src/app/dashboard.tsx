@@ -41,6 +41,7 @@ import ExamCard from '@/components/ExamCard';
 import StreakWeek from '@/components/StreakWeek';
 import LearningPath from '@/components/LearningPath';
 import XpLevelHeader from '@/components/XpLevelHeader';
+import { EconomyStatus, LeagueCard, NextUnlockRow } from '@/components/xp/DashboardEconomy';
 import StreakBadge from '@/components/StreakBadge';
 import NextAchievementCard from '@/components/NextAchievementCard';
 import StreakCelebration from '@/components/StreakCelebration';
@@ -52,6 +53,7 @@ import { logEngagementEvent } from '@/services/analytics';
 import { getSubscriptionStatus, subscribeToCustomerInfo } from '@/services/revenuecat';
 import { pickContinueCourse, updateWidgetData } from '@/lib/widgets/widgetData';
 import { refreshAssignmentDueCountdowns } from '@/lib/widgets/assignmentDue';
+import { haptic } from '@/lib/haptics';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -269,10 +271,12 @@ export default function Dashboard() {
   }
 
   const handleNavigate = (route: string) => {
+    haptic.tap();
     router.push(route as any);
   };
 
   const handleUpgradeToPro = () => {
+    haptic.tap();
     router.push('/pricing');
   };
 
@@ -441,11 +445,18 @@ export default function Dashboard() {
           Good to see you, {userName.split(' ')[0]}!
         </Text>
 
+        {/* Coins (opens the shop), running power-up / Pro pass, and the unused first-session 2×.
+            The coin pill sits here, not in the header row, which is full on most phones. */}
+        <EconomyStatus />
+
         {/* The course as a trail of lesson buttons: the blue one is next. */}
         {!loading && <LearningPath course={nextCourse} onOpen={handleNavigate} />}
 
         {/* This week's streak, and what today needs to keep it. */}
         <StreakWeek />
+
+        {/* Study lock: a timed, distraction-free session. */}
+        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
 
         {/* Exam mode: countdown, readiness and today's planned session. */}
         <ExamCard />
@@ -458,11 +469,14 @@ export default function Dashboard() {
 
         <XpLevelHeader compact />
 
+        {/* Weekly league: tier, rank, gap and time left (opens /league). */}
+        <LeagueCard />
+
+        {/* What the next level unlocks. */}
+        <NextUnlockRow />
+
         {/* The achievement closest to unlocking; opens /achievements. */}
         <NextAchievementCard />
-
-        {/* Study lock: a timed, distraction-free session. */}
-        <StudyLockCard courseTitle={nextCourse?.title} courseId={nextCourse?.id} />
 
         {/* Snap notes → quiz: camera to quiz in one flow. */}
         <TouchableOpacity
@@ -503,24 +517,6 @@ export default function Dashboard() {
           context="user is on their learning dashboard"
           slots={1}
         />
-
-        {/* Weekly ranking — a tap away, with the reason to look. */}
-        <TouchableOpacity
-          style={styles.leaderboardRow}
-          onPress={() => handleNavigate('/leaderboard')}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Open the XP leaderboard"
-        >
-          <View style={styles.leaderboardIcon}>
-            <Ionicons name="trophy" size={22} color="#B77900" />
-          </View>
-          <View style={styles.leaderboardText}>
-            <Text style={styles.leaderboardTitle}>Leaderboard</Text>
-            <Text style={styles.leaderboardSubtitle}>See who you can overtake this week</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.text.tertiary} />
-        </TouchableOpacity>
 
         {/* WhatsApp community invite. Tapping opens WhatsApp natively with
             the channel loaded for one-tap join. */}

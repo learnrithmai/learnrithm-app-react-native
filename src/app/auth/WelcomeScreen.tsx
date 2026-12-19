@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import Logo from '@/components/Logo';
 import AppButton from '@/components/AppButton';
 import Mascot from '@/components/mascot/Mascot';
@@ -126,7 +126,7 @@ export default function WelcomeScreen() {
   };
 
   const handleGetStarted = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     // Log onboarding started event
     logOnboardingEvent('ONBOARDING_STARTED').catch(console.error);
@@ -135,7 +135,7 @@ export default function WelcomeScreen() {
   };
 
   const handleSignIn = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Log signup started event
     logOnboardingEvent('SIGNUP_STARTED').catch(console.error);

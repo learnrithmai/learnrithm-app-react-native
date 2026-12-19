@@ -11,6 +11,8 @@
 
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { attachAchievementTracking } from '@/lib/achievements/apiEvents';
+import { attachXpAwardTracking } from '@/lib/xp/awardEvents';
+import { normalizeEconomy } from '@/lib/xp/normalize';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { performanceMonitoringService } from '../../services/performanceMonitoring';
@@ -50,6 +52,7 @@ import {
   DailyTask,
   DailyTaskType,
   DailyTaskCompletionResult,
+  syncGamificationState,
 } from '../../types/quizGamification';
 
 // Extended type for request config with metadata
@@ -584,6 +587,10 @@ const createApiClient = (): AxiosInstance => {
 
   // Achievements: quiz/course created or completed, detected from responses.
   attachAchievementTracking(client);
+  // XP awards in any response open the reward sheet and refresh /user/progress.
+  attachXpAwardTracking(client, () => {
+    setTimeout(() => void syncGamificationState(), 0);
+  });
 
   return client;
 };
@@ -1003,6 +1010,13 @@ export const quizApi = {
       lastActive: p.lastActive != null ? String(p.lastActive) : null,
       levelStartXp:
         p.levelStartXp != null ? safeNum(p.levelStartXp, 0) : undefined,
+      xpIntoLevel: p.xpIntoLevel != null ? safeNum(p.xpIntoLevel, 0) : undefined,
+      xpToNextLevel: p.xpToNextLevel != null ? safeNum(p.xpToNextLevel, 0) : undefined,
+      streakBonusPct: p.streakBonusPct != null ? safeNum(p.streakBonusPct, 0) : undefined,
+      doubleXpAvailableToday: typeof p.doubleXpAvailableToday === 'boolean' ? p.doubleXpAvailableToday : undefined,
+      weeklyXp: p.weeklyXp != null ? safeNum(p.weeklyXp, 0) : undefined,
+      // XP economy (coins, league, power-ups, unlocks); null on older servers.
+      economy: normalizeEconomy(p.economy),
       totalQuizzesCompleted: safeNum(p.totalQuizzesCompleted, 0),
     };
   },

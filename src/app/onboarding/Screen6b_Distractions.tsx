@@ -24,10 +24,10 @@ import { recordOnboardingAnswer } from '@/lib/ads/onboardingChat';
 import { Colors, Spacing } from '@/styles/theme';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
 import { chooseAppsToBlock, describeSelection, getStudyLockCapabilities, type SelectionSummary } from '@/lib/studyLock';
+import { distractionsReply } from '@/lib/studyFlow/copy';
 import { COMMON_DISTRACTING_APPS, storeDistractingApps } from '@/lib/studyFlow/onboardingCarryOver';
 
 export const DISTRACTIONS_QUESTION = 'Which apps distract you most?';
-export const DISTRACTIONS_REPLY = "Good to know. I'll keep those out of the way while you study.";
 const NEXT_ROUTE = '/onboarding/Screen6c_FirstSession';
 
 const APP_ICONS: Record<string, OptionIcon> = {
@@ -49,13 +49,18 @@ export default function Screen6b_Distractions() {
   const [picked, setPicked] = useState<SelectionSummary | null>(null);
   const [useList, setUseList] = useState(!caps.appBlocking);
 
+  const pickedCount = picked ? picked.apps + picked.categories + picked.websites : 0;
+
   const toggle = (app: string) =>
     setSelected((prev) => (prev.includes(app) ? prev.filter((a) => a !== app) : [...prev, app]));
 
   const finish = async (answer: string, apps: string[]) => {
     await storeDistractingApps(apps);
     // private: stays on the device (see the file comment).
-    recordOnboardingAnswer(DISTRACTIONS_QUESTION, answer, { private: true, reply: DISTRACTIONS_REPLY });
+    // Apps are only blocked when they were chosen in Apple's picker (Screen
+    // Time). A plain list is just a note, so the reply must not promise more.
+    const willBlock = caps.appBlocking && !useList && pickedCount > 0;
+    recordOnboardingAnswer(DISTRACTIONS_QUESTION, answer, { private: true, reply: distractionsReply(willBlock) });
     router.push(NEXT_ROUTE);
   };
 
@@ -69,7 +74,6 @@ export default function Screen6b_Distractions() {
     setUseList(true);
   };
 
-  const pickedCount = picked ? picked.apps + picked.categories + picked.websites : 0;
   const canContinue = useList ? selected.length > 0 : pickedCount > 0;
 
   return (

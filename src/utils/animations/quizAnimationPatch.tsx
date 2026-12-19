@@ -9,7 +9,7 @@ import React, { useRef, useEffect } from 'react';
 import { TouchableOpacity, View, Text, Animated, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 interface AnimatedAnswerOptionProps {
   option: string;
@@ -64,7 +64,7 @@ export const AnimatedAnswerOption: React.FC<AnimatedAnswerOptionProps> = ({
   // Answer selection animation
   useEffect(() => {
     if (isSelected) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
 
       Animated.sequence([
         Animated.timing(optionScale, {
@@ -84,7 +84,7 @@ export const AnimatedAnswerOption: React.FC<AnimatedAnswerOptionProps> = ({
   // Shake animation for wrong answers
   useEffect(() => {
     if (showIncorrect) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
 
       Animated.sequence([
         Animated.timing(optionShake, {
@@ -114,7 +114,7 @@ export const AnimatedAnswerOption: React.FC<AnimatedAnswerOptionProps> = ({
         }),
       ]).start();
     } else if (showCorrect) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
     }
   }, [showIncorrect, showCorrect]);
 

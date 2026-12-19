@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QuizLeaderboard from '@/components/QuizLeaderboard';
 import { leaderboardApi } from '@/lib/api/leaderboardApi';
 import type { LeaderboardTimeRange, QuizLeaderboard as QuizLeaderboardType } from '@/types/leaderboard.types';
+import { haptic } from '@/lib/haptics';
 
 export default function QuizLeaderboardScreen() {
   const { sessionCode } = useLocalSearchParams<{ sessionCode: string }>();
@@ -59,14 +60,17 @@ export default function QuizLeaderboardScreen() {
   };
 
   const handleTimeRangeChange = (timeRange: LeaderboardTimeRange) => {
+    haptic.select();
     setCurrentTimeRange(timeRange);
   };
 
   const handleClose = () => {
+    haptic.tap();
     router.back();
   };
 
   const handleRetry = () => {
+    haptic.tap();
     fetchLeaderboard(currentTimeRange);
   };
 

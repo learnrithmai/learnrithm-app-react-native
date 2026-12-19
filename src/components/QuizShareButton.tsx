@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import { QuizShareData, SharePlatform } from '@/types/quizSharing';
 import {
@@ -126,7 +126,7 @@ export const QuizShareButton: React.FC<QuizShareButtonProps> = ({
 
   const handleSharePress = async () => {
     try {
-      await Haptics.triggerImpactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       setModalVisible(true);
       setError(null);
     } catch (error) {
@@ -141,7 +141,7 @@ export const QuizShareButton: React.FC<QuizShareButtonProps> = ({
       setError(null);
       setModalVisible(false);
 
-      await Haptics.triggerImpactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
 
       // Notify parent component
       onShare?.(platform);

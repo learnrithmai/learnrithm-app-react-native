@@ -26,7 +26,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import * as Progress from 'react-native-progress';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
@@ -212,7 +212,7 @@ export default function ComprehensiveQuizScreen() {
   /** Manual retry — same single-flight guard as the loader, so a rapid
    *  double-tap runs exactly one reload (one API fire), never two. */
   const handleRetryLoad = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     loadQuizData();
   };
 
@@ -402,7 +402,7 @@ export default function ComprehensiveQuizScreen() {
 
   // Quiz flow handlers
   const handleStartQuiz = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setCurrentStep('quiz');
     setCurrentQuestionIndex(0);
     animateProgress(0);
@@ -411,22 +411,22 @@ export default function ComprehensiveQuizScreen() {
   const handleSelectAnswer = (answerIndex: number) => {
     if (showExplanation) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedAnswer(answerIndex);
   };
 
   const handleSubmitAnswer = () => {
     if (selectedAnswer === null || !quizData) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     const currentQuestion = quizData.questions[currentQuestionIndex];
     const isCorrect = selectedAnswer === currentQuestion.correctAnswer;
 
     if (isCorrect) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.correct();
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.wrong();
     }
 
     const answer = {
@@ -444,7 +444,7 @@ export default function ComprehensiveQuizScreen() {
   };
 
   const handleNextQuestion = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     if (currentQuestionIndex < (quizData?.questions.length || 0) - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
@@ -524,7 +524,7 @@ export default function ComprehensiveQuizScreen() {
   };
 
   const handleRetryQuiz = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     setCurrentQuestionIndex(0);
     setSelectedAnswer(null);
     setShowExplanation(false);
@@ -535,14 +535,14 @@ export default function ComprehensiveQuizScreen() {
   };
 
   const handleViewCertificate = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (quizData) {
       router.push(`/course/certificate/${quizData.courseId}`);
     }
   };
 
   const handleBackToCourse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (quizData) {
       router.push(`/course/detail/${quizData.courseId}`);
     }
@@ -589,7 +589,7 @@ export default function ComprehensiveQuizScreen() {
 
   const handleShare = async (platform: string) => {
     try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
       console.log(`[ComprehensiveQuiz] Sharing result on ${platform}`);
     } catch (error) {
       console.error('Error in share callback:', error);

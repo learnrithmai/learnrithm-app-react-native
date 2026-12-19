@@ -13,7 +13,7 @@ import { courseCopy } from '@/constants/courseCopy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 const MAX_LENGTH = 100;
 
@@ -37,9 +37,9 @@ export default function CoursesScreen() {
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!canProceed) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
     goToStep(2);
@@ -47,7 +47,7 @@ export default function CoursesScreen() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Safe navigation with fallback
     try {
       router.back();

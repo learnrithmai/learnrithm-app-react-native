@@ -22,7 +22,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import {
   Colors,
   Typography,
@@ -121,7 +121,7 @@ export const QuizExportActions: React.FC<QuizExportActionsProps> = ({
         result.method === 'certificate'
           ? 'Your certificate has been generated and saved!'
           : 'Your quiz results have been exported successfully!',
-        [{ text: 'OK', onPress: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) }]
+        [{ text: 'OK', onPress: () => haptic.success() }]
       );
     }, 1500);
   };
@@ -144,7 +144,7 @@ export const QuizExportActions: React.FC<QuizExportActionsProps> = ({
         [
           {
             text: 'OK',
-            onPress: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+            onPress: () => haptic.error()
           },
           { text: 'Retry', onPress: () => setIsExportModalVisible(false) }
         ]
@@ -227,7 +227,7 @@ export const QuizExportActions: React.FC<QuizExportActionsProps> = ({
   };
 
   const handleExportOptionPress = (option: ExportOption) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     switch (option.method) {
       case 'pdf':
@@ -288,7 +288,7 @@ export const QuizExportActions: React.FC<QuizExportActionsProps> = ({
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                haptic.tap();
                 setIsExportModalVisible(false);
               }}
               activeOpacity={0.8}
@@ -342,7 +342,7 @@ export const QuizExportActions: React.FC<QuizExportActionsProps> = ({
       <TouchableOpacity
         style={[styles.exportButton, disabled && styles.exportButtonDisabled]}
         onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          haptic.tap();
           setIsExportModalVisible(true);
         }}
         activeOpacity={0.8}

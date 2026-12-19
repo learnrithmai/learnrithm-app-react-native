@@ -32,7 +32,7 @@ import {
   loadPreferencesFromBackend,
   NotificationPreferences,
 } from '@/services/notificationPreferencesService';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 export default function NotificationPreferencesScreen() {
   const router = useRouter();
@@ -60,14 +60,14 @@ export default function NotificationPreferencesScreen() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 
   const handleToggleEnabled = async (value: boolean) => {
     if (!preferences) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     try {
       setSaving(true);
@@ -84,7 +84,7 @@ export default function NotificationPreferencesScreen() {
   const handleToggleQuizNotifications = async (key: keyof NotificationPreferences['quizNotifications'], value: boolean) => {
     if (!preferences) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     try {
       setSaving(true);
@@ -105,7 +105,7 @@ export default function NotificationPreferencesScreen() {
   const handleToggleChallengeNotifications = async (key: keyof NotificationPreferences['dailyChallengeNotifications'], value: boolean) => {
     if (!preferences) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     try {
       setSaving(true);
@@ -126,7 +126,7 @@ export default function NotificationPreferencesScreen() {
   const handleToggleStreakNotifications = async (key: keyof NotificationPreferences['streakNotifications'], value: boolean) => {
     if (!preferences) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     try {
       setSaving(true);
@@ -147,7 +147,7 @@ export default function NotificationPreferencesScreen() {
   const handleToggleQuietHours = async (value: boolean) => {
     if (!preferences) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
 
     try {
       setSaving(true);
@@ -175,7 +175,7 @@ export default function NotificationPreferencesScreen() {
 
   const handleQuietHoursStartChange = async (newStart: number) => {
     if (!preferences) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       setSaving(true);
       const end = preferences.quietHours.end;
@@ -194,7 +194,7 @@ export default function NotificationPreferencesScreen() {
 
   const handleQuietHoursEndChange = async (newEnd: number) => {
     if (!preferences) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     try {
       setSaving(true);
       const start = preferences.quietHours.start;

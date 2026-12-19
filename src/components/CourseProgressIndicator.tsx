@@ -25,7 +25,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, BorderRadius, Typography, Shadows } from '@/styles/theme';
 import { quizApi } from '@/lib/api/client';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -108,9 +108,9 @@ export const CourseProgressIndicator: React.FC<CourseProgressIndicatorProps> = (
   const handleTopicPress = (topic: Topic) => {
     // Enhanced haptic feedback based on topic status
     if (topic.status === 'completed') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
     } else if (topic.status === 'current') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.tap();
     } else if (topic.status === 'locked') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackStyle.Warning);
       return; // Don't proceed for locked topics

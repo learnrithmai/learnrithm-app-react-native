@@ -26,7 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Colors } from '@/styles/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import CachedAvatar from '@/components/CachedAvatar';
 import AppButton from '@/components/AppButton';
 import {
@@ -75,7 +75,7 @@ export default function Profile() {
 
 
   const handlePickImage = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     const picked = await pickProfileImage();
 
@@ -105,7 +105,7 @@ export default function Profile() {
   };
 
   const handleRemoveImage = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     Alert.alert(
       'Remove Profile Picture',
       'Are you sure you want to remove your profile picture?',
@@ -156,7 +156,7 @@ export default function Profile() {
   };
 
   const handleEditBirthdate = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (user?.birthDate) {
       // Birthdate already set, enable editing
       setIsEditingBirthdate(true);
@@ -179,7 +179,7 @@ export default function Profile() {
   };
 
   const handleSaveBirthdate = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
 
     // Strict, timezone-safe validation (format, real calendar date, age 5-120)
     const validated = validateBirthdate(birthdateInput);
@@ -234,7 +234,7 @@ export default function Profile() {
   };
 
   const handleCancelBirthdateEdit = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setIsEditingBirthdate(false);
     setBirthdateInput(user?.birthDate ? new Date(user.birthDate).toISOString().split('T')[0] : '');
   };
@@ -263,7 +263,7 @@ export default function Profile() {
   };
 
   const handlePrivacyPolicy = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const privacyPolicyUrl = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
     if (privacyPolicyUrl) {
       Linking.openURL(privacyPolicyUrl).catch(err => {
@@ -276,7 +276,7 @@ export default function Profile() {
   };
 
   const handleTermsOfService = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     const termsOfServiceUrl = process.env.EXPO_PUBLIC_TERMS_OF_SERVICE_URL;
     if (termsOfServiceUrl) {
       Linking.openURL(termsOfServiceUrl).catch(err => {
@@ -289,7 +289,7 @@ export default function Profile() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     // Safe navigation with fallback
     try {
       router.back();
@@ -512,6 +512,38 @@ export default function Profile() {
 
           <TouchableOpacity
             style={styles.actionCard}
+            onPress={() => router.push('/shop' as any)}
+            activeOpacity={0.8}
+            testID="profile-shop"
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="storefront-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Shop</Text>
+              <Text style={styles.actionSubtitle}>Spend coins on freezes, double XP and a Pro pass</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/league' as any)}
+            activeOpacity={0.8}
+            testID="profile-league"
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="podium-outline" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>League</Text>
+              <Text style={styles.actionSubtitle}>This week's standings and last week's result</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.text.secondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
             onPress={() => router.push('/achievements' as any)}
             activeOpacity={0.8}
             testID="profile-achievements"
@@ -548,7 +580,7 @@ export default function Profile() {
           <TouchableOpacity
             style={styles.privacyCard}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              haptic.tap();
               Alert.alert(
                 'Export Your Data',
                 'You can request a copy of all your data including courses, quizzes, and account information.',

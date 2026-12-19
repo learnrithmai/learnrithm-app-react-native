@@ -10,9 +10,15 @@
  *     Android pins a countdown and can switch on Do Not Disturb.
  *  3. Learn the lesson, practise with Kito's explanations, then prove it on a
  *     short exit quiz that the server grades.
- *  4. Apps unlock when the time is up OR as soon as the exit quiz is passed
+ *  4. The lock ends when the time is up OR as soon as the exit quiz is passed
  *     (60%). Giving up shows how close they are and forfeits the XP.
- *  5. Summary: what was learnt, score, XP, exam readiness, the next session.
+ *  5. Summary: pass or fail (and the pass mark), XP, exam readiness, what is
+ *     next. A failed quiz keeps the lock until the timer ends; coming back to
+ *     this screen then says so and offers a retry (see `failed`).
+ *
+ * What "the lock" really does differs per device (blocked apps on iOS with
+ * Screen Time, Do Not Disturb on Android, only a timer elsewhere), so every
+ * sentence about unlocking comes from src/lib/studyFlow/copy.ts.
  *
  * The learning flow never depends on the native module: in builds without it
  * (current store builds, Expo Go) the same session runs in-app with a timer.
@@ -20,14 +26,13 @@
  * the plan could not be built offline) still runs as the plain focus timer.
  */
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppButton from '@/components/AppButton';
 import Mascot from '@/components/mascot/Mascot';
 import { LearnPhase, QuestionPhase, SessionSummary } from '@/components/studyFlow/SessionPhases';
-import { useGamification } from '@/context/GamificationContext';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
@@ -45,7 +50,24 @@ import {
   shouldUnlock,
   stepIndex,
 } from '@/lib/studyFlow/flow';
-import { clearFlow, loadFlow, saveFlow } from '@/lib/studyFlow/store';
+import { clearFailedLock, clearFlow, loadFailedLock, loadFlow, saveFailedLock, saveFlow, type FailedLock } from '@/lib/studyFlow/store';
+import {
+  earlyUnlockLine,
+  enforcementOf,
+  failLockNote,
+  focusedLine,
+  giveUpPlainLine,
+  lessonLabel,
+  neededToPass,
+  passPercent,
+  plural,
+  predictEnforcement,
+  readinessLabel,
+  sameGoal,
+  setupIntro,
+  timeUpNote,
+  type Enforcement,
+} from '@/lib/studyFlow/copy';
 import type { StudyExam, StudyGoal } from '@/lib/studyFlow/types';
 import {
   STUDY_DURATIONS,
@@ -75,8 +97,6 @@ import {
 type Finished = { xp: number; awarded: boolean; minutes: number; courseTitle?: string; courseId?: string };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const sameGoal = (a: StudyGoal | null, b: StudyGoal) =>
-  Boolean(a) && a!.type === b.type && (a!.examId ?? '') === (b.examId ?? '') && (a!.courseId ?? '') === (b.courseId ?? '');
 const STEPS = ['Learn', 'Practise', 'Prove'];
 
 export default function StudyLockScreen() {
@@ -90,7 +110,6 @@ export default function StudyLockScreen() {
   const paramExamId = first(params.examId) || undefined;
   const paramTopic = first(params.topic)?.trim() || undefined;
 
-  const { addXP } = useGamification();
   const { refresh: refreshProgress } = useUserProgress();
 
   const [flow, dispatch] = useReducer(flowReducer, initialFlowState);
@@ -111,6 +130,27 @@ export default function StudyLockScreen() {
   const lockId = useRef<string | null>(null);
   /** Waiting for the student to grant Do Not Disturb access in Settings. */
   const pendingDnd = useRef(false);
+  /** The running lock belongs to a session whose exit quiz was not passed. */
+  const [failed, setFailed] = useState<FailedLock | null>(null);
+  /** What the current (or just ended) lock enforces on this device. */
+  const [enforcement, setEnforcement] = useState<Enforcement>('none');
+  /** A retry started while a lock is still running keeps that lock and its clock. */
+  const [reuse, setReuse] = useState(false);
+  /** Shown once on the goal screen after a leftover lock ran out. */
+  const [endedNote, setEndedNote] = useState<string | null>(null);
+  const [customTopic, setCustomTopic] = useState(paramTopic ?? '');
+  const endingLeftover = useRef(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolledFeedbackFor = useRef<string | null>(null);
+  /** The goal this screen was opened for (exam card, course, topic), if any. */
+  const arrivalGoal: StudyGoal | null =
+    paramGoal === 'exam' && paramExamId
+      ? { type: 'exam', examId: paramExamId }
+      : paramGoal === 'topic'
+        ? { type: 'topic', topic: paramTopic }
+        : paramCourseId
+          ? { type: 'course', courseId: paramCourseId }
+          : null;
 
   const guided = flow.plan != null && flow.phase !== 'goal' && flow.phase !== 'planning';
   const running = RUNNING_PHASES.includes(flow.phase);
@@ -120,6 +160,29 @@ export default function StudyLockScreen() {
       ? { id: getWidgetData().course!.id, title: getWidgetData().course!.title }
       : null;
 
+  // Every course the student has, so they can pick which subject to study.
+  const [myCourses, setMyCourses] = useState<{ id: string; title: string }[]>([]);
+  const [showAllCourses, setShowAllCourses] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { quizApi } = require('@/lib/api/client');
+        const res = await quizApi.listDashboardCourses(30);
+        const list = (Array.isArray(res?.courses) ? res.courses : [])
+          .filter((c: any) => c && typeof c.id === 'string')
+          .map((c: any) => ({ id: c.id as string, title: String(c.title || c.mainTopic || 'Course') }));
+        if (alive) setMyCourses(list);
+      } catch {
+        /* the "continue" row and typed topic still work */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // ── plain timer (no plan): unchanged behaviour ────────────────────────────
   const finishPlain = useCallback(async () => {
     if (finishing.current) return;
@@ -128,7 +191,6 @@ export default function StudyLockScreen() {
       const result = await completeStudySession();
       if (!result) return;
       if (result.awarded) {
-        addXP(result.xp);
         result.credited.then(() => refreshProgress()).catch(() => {});
       }
       setSession(null);
@@ -142,7 +204,7 @@ export default function StudyLockScreen() {
     } finally {
       finishing.current = false;
     }
-  }, [addXP, refreshProgress]);
+  }, [refreshProgress]);
 
   // ── restore on mount ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -154,20 +216,39 @@ export default function StudyLockScreen() {
       setSelection(getBlockedSelection());
 
       const [saved, current] = await Promise.all([loadFlow(), getCurrentStudySession()]);
+      // Only a record for the lock that is running now counts; others are dropped.
+      const failedRecord = await loadFailedLock(current?.id);
       if (!alive) return;
       if (saved) {
         // A guided session was in progress when the app closed.
         lockId.current = saved.lockSessionId;
         dispatch({ type: 'RESTORE', state: saved.state });
-        if (current && !isSessionFinished(current)) setSession(current);
-      } else if (current) {
-        if (isSessionFinished(current)) await finishPlain();
-        else setSession(current);
+        if (current && !isSessionFinished(current)) {
+          setSession(current);
+          setEnforcement(enforcementOf(current));
+        }
       } else {
         dispatch({ type: 'SET_MINUTES', minutes: prefs.minutes });
-        if (paramGoal === 'exam' && paramExamId) dispatch({ type: 'SET_GOAL', goal: { type: 'exam', examId: paramExamId } });
-        else if (paramGoal === 'topic') dispatch({ type: 'SET_GOAL', goal: { type: 'topic', topic: paramTopic } });
-        else if (paramCourseId) dispatch({ type: 'SET_GOAL', goal: { type: 'course', courseId: paramCourseId } });
+        if (arrivalGoal) dispatch({ type: 'SET_GOAL', goal: arrivalGoal });
+        if (current && failedRecord) {
+          // The lock left running by a failed exit quiz. It was already
+          // counted when the quiz was marked, so it never shows a second
+          // "Session complete": once over it is simply lifted.
+          if (isSessionFinished(current)) {
+            await finishGuidedStudySession(current.id);
+            await clearFailedLock();
+          } else {
+            setSession(current);
+            setFailed(failedRecord);
+            setEnforcement(enforcementOf(current));
+          }
+        } else if (current) {
+          if (isSessionFinished(current)) await finishPlain();
+          else {
+            setSession(current);
+            setEnforcement(enforcementOf(current));
+          }
+        }
       }
       setNow(Date.now());
       setReady(true);
@@ -232,12 +313,44 @@ export default function StudyLockScreen() {
     if (guided) {
       if (flow.endsAt != null && !flow.timeUp && now >= flow.endsAt && (running || flow.phase === 'summary')) {
         dispatch({ type: 'TIME_UP' });
-        finishGuidedStudySession(lockId.current).then(() => setSession(null));
+        finishGuidedStudySession(lockId.current).then(() => {
+          setSession(null);
+          setFailed(null);
+          clearFailedLock();
+        });
       }
     } else if (session && isSessionFinished(session, now)) {
-      finishPlain();
+      if (failed) {
+        // Leftover lock from a failed quiz: lift it quietly (it was counted
+        // when the quiz was marked) and return to the goal screen.
+        if (endingLeftover.current) return;
+        endingLeftover.current = true;
+        const kind = enforcementOf(session);
+        finishGuidedStudySession(session.id)
+          .then(() => clearFailedLock())
+          .then(() => {
+            setSession(null);
+            setFailed(null);
+            setReuse(false);
+            setEndedNote(
+              kind === 'apps'
+                ? 'Your earlier timer has ended and your apps are unlocked.'
+                : kind === 'dnd'
+                  ? 'Your earlier timer has ended and Do Not Disturb is off.'
+                  : 'Your earlier timer has ended.'
+            );
+          })
+          .finally(() => {
+            endingLeftover.current = false;
+          });
+      } else finishPlain();
     }
-  }, [guided, running, flow.endsAt, flow.timeUp, flow.phase, session, now, finishPlain]);
+  }, [guided, running, flow.endsAt, flow.timeUp, flow.phase, session, now, finishPlain, failed]);
+
+  // A new question or phase starts at the top of the page.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [flow.phase, flow.practiseIndex, flow.proveIndex]);
 
   // Grade + credit on the server once the exit quiz is done (or on give up).
   const submit = useCallback(async () => {
@@ -250,8 +363,26 @@ export default function StudyLockScreen() {
         // The unlock rule: time is up, or the exit quiz was passed.
         const unlock = shouldUnlock({ timeUp: flow.timeUp, gaveUp: false, summary });
         await finishGuidedStudySession(lockId.current, { keepLock: !unlock });
-        if (unlock) setSession(null);
-        if (summary.xp > 0) addXP(summary.xp);
+        if (unlock) {
+          setSession(null);
+          setFailed(null);
+          clearFailedLock();
+        } else if (lockId.current) {
+          // Not passed and time remains: the lock stays. Remember why, so the
+          // screen can explain it (and offer a retry) after it is closed.
+          const record: FailedLock = {
+            lockSessionId: lockId.current,
+            goal: flow.plan.goal,
+            title: flow.plan.title,
+            minutes: flow.plan.minutes,
+            proveCorrect: summary.proveCorrect,
+            proveTotal: summary.proveTotal,
+            passMark: flow.plan.passMark,
+          };
+          setFailed(record);
+          saveFailedLock(record);
+        }
+        // XP is the server's: summary.award opens the reward sheet (API interceptor).
       }
       refreshProgress();
       syncExamWidget();
@@ -260,7 +391,7 @@ export default function StudyLockScreen() {
     } finally {
       submitting.current = false;
     }
-  }, [flow, addXP, refreshProgress]);
+  }, [flow, refreshProgress]);
 
   useEffect(() => {
     // The state it sets arrives after the network call, not during this effect.
@@ -312,10 +443,56 @@ export default function StudyLockScreen() {
     }
   };
 
+  /** Plan a given goal straight away (retry, or the next session). */
+  const planFor = async (goal: StudyGoal, minutes: number) => {
+    dispatch({ type: 'RESET', minutes });
+    dispatch({ type: 'SET_GOAL', goal });
+    dispatch({ type: 'PLAN_REQUEST' });
+    setFinished(null);
+    setEndedNote(null);
+    try {
+      dispatch({ type: 'PLAN_READY', plan: await planSession(minutes, goal) });
+    } catch (e) {
+      dispatch({ type: 'PLAN_FAILED', error: studyErrorMessage(e, "Couldn't build your session. Check your connection and try again.") });
+    }
+  };
+
+  /**
+   * "Retry the quiz": a marked session can't be marked again, so this plans
+   * the same goal afresh. While the old lock is still running it is kept, with
+   * its clock, and passing the new exit quiz ends it early.
+   */
+  const onRetry = (goal: StudyGoal, minutes: number) => {
+    setReuse(Boolean(session && !isSessionFinished(session)));
+    planFor(goal, minutes);
+  };
+
+  /** Leave a leftover lock behind (only offered when nothing is blocked) and set up a new session. */
+  const startFresh = async (goal?: StudyGoal) => {
+    if (session) await finishGuidedStudySession(session.id);
+    await clearFailedLock();
+    setSession(null);
+    setFailed(null);
+    restart(goal);
+  };
+
   const onStart = async () => {
     if (starting || !flow.plan) return;
     setStarting(true);
     try {
+      if (reuse && session && !isSessionFinished(session)) {
+        // Retry under the lock that is already running.
+        setReuse(false);
+        lockId.current = session.id;
+        setFailed(null);
+        clearFailedLock();
+        setNow(Date.now());
+        dispatch({ type: 'START', startedAt: Date.now(), endsAt: session.endsAt });
+        return;
+      }
+      setReuse(false);
+      setFailed(null);
+      clearFailedLock();
       const started = await startStudySession({
         minutes: flow.plan.minutes,
         courseTitle: flow.plan.title,
@@ -326,6 +503,7 @@ export default function StudyLockScreen() {
       setFinished(null);
       setNow(Date.now());
       setSession(started);
+      setEnforcement(enforcementOf(started));
       dispatch({ type: 'START', startedAt: started.startedAt, endsAt: started.endsAt });
     } finally {
       setStarting(false);
@@ -342,6 +520,7 @@ export default function StudyLockScreen() {
       setFinished(null);
       setNow(Date.now());
       setSession(started);
+      setEnforcement(enforcementOf(started));
     } finally {
       setStarting(false);
     }
@@ -352,9 +531,7 @@ export default function StudyLockScreen() {
       'Give up this session?',
       guided
         ? giveUpMessage(flow, Date.now())
-        : session?.shielding
-          ? 'Your apps unlock now and this session earns no XP.'
-          : 'This session ends now and earns no XP.',
+        : giveUpPlainLine(enforcementOf(session)),
       [
         { text: 'Keep studying', style: 'cancel' },
         {
@@ -362,7 +539,9 @@ export default function StudyLockScreen() {
           style: 'destructive',
           onPress: async () => {
             await giveUpStudySession();
+            await clearFailedLock();
             setSession(null);
+            setFailed(null);
             if (guided) dispatch({ type: 'GIVE_UP' });
           },
         },
@@ -371,8 +550,10 @@ export default function StudyLockScreen() {
   };
 
   const restart = (goal?: StudyGoal) => {
+    setReuse(false);
     dispatch({ type: 'RESET' });
     if (goal) dispatch({ type: 'SET_GOAL', goal });
+    if (goal?.type === 'topic' && goal.topic) setCustomTopic(goal.topic);
     setFinished(null);
     listExams().then(setExams).catch(() => {});
   };
@@ -390,10 +571,18 @@ export default function StudyLockScreen() {
   const plainDone = session ? Math.min(1, Math.max(0, 1 - plainLeft / plainTotal)) : 0;
   const target = (session?.courseTitle ?? paramCourseTitle) || 'your lesson';
   const plan = flow.plan;
-  const lockNote =
-    flow.phase === 'summary' && flow.summary && !flow.summary.gaveUp && !shouldUnlock(flow) && session?.shielding
-      ? `Your apps unlock in ${formatCountdown(guidedLeft)}. Pass the exit quiz next time to unlock early.`
-      : null;
+  /** What the lock will enforce once started (before there is a session). */
+  const planned = predictEnforcement({ appBlocking: caps.appBlocking, hasSelection, androidFocus: caps.androidFocus, useDnd });
+  const lockRunning = Boolean(session && !isSessionFinished(session, now));
+  /** Time left on a lock kept by a failed quiz; null once it is off. */
+  const lockCountdown =
+    flow.phase === 'summary' && flow.summary && !flow.summary.gaveUp && !shouldUnlock(flow) && lockRunning ? formatCountdown(guidedLeft) : null;
+  const customGoal: StudyGoal = { type: 'topic', topic: customTopic.trim() };
+  const customSelected = Boolean(customTopic.trim()) && sameGoal(flow.goal, customGoal);
+  const onCustomTopic = (text: string) => {
+    setCustomTopic(text);
+    dispatch({ type: 'SET_GOAL', goal: text.trim() ? { type: 'topic', topic: text.trim() } : { type: 'topic' } });
+  };
 
   const goalRow = (goal: StudyGoal, icon: keyof typeof Ionicons.glyphMap, title: string, subtitle: string, key: string) => {
     const selected = sameGoal(flow.goal, goal);
@@ -478,14 +667,9 @@ export default function StudyLockScreen() {
         <Mascot mood="cheer" size={150} />
         <Text style={styles.heroTitle}>Session complete</Text>
         <Text style={styles.heroBody}>
-          {finished.minutes} focused minutes{finished.courseTitle ? ` on ${finished.courseTitle}` : ''}. Today counts toward your streak.
+          {focusedLine(finished.minutes)}{finished.courseTitle ? ` on ${finished.courseTitle}` : ''}. Today counts toward your streak.
         </Text>
-        {finished.awarded && (
-          <View style={styles.xpPill}>
-            <Ionicons name="flash" size={18} color={Colors.warningDark} />
-            <Text style={styles.xpPillText}>+{finished.xp} XP</Text>
-          </View>
-        )}
+        {/* No device-side XP pill: the plain timer earns the day's check-in; XP comes from the server's award sheet. */}
         <AppButton title="Start another" onPress={() => restart()} style={styles.cta} />
         <AppButton
           title={finished.courseId ? 'Back to course' : 'Done'}
@@ -498,10 +682,14 @@ export default function StudyLockScreen() {
   } else if (guided && plan && flow.phase === 'preview') {
     body = (
       <View testID="study-flow-preview">
-        <View style={styles.center}>
+        <View style={[styles.center, styles.previewHead]}>
           <Mascot mood="talk" size={120} />
           <Text style={styles.heroTitle}>{plan.title}</Text>
-          <Text style={styles.heroBody}>Here is your {plan.minutes}-minute session. By the end you will have proved you know it.</Text>
+          <Text style={styles.heroBody}>
+            {reuse && lockRunning
+              ? `A fresh set of questions on the same goal. Your timer has ${formatCountdown(plainLeft)} left: ${earlyUnlockLine(enforcementOf(session), plan.passMark).replace(/^Score/, 'score')}`
+              : `Here is your ${plan.minutes}-minute session. By the end you will have proved you know it.`}
+          </Text>
         </View>
         {[
           {
@@ -509,20 +697,20 @@ export default function StudyLockScreen() {
             title: `Learn · about ${plan.learn.estimatedMinutes} min`,
             sub:
               plan.learn.kind === 'lesson'
-                ? `Lesson ${plan.learn.lessonNumber ?? ''}: ${plan.learn.lessonTitle ?? plan.title}`.replace('Lesson :', 'Lesson:')
+                ? lessonLabel(plan.learn.lessonNumber, plan.learn.lessonTitle ?? plan.title)
                 : plan.learn.kind === 'review'
-                  ? `Go back over ${plan.learn.cards?.length ?? 0} questions you missed`
+                  ? `Go back over ${plural(plan.learn.cards?.length ?? 0, 'question')} you missed`
                   : `Key ideas in ${plan.topic}`,
           },
           {
             icon: 'create' as const,
-            title: `Practise · ${plan.practise.questions.length} questions`,
+            title: `Practise · ${plural(plan.practise.questions.length, 'question')}`,
             sub: 'Kito explains every answer.',
           },
           {
             icon: 'ribbon' as const,
             title: `Prove it · ${plan.prove.questions.length}-question exit quiz`,
-            sub: `Score ${Math.round(plan.passMark * 100)}% or more and your apps unlock early.`,
+            sub: earlyUnlockLine(reuse && lockRunning ? enforcementOf(session) : planned, plan.passMark),
           },
         ].map((step) => (
           <View key={step.title} style={styles.row}>
@@ -541,8 +729,13 @@ export default function StudyLockScreen() {
             Up to +{plan.xp.pass + plan.xp.perCorrect * plan.prove.questions.length} XP
           </Text>
         </View>
-        <AppButton title={`Start ${plan.minutes}-minute session`} onPress={onStart} loading={starting} style={styles.cta} testID="study-lock-start" />
-        <AppButton title="Change goal" variant="secondary" onPress={() => restart(flow.goal ?? undefined)} style={styles.ctaSecond} />
+        <AppButton title={reuse && lockRunning ? 'Start the retry' : `Start ${plan.minutes}-minute session`} onPress={onStart} loading={starting} style={styles.cta} testID="study-lock-start" />
+        <AppButton
+          title={failed && lockRunning ? 'Back' : 'Change goal'}
+          variant="secondary"
+          onPress={() => restart(flow.goal ?? undefined)}
+          style={styles.ctaSecond}
+        />
       </View>
     );
   } else if (guided && plan && flow.phase === 'summary' && flow.summary) {
@@ -550,9 +743,12 @@ export default function StudyLockScreen() {
     body = (
       <SessionSummary
         summary={flow.summary}
-        lockNote={lockNote}
+        passMark={plan.passMark}
+        enforcement={enforcement}
+        lockCountdown={lockCountdown}
+        onRetry={() => onRetry(plan.goal, plan.minutes)}
         onShare={() => shareText(shareMessage(flow.summary!))}
-        onNext={next ? () => restart(next.goal) : null}
+        onNext={next ? () => (lockRunning && enforcementOf(session) !== 'apps' ? startFresh(next.goal) : restart(next.goal)) : null}
         onDone={goBack}
       />
     );
@@ -561,7 +757,7 @@ export default function StudyLockScreen() {
       <View testID="study-flow-running">
         <View style={styles.lockBar}>
           <Ionicons name={flow.timeUp ? 'lock-open' : 'lock-closed'} size={18} color={Colors.primary} />
-          <Text style={styles.lockBarTime} accessibilityLabel={flow.timeUp ? 'Time is up' : `${Math.ceil(guidedLeft / 60_000)} minutes left`}>
+          <Text style={styles.lockBarTime} accessibilityLabel={flow.timeUp ? 'Time is up' : `${plural(Math.ceil(guidedLeft / 60_000), 'minute')} left`}>
             {flow.timeUp ? "Time's up" : formatCountdown(guidedLeft)}
           </Text>
           <View style={styles.steps}>
@@ -576,10 +772,7 @@ export default function StudyLockScreen() {
           </View>
         </View>
         {flow.timeUp && (
-          <Text style={styles.note}>
-            {session?.shielding === false || !caps.appBlocking ? 'The timer has ended.' : 'Your apps are unlocked.'} Finish the exit quiz to bank
-            your XP.
-          </Text>
+          <Text style={styles.note}>{timeUpNote(enforcement)}</Text>
         )}
 
         {flow.phase === 'learn' && <LearnPhase learn={plan.learn} title={plan.title} onDone={() => dispatch({ type: 'LEARN_DONE' })} />}
@@ -591,6 +784,17 @@ export default function StudyLockScreen() {
             answers={flow.practiseAnswers}
             onAnswer={(index) => dispatch({ type: 'PRACTISE_ANSWER', index })}
             onNext={() => dispatch({ type: 'PRACTISE_NEXT' })}
+            proveFollows={plan.prove.questions.length > 0}
+            onFeedbackLayout={() => {
+              // Scroll the feedback into view once per question. onLayout fires
+              // again on every re-layout (the timer ticks each second), and a
+              // tap that lands during an animated scroll only stops the scroll,
+              // which is why Next needed several taps.
+              const key = `practise-${flow.practiseIndex}`;
+              if (scrolledFeedbackFor.current === key) return;
+              scrolledFeedbackFor.current = key;
+              scrollRef.current?.scrollToEnd({ animated: true });
+            }}
           />
         )}
         {flow.phase === 'prove' && (
@@ -601,6 +805,8 @@ export default function StudyLockScreen() {
             answers={flow.proveAnswers}
             onAnswer={(index) => dispatch({ type: 'PROVE_ANSWER', index })}
             onNext={() => dispatch({ type: 'PROVE_NEXT' })}
+            enforcement={enforcement}
+            passMark={plan.passMark}
           />
         )}
         {flow.phase === 'submitting' &&
@@ -624,11 +830,68 @@ export default function StudyLockScreen() {
         )}
       </View>
     );
+  } else if (flow.phase === 'planning') {
+    body = (
+      <View style={styles.center} testID="study-flow-planning">
+        <Mascot mood="think" size={130} />
+        <Text style={styles.heroTitle}>Building your session</Text>
+        <Text style={styles.heroBody}>Kito is picking what to learn and writing your questions. This can take up to a minute.</Text>
+        <ActivityIndicator color={Colors.primary} style={styles.loader} />
+      </View>
+    );
+  } else if (session && failed) {
+    const blocked = enforcementOf(session) === 'apps';
+    const arrivedForOther = Boolean(arrivalGoal) && !sameGoal(arrivalGoal, failed.goal);
+    body = (
+      <View testID="study-lock-failed">
+        <View style={styles.center}>
+        <Mascot mood="sad" size={120} />
+        <Text style={styles.heroTitle}>{"You didn't pass the exit quiz"}</Text>
+        <Text style={styles.heroBody}>
+          {failed.title}: {failed.proveCorrect} of {failed.proveTotal} right. You need {neededToPass(failed.proveTotal, failed.passMark)} (
+          {passPercent(failed.passMark)}%) to pass.
+        </Text>
+        <Text style={styles.countdownSmall} accessibilityLabel={`${plural(Math.ceil(plainLeft / 60_000), 'minute')} left`}>
+          {formatCountdown(plainLeft)}
+        </Text>
+        <View style={styles.bar}>
+          <View style={[styles.barFill, { width: `${Math.max(3, plainDone * 100)}%` }]} />
+        </View>
+        <Text style={styles.heroBody}>{failLockNote(enforcementOf(session), formatCountdown(plainLeft))}</Text>
+        {arrivedForOther && (
+          <Text style={styles.note} testID="study-lock-failed-arrival">
+            {blocked
+              ? 'You came to start a new session. That one is still running, so the new one can start when its timer ends or once you pass the retry.'
+              : 'You came to start a new session. Your earlier one is still on the clock: retry its quiz, or leave it and start the new one.'}
+          </Text>
+        )}
+        {flow.error && <Text style={styles.error}>{flow.error}</Text>}
+        </View>
+        <AppButton
+          title="Retry the quiz"
+          onPress={() => onRetry(failed.goal, failed.minutes)}
+          style={styles.cta}
+          testID="study-flow-retry-quiz"
+        />
+        {!blocked && (
+          <AppButton
+            title={arrivedForOther ? 'Start the new session' : 'Start a different session'}
+            variant="secondary"
+            onPress={() => startFresh(arrivedForOther ? arrivalGoal! : undefined)}
+            style={styles.ctaSecond}
+            testID="study-lock-start-new"
+          />
+        )}
+        {!blocked && (
+          <Text style={styles.note}>Starting another session ends this timer. Nothing is blocked on this device.</Text>
+        )}
+      </View>
+    );
   } else if (session) {
     body = (
       <View style={styles.center} testID="study-lock-running">
         <Mascot mood="think" size={130} />
-        <Text style={styles.countdown} accessibilityLabel={`${Math.ceil(plainLeft / 60_000)} minutes left`}>
+        <Text style={styles.countdown} accessibilityLabel={`${plural(Math.ceil(plainLeft / 60_000), 'minute')} left`}>
           {formatCountdown(plainLeft)}
         </Text>
         <View style={styles.bar}>
@@ -640,6 +903,11 @@ export default function StudyLockScreen() {
             : `Stay with ${target} until the timer ends.`}
         </Text>
         {session.dnd && <Text style={styles.note}>Do Not Disturb is on for this session.</Text>}
+        {arrivalGoal && (
+          <Text style={styles.note} testID="study-lock-running-arrival">
+            A focus timer is already running, so a new session can start when it ends.
+          </Text>
+        )}
         <View style={styles.xpPill}>
           <Ionicons name="flash" size={18} color={Colors.warningDark} />
           <Text style={styles.xpPillText}>+{xpForMinutes(session.minutes)} XP when you finish</Text>
@@ -656,23 +924,19 @@ export default function StudyLockScreen() {
         </Pressable>
       </View>
     );
-  } else if (flow.phase === 'planning') {
-    body = (
-      <View style={styles.center} testID="study-flow-planning">
-        <Mascot mood="think" size={130} />
-        <Text style={styles.heroTitle}>Building your session</Text>
-        <Text style={styles.heroBody}>Kito is picking what to learn and writing your questions. This can take up to a minute.</Text>
-        <ActivityIndicator color={Colors.primary} style={styles.loader} />
-      </View>
-    );
   } else {
     body = (
       <View testID="study-lock-setup">
         <View style={styles.center}>
           <Mascot mood="idle" size={120} />
           <Text style={styles.heroTitle}>Lock in and learn</Text>
-          <Text style={styles.heroBody}>Pick a goal. You will learn it, practise it and prove it before the lock comes off.</Text>
+          <Text style={styles.heroBody}>{setupIntro(planned)}</Text>
         </View>
+        {endedNote && (
+          <Text style={styles.note} testID="study-lock-ended-note">
+            {endedNote}
+          </Text>
+        )}
 
         <Text style={styles.label}>What are you studying for?</Text>
         {exams.map((exam) =>
@@ -682,20 +946,63 @@ export default function StudyLockScreen() {
             `${exam.subject} exam ${daysLeftPhrase(exam.daysLeft)}`,
             exam.today
               ? exam.today.done
-                ? `Readiness ${exam.readiness}%. Today's session is done; do another.`
-                : `Readiness ${exam.readiness}%. Today: ${exam.today.title}`
-              : `Readiness ${exam.readiness}%`,
+                ? `Readiness: ${readinessLabel(exam.readiness).toLowerCase()}. Today's session is done; do another.`
+                : `Readiness: ${readinessLabel(exam.readiness).toLowerCase()}. Today: ${exam.today.title}`
+              : `Readiness: ${readinessLabel(exam.readiness).toLowerCase()}`,
             `exam-${exam.id}`
           )
         )}
         {course && goalRow({ type: 'course', courseId: course.id }, 'book', `Continue ${course.title}`, 'Your next unfinished lesson.', 'course')}
-        {goalRow(
-          { type: 'topic', topic: paramTopic },
-          'trending-up',
-          paramTopic ? paramTopic : 'My weakest topic',
-          paramTopic ? 'A session on this topic.' : 'Built from the questions you got wrong.',
-          'topic'
-        )}
+        {(() => {
+          const others = myCourses.filter((c) => c.id !== course?.id);
+          if (others.length === 0) return null;
+          const shown = showAllCourses ? others : others.slice(0, 3);
+          return (
+            <>
+              {shown.map((c) =>
+                goalRow({ type: 'course', courseId: c.id }, 'library', c.title, 'Study the next lesson in this course.', `course-${c.id}`)
+              )}
+              {others.length > 3 && (
+                <Pressable
+                  onPress={() => setShowAllCourses((v) => !v)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  testID="study-goal-more-courses"
+                >
+                  <Text style={styles.link}>
+                    {showAllCourses ? 'Show fewer courses' : `Show all ${others.length} courses`}
+                  </Text>
+                </Pressable>
+              )}
+            </>
+          );
+        })()}
+        {goalRow({ type: 'topic' }, 'trending-up', 'My weakest topic', 'Built from the questions you got wrong.', 'topic')}
+        <View style={[styles.row, customSelected && styles.rowSelected]}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="pencil" size={20} color={Colors.primary} />
+          </View>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>My own topic</Text>
+            <TextInput
+              value={customTopic}
+              onChangeText={onCustomTopic}
+              onFocus={() => customTopic.trim() && onCustomTopic(customTopic)}
+              placeholder="Type a topic, e.g. Photosynthesis"
+              placeholderTextColor={Colors.text.tertiary}
+              style={styles.topicInput}
+              maxLength={80}
+              returnKeyType="done"
+              accessibilityLabel="Type your own topic to study"
+              testID="study-goal-custom-topic"
+            />
+          </View>
+          <Ionicons
+            name={customSelected ? 'radio-button-on' : 'radio-button-off'}
+            size={22}
+            color={customSelected ? Colors.primary : Colors.text.tertiary}
+          />
+        </View>
         {exams.length === 0 && (
           <Pressable onPress={() => router.push('/exams' as any)} hitSlop={8} accessibilityRole="button" testID="study-goal-add-exam">
             <Text style={styles.link}>Have an exam coming up? Add it</Text>
@@ -748,6 +1055,8 @@ export default function StudyLockScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
@@ -771,6 +1080,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: 'Syne_500Medium', fontSize: 16, color: Colors.text.primary },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg },
   center: { alignItems: 'center' },
+  previewHead: { marginBottom: Spacing.lg },
   heroTitle: { fontFamily: 'Urbanist_700Bold', fontSize: 28, color: Colors.text.primary, textAlign: 'center', marginTop: Spacing.md },
   heroBody: {
     fontFamily: 'Syne_400Regular',
@@ -786,6 +1096,20 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     fontVariant: ['tabular-nums'],
     marginTop: Spacing.sm,
+  },
+  countdownSmall: {
+    fontFamily: 'Urbanist_700Bold',
+    fontSize: 44,
+    color: Colors.text.primary,
+    fontVariant: ['tabular-nums'],
+    marginTop: Spacing.md,
+  },
+  topicInput: {
+    fontFamily: 'Syne_400Regular',
+    fontSize: 14,
+    color: Colors.text.primary,
+    paddingVertical: 4,
+    paddingHorizontal: 0,
   },
   bar: {
     alignSelf: 'stretch',

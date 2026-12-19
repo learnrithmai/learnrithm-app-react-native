@@ -5,6 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isResumable, type FlowState } from './flow';
+import type { StudyGoal } from './types';
 
 export const STUDY_FLOW_KEY = 'study_flow_state';
 /** A saved session older than this is dropped (its plan is stale). */
@@ -40,6 +41,72 @@ export async function loadFlow(now: number = Date.now()): Promise<{ state: FlowS
 export async function clearFlow(): Promise<void> {
   try {
     await AsyncStorage.removeItem(STUDY_FLOW_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+// ─── a failed exit quiz whose lock is still running ──────────────────────────
+
+export const STUDY_FAILED_LOCK_KEY = 'study_flow_failed_lock';
+
+/**
+ * The exit quiz was not passed and time remains, so the lock stays on after
+ * the summary is closed. This remembers why, so coming back to the screen
+ * says "you didn't pass, 4:12 left, retry" instead of a bare countdown.
+ */
+export interface FailedLock {
+  /** The lock (src/lib/studyLock) session this belongs to. */
+  lockSessionId: string;
+  goal: StudyGoal;
+  title: string;
+  minutes: number;
+  proveCorrect: number;
+  proveTotal: number;
+  passMark: number;
+}
+
+export function isFailedLock(value: unknown): value is FailedLock {
+  const v = value as FailedLock | null;
+  return Boolean(
+    v &&
+      typeof v === 'object' &&
+      typeof v.lockSessionId === 'string' &&
+      v.lockSessionId &&
+      v.goal &&
+      typeof v.goal.type === 'string' &&
+      typeof v.title === 'string' &&
+      Number.isFinite(v.minutes)
+  );
+}
+
+export async function saveFailedLock(record: FailedLock): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STUDY_FAILED_LOCK_KEY, JSON.stringify(record));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The record for the lock that is running now; a record for any other lock is dropped. */
+export async function loadFailedLock(currentLockId: string | null | undefined): Promise<FailedLock | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STUDY_FAILED_LOCK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isFailedLock(parsed) || !currentLockId || parsed.lockSessionId !== currentLockId) {
+      await AsyncStorage.removeItem(STUDY_FAILED_LOCK_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearFailedLock(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(STUDY_FAILED_LOCK_KEY);
   } catch {
     /* ignore */
   }

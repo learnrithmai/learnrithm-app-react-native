@@ -74,6 +74,8 @@ import { useUserProgress } from '@/hooks/useUserProgress';
 import { quizApi } from '@/lib/api/client';
 import { Colors } from '@/styles/theme';
 import { streakTokens as T, StreakColors } from '@/design/streakTokens';
+import { haptic } from '@/lib/haptics';
+import { playStreakMoment } from '@/lib/haptics/moments';
 
 // -----------------------------------------------------------------------------
 // Shared spring config + local palette glue.
@@ -326,6 +328,15 @@ export default function StreakScreen() {
   }, [lastActive, isCold]);
   const isMilestone = streak > 0 && MILESTONES.includes(streak);
 
+  // --- Haptic moment: celebrate today's extended streak / milestone, or warn
+  // that it is at risk. Once per day per state (remembered on device).
+  useEffect(() => {
+    if (isCold) return;
+    const d = lastActive ? new Date(lastActive) : null;
+    const activeToday = !!d && !Number.isNaN(d.getTime()) && isSameDay(d, new Date());
+    void playStreakMoment({ streak, activeToday, atRisk: isStale });
+  }, [streak, isCold, isStale, lastActive]);
+
   // --- Back button press scale ------------------------------------------------
   const back = usePressableScale();
 
@@ -339,8 +350,10 @@ export default function StreakScreen() {
     try {
       const res = await quizApi.purchaseStreakFreeze();
       if (res.success === false) {
+        haptic.error();
         Alert.alert("Couldn't equip freeze", 'Please try again later.');
       } else {
+        haptic.success();
         // refresh() updates the shared cache; every mounted streak surface
         // (hero, dashboard badge, this page's stat cards) re-renders from
         // the new value.
@@ -363,6 +376,7 @@ export default function StreakScreen() {
         const cap = err?.response?.data?.cap ?? T.FREEZE_MAX;
         body = `You already have ${cap} freezes equipped — that's the max.`;
       }
+      haptic.error();
       Alert.alert("Couldn't equip freeze", body);
     } finally {
       setPurchasing(false);
@@ -412,7 +426,10 @@ export default function StreakScreen() {
       <View style={styles.header}>
         <Animated.View style={back.animatedStyle}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => {
+            haptic.tap();
+            router.back();
+          }}
             onPressIn={back.onPressIn}
             onPressOut={back.onPressOut}
             hitSlop={8}
@@ -454,13 +471,13 @@ export default function StreakScreen() {
         {/* --- Freeze CTA ------------------------------------------------------ */}
         {showFreezeBtn ? (
           <AppButton
-            title={`🛡️ Equip Freeze (${T.FREEZE_COST} coins)`}
-            onPress={handleEquipFreeze}
+            title={`Streak freeze · ${T.FREEZE_COST} coins`}
+            onPress={() => router.push('/shop' as any)}
             variant="secondary"
-            loading={purchasing}
             style={styles.freezeBtn}
-            accessibilityLabel={`Equip Streak Freeze for ${T.FREEZE_COST} coins`}
-            accessibilityHint="Spends 100 coins to protect your streak from one missed day."
+            accessibilityLabel="Get a streak freeze in the shop"
+            accessibilityHint="Opens the coin shop, where a freeze protects your streak from one missed day."
+            testID="streak-freeze-shop"
           />
         ) : null}
 

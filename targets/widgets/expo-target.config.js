@@ -18,7 +18,8 @@ module.exports = (config) => ({
   frameworks: ['SwiftUI', 'WidgetKit', 'ActivityKit', 'AppIntents'],
   colors: {
     $accent: '#4F46E5',
-    $widgetBackground: '#FFFFFF',
+    // Follows the phone's light/dark mode, so system text colours stay readable.
+    $widgetBackground: { light: '#FFFFFF', dark: '#1C1C1E' },
   },
   entitlements: {
     'com.apple.security.application-groups':

@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet , Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
 
 const COPY_FEEDBACK_DURATION = 2000;
@@ -21,7 +21,7 @@ export const CopyableCodeBlock: React.FC<CopyableCodeBlockProps> = ({
 
   const handleCopy = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      haptic.tap();
       // Try to use clipboard if available
       let Clipboard;
       try {

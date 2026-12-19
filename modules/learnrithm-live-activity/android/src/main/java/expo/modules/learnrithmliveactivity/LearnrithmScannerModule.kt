@@ -72,6 +72,13 @@ class LearnrithmScannerModule : Module() {
         }
     }
 
+    /** On-device text from one image file (a photo picked from the gallery); "" when none. */
+    AsyncFunction("recognizeImage") { uri: String, promise: Promise ->
+      worker.execute {
+        promise.resolve(recognize(Uri.parse(uri)))
+      }
+    }
+
     OnActivityResult { _, payload ->
       if (payload.requestCode != REQUEST_CODE) return@OnActivityResult
       val promise = pending ?: return@OnActivityResult

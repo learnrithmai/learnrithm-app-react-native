@@ -36,10 +36,10 @@ jest.mock('@expo-router', () => ({
   })),
 }));
 
-import * as Haptics from 'expo-haptics';
-jest.mock('expo-haptics', () => ({
-  triggerImpactAsync: jest.fn(),
+jest.mock('@/lib/haptics', () => ({
+  haptic: { tap: jest.fn(), select: jest.fn(), success: jest.fn(), error: jest.fn() },
 }));
+import { haptic } from '@/lib/haptics';
 
 describe('QuizRetry Component', () => {
   const mockProps = {
@@ -129,7 +129,7 @@ describe('QuizRetry Component', () => {
       fireEvent.press(getByText('Try Again'));
 
       await waitFor(() => {
-        expect(Haptics.triggerImpactAsync).toHaveBeenCalled();
+        expect(haptic.tap).toHaveBeenCalled();
       });
     });
 

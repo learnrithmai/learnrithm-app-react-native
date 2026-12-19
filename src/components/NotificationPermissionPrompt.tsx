@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 interface NotificationPermissionPromptProps {
   visible: boolean;
@@ -39,17 +39,17 @@ export function NotificationPermissionPrompt({
   if (!visible) return null;
 
   const handleEnable = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     onEnable();
   };
 
   const handleNotNow = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     onNotNow();
   };
 
   const handleLearnMore = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     if (onLearnMore) {
       onLearnMore();
     } else {

@@ -337,6 +337,14 @@ export interface UserProgress {
    *  streak UI to dim the flame when the streak is in danger of being lost. */
   lastActive?: string | null;
   totalQuizzesCompleted?: number;
+  /** Server level maths (XP economy). Absent on older servers. */
+  xpIntoLevel?: number;
+  xpToNextLevel?: number;
+  streakBonusPct?: number;
+  doubleXpAvailableToday?: boolean;
+  weeklyXp?: number;
+  /** Coins, league, power-ups, Pro pass, unlocks. null/undefined on older servers. */
+  economy?: import('@/lib/xp/types').Economy | null;
 }
 
 /**

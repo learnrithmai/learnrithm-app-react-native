@@ -11,12 +11,19 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, BorderRadius } from '@/styles/theme';
-import { getCurrentStudySession, isSessionFinished, remainingMs } from '@/lib/studyLock';
+import { loadFailedLock } from '@/lib/studyFlow/store';
+import { getBlockedSelection, getCurrentStudySession, getStudyLockCapabilities, isSessionFinished, remainingMs } from '@/lib/studyLock';
 
 interface Props {
   courseTitle?: string;
   courseId?: string;
   compact?: boolean;
+}
+
+/** Apps are only locked on iOS with Screen Time and at least one app chosen. */
+function appsWillLock(): boolean {
+  const picked = getBlockedSelection();
+  return getStudyLockCapabilities().appBlocking && Boolean(picked && (picked.apps || picked.categories || picked.websites));
 }
 
 export default function StudyLockCard({ courseTitle, courseId, compact = false }: Props) {
@@ -28,14 +35,17 @@ export default function StudyLockCard({ courseTitle, courseId, compact = false }
     useCallback(() => {
       let alive = true;
       getCurrentStudySession()
-        .then((session) => {
+        .then(async (session) => {
+          // A lock left running by a failed exit quiz was already counted: when
+          // it ends there is nothing to collect.
+          const failed = session ? await loadFailedLock(session.id) : null;
           if (!alive) return;
           if (!session) {
             setMinutesLeft(null);
             setToCollect(false);
           } else if (isSessionFinished(session)) {
             setMinutesLeft(null);
-            setToCollect(true);
+            setToCollect(!failed);
           } else {
             setMinutesLeft(Math.max(1, Math.ceil(remainingMs(session) / 60_000)));
             setToCollect(false);
@@ -63,7 +73,9 @@ export default function StudyLockCard({ courseTitle, courseId, compact = false }
       ? 'Tap to collect your XP.'
       : compact
         ? 'Block distractions while you study this.'
-        : 'Learn it, practise it and prove it with your apps locked.';
+        : appsWillLock()
+          ? 'Learn it, practise it and prove it with your apps locked.'
+          : 'Learn it, practise it and prove it in one focused session.';
 
   return (
     <Pressable

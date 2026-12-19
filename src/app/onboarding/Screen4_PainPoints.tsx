@@ -28,6 +28,7 @@ import { XPBar } from '@/components/XPBar';
 import AppButton from '@/components/AppButton';
 import { logOnboardingEvent, ANALYTICS_PARAMS } from '@/services/analytics';
 import { useScreenTimeTracking } from '@/hooks/useScreenTimeTracking';
+import { haptic } from '@/lib/haptics';
 
 export default function Screen4_PainPoints() {
   const insets = useSafeAreaInsets();
@@ -41,6 +42,7 @@ export default function Screen4_PainPoints() {
   }, [selectedPainPoints]);
 
   const handlePainPointToggle = (pointId: string) => {
+    haptic.select();
     setSelectedPainPoints((prev) => {
       const newSelection = prev.includes(pointId)
         ? prev.filter((id) => id !== pointId)

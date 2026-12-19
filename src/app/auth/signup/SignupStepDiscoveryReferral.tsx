@@ -27,7 +27,7 @@ import { copy } from '@/constants/copy';
 import { Spacing, Colors } from '@/styles/theme';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { discoveryOptions } from '@/constants/onboardingOptions';
 import { DISCOVERY_ICONS } from '@/constants/onboardingIcons';
 import { useAuth } from '@/context/AuthContext';
@@ -58,7 +58,7 @@ export default function SignupStepDiscoveryReferral() {
   const isValid = discovery.length > 0;
 
   const handleContinue = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!isValid) return;
 
     update('howDidYouHear', discovery);
@@ -161,19 +161,19 @@ export default function SignupStepDiscoveryReferral() {
       setErrors({
         discovery: errorMessage,
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.back();
   };
 
   const handleSelectDiscovery = (option: typeof discoveryOptions[0]) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setDiscovery(option.id);
     setErrors({});
   };

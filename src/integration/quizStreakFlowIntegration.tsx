@@ -16,7 +16,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Alert, Platform } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import { useStreakTracker } from '@/hooks/useStreakTracker';
 import { useQuizFlow } from '@/context/QuizFlowContext';
 import QuizStreakTracker from '@/components/quiz/QuizStreakTracker';
@@ -169,7 +169,7 @@ export const QuizStreakFlowIntegration: React.FC<QuizStreakFlowIntegrationProps>
           onTierUpgrade(calculationResult.tier, calculationResult.previousTier!);
 
           // Trigger haptic feedback for tier upgrade
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          haptic.success();
 
           // Show celebration if enabled
           if (WARNING_CONFIG.celebrateTierUpgrades) {
@@ -193,7 +193,7 @@ export const QuizStreakFlowIntegration: React.FC<QuizStreakFlowIntegrationProps>
             onMilestone(calculationResult.newStreak, milestone);
 
             // Trigger haptic feedback for milestone
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            haptic.success();
 
             // Show celebration
             const reward = streakUtils.generateStreakReward(
@@ -227,12 +227,12 @@ export const QuizStreakFlowIntegration: React.FC<QuizStreakFlowIntegrationProps>
           }
 
           // Trigger haptic feedback for streak loss
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          haptic.error();
 
           console.log(`💔 Streak Lost: ${previousStreak} streak ended`);
         } else if (calculationResult.newStreak === previousStreak) {
           // Streak was protected by freeze
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          haptic.warning();
           console.log(`❄️ Streak Protected by Freeze`);
         }
 
@@ -319,7 +319,7 @@ export const QuizStreakFlowIntegration: React.FC<QuizStreakFlowIntegrationProps>
       });
 
       // Trigger haptic feedback
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
 
       // Show alert (platform-specific)
       if (Platform.OS === 'ios') {

@@ -2,7 +2,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Typography, BorderRadius } from '@/styles/theme';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 
 const ERROR_ICON_SIZE = 24;
 const ERROR_CONTAINER_ALPHA = '20';
@@ -36,7 +36,7 @@ export class MarkdownMathErrorBoundary extends Component<Props, State> {
     if (error.message?.includes('TurboModuleRegistry') || error.message?.includes('could not be found')) {
       console.warn('Native module error detected - this is expected if CocoaPods is not installed');
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
     }
   }
 

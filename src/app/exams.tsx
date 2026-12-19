@@ -17,6 +17,7 @@ import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
 import { createExam, deleteExam, listExams, studyErrorMessage } from '@/lib/studyFlow/api';
 import { addDaysKey, daysLeftPhrase, formatExamDate, isValidExamDate } from '@/lib/studyFlow/examMath';
+import { readinessLabel, readinessValue } from '@/lib/studyFlow/copy';
 import { syncExamWidget } from '@/lib/widgets';
 import type { StudyExam } from '@/lib/studyFlow/types';
 
@@ -34,6 +35,9 @@ export default function ExamsScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [subject, setSubject] = useState(first(params.subject)?.trim() ?? '');
   const [examDate, setExamDate] = useState(() => addDaysKey(14));
+  const [courseId, setCourseId] = useState<string | null>(first(params.courseId) || null);
+  /** The student's courses, to link an exam to one (optional; empty offline). */
+  const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -55,10 +59,31 @@ export default function ExamsScreen() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { quizApi } = require('@/lib/api/client');
+        const res = await quizApi.listDashboardCourses(20);
+        const list = (Array.isArray(res?.courses) ? res.courses : [])
+          .filter((c: any) => c && typeof c.id === 'string')
+          .map((c: any) => ({ id: c.id as string, title: String(c.title || c.mainTopic || 'Course') }));
+        if (alive) setCourses(list);
+      } catch {
+        /* linking a course is optional */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const openForm = (exam: StudyExam | null) => {
     setEditing(exam);
     setSubject(exam?.subject ?? first(params.subject)?.trim() ?? '');
     setExamDate(exam?.examDate ?? addDaysKey(14));
+    setCourseId(exam ? exam.courseId : first(params.courseId) || null);
     setFormError(null);
     setFormOpen(true);
   };
@@ -70,7 +95,6 @@ export default function ExamsScreen() {
     setSaving(true);
     setFormError(null);
     try {
-      const courseId = editing ? editing.courseId : first(params.courseId) || null;
       const created = await createExam({ subject: name, examDate, courseId });
       if (editing && editing.id !== created.id) await deleteExam(editing.id).catch(() => {});
       setFormOpen(false);
@@ -133,12 +157,17 @@ export default function ExamsScreen() {
                   {formatExamDate(exam.examDate)} · {daysLeftPhrase(exam.daysLeft)}
                 </Text>
               </View>
-              <Text style={styles.readiness}>{exam.readiness}%</Text>
+              {readinessValue(exam.readiness) ? <Text style={styles.readiness}>{readinessLabel(exam.readiness)}</Text> : null}
             </View>
             <View style={styles.bar}>
-              <View style={[styles.barFill, { width: `${Math.max(3, exam.readiness)}%` }]} />
+              <View style={[styles.barFill, { width: `${Math.max(3, readinessValue(exam.readiness) ?? 0)}%` }]} />
             </View>
-            <Text style={styles.cardSub}>Readiness: half how much you have covered, half how you scored lately.</Text>
+            <Text style={styles.cardSub}>
+              {readinessValue(exam.readiness)
+                ? 'Readiness: half how much you have covered, half how you scored lately.'
+                : 'Readiness is not scored yet. It fills in as you finish sessions.'}
+            </Text>
+            {exam.courseTitle ? <Text style={styles.cardSub}>Linked course: {exam.courseTitle}</Text> : null}
 
             {exam.plan.slice(0, 3).map((day, i) => (
               <View key={day.date} style={styles.planRow}>
@@ -185,6 +214,31 @@ export default function ExamsScreen() {
             />
             <Text style={styles.label}>Exam date</Text>
             <ExamDatePicker value={examDate} onChange={setExamDate} />
+            {courses.length > 0 && (
+              <>
+                <Text style={styles.label}>Link a course (optional)</Text>
+                <Text style={styles.cardSub}>Sessions for this exam then follow {"that course's lessons."}</Text>
+                <View style={styles.chips} testID="exam-course-picker">
+                  {[{ id: '', title: 'No course' }, ...courses].map((c) => {
+                    const selected = (courseId ?? '') === c.id;
+                    return (
+                      <Pressable
+                        key={c.id || 'none'}
+                        onPress={() => setCourseId(c.id || null)}
+                        style={[styles.chip, selected && styles.chipSelected]}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        testID={`exam-course-${c.id || 'none'}`}
+                      >
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
+                          {c.title}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
             {formError && <Text style={styles.error}>{formError}</Text>}
             <AppButton title={editing ? 'Save changes' : 'Save exam'} onPress={save} loading={saving} style={styles.cardCta} testID="exam-save" />
             {(exams?.length ?? 0) > 0 && (
@@ -244,6 +298,19 @@ const styles = StyleSheet.create({
   cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.lg, marginTop: Spacing.sm },
   link: { fontFamily: 'Syne_500Medium', fontSize: 13, color: Colors.primary, textDecorationLine: 'underline' },
   linkDanger: { color: Colors.error },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: 4 },
+  chip: {
+    maxWidth: '100%',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 2,
+    borderColor: Colors.ui.border,
+    backgroundColor: Colors.background.secondary,
+  },
+  chipSelected: { borderColor: Colors.primary, backgroundColor: Colors.primaryLight },
+  chipText: { fontFamily: 'Syne_500Medium', fontSize: 13, color: Colors.text.secondary },
+  chipTextSelected: { color: Colors.primaryDark },
   label: { fontFamily: 'Urbanist_700Bold', fontSize: 14, color: Colors.text.primary, marginTop: Spacing.sm },
   input: {
     borderWidth: 2,

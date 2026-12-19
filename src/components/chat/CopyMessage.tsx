@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/styles/theme';
 import { showInAppNotice } from '@/services/inAppNotice';
@@ -14,7 +14,7 @@ import { showInAppNotice } from '@/services/inAppNotice';
 export async function copyMessage(text: string): Promise<void> {
   try {
     await Clipboard.setStringAsync(text);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    haptic.tap();
     showInAppNotice({ title: 'Copied', body: 'Message copied to clipboard', kind: 'chat_copy' });
   } catch {
     /* clipboard unavailable */

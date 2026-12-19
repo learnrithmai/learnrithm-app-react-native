@@ -1,7 +1,7 @@
 {
   "name": "Learnrithm Ai",
   "slug": "learnrithm",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "scheme": "learnrithm",
   "userInterfaceStyle": "light",
   "runtimeVersion": {
@@ -78,8 +78,8 @@
           ]
         },
         "android": {
-          "minifyEnabled": true,
-          "shrinkResources": true,
+          "enableMinifyInReleaseBuilds": true,
+          "enableShrinkResourcesInReleaseBuilds": true,
           "extraProguardRules": "\n# React Native + R8: keep classes accessed via reflection\n-keep class com.facebook.react.** { *; }\n-keep class com.facebook.hermes.** { *; }\n-keep class com.google.firebase.** { *; }\n-keep class com.appsflyer.** { *; }\n-keep class com.facebook.appevents.** { *; }\n-keep class com.revenuecat.purchases.** { *; }\n-keep class io.sentry.** { *; }\n-keep class expo.modules.** { *; }\n\n# Don't fail on missing classes from optional dependencies\n-dontwarn java.lang.invoke.**\n-dontwarn javax.annotation.**\n-dontwarn org.jetbrains.annotations.**\n-dontwarn com.google.android.gms.**\n-dontwarn okhttp3.**\n-dontwarn okio.**\n-dontwarn com.squareup.**\n"
         }
       }
@@ -174,7 +174,7 @@
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
     "appleTeamId": "NHDHS98R56",
-    "buildNumber": "12",
+    "buildNumber": "13",
     "associatedDomains": [
       "applinks:app.learnrithm.com",
       "appclips:app.learnrithm.com"
@@ -227,7 +227,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 18,
+    "versionCode": 19,
     "intentFilters": [
       {
         "action": "VIEW",

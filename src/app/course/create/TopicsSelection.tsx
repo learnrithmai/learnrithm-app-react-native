@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors } from '@/styles/theme';
 import { useCourseCreation } from '@/context/CourseCreationContext';
 import AppButton from '@/components/AppButton';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { aiApi } from '@/lib/api/aiApi';
 
 interface Subtopic {
@@ -161,7 +161,7 @@ export default function TopicsSelection() {
   }, [selectedSubtopicsCount]);
 
   const toggleTopicExpansion = (topicId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setExpandedTopics((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(topicId)) {
@@ -174,7 +174,7 @@ export default function TopicsSelection() {
   };
 
   const toggleSubtopicSelection = (subtopicId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     setSelectedTopics((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(subtopicId)) {
@@ -187,9 +187,9 @@ export default function TopicsSelection() {
   };
 
   const handleContinue = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.tap();
     if (!canProceed) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       return;
     }
     if (isNavigatingRef.current) return;
@@ -225,7 +225,7 @@ export default function TopicsSelection() {
   };
 
   const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic.tap();
     router.replace('/courses');
   };
 

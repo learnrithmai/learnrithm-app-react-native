@@ -32,9 +32,10 @@ jest.mock('react-native/Libraries/Share/Share', () => ({
   share: jest.fn(() => Promise.resolve({ action: Share.sharedAction })),
 }));
 
-jest.mock('expo-haptics', () => ({
-  triggerImpactAsync: jest.fn(() => Promise.resolve()),
+jest.mock('@/lib/haptics', () => ({
+  haptic: { tap: jest.fn(), select: jest.fn(), success: jest.fn(), error: jest.fn() },
 }));
+import { haptic } from '@/lib/haptics';
 
 jest.mock('@/utils/quizSharingUtils', () => ({
   shareQuizResult: jest.fn(() => Promise.resolve({ success: true, completed: true })),

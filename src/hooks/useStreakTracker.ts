@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import * as Haptics from 'expo-haptics';
+import { Haptics, haptic } from '@/lib/haptics';
 import {
   QuizStreakState,
   StreakTier,
@@ -162,7 +162,7 @@ export const useStreakTracker = (
 
           // Haptic feedback for correct answer
           if (calculationResult.newStreak > 0 && calculationResult.newStreak % 5 === 0) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            haptic.success();
           }
 
           // Award freeze for tier upgrades

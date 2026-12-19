@@ -9,7 +9,7 @@ struct AssignmentDueLiveActivity: Widget {
     ActivityConfiguration(for: LearnrithmAssignmentAttributes.self) { context in
       AssignmentLockScreenView(state: context.state, study: isStudy(context.attributes))
         .padding(16)
-        .activityBackgroundTint(Color.white)
+        .activityBackgroundTint(Color("$widgetBackground"))
         .activitySystemActionForegroundColor(learnrithmIndigo)
         .widgetURL(assignmentURL(context.attributes))
     } dynamicIsland: { context in
@@ -114,7 +114,7 @@ struct AssignmentLockScreenView: View {
       VStack(alignment: .leading, spacing: 4) {
         Text(state.title)
           .font(.headline)
-          .foregroundColor(.black)
+          .foregroundColor(.primary)
           .lineLimit(1)
         Text(assignmentSubtitle(state, study: study))
           .font(.subheadline)

@@ -48,12 +48,18 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { __resetHapticsForTests, applyHapticSettings } from '@/lib/haptics';
 
 describe('QuizVibrationManager', () => {
   let manager: QuizVibrationManager;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // The app-wide haptics gate reads its own on/off setting from AsyncStorage.
+    // This suite's getItem mock answers every key with quiz-vibration JSON, so
+    // pin the gate to "on" instead of letting it read that.
+    __resetHapticsForTests();
+    applyHapticSettings({ enabled: true });
     manager = getVibrationManager();
   });
 

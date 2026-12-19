@@ -11,7 +11,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { haptic } from '@/lib/haptics';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
 import Mascot from '@/components/mascot/Mascot';
 
@@ -110,7 +110,7 @@ function Node({
       disabled={!node.route}
       onPress={() => {
         if (!node.route) return;
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        haptic.tap();
         onOpen(node.route);
       }}
       accessibilityRole="button"

@@ -19,3 +19,4 @@ export {
   type ScanQuizStage,
   type ScanQuizOptions,
 } from './scanToQuiz';
+export { imageFileToNotesFile, isImageFile, NO_IMAGE_TEXT_MESSAGE, type ImageTextOutcome } from './imageText';

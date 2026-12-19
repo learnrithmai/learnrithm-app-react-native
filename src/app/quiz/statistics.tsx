@@ -14,6 +14,7 @@ import { Spacing, Colors, BorderRadius } from '@/styles/theme';
 import { useAuth } from '@/context/AuthContext';
 import { QuizStatisticsDashboard } from '@/components/QuizStatisticsDashboard';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
+import { haptic } from '@/lib/haptics';
 
 export default function QuizStatisticsScreen() {
   const { isLoading: isAuthLoading, isAuthenticated } = useProtectedRoute();
@@ -23,14 +24,17 @@ export default function QuizStatisticsScreen() {
   const params = useLocalSearchParams();
 
   const handleTimeRangeChange = (range: string) => {
+    haptic.select();
     console.log('Time range changed:', range);
   };
 
   const handleTopicFilter = (topics: string[]) => {
+    haptic.select();
     console.log('Topic filter:', topics);
   };
 
   const handleRefresh = () => {
+    haptic.tap();
     console.log('Refresh statistics');
   };
 
@@ -44,7 +48,10 @@ export default function QuizStatisticsScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => {
+            haptic.tap();
+            router.back();
+          }}
           activeOpacity={0.7}
         >
           <Ionicons name="arrow-back" size={24} color={Colors.text.primary} />

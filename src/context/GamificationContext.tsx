@@ -1,11 +1,13 @@
 /**
  * Gamification Context
  *
- * Manages XP, levels, streaks, and achievements across the app.
- * Provides gamification features like Duolingo.
+ * Course-wizard achievements, plus a read-through of the server's XP, level
+ * and streak (useUserProgress). There is no device-side XP.
  */
 
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { useUserProgress } from '@/hooks/useUserProgress';
+import { syncGamificationState } from '@/types/quizGamification';
 
 export interface Achievement {
   id: string;
@@ -80,64 +82,27 @@ const initialState: GamificationState = {
 
 const GamificationContext = createContext<GamificationContextType | undefined>(undefined);
 
-function calculateLevel(xp: number): { level: number; progress: number } {
-  const XP_PER_LEVEL = 500;
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const progress = (xp % XP_PER_LEVEL) / XP_PER_LEVEL * 100;
-  return { level, progress };
-}
-
 export function GamificationProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<GamificationState>(initialState);
+  const [local, setState] = useState<GamificationState>(initialState);
+  // XP, level and streak are the server's (GET /user/progress). This context
+  // only keeps the course-wizard achievements; it never counts XP itself.
+  // Listen-only: never fetches by itself (the provider mounts before sign-in).
+  const progress = useUserProgress({ fetchOnMount: false });
+  const state: GamificationState = {
+    ...local,
+    totalXP: progress.currentXp,
+    currentLevel: progress.currentLevel,
+    levelProgress: progress.levelProgressPct,
+    dailyStreak: progress.currentStreak,
+  };
 
-  const checkStreak = useCallback(() => {
-    const today = new Date().toDateString();
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toDateString();
-
-    if (state.lastActiveDate === today) {
-      // Already active today, no change
-      return state.dailyStreak;
-    } else if (state.lastActiveDate === yesterday) {
-      // Active yesterday, increment streak
-      return state.dailyStreak + 1;
-    } else {
-      // Streak broken or first time, reset to 1
-      return 1;
-    }
-  }, [state.dailyStreak, state.lastActiveDate]);
-
-  const addXP = useCallback((amount: number) => {
-    setState((prevState) => {
-      const newXP = prevState.totalXP + amount;
-      const { level, progress } = calculateLevel(newXP);
-
-      // Update streak when adding XP (indicates activity)
-      const newStreak = checkStreak();
-      const today = new Date().toDateString();
-
-      // Check for XP Hunter achievement
-      const updatedAchievements = prevState.achievements.map((achievement) => {
-        if (achievement.id === 'xp-hunter' && newXP >= 1000 && !achievement.unlocked) {
-          return {
-            ...achievement,
-            unlocked: true,
-            unlockedAt: new Date().toISOString(),
-          };
-        }
-        return achievement;
-      });
-
-      return {
-        ...prevState,
-        totalXP: newXP,
-        currentLevel: level,
-        levelProgress: progress,
-        dailyStreak: newStreak,
-        lastActiveDate: today,
-        achievements: updatedAchievements,
-      };
-    });
-  }, [checkStreak]);
+  /**
+   * @deprecated XP is paid by the server (the award response opens the reward
+   * sheet). Kept so older callers compile; it only refreshes the server read.
+   */
+  const addXP = useCallback((_amount: number) => {
+    void syncGamificationState();
+  }, []);
 
   const completeStep = useCallback((stepNumber: number) => {
     setState((prevState) => {

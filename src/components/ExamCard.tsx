@@ -1,7 +1,8 @@
 /**
  * ExamCard — exam mode on the dashboard.
  *
- * With an exam: "Chemistry exam in 12 days · readiness 62% · Today: 25 min";
+ * With an exam: "Chemistry exam in 12 days", the readiness score once (beside
+ * the bar), and "Today: 25 min";
  * tapping starts today's planned session. Without one: a quiet "add your
  * exam" row. It also keeps the widgets' exam countdown fresh, saves an exam
  * picked during onboarding, and opens the first session once when the student
@@ -14,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
 import { getStudyToday } from '@/lib/studyFlow/api';
 import { examCountdownLine } from '@/lib/studyFlow/examMath';
+import { readinessValue } from '@/lib/studyFlow/copy';
 import { consumeStartNowIntent, flushPendingExam } from '@/lib/studyFlow/onboardingCarryOver';
 import { syncExamWidget } from '@/lib/widgets';
 import type { StudyToday } from '@/lib/studyFlow/types';
@@ -68,7 +70,9 @@ export default function ExamCard() {
     );
   }
 
-  const readiness = Math.max(0, Math.min(100, Math.round(exam.readiness)));
+  // Null or 0 means there is nothing behind the score yet: say so, don't show 0%.
+  const readiness = readinessValue(exam.readiness) ?? 0;
+  const scored = readiness > 0;
   const todayLine = !session ? '' : session.done ? 'Today: done' : `Today: ${session.minutes} min · ${session.title}`;
   const start = () =>
     router.push({ pathname: '/study-lock', params: { goal: 'exam', examId: exam.id } } as any);
@@ -79,19 +83,20 @@ export default function ExamCard() {
         onPress={start}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
         accessibilityRole="button"
-        accessibilityLabel={`${examCountdownLine(exam)}. Readiness ${readiness} percent. ${todayLine}`}
+        accessibilityLabel={`${examCountdownLine(exam)}. ${scored ? `Readiness ${readiness} percent` : 'Readiness not scored yet'}. ${todayLine}`}
       >
         <View style={styles.headRow}>
           <Text style={styles.title} numberOfLines={1}>
             {examCountdownLine(exam)}
           </Text>
-          <Text style={styles.readiness}>{readiness}%</Text>
+          {scored ? <Text style={styles.readiness}>{readiness}%</Text> : null}
         </View>
         <View style={styles.bar}>
           <View style={[styles.barFill, { width: `${Math.max(3, readiness)}%` }]} />
         </View>
         <Text style={styles.sub} numberOfLines={1}>
-          readiness {readiness}%{todayLine ? ` · ${todayLine}` : ''}
+          {scored ? 'Exam readiness' : 'Readiness not scored yet'}
+          {todayLine ? ` · ${todayLine}` : ''}
         </Text>
         {session && !session.done && (
           <View style={styles.cta}>
