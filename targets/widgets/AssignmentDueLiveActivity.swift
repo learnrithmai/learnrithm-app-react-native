@@ -22,13 +22,15 @@ struct AssignmentDueLiveActivity: Widget {
         DynamicIslandExpandedRegion(.trailing) {
           AssignmentCountdown(state: context.state, study: isStudy(context.attributes))
             .font(.title3.monospacedDigit().weight(.semibold))
-            .frame(maxWidth: 90)
+            .foregroundColor(learnrithmIndigo)
+            .frame(width: 84, alignment: .trailing)
             .padding(.trailing, 4)
         }
         DynamicIslandExpandedRegion(.center) {
           Text(context.state.title)
             .font(.headline)
-            .lineLimit(1)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
         }
         DynamicIslandExpandedRegion(.bottom) {
           Text(assignmentSubtitle(context.state, study: isStudy(context.attributes)))
@@ -41,7 +43,7 @@ struct AssignmentDueLiveActivity: Widget {
       } compactTrailing: {
         AssignmentCountdown(state: context.state, study: isStudy(context.attributes))
           .font(.caption.monospacedDigit())
-          .frame(maxWidth: 56)
+          .frame(width: 48, alignment: .trailing)
       } minimal: {
         AssignmentIcon(submitted: context.state.submitted, study: isStudy(context.attributes))
       }
@@ -72,7 +74,7 @@ private func assignmentSubtitle(_ state: LearnrithmAssignmentAttributes.ContentS
   if study {
     if state.submitted { return "Session complete — nice focus" }
     if dueDate(state) <= Date() { return "Session over · open Learnrithm" }
-    return "Study lock on until \(f.string(from: dueDate(state)))"
+    return "Locked in until \(f.string(from: dueDate(state)))"
   }
   if state.submitted { return "Submitted — nice work" }
   if dueDate(state) <= Date() { return "Overdue · submit now" }
@@ -97,8 +99,11 @@ struct AssignmentCountdown: View {
     if state.submitted {
       Text("Done")
     } else if due > Date() {
-      Text(timerInterval: Date()...due, countsDown: true)
+      // showsHours only when needed, so a 25-minute session reads "24:59", not "0:24:59".
+      Text(timerInterval: Date()...due, countsDown: true, showsHours: due.timeIntervalSinceNow >= 3600)
         .multilineTextAlignment(.trailing)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     } else {
       Text(study ? "Done" : "Overdue").foregroundColor(study ? .green : .orange)
     }
@@ -115,17 +120,20 @@ struct AssignmentLockScreenView: View {
         Text(state.title)
           .font(.headline)
           .foregroundColor(.primary)
-          .lineLimit(1)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
         Text(assignmentSubtitle(state, study: study))
           .font(.subheadline)
-          .foregroundColor(.gray)
+          .foregroundColor(.secondary)
           .lineLimit(1)
+          .minimumScaleFactor(0.85)
       }
-      Spacer()
+      .layoutPriority(1)
+      Spacer(minLength: 8)
       AssignmentCountdown(state: state, study: study)
         .font(.title2.monospacedDigit().weight(.semibold))
         .foregroundColor(learnrithmIndigo)
-        .frame(maxWidth: 110)
+        .frame(width: 92, alignment: .trailing)
     }
   }
 }
