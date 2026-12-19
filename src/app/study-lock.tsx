@@ -141,6 +141,7 @@ export default function StudyLockScreen() {
   const [customTopic, setCustomTopic] = useState(paramTopic ?? '');
   const endingLeftover = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
+  const scrolledFeedbackFor = useRef<string | null>(null);
   /** The goal this screen was opened for (exam card, course, topic), if any. */
   const arrivalGoal: StudyGoal | null =
     paramGoal === 'exam' && paramExamId
@@ -784,7 +785,16 @@ export default function StudyLockScreen() {
             onAnswer={(index) => dispatch({ type: 'PRACTISE_ANSWER', index })}
             onNext={() => dispatch({ type: 'PRACTISE_NEXT' })}
             proveFollows={plan.prove.questions.length > 0}
-            onFeedbackLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            onFeedbackLayout={() => {
+              // Scroll the feedback into view once per question. onLayout fires
+              // again on every re-layout (the timer ticks each second), and a
+              // tap that lands during an animated scroll only stops the scroll,
+              // which is why Next needed several taps.
+              const key = `practise-${flow.practiseIndex}`;
+              if (scrolledFeedbackFor.current === key) return;
+              scrolledFeedbackFor.current = key;
+              scrollRef.current?.scrollToEnd({ animated: true });
+            }}
           />
         )}
         {flow.phase === 'prove' && (
