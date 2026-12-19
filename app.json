@@ -80,7 +80,7 @@
         "android": {
           "enableMinifyInReleaseBuilds": true,
           "enableShrinkResourcesInReleaseBuilds": true,
-          "extraProguardRules": "\n# Libraries ship their own (precise) keep rules; blanket -keep rules here\n# blocked obfuscation for most of the app (Play: DEX code optimization).\n\n# Don't fail on missing classes from optional dependencies\n-dontwarn java.lang.invoke.**\n-dontwarn javax.annotation.**\n-dontwarn org.jetbrains.annotations.**\n-dontwarn com.google.android.gms.**\n-dontwarn okhttp3.**\n-dontwarn okio.**\n-dontwarn com.squareup.**\n"
+          "extraProguardRules": "\n# Libraries ship their own (precise) keep rules; blanket -keep rules here\n# blocked obfuscation for most of the app (Play: DEX code optimization).\n# Expo loads its headless (background task) app loader by name.\n-keep class expo.modules.adapters.react.apploader.** { *; }\n\n# Don't fail on missing classes from optional dependencies\n-dontwarn java.lang.invoke.**\n-dontwarn javax.annotation.**\n-dontwarn org.jetbrains.annotations.**\n-dontwarn com.google.android.gms.**\n-dontwarn okhttp3.**\n-dontwarn okio.**\n-dontwarn com.squareup.**\n"
         }
       }
     ],
