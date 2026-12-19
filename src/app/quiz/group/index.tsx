@@ -32,6 +32,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing, Colors, BorderRadius, Shadows } from '@/styles/theme';
 import { Haptics, haptic } from '@/lib/haptics';
+import { imageFileToNotesFile, NO_IMAGE_TEXT_MESSAGE } from '@/lib/scan';
 import * as DocumentPicker from 'expo-document-picker';
 import { quizApi } from '@/lib/api/client';
 import type { QuizSession, LeaderboardResponse } from '@/lib/api/client';
@@ -434,15 +435,25 @@ export default function GroupQuiz() {
     if (isProcessingPDF) return;
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: 'application/pdf',
+        type: ['application/pdf', 'image/*'],
         copyToCacheDirectory: true,
       });
       if (result.canceled || !result.assets?.length) return;
 
-      const file = result.assets[0];
+      let file: any = result.assets[0];
+      let topicName = (file.name || 'PDF Document').replace(/\.pdf$/i, '');
+      // Photos of notes: read the text on the phone (the server can't read images).
+      const fromImage = await imageFileToNotesFile(file);
+      if (fromImage.status === 'no_text') {
+        Alert.alert('No text found', NO_IMAGE_TEXT_MESSAGE);
+        return;
+      }
+      if (fromImage.status === 'ready') {
+        file = fromImage.file;
+        topicName = fromImage.title;
+      }
       setSelectedFile(file);
 
-      const topicName = (file.name || 'PDF Document').replace(/\.pdf$/i, '');
       setCreateTopic(topicName);
       setCreateTopicValidation((v: any) => ({ ...v, isValid: true, error: null, isError: false }));
 
@@ -1129,8 +1140,8 @@ export default function GroupQuiz() {
                   <View style={[styles.optionIcon, { backgroundColor: '#10B981' + '15' }]}>
                     <Ionicons name="document-attach" size={28} color="#10B981" />
                   </View>
-                  <Text style={styles.optionTitle}>PDF Upload</Text>
-                  <Text style={styles.optionDescription}>Upload PDF material</Text>
+                  <Text style={styles.optionTitle}>PDF or photo</Text>
+                  <Text style={styles.optionDescription}>Upload a PDF or a photo of notes</Text>
                 </TouchableOpacity>
               </View>
             </View>

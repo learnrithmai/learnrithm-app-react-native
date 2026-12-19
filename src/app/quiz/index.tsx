@@ -56,7 +56,7 @@ import {
 } from '@/utils/inputValidation';
 import { ValidationFeedback, InputWrapper, ValidationIcon } from '@/components/InputValidation';
 import AppButton from '@/components/AppButton';
-import { scanNotesToQuiz, NO_TEXT_MESSAGE, type ScanQuizStage } from '@/lib/scan';
+import { scanNotesToQuiz, NO_TEXT_MESSAGE, imageFileToNotesFile, NO_IMAGE_TEXT_MESSAGE, type ScanQuizStage } from '@/lib/scan';
 
 /** Module-scope so the impure Date.now/Math.random calls stay out of the
  * component body (react-hooks/purity flags them in render scope). */
@@ -756,7 +756,7 @@ export default function QuizCreation() {
     haptic.tap();
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: 'application/pdf',
+        type: ['application/pdf', 'image/*'],
         copyToCacheDirectory: true,
       });
 
@@ -765,12 +765,19 @@ export default function QuizCreation() {
       }
 
       if (result.assets && result.assets.length > 0) {
-        const file = result.assets[0];
+        let file: any = result.assets[0];
+        let topicName = (file.name || 'PDF Document').replace(/\.pdf$/i, '');
+        // Photos of notes: read the text on the phone (the server can't read images).
+        const fromImage = await imageFileToNotesFile(file);
+        if (fromImage.status === 'no_text') {
+          Alert.alert('No text found', NO_IMAGE_TEXT_MESSAGE);
+          return;
+        }
+        if (fromImage.status === 'ready') {
+          file = fromImage.file;
+          topicName = fromImage.title;
+        }
         setSelectedFile(file);
-
-        // Set topic based on file name
-        const fileName = file.name || 'PDF Document';
-        const topicName = fileName.replace(/\.pdf$/i, '');
         setTopic(topicName);
 
         // Check if user can generate quiz questions from PDF
@@ -816,7 +823,7 @@ export default function QuizCreation() {
           const quizId = `pdf-${Date.now()}`;
           await AsyncStorage.setItem(`solo-quiz-${quizId}`, JSON.stringify({
             questions: quizResponse.questions || quizResponse,
-            title: `Quiz from ${fileName}`,
+            title: `Quiz from ${topicName}`,
             createdAt: new Date().toISOString()
           }));
 
@@ -824,7 +831,7 @@ export default function QuizCreation() {
 
           Alert.alert(
             'Quiz Created Successfully!',
-            `Generated ${quizResponse.questions?.length || numQuestions} questions from ${fileName}`,
+            `Generated ${quizResponse.questions?.length || numQuestions} questions from ${topicName}`,
             [
               {
                 text: 'Start Quiz',
@@ -1156,8 +1163,8 @@ export default function QuizCreation() {
               <View style={[styles.optionIcon, { backgroundColor: '#10B981' + '15' }]}>
                 <Ionicons name="document-attach" size={28} color="#10B981" />
               </View>
-              <Text style={styles.optionTitle}>PDF Upload</Text>
-              <Text style={styles.optionDescription}>Create quiz from PDF notes</Text>
+              <Text style={styles.optionTitle}>PDF or photo</Text>
+              <Text style={styles.optionDescription}>Create a quiz from a PDF or a photo of your notes</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1429,7 +1436,7 @@ export default function QuizCreation() {
                     ) : (
                       <View style={styles.uploadArea}>
                         <Ionicons name="cloud-upload" size={64} color={Colors.primary} />
-                        <Text style={styles.uploadTitle}>Tap to Upload PDF</Text>
+                        <Text style={styles.uploadTitle}>Tap to choose a PDF or photo</Text>
                         <Text style={styles.uploadDescription}>
                           Select a PDF file from your device to generate a quiz
                         </Text>
@@ -1457,7 +1464,7 @@ export default function QuizCreation() {
                     <View style={styles.instructionsList}>
                       <View style={styles.instructionItem}>
                         <Ionicons name="checkmark" size={16} color="#10B981" />
-                        <Text style={styles.instructionText}>PDF files (.pdf)</Text>
+                        <Text style={styles.instructionText}>PDF files or photos of notes</Text>
                       </View>
                       <View style={styles.instructionItem}>
                         <Ionicons name="checkmark" size={16} color="#10B981" />
