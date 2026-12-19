@@ -41,7 +41,7 @@ import {
 import { Haptics, haptic } from '@/lib/haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import chatService, { ChatMessage, Conversation } from '@/lib/api/chatService';
-import { scanNotesToFile, NO_TEXT_MESSAGE } from '@/lib/scan';
+import { scanNotesToFile, NO_TEXT_MESSAGE, imageFileToNotesFile, NO_IMAGE_TEXT_MESSAGE } from '@/lib/scan';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import { MarkdownMathErrorBoundary } from '@/components/MarkdownMathErrorBoundary';
 
@@ -347,7 +347,14 @@ export default function AIHelper() {
       }
 
       if (result.assets && result.assets.length > 0) {
-        const file = result.assets[0];
+        let file: any = result.assets[0];
+        // Photos: read the text on the phone, since the server can't read images.
+        const fromImage = await imageFileToNotesFile(file);
+        if (fromImage.status === 'no_text') {
+          Alert.alert('No text found', NO_IMAGE_TEXT_MESSAGE);
+          return;
+        }
+        if (fromImage.status === 'ready') file = fromImage.file;
         setUploadedFile(file);
         setShowFileUpload(false);
 

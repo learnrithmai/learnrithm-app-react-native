@@ -46,4 +46,6 @@ export interface NativeScanResult {
 export interface ScannerNativeModule {
   isAvailable(): boolean;
   scan(options: { maxPages?: number; recognizeText?: boolean }): Promise<NativeScanResult>;
+  /** On-device text from one image file. Missing on builds made before it existed. */
+  recognizeImage?(uri: string): Promise<string>;
 }
