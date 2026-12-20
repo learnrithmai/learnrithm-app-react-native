@@ -23,6 +23,8 @@ import {
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 import { holdPendingRoute } from '@/services/deepLinkRouter';
 import { reportProgress } from '@/lib/achievements/store';
 import { haptic } from '@/lib/haptics';
@@ -72,6 +74,7 @@ export default function AssignmentDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [grade, setGrade] = useState<any>(null);
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   // BUG-023: no session (or an expired one) — show a sign-in gate instead of a
   // misleading "not found", and NEVER bounce to the dashboard.
@@ -317,6 +320,27 @@ export default function AssignmentDetailScreen() {
             <Text style={[S.scorePct, score >= 80 ? { color: '#10b981' } : score >= 50 ? { color: '#f59e0b' } : { color: '#ef4444' }]}>{score}%</Text>
             <Text style={S.scoreText}>{correctCount} out of {totalCount} correct</Text>
 
+            <KitoScreenChat
+              kind="assignment_result"
+              scope={assignment.id ?? null}
+              data={{
+                assignment: assignment.title,
+                subject: assignment.courseSubject ?? null,
+                score_percent: Math.round(score),
+                correct: correctCount,
+                questions: totalCount,
+                to_improve: grade?.improvements?.[0] ?? null,
+              }}
+              fallbackQuestion={
+                score >= 80
+                  ? `${Math.round(score)}% on ${assignment.title}. Want to lock it in?`
+                  : `You got ${correctCount} of ${totalCount}. Which part should we go over?`
+              }
+              chips={score >= 80 ? ['What should I learn next?', 'Explain what I missed', 'Thanks!'] : ['Explain what I missed', 'Give me practice', 'How can I improve?']}
+              action={{ label: 'Start a 10-min session', onPress: () => router.push('/study-lock' as any) }}
+              onMessages={setKitoMessages}
+            />
+
             {/* AI feedback */}
             {grade?.strengths?.length ? (
               <View style={S.feedbackSection}>
@@ -484,6 +508,7 @@ export default function AssignmentDetailScreen() {
         {/* Ad only on the graded result, never while answering. */}
         {isGraded ? (
           <HolaAdSlot
+            messages={kitoMessages}
             context={`student just got their graded assignment back: "${assignment.title}"${assignment.courseSubject ? ` (${assignment.courseSubject})` : ''}, scored ${Math.round(score)}%${totalCount ? `, ${correctCount} of ${totalCount} correct` : ''}`}
           />
         ) : null}

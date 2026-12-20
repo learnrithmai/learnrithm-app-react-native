@@ -19,6 +19,8 @@ import { achievementShareMessage, shareText, summaryShareMessage } from '@/lib/a
 import type { AchievementProgressView, AchievementRarity } from '@/lib/achievements/types';
 import { Colors, Spacing } from '@/styles/theme';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 
 const RARITY_COLOR: Record<AchievementRarity, string> = {
   common: Colors.primary,
@@ -98,6 +100,7 @@ export default function AchievementsScreen() {
   const { refresh } = useUserProgress();
   const [connecting, setConnecting] = useState(false);
   const gamesService = platformGames.serviceName();
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
 
   // Pull the latest streak so streak tiles are current when the screen opens.
   useEffect(() => {
@@ -185,6 +188,29 @@ export default function AchievementsScreen() {
           <ProgressBar fraction={all.length ? unlockedCount / all.length : 0} color={Colors.secondary} />
         </View>
 
+        <KitoScreenChat
+          kind="achievements"
+          data={
+            loading
+              ? null
+              : {
+                  unlocked: unlockedCount,
+                  total: all.length,
+                  next_badge: next[0]?.title ?? null,
+                  next_progress: next[0] ? `${next[0].current}/${next[0].target}` : null,
+                  best_streak_days: state?.stats.bestStreak ?? null,
+                }
+          }
+          fallbackQuestion={
+            next[0]
+              ? `You're ${next[0].current}/${next[0].target} on ${next[0].title}. Want to go for it today?`
+              : `You've unlocked ${unlockedCount} of ${all.length}. Which badge do you want next?`
+          }
+          chips={['Yes, help me get it', 'Which is easiest?', 'Just looking']}
+          action={{ label: 'Start a 10-min session', onPress: () => router.push('/study-lock' as any) }}
+          onMessages={setKitoMessages}
+        />
+
         {next.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Next up</Text>
@@ -235,7 +261,7 @@ export default function AchievementsScreen() {
           )}
         </View>
 
-        {!loading && <HolaAdSlot context={adContext} />}
+        {!loading && <HolaAdSlot messages={kitoMessages} context={adContext} />}
       </ScrollView>
     </View>
   );

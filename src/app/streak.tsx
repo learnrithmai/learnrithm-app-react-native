@@ -75,6 +75,8 @@ import { quizApi } from '@/lib/api/client';
 import { Colors } from '@/styles/theme';
 import { streakTokens as T, StreakColors } from '@/design/streakTokens';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 import { haptic } from '@/lib/haptics';
 import { playStreakMoment } from '@/lib/haptics/moments';
 
@@ -319,6 +321,7 @@ export default function StreakScreen() {
 
   const streak = Math.max(0, Math.floor(currentStreak || 0));
   const freezes = Math.max(0, Math.floor(streakFreezeCount || 0));
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
 
   // Streak state drives the hero copy (mirrors the old StreakFlame prompts).
   const isCold = streak === 0;
@@ -472,6 +475,23 @@ export default function StreakScreen() {
         {/* --- Message line ---------------------------------------------------- */}
         <View style={styles.messageWrap}>{message}</View>
 
+        <View style={{ paddingHorizontal: 16 }}>
+          <KitoScreenChat
+            kind="streak"
+            data={{ current_streak_days: streak, studied_today: !isCold && !isStale, streak_freezes_saved: freezes }}
+            fallbackQuestion={
+              isCold
+                ? 'Want to start a streak today with a quick session?'
+                : isStale
+                  ? `Your ${streak}-day streak needs today's practice. Ready for a quick one?`
+                  : `${streak} days in a row! Want to make tomorrow easy too?`
+            }
+            chips={isCold || isStale ? ['Yes, 10 minutes now', 'Remind me later', 'What counts?'] : ['Yes, plan tomorrow', 'How do I protect it?', 'Just checking']}
+            action={{ label: 'Start a 10-min session', onPress: () => router.push('/study-lock' as any) }}
+            onMessages={setKitoMessages}
+          />
+        </View>
+
         {/* --- Freeze CTA ------------------------------------------------------ */}
         {showFreezeBtn ? (
           <AppButton
@@ -491,7 +511,7 @@ export default function StreakScreen() {
           streak resets — unless you have a Streak Freeze equipped.
         </Text>
 
-        <HolaAdSlot context={adContext} />
+        <HolaAdSlot messages={kitoMessages} context={adContext} />
       </ScrollView>
     </View>
   );

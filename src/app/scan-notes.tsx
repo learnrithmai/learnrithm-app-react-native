@@ -11,6 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 import { useAuth } from '@/context/AuthContext';
 import { Colors, Spacing } from '@/styles/theme';
 import { isScannerAvailable, scanNotesToQuiz, NO_TEXT_MESSAGE, type ScanQuizStage } from '@/lib/scan';
@@ -24,6 +26,8 @@ export default function ScanNotesScreen() {
   const insets = useSafeAreaInsets();
   const { isAuthenticated, isPro, usageStats } = useAuth();
   const [phase, setPhase] = useState<Phase>('idle');
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
+  const building = phase === 'reading' || phase === 'generating';
   const running = useRef(false);
   const nativeScanner = isScannerAvailable();
 
@@ -121,6 +125,17 @@ export default function ScanNotesScreen() {
         <Text style={styles.detail}>{detail}</Text>
       </View>
 
+      {/* Kito chats while the quiz is being built (one tap, never blocking). */}
+      {building && (
+        <KitoScreenChat
+          kind="scan"
+          data={{ source: nativeScanner ? 'scanned handwritten notes' : 'uploaded notes file', quiz_questions: QUESTIONS }}
+          fallbackQuestion={`While I write your ${QUESTIONS}-question quiz: what are these notes for?`}
+          chips={['An upcoming exam', 'Homework', 'Just revising']}
+          onMessages={setKitoMessages}
+        />
+      )}
+
       {!busy && (
         <View style={styles.actions}>
           {phase === 'limit' ? (
@@ -135,8 +150,9 @@ export default function ScanNotesScreen() {
       )}
 
       {/* Ad only while the quiz is being built (not camera / limit / error). */}
-      {(phase === 'reading' || phase === 'generating') && (
+      {building && (
         <HolaAdSlot
+          messages={kitoMessages}
           context={
             phase === 'reading'
               ? 'student scanned their handwritten study notes and is waiting while the app reads the pages'

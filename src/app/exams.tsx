@@ -20,6 +20,8 @@ import { addDaysKey, daysLeftPhrase, formatExamDate, isValidExamDate } from '@/l
 import { readinessLabel, readinessValue } from '@/lib/studyFlow/copy';
 import { syncExamWidget } from '@/lib/widgets';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 import type { StudyExam } from '@/lib/studyFlow/types';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -31,6 +33,7 @@ export default function ExamsScreen() {
   const params = useLocalSearchParams<{ subject?: string; courseId?: string }>();
 
   const [exams, setExams] = useState<StudyExam[] | null>(null);
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<StudyExam | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -128,6 +131,11 @@ export default function ExamsScreen() {
     ]);
   };
 
+  const soonest = useMemo(
+    () => (exams && exams.length ? [...exams].sort((a, b) => a.daysLeft - b.daysLeft)[0] : null),
+    [exams],
+  );
+
   const adContext = useMemo(() => {
     if (!exams || exams.length === 0) return 'student planning revision for an upcoming exam';
     const soonest = [...exams].sort((a, b) => a.daysLeft - b.daysLeft)[0];
@@ -153,6 +161,28 @@ export default function ExamsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {loadError && <Text style={styles.error}>{loadError}</Text>}
+
+        {/* Kito on the plain list only (not while the form is open). */}
+        {!formOpen && soonest ? (
+          <KitoScreenChat
+            kind="exam"
+            data={{
+              next_exam: soonest.subject,
+              days_left: soonest.daysLeft,
+              readiness_percent: readinessValue(soonest.readiness) ?? null,
+              todays_revision: soonest.today?.title ?? null,
+              todays_revision_done: soonest.today ? soonest.today.done : null,
+              exams_planned: exams?.length ?? 0,
+            }}
+            fallbackQuestion={`${soonest.subject} is ${daysLeftPhrase(soonest.daysLeft)}. What feels least ready?`}
+            chips={['Make a plan for today', 'Quiz me on weak spots', "I'm feeling ready"]}
+            action={{
+              label: soonest.today && !soonest.today.done ? `Start today's ${soonest.today.minutes} min` : 'Start a 10-min session',
+              onPress: () => router.push({ pathname: '/study-lock', params: { goal: 'exam', examId: soonest.id } } as any),
+            }}
+            onMessages={setKitoMessages}
+          />
+        ) : null}
 
         {(exams ?? []).map((exam) => (
           <View key={exam.id} style={styles.card} testID={`exam-${exam.id}`}>
@@ -258,7 +288,7 @@ export default function ExamsScreen() {
         )}
 
         {/* Ad only on the plain list, never while the add/edit form is open. */}
-        {!formOpen && exams != null && exams.length > 0 && <HolaAdSlot context={adContext} />}
+        {!formOpen && exams != null && exams.length > 0 && <HolaAdSlot messages={kitoMessages} context={adContext} />}
       </ScrollView>
     </View>
   );

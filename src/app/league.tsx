@@ -19,6 +19,9 @@ import { TierBadge } from '@/components/xp/TierBadge';
 import { useNow } from '@/components/xp/useNow';
 import { haptic } from '@/lib/haptics';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
+import type { ScreenData } from '@/lib/ads/screenExchange';
 import { Colors, Spacing } from '@/styles/theme';
 import { getLeague } from '@/lib/xp/api';
 import { formatCountdown, lastWeekText, leagueGapText, localEndLabel, ordinal, secondsUntil } from '@/lib/xp/normalize';
@@ -139,6 +142,25 @@ function weekAdContext(view: LeagueView): string {
   return `student checking their ${view.tier.name} league standings, ${ordinal(view.me.rank)} of ${view.cohort.standings.length}, ${view.me.weekXp} XP this week${gap ? `, ${gap}` : ''}`;
 }
 
+/** The week's real numbers for Kito's question and reply. */
+function weekKitoData(view: LeagueView): ScreenData {
+  if (!view.joined || !view.cohort || !view.me) return { league: view.tier.name, joined_this_week: false };
+  return {
+    league: view.tier.name,
+    rank: view.me.rank,
+    players: view.cohort.standings.length,
+    xp_this_week: view.me.weekXp,
+    next_league: view.tier.next ?? null,
+    gap: leagueGapText(view.me, view.tier.next) ?? null,
+  };
+}
+
+function weekKitoQuestion(view: LeagueView): string {
+  if (!view.joined || !view.me) return `Want to join the ${view.tier.name} league this week?`;
+  const gap = leagueGapText(view.me, view.tier.next);
+  return gap ? `You're ${ordinal(view.me.rank)} right now, ${gap}. Want a quick way to climb?` : `You're ${ordinal(view.me.rank)} this week. Want to climb higher?`;
+}
+
 function allTimeAdContext(entries: { rank: number; xp: number; isMe: boolean }[]): string {
   const me = entries.find((e) => e.isMe);
   return me
@@ -156,6 +178,8 @@ export default function LeagueScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const now = useNow(1000);
+  // Kito's exchange on this screen, for the ad (empty until Kito really replied).
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -219,8 +243,16 @@ export default function LeagueScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[Colors.primary]} />}
         >
+          <KitoScreenChat
+            kind="league"
+            data={weekKitoData(view)}
+            fallbackQuestion={weekKitoQuestion(view)}
+            chips={view.joined ? ['Yes, how do I climb?', 'Quiz me now', 'Just checking'] : ['How do I join?', 'Quiz me now', 'Maybe later']}
+            action={{ label: 'Start a 10-min session', onPress: () => router.push('/study-lock' as any) }}
+            onMessages={setKitoMessages}
+          />
           <LeagueWeek view={view} now={now} />
-          <HolaAdSlot context={weekAdContext(view)} />
+          <HolaAdSlot messages={kitoMessages} context={weekAdContext(view)} />
         </ScrollView>
       )}
     </View>

@@ -34,6 +34,8 @@ import AppButton from '@/components/AppButton';
 import Mascot from '@/components/mascot/Mascot';
 import { LearnPhase, QuestionPhase, SessionSummary } from '@/components/studyFlow/SessionPhases';
 import HolaAdSlot from '@/components/HolaAdSlot';
+import KitoScreenChat from '@/components/mascot/KitoScreenChat';
+import type { TpcMessage } from '@/components/chatAdHtml';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
@@ -122,6 +124,8 @@ export default function StudyLockScreen() {
   const [session, setSession] = useState<StudySession | null>(null);
   /** A plain (unplanned) timer session that just finished. */
   const [finished, setFinished] = useState<Finished | null>(null);
+  // Kito's end-of-session exchange, for the ad (empty until Kito really replied).
+  const [kitoMessages, setKitoMessages] = useState<TpcMessage[]>([]);
   const [exams, setExams] = useState<StudyExam[]>([]);
   const [examsLoaded, setExamsLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -672,6 +676,13 @@ export default function StudyLockScreen() {
           {focusedLine(finished.minutes)}{finished.courseTitle ? ` on ${finished.courseTitle}` : ''}. Today counts toward your streak.
         </Text>
         {/* No device-side XP pill: the plain timer earns the day's check-in; XP comes from the server's award sheet. */}
+        <KitoScreenChat
+          kind="study_summary"
+          data={{ minutes_focused: finished.minutes, subject: finished.courseTitle ?? null }}
+          fallbackQuestion={`${finished.minutes} focused minutes done. How did that session feel?`}
+          chips={['It went well', 'I got distracted', 'What should I do next?']}
+          onMessages={setKitoMessages}
+        />
         <AppButton title="Start another" onPress={() => restart()} style={styles.cta} />
         <AppButton
           title={finished.courseId ? 'Back to course' : 'Done'}
@@ -682,6 +693,7 @@ export default function StudyLockScreen() {
       </View>
       {/* Ad only after the session is over; focus mode itself stays ad-free. */}
       <HolaAdSlot
+        messages={kitoMessages}
         context={`student just finished a ${finished.minutes}-minute focused study session${finished.courseTitle ? ` on ${finished.courseTitle}` : ''}`}
       />
       </>
@@ -753,6 +765,27 @@ export default function StudyLockScreen() {
       : `student just finished a ${sum.minutesFocused}-minute study session on ${sum.title}${sum.proveTotal > 0 ? ` and ${sum.passed ? 'passed' : 'did not pass'} the exit quiz ${sum.proveCorrect}/${sum.proveTotal}` : ''}${sum.streakDays > 1 ? `, ${sum.streakDays}-day streak` : ''}`;
     body = (
       <>
+      <KitoScreenChat
+        kind="study_summary"
+        data={{
+          subject: sum.title,
+          minutes_focused: sum.minutesFocused,
+          ended_early: sum.gaveUp,
+          exit_quiz_correct: sum.proveTotal > 0 ? sum.proveCorrect : null,
+          exit_quiz_total: sum.proveTotal > 0 ? sum.proveTotal : null,
+          exit_quiz_passed: sum.proveTotal > 0 ? sum.passed : null,
+          streak_days: sum.streakDays,
+          next_session: next?.title ?? null,
+        }}
+        fallbackQuestion={
+          sum.gaveUp
+            ? `You stopped after ${sum.minutesFocused} minutes. What got in the way?`
+            : `${sum.minutesFocused} minutes on ${sum.title} done. How confident do you feel now?`
+        }
+        chips={sum.gaveUp ? ['I got distracted', 'It was too hard', 'Ran out of time'] : ['Very confident', 'Still unsure on parts', 'What should I do next?']}
+        action={next ? { label: 'Start the next session', onPress: () => (lockRunning && enforcementOf(session) !== 'apps' ? startFresh(next.goal) : restart(next.goal)) } : undefined}
+        onMessages={setKitoMessages}
+      />
       <SessionSummary
         summary={flow.summary}
         passMark={plan.passMark}
@@ -763,7 +796,7 @@ export default function StudyLockScreen() {
         onNext={next ? () => (lockRunning && enforcementOf(session) !== 'apps' ? startFresh(next.goal) : restart(next.goal)) : null}
         onDone={goBack}
       />
-      <HolaAdSlot context={sumAdContext} />
+      <HolaAdSlot messages={kitoMessages} context={sumAdContext} />
       </>
     );
   } else if (guided && plan) {
