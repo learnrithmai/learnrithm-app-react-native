@@ -44,6 +44,7 @@ import {
   areAndroidAdsEnabled,
   remoteConfig,
 } from '@/services/remoteConfig';
+import * as rc from '@/services/remoteConfig';
 import {
   buildAdHtml,
   DEFAULT_BUNDLE_URL,
@@ -591,8 +592,51 @@ interface HolaBannerExtraProps {
  * banner, with Koah as its fallback when Hola comes back empty.
  */
 export default function ChatAdBanner({ pair = true, ...props }: ChatAdBannerProps & { pair?: boolean }) {
-  if (koahClient && pair) return <AdPair {...props} />;
-  return <SingleBanner {...props} />;
+  const { hola, koah } = useAdNetworks();
+  const koahOn = !!koahClient && koah;
+  if (!hola && !koahOn) return null;
+  if (!hola) return <KoahOnlySlot {...props} />;
+  if (koahOn && pair) return <AdPair {...props} />;
+  return <SingleBanner {...props} koahFallback={koahOn} />;
+}
+
+/**
+ * Remote Config `feature_ads_hola` / `feature_ads_koah` (both default on), so
+ * either network can be switched off from the Firebase console without a
+ * release. Re-read once config initialisation settles.
+ */
+function readAdNetworks(): { hola: boolean; koah: boolean } {
+  // A switch that can't be read counts as on (the old behaviour).
+  const read = (fn: unknown) => {
+    try {
+      return typeof fn === 'function' ? fn() !== false : true;
+    } catch {
+      return true;
+    }
+  };
+  return { hola: read(rc.isHolaEnabled), koah: read(rc.isKoahEnabled) };
+}
+
+function useAdNetworks(): { hola: boolean; koah: boolean } {
+  const [state, setState] = useState(readAdNetworks);
+  useEffect(() => {
+    let cancelled = false;
+    remoteConfig.initialize().finally(() => {
+      if (!cancelled) setState(readAdNetworks());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return state;
+}
+
+/** Hola switched off: the slot shows a Koah ad alone. */
+function KoahOnlySlot(props: ChatAdBannerProps) {
+  const visible = useAdsVisible();
+  const [cacheKey] = useState(() => `koah-only-${props.placementId ?? 'zone'}-${Date.now().toString(36)}`);
+  if (!visible) return null;
+  return <KoahFallbackSlot messages={props.messages} screen={props.context} cacheKey={cacheKey} />;
 }
 
 function contextKeyFor(props: ChatAdBannerProps): string {
@@ -624,9 +668,9 @@ function useEmptySpotRetry(contextKey: string): { cellsKey: string; onAllEmpty: 
  * Koah as its stand-in, and the same empty-spot retry as the pair, so a
  * single spot never stays empty for a whole screen without bidding again.
  */
-function SingleBanner(props: ChatAdBannerProps) {
+function SingleBanner({ koahFallback = true, ...props }: ChatAdBannerProps & { koahFallback?: boolean }) {
   const { cellsKey, onAllEmpty } = useEmptySpotRetry(contextKeyFor(props));
-  return <HolaBanner key={cellsKey} {...props} onAllEmpty={onAllEmpty} />;
+  return <HolaBanner key={cellsKey} {...props} koahFallback={koahFallback} onAllEmpty={onAllEmpty} />;
 }
 
 /** Width (dp) the pair needs to sit on one line: Koah's smallest card is

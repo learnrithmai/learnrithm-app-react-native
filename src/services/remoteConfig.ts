@@ -62,6 +62,10 @@ export const REMOTE_CONFIG_DEFAULTS = {
    * feature_ads and feature_ads_android are true.
    */
   feature_ads_android: true,
+  /** Hola (TPC) ads on/off, independent of Koah. Off: Koah fills the slots alone. */
+  feature_ads_hola: true,
+  /** Koah ads on/off, independent of Hola. Off: Hola alone, no Koah fallback. */
+  feature_ads_koah: true,
   /** Enable AI Helper feature */
   feature_ai_helper: true,
   /** Enable streak gamification */
@@ -207,3 +211,7 @@ export const areAdsEnabled = (): boolean =>
 /** True when Android specifically should render ad banners (default off). */
 export const areAndroidAdsEnabled = (): boolean =>
   remoteConfig.getBoolean('feature_ads_android');
+
+/** Per-network switches (Firebase Remote Config); both default on. */
+export const isHolaEnabled = (): boolean => remoteConfig.getBoolean('feature_ads_hola');
+export const isKoahEnabled = (): boolean => remoteConfig.getBoolean('feature_ads_koah');
