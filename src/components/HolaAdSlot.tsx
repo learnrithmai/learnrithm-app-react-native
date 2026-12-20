@@ -12,6 +12,7 @@
  * callers never need to gate it themselves.
  * Place at the BOTTOM of a screen / scroll content, never mid-content.
  */
+import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import ChatAdBanner, { type TpcMessage } from '@/components/ChatAdBanner';
 import { Spacing } from '@/styles/theme';

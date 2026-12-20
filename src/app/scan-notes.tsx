@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { useAuth } from '@/context/AuthContext';
 import { Colors, Spacing } from '@/styles/theme';
 import { isScannerAvailable, scanNotesToQuiz, NO_TEXT_MESSAGE, type ScanQuizStage } from '@/lib/scan';
@@ -131,6 +132,17 @@ export default function ScanNotesScreen() {
             />
           )}
         </View>
+      )}
+
+      {/* Ad only while the quiz is being built (not camera / limit / error). */}
+      {(phase === 'reading' || phase === 'generating') && (
+        <HolaAdSlot
+          context={
+            phase === 'reading'
+              ? 'student scanned their handwritten study notes and is waiting while the app reads the pages'
+              : `student is waiting while AI writes a ${QUESTIONS}-question practice quiz from their scanned study notes`
+          }
+        />
       )}
     </View>
   );

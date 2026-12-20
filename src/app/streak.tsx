@@ -74,6 +74,7 @@ import { useUserProgress } from '@/hooks/useUserProgress';
 import { quizApi } from '@/lib/api/client';
 import { Colors } from '@/styles/theme';
 import { streakTokens as T, StreakColors } from '@/design/streakTokens';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { haptic } from '@/lib/haptics';
 import { playStreakMoment } from '@/lib/haptics/moments';
 
@@ -327,6 +328,9 @@ export default function StreakScreen() {
     return !Number.isNaN(d.getTime()) && !isSameDay(d, new Date());
   }, [lastActive, isCold]);
   const isMilestone = streak > 0 && MILESTONES.includes(streak);
+  const adContext = isCold
+    ? 'student checking their study streak, no active streak yet, about to start one with a quiz or lesson'
+    : `student checking their ${streak}-day study streak${isStale ? ', not practiced yet today and at risk of losing it' : ', already practiced today'}, ${freezes} streak freeze${freezes === 1 ? '' : 's'} saved`;
 
   // --- Haptic moment: celebrate today's extended streak / milestone, or warn
   // that it is at risk. Once per day per state (remembered on device).
@@ -486,6 +490,8 @@ export default function StreakScreen() {
           Open the app every day to keep your streak alive. Miss a day and your
           streak resets — unless you have a Streak Freeze equipped.
         </Text>
+
+        <HolaAdSlot context={adContext} />
       </ScrollView>
     </View>
   );

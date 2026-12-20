@@ -10,6 +10,9 @@ import LeaderboardScreen from '../leaderboard';
 import { haptic } from '@/lib/haptics';
 import { quizApi } from '@/lib/api/client';
 
+// The ad slot loads a WebView; screens' own behaviour is what is tested here.
+jest.mock('@/components/HolaAdSlot', () => () => null);
+
 jest.mock('@/lib/haptics', () => ({
   haptic: { tap: jest.fn(), celebrate: jest.fn(), select: jest.fn() },
 }));

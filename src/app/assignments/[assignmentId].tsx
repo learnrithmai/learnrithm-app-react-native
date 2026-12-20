@@ -22,6 +22,7 @@ import {
 } from '@/lib/api/client';
 import { Colors, Spacing, BorderRadius, Typography } from '@/styles/theme';
 import AppButton from '@/components/AppButton';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { holdPendingRoute } from '@/services/deepLinkRouter';
 import { reportProgress } from '@/lib/achievements/store';
 import { haptic } from '@/lib/haptics';
@@ -478,6 +479,13 @@ export default function AssignmentDetailScreen() {
               onChangeText={v => setAnswer('_essay', v)}
             />
           </View>
+        ) : null}
+
+        {/* Ad only on the graded result, never while answering. */}
+        {isGraded ? (
+          <HolaAdSlot
+            context={`student just got their graded assignment back: "${assignment.title}"${assignment.courseSubject ? ` (${assignment.courseSubject})` : ''}, scored ${Math.round(score)}%${totalCount ? `, ${correctCount} of ${totalCount} correct` : ''}`}
+          />
         ) : null}
       </ScrollView>
 

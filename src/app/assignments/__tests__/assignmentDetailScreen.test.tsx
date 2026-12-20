@@ -106,6 +106,9 @@ jest.mock('@/components/AppButton', () => {
 
 import AssignmentDetailScreen from '../[assignmentId]';
 
+// The ad slot loads a WebView; screens' own behaviour is what is tested here.
+jest.mock('@/components/HolaAdSlot', () => () => null);
+
 const VALID_ASSIGNMENT = {
   id: 'a-1',
   title: 'Algebra basics quiz',

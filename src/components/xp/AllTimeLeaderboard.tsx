@@ -47,7 +47,8 @@ interface LeaderboardEntry {
 
 const PRESS_SPRING = { damping: 18, stiffness: 350, mass: 0.7 };
 
-export default function AllTimeLeaderboard() {
+/** `footer` renders below the list (e.g. an ad slot); it receives the loaded entries. */
+export default function AllTimeLeaderboard({ footer }: { footer?: (entries: LeaderboardEntry[]) => React.ReactElement | null } = {}) {
   const insets = useSafeAreaInsets();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,6 +197,7 @@ export default function AllTimeLeaderboard() {
           keyExtractor={(item) => item.userId || String(item.rank)}
           renderItem={renderRow}
           onScrollToIndexFailed={() => {}}
+          ListFooterComponent={footer && entries.length > 0 ? footer(entries) : null}
           contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
           showsVerticalScrollIndicator={false}
           refreshControl={

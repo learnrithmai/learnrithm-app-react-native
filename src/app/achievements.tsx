@@ -18,6 +18,7 @@ import { platformGames, type DashboardMode } from '@/lib/achievements/platform';
 import { achievementShareMessage, shareText, summaryShareMessage } from '@/lib/achievements/share';
 import type { AchievementProgressView, AchievementRarity } from '@/lib/achievements/types';
 import { Colors, Spacing } from '@/styles/theme';
+import HolaAdSlot from '@/components/HolaAdSlot';
 
 const RARITY_COLOR: Record<AchievementRarity, string> = {
   common: Colors.primary,
@@ -108,6 +109,13 @@ export default function AchievementsScreen() {
     () => [...all].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.fraction - a.fraction),
     [all]
   );
+
+  const adContext = useMemo(() => {
+    const parts = [`student checking their achievements, ${unlockedCount} of ${all.length} unlocked`];
+    if (next[0]) parts.push(`next up: ${next[0].title} (${next[0].current}/${next[0].target})`);
+    if (state?.stats.bestStreak) parts.push(`best streak ${state.stats.bestStreak} days`);
+    return parts.join(', ');
+  }, [unlockedCount, all.length, next, state?.stats.bestStreak]);
 
   const openPlatform = useCallback(
     async (mode: DashboardMode) => {
@@ -226,6 +234,8 @@ export default function AchievementsScreen() {
             </View>
           )}
         </View>
+
+        {!loading && <HolaAdSlot context={adContext} />}
       </ScrollView>
     </View>
   );

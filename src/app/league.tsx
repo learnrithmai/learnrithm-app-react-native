@@ -18,6 +18,7 @@ import AllTimeLeaderboard from '@/components/xp/AllTimeLeaderboard';
 import { TierBadge } from '@/components/xp/TierBadge';
 import { useNow } from '@/components/xp/useNow';
 import { haptic } from '@/lib/haptics';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { Colors, Spacing } from '@/styles/theme';
 import { getLeague } from '@/lib/xp/api';
 import { formatCountdown, lastWeekText, leagueGapText, localEndLabel, ordinal, secondsUntil } from '@/lib/xp/normalize';
@@ -130,6 +131,21 @@ export function LeagueWeek({ view, now }: { view: LeagueView; now: number }) {
   );
 }
 
+function weekAdContext(view: LeagueView): string {
+  if (!view.joined || !view.cohort || !view.me) {
+    return `student viewing the ${view.tier.name} weekly league, not joined yet this week, needs to earn XP from a quiz or lesson to join`;
+  }
+  const gap = leagueGapText(view.me, view.tier.next);
+  return `student checking their ${view.tier.name} league standings, ${ordinal(view.me.rank)} of ${view.cohort.standings.length}, ${view.me.weekXp} XP this week${gap ? `, ${gap}` : ''}`;
+}
+
+function allTimeAdContext(entries: { rank: number; xp: number; isMe: boolean }[]): string {
+  const me = entries.find((e) => e.isMe);
+  return me
+    ? `student checking the all-time XP leaderboard, ranked ${ordinal(me.rank)} with ${me.xp} XP`
+    : `student browsing the all-time XP leaderboard of the top ${entries.length} learners`;
+}
+
 export default function LeagueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -188,7 +204,7 @@ export default function LeagueScreen() {
       </View>
 
       {tab === 'all' ? (
-        <AllTimeLeaderboard />
+        <AllTimeLeaderboard footer={(entries) => <HolaAdSlot context={allTimeAdContext(entries)} />} />
       ) : loading ? (
         <ActivityIndicator color={Colors.primary} style={{ flex: 1 }} />
       ) : error || !view ? (
@@ -204,6 +220,7 @@ export default function LeagueScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[Colors.primary]} />}
         >
           <LeagueWeek view={view} now={now} />
+          <HolaAdSlot context={weekAdContext(view)} />
         </ScrollView>
       )}
     </View>

@@ -6,7 +6,7 @@
  * dashboard, the widgets and the lock screen. Editing an exam saves the new
  * one and removes the old.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { createExam, deleteExam, listExams, studyErrorMessage } from '@/lib/stud
 import { addDaysKey, daysLeftPhrase, formatExamDate, isValidExamDate } from '@/lib/studyFlow/examMath';
 import { readinessLabel, readinessValue } from '@/lib/studyFlow/copy';
 import { syncExamWidget } from '@/lib/widgets';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import type { StudyExam } from '@/lib/studyFlow/types';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -126,6 +127,13 @@ export default function ExamsScreen() {
       },
     ]);
   };
+
+  const adContext = useMemo(() => {
+    if (!exams || exams.length === 0) return 'student planning revision for an upcoming exam';
+    const soonest = [...exams].sort((a, b) => a.daysLeft - b.daysLeft)[0];
+    const ready = readinessValue(soonest.readiness);
+    return `student preparing for their ${soonest.subject} exam ${daysLeftPhrase(soonest.daysLeft)}${ready ? `, readiness ${ready}%` : ''}${soonest.today ? `, today's revision: ${soonest.today.title}` : ''}${exams.length > 1 ? `, ${exams.length} exams planned` : ''}`;
+  }, [exams]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/dashboard'));
 
@@ -248,6 +256,9 @@ export default function ExamsScreen() {
         ) : (
           exams != null && <AppButton title="Add an exam" variant="secondary" onPress={() => openForm(null)} testID="exam-add" />
         )}
+
+        {/* Ad only on the plain list, never while the add/edit form is open. */}
+        {!formOpen && exams != null && exams.length > 0 && <HolaAdSlot context={adContext} />}
       </ScrollView>
     </View>
   );

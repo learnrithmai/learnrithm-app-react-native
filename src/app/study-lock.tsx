@@ -33,6 +33,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppButton from '@/components/AppButton';
 import Mascot from '@/components/mascot/Mascot';
 import { LearnPhase, QuestionPhase, SessionSummary } from '@/components/studyFlow/SessionPhases';
+import HolaAdSlot from '@/components/HolaAdSlot';
 import { useProtectedRoute } from '@/hooks/useProtectedRoute';
 import { useUserProgress } from '@/hooks/useUserProgress';
 import { BorderRadius, Colors, Spacing } from '@/styles/theme';
@@ -663,6 +664,7 @@ export default function StudyLockScreen() {
     body = null;
   } else if (finished) {
     body = (
+      <>
       <View style={styles.center} testID="study-lock-finished">
         <Mascot mood="cheer" size={150} />
         <Text style={styles.heroTitle}>Session complete</Text>
@@ -678,6 +680,11 @@ export default function StudyLockScreen() {
           style={styles.ctaSecond}
         />
       </View>
+      {/* Ad only after the session is over; focus mode itself stays ad-free. */}
+      <HolaAdSlot
+        context={`student just finished a ${finished.minutes}-minute focused study session${finished.courseTitle ? ` on ${finished.courseTitle}` : ''}`}
+      />
+      </>
     );
   } else if (guided && plan && flow.phase === 'preview') {
     body = (
@@ -740,7 +747,12 @@ export default function StudyLockScreen() {
     );
   } else if (guided && plan && flow.phase === 'summary' && flow.summary) {
     const next = flow.summary.nextSession;
+    const sum = flow.summary;
+    const sumAdContext = sum.gaveUp
+      ? `student ended a study session on ${sum.title} early after ${sum.minutesFocused} minutes`
+      : `student just finished a ${sum.minutesFocused}-minute study session on ${sum.title}${sum.proveTotal > 0 ? ` and ${sum.passed ? 'passed' : 'did not pass'} the exit quiz ${sum.proveCorrect}/${sum.proveTotal}` : ''}${sum.streakDays > 1 ? `, ${sum.streakDays}-day streak` : ''}`;
     body = (
+      <>
       <SessionSummary
         summary={flow.summary}
         passMark={plan.passMark}
@@ -751,6 +763,8 @@ export default function StudyLockScreen() {
         onNext={next ? () => (lockRunning && enforcementOf(session) !== 'apps' ? startFresh(next.goal) : restart(next.goal)) : null}
         onDone={goBack}
       />
+      <HolaAdSlot context={sumAdContext} />
+      </>
     );
   } else if (guided && plan) {
     body = (
