@@ -422,7 +422,10 @@ export default function QuizTakingScreen() {
     }, 2000); // Update every 2 seconds
 
     return () => clearInterval(intervalId);
-  }, [quizId, loadQuestions]);
+    // loadQuestions is declared further down; listing it here read it before
+    // initialisation (crashed the quiz screen on web). It only changes with quizId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizId]);
 
   // Handle saved progress restoration
   useEffect(() => {

@@ -107,14 +107,18 @@ export default function QuizResultsScreen() {
 
   useEffect(() => {
     loadResults();
-  }, [quizId, loadResults]);
+    // loadResults/trackQuizCompletion are declared below; listing them here read
+    // them before initialisation (crashed the results screen on web).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizId]);
 
   useEffect(() => {
     if (results) {
       trackQuizCompletion(results);
       animateResults();
     }
-  }, [results, trackQuizCompletion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results]);
 
   const animateResults = () => {
     // Animate percentage
