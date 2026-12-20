@@ -256,11 +256,13 @@ describe('reward bus + interceptor', () => {
 describe('Pro pass keeps Pro on', () => {
   beforeEach(() => noteServerProPass(null));
   it('a running pass overrides "not entitled"', () => {
-    const now = Date.parse('2026-12-18T10:00:00Z');
-    notePassFromUser({ data: { isPro: true, subscriptionPlan: 'xp_pass_24h', subscriptionExpiresAt: '2026-12-19T10:00:00Z' } });
+    // Relative to the real clock: the pass check compares the expiry with Date.now().
+    const now = Date.now();
+    const ends = now + 24 * 60 * 60 * 1000;
+    notePassFromUser({ data: { isPro: true, subscriptionPlan: 'xp_pass_24h', subscriptionExpiresAt: new Date(ends).toISOString() } });
     expect(isServerPassActive(now)).toBe(true);
     expect(resolvePro(false, now)).toBe(true);
-    expect(resolvePro(false, Date.parse('2026-12-19T10:00:01Z'))).toBe(false);
+    expect(resolvePro(false, ends + 1000)).toBe(false);
   });
   it('a lapsed pass or another plan does not', () => {
     expect(hasActiveServerPass({ subscriptionPlan: 'xp_pass_24h', subscriptionExpiresAt: '2020-01-01T00:00:00Z', isPro: true })).toBe(false);
