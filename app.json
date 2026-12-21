@@ -227,7 +227,7 @@
   },
   "android": {
     "package": "com.learnrithmai.learnrithmaiteacher",
-    "versionCode": 20,
+    "versionCode": 21,
     "intentFilters": [
       {
         "action": "VIEW",

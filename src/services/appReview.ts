@@ -90,3 +90,39 @@ export async function maybePromptReview(): Promise<boolean> {
     return false;
   }
 }
+
+// --- Success-moment prompt -----------------------------------------------------
+
+const SUCCESS_PROMPTED_AT = 'app_review_success_prompted_at';
+const SUCCESS_MIN_SCORE = 80;
+const SUCCESS_MIN_DAYS_AFTER_ANY_PROMPT = 3;
+const SUCCESS_MIN_DAYS_BETWEEN = 45;
+
+function daysSince(iso: string | null): number {
+  if (!iso) return Infinity;
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) ? (Date.now() - t) / 86_400_000 : Infinity;
+}
+
+/**
+ * Ask for a rating right after a real win (a quiz score of 80%+). Separate gate
+ * from maybePromptReview(), because the onboarding prompt already uses that
+ * one's once-per-version slot before the student has done anything.
+ * Never throws; the OS may still silently suppress the dialog.
+ */
+export async function maybePromptReviewAfterSuccess(scorePercent: number): Promise<boolean> {
+  try {
+    if (!(scorePercent >= SUCCESS_MIN_SCORE)) return false;
+    if (!(await StoreReview.isAvailableAsync())) return false;
+    if (daysSince(await AsyncStorage.getItem(SUCCESS_PROMPTED_AT)) < SUCCESS_MIN_DAYS_BETWEEN) return false;
+    if (daysSince(await AsyncStorage.getItem(REVIEW_LAST_PROMPTED_AT)) < SUCCESS_MIN_DAYS_AFTER_ANY_PROMPT) return false;
+
+    await StoreReview.requestReview();
+    const now = new Date().toISOString();
+    await AsyncStorage.setItem(SUCCESS_PROMPTED_AT, now);
+    await AsyncStorage.setItem(REVIEW_LAST_PROMPTED_AT, now);
+    return true;
+  } catch {
+    return false;
+  }
+}

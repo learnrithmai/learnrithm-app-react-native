@@ -44,6 +44,7 @@ import { useExpoNotifications } from '@/hooks/useExpoNotifications';
 import { useAuth } from '@/context/AuthContext';
 import { MarkdownMathRenderer } from '@/components/MarkdownMathRenderer';
 import Mascot from '@/components/mascot/Mascot';
+import { maybePromptReviewAfterSuccess } from '@/services/appReview';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -115,6 +116,16 @@ export default function QuizResultsScreen() {
       animateResults();
     }
   }, [results, trackQuizCompletion]);
+
+  // Ask for a store rating after a good score, once the score animation is done.
+  useEffect(() => {
+    const score = results?.percentage;
+    if (typeof score !== 'number' || score < 80) return;
+    const t = setTimeout(() => {
+      void maybePromptReviewAfterSuccess(score);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [results?.percentage]);
 
   const animateResults = () => {
     // Animate percentage
