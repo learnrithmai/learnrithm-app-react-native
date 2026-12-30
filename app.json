@@ -174,7 +174,7 @@
   "ios": {
     "bundleIdentifier": "com.learnrithm.learnrithmai",
     "appleTeamId": "NHDHS98R56",
-    "buildNumber": "13",
+    "buildNumber": "14",
     "associatedDomains": [
       "applinks:app.learnrithm.com",
       "appclips:app.learnrithm.com"

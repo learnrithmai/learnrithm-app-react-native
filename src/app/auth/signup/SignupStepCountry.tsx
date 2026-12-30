@@ -37,7 +37,7 @@ import { useMemo } from 'react';
 import AppButton from '@/components/AppButton';
 import PersonalisedAdsCheckbox from '@/components/PersonalisedAdsCheckbox';
 import { needsAdConsent } from '@/lib/ads/holaIdentity';
-import { setAdsConsent, useAdsConsent } from '@/lib/ads/adsConsent';
+import { setAdsConsent, useAdsConsent, useCanAskAdsConsent } from '@/lib/ads/adsConsent';
 import { PERSONALISED_ADS_CHECKBOX_OPTIONAL } from '@/config/adsConsent';
 
 export default function SignupStepCountry() {
@@ -55,7 +55,8 @@ export default function SignupStepCountry() {
   const [searchQuery, setSearchQuery] = useState('');
   const selectedCountry = state.country;
   // Personalised-ads choice (shown only where GDPR-style consent applies).
-  const askAdsConsent = needsAdConsent(selectedCountry?.code) || needsAdConsent(selectedCountry?.name);
+  const canAskAds = useCanAskAdsConsent();
+  const askAdsConsent = canAskAds && (needsAdConsent(selectedCountry?.code) || needsAdConsent(selectedCountry?.name));
   const adsConsent = useAdsConsent();
   const [adsError, setAdsError] = useState<string | null>(null);
 

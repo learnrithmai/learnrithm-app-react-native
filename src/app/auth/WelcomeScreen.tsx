@@ -11,6 +11,7 @@
  * - Delightful micro-animations
  */
 
+import { refreshTrackingStatus } from '@/lib/ads/adsConsent';
 import KitoOpener from '@/components/mascot/KitoOpener';
 import React, { useEffect, useRef } from 'react';
 import {
@@ -103,6 +104,8 @@ export default function WelcomeScreen() {
           try {
             const status = await attService.requestPermission();
             console.log('[WelcomeScreen] ATT permission status:', status);
+            // Personalised-ads choice follows the fresh ATT decision (5.1.1(iv)).
+            refreshTrackingStatus().catch(() => {});
             // Re-sync Facebook ATE with the fresh ATT decision.
             syncFacebookAdvertiserTracking().catch((error) => {
               console.warn('[WelcomeScreen] Facebook ATE sync failed:', error);

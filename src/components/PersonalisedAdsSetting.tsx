@@ -2,10 +2,13 @@
 import React from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Colors, Spacing } from '@/styles/theme';
-import { setAdsConsent, useAdsConsent } from '@/lib/ads/adsConsent';
+import { setAdsConsent, useAdsConsent, useCanAskAdsConsent } from '@/lib/ads/adsConsent';
 
 export default function PersonalisedAdsSetting() {
   const consent = useAdsConsent();
+  const canAsk = useCanAskAdsConsent();
+  // iOS: hidden unless the user allowed tracking in Apple's ATT prompt.
+  if (!canAsk) return null;
   return (
     <View style={styles.row} testID="personalised-ads-setting">
       <View style={styles.text}>
